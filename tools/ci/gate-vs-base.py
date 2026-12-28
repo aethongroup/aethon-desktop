@@ -142,6 +142,35 @@ def subjects(text):
             out.append(ident)
     return out
 
+FAILING = re.compile(r'^\s*FAIL(?:URE)?:\s*(\S.*)$')
+
+def failures(text):
+    """A gate that names its own failure in a sentence: "FAIL: 8 desktop container(s) package a web build older
+    than their site's:".
+
+    Some gates answer in rows (subjects()), some answer in a summary sentence, and neither is a source line. The
+    wrapper used to accept only a file:line and then only a BEHIND/AHEAD row, so a gate whose whole answer is its
+    own FAIL sentence reached the base comparison as "printed nothing" and was reported could-not-run - the
+    instrument grading the shape of the message instead of reading it. The rule stays narrow: the line has to
+    begin with FAIL or FAILURE and a colon. A gate that exits non-zero and prints none of the three still measures
+    nothing, and that is still could-not-run."""
+    out = []
+    for line in text.splitlines():
+        m = FAILING.match(line)
+        if not m:
+            continue
+        # THIS WRAPPER'S OWN VERDICT IS NOT A GATE'S FINDING. "FAIL: 3 finding(s)" is the shape this file prints
+        # when it refuses, so a nested run - or a gate that calls another wrapper - would otherwise hand its own
+        # refusal back as an attribution and the could-not-run case would vanish. Measured while adding this:
+        # the self-test's probe prints that line, and reading it as a finding broke the "printed nothing at all
+        # is could-not-run" case, which is the case this rule must not swallow.
+        if re.match(r'^\s*FAIL(?:URE)?:\s*\d+\s+finding', line):
+            continue
+        ident = ('<failure>', ' '.join(line.split()))
+        if ident not in out:
+            out.append(ident)
+    return out
+
 def load_baseline(path=BASELINE):
     try:
         data = json.load(open(path))
@@ -379,7 +408,7 @@ def main(argv):
               'and not something the base can excuse.' % label)
         return 3
 
-    head = findings(out) or subjects(out)
+    head = findings(out) or subjects(out) or failures(out)
     base = base_sha()
     if not usable(base):
         print('FAIL: %s failed and there is no base commit to compare against (%s), so this is read as '
@@ -434,7 +463,7 @@ def main(argv):
         print('  the base run said: %s' % zero[0].strip()[:200])
         return 3
 
-    base_ids = findings(bout) or subjects(bout)
+    base_ids = findings(bout) or subjects(bout) or failures(bout)
     # A line that parses as a finding is a finding, whatever words it quotes - and a base run that printed
     # findings measured something, so its exit 1 is a verdict about the base tree rather than a load failure.
     # lint-checkout's summary says "...and the shell says \"No such file or directory\"", which is the gate
@@ -665,6 +694,16 @@ def self_test():
         r = data_case('nothing useful was printed here at all', data_base)
         if 'COULD-NOT-RUN' not in r.stdout:
             problems.append('a gate that named neither a subject nor a line was not could-not-run: ' + r.stdout)
+        # A GATE WHOSE WHOLE ANSWER IS ITS OWN FAIL SENTENCE. desk-behind-fleet.sh prints a FAIL summary and the
+        # BEHIND rows under it; a gate that prints only the summary is still naming a finding, and the wrapper
+        # must read it rather than call it could-not-run. The same sentence on the base is pre-existing; a
+        # sentence the base did not have is this push's.
+        r = data_case("FAIL: 8 desktop container(s) package a web build older than their site's:", data_base)
+        if 'COULD-NOT-RUN' in r.stdout:
+            problems.append('a gate whose whole answer was its own FAIL sentence was refused as could-not-run: '
+                            + r.stdout)
+        if 'this push introduced' not in r.stdout:
+            problems.append("a FAIL sentence the base did not have was not read as this push's: " + r.stdout)
 
         case('a finding this push introduced',
              'tools/x.sh:4  per_page=NN reads part of a list\n', {}, 'red', base_env=env_clean)
