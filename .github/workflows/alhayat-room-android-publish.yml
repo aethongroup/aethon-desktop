@@ -17,12 +17,16 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'versionName to publish (the tree must already say it)'
-        required: true
+        description: 'versionName to publish. OPTIONAL AND NOT AUTHORITATIVE: alhayat-room/app/version.json is the
+          one source, and a dispatch that disagrees is reported rather than obeyed. Leave it empty.'
+        required: false
+        default: ''
         type: string
       version_code:
-        description: 'versionCode to publish (the tree must already say it)'
-        required: true
+        description: 'versionCode to publish. OPTIONAL AND NOT AUTHORITATIVE: it is derived from version.json
+          (major*10000 + minor*100 + patch), the same rule the page stamp uses. Leave it empty.'
+        required: false
+        default: ''
         type: string
       tree:
         description: 'the commit this cut must build - the one the site deployed. GitHub accepts only a branch or tag as a dispatch ref, so the tree travels as an input and is checked out here; without it a cut builds main''s tip, which is the deployed commit only when main has not moved in between.'
@@ -56,7 +60,7 @@ concurrency:
   # both passed the spent-number gate - neither had published when the other checked - and the repository
   # now holds alhayat-room-android-v1.5.246 twice, once published and once as a draft. Keyed on the version
   # the cut is for, the second waits for the first and then meets a spent number it can refuse.
-  group: ${{ github.workflow }}-${{ inputs.version || github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -104,7 +108,25 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          V="${{ inputs.version }}"
+          # THE NUMBER COMES FROM THE TREE, NOT FROM THE DISPATCH. A hand dispatch that names one number while
+          # the tree carries another is a cut that cannot publish and cannot say why. version.json is the one
+          # source; the versionCode is derived from it by the same rule the page's own stamp uses. Both are
+          # exported, so every later step reads the tree's answer and none of them reads an input.
+          VN=$(node -p "require('./alhayat-room/app/version.json').version")
+          VC=$(python3 -c "import json;v=json.load(open('alhayat-room/app/version.json'))['version'];a,b,c=(int(x) for x in v.split('.'));print(a*10000+b*100+c)")
+          [ -n "$VN" ] && [ -n "$VC" ] || { echo "FAIL: alhayat-room/app/version.json names no version, so there is no number to publish"; exit 1; }
+          if [ -n "${{ inputs.version }}" ] && [ "${{ inputs.version }}" != "$VN" ]; then
+            echo "::warning title=the dispatch disagrees with the tree::this run was asked for ${{ inputs.version }} and the tree carries $VN; the tree is what this package will be"
+          fi
+          echo "VN=$VN" >> "$GITHUB_ENV"
+          echo "VC=$VC" >> "$GITHUB_ENV"
+          # The names three later steps already read from their environment. The `env:` context does not carry
+          # GITHUB_ENV values, so these are exported here rather than interpolated with ${{ env.VN }} - which
+          # would have been empty, and empty is exactly the failure this workflow keeps being bitten by.
+          echo "VERSION=$VN" >> "$GITHUB_ENV"
+          echo "DATUM_BUILD_VERSION=$VN" >> "$GITHUB_ENV"
+          echo "this cut publishes $VN ($VC), from alhayat-room/app/version.json"
+          V="$VN"
           DEADLINE=$(( $(date -u +%s) + 600 ))
           while :; do
             SERVED=$(curl -fsS -m 20 "https://alhayat-room.aethongroup.workers.dev/version.json" 2>/dev/null \
@@ -137,11 +159,9 @@ jobs:
           echo "packaged page: $(wc -c < alhayat-room-android-src/app/src/main/assets/app.html) bytes, sha256 $(sha256sum alhayat-room-android-src/app/src/main/assets/app.html | cut -d' ' -f1)"
 
       - name: The page inside the package is the version this run was asked for
-        env:
-          WANT_VN: ${{ inputs.version }}
-          WANT_VC: ${{ inputs.version_code }}
         run: |
           set -euo pipefail
+          WANT_VN="$VN"; WANT_VC="$VC"
           PAGE=alhayat-room-android-src/app/src/main/assets/app.html
           test -f "$PAGE" || { echo "FAIL: $PAGE is not in the tree, so there is no page to package"; exit 1; }
           # The version is derived by the same script the build uses, from the page's own stamp. It is
@@ -152,9 +172,9 @@ jobs:
           OUT=$(tools/apk-version.sh "$PAGE") || { echo "FAIL: the page carries no version the build can derive (see the line above), so this run has nothing to package"; exit 1; }
           VC=$(printf '%s' "$OUT" | cut -d' ' -f1)
           VN=$(printf '%s' "$OUT" | cut -d' ' -f2)
-          echo "the page says $VN / $VC; this run was asked for $WANT_VN / $WANT_VC"
-          [ "$VN" = "$WANT_VN" ] || { echo "FAIL: the page inside the package says versionName $VN and this run was asked for $WANT_VN"; exit 1; }
-          [ "$VC" = "$WANT_VC" ] || { echo "FAIL: the page inside the package derives versionCode $VC and this run was asked for $WANT_VC"; exit 1; }
+          echo "the page says $VN / $VC; the tree this run builds carries $WANT_VN / $WANT_VC"
+          [ "$VN" = "$WANT_VN" ] || { echo "FAIL: the page inside the package says versionName $VN and the tree carries $WANT_VN"; exit 1; }
+          [ "$VC" = "$WANT_VC" ] || { echo "FAIL: the page inside the package derives versionCode $VC and the tree carries $WANT_VC"; exit 1; }
           # And the page has to agree with the version.json this publish would write. A feed that names
           # 1.5.18 over a page that is 1.5.17 is a permanent banner nobody can clear - the exact defect
           # that shipped once already - so the two are compared here, before anything is built.
@@ -254,7 +274,6 @@ jobs:
         env:
           DATUM_BUILD_PRODUCT: alhayat-room
           DATUM_BUILD_PLATFORMS: android
-          DATUM_BUILD_VERSION: ${{ inputs.version }}
         run: node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
 
       - name: Build the release APK
@@ -299,18 +318,10 @@ jobs:
             || { cat /tmp/apk-version.txt; echo "FAIL: the page inside the built APK disagrees with itself (see above), so this package would ship a number its program does not agree with"; exit 1; }
           echo "the page inside the APK agrees with itself: $(cat /tmp/apk-version.txt)"
           OUT=$(python3 alhayat-room-android-src/page-guards.py --page /tmp/inapk.html --version-from-page)
-          # THE NUMBER COMES FROM THE TREE, NOT FROM THE DISPATCH. A hand dispatch that says one number while the
-          # tree carries another is a cut that cannot publish and cannot say why - run 52249083673 was asked for
-          # 1.5.323 10823 and that happened to match, but nothing made it match, and the next hand dispatch will
-          # not be so lucky. version.json is the one source; the versionCode is derived from it by the same rule
-          # the page's own stamp uses (major*10000 + minor*100 + patch), and an input that disagrees is reported
-          # rather than obeyed.
-          TREE_VN=$(node -p "require('./alhayat-room/app/version.json').version")
-          TREE_VC=$(python3 -c "import json;v=json.load(open('alhayat-room/app/version.json'))['version'];a,b,c=(int(x) for x in v.split('.'));print(a*10000+b*100+c)")
-          WANT="$TREE_VN $TREE_VC"
-          if [ "${{ inputs.version }}" != "$TREE_VN" ] || [ "${{ inputs.version_code }}" != "$TREE_VC" ]; then
-            echo "::warning title=the dispatch disagrees with the tree::this run was asked for ${{ inputs.version }} ${{ inputs.version_code }} and the tree carries $WANT; the tree is what this package will be"
-          fi
+          # THE NUMBER COMES FROM THE TREE, NOT FROM THE DISPATCH. VN and VC are exported by this job's first
+          # step from alhayat-room/app/version.json (and the versionCode derived from it by the page's own rule),
+          # so this comparison asks the page to agree with the tree rather than with an input somebody typed.
+          WANT="$VN $VC"
           [ "$OUT" = "$WANT" ] || { echo "FAIL: the page inside the APK says '$OUT' and this run was asked for '$WANT'"; exit 1; }
           # THE STAMP IS THE CONTENT ID THE SITE SERVES, NOT A RELEASE NUMBER. This line demanded
           # content="alhayat-room-web-<version>" and the page stopped carrying that form at 1.5.321, when the
@@ -337,7 +348,7 @@ jobs:
           APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
           python3 tools/release/published-versioncode.py --repo "$GITHUB_REPOSITORY" \
             --family alhayat-room-android-v --apk "$APK" --scheme minor100 \
-            --exclude-tag "alhayat-room-android-v${{ inputs.version }}"
+            --exclude-tag "alhayat-room-android-v$VN"
 
       - name: The bytes are signed by the key this package is published under
         if: ${{ inputs.feed_only != true }}
@@ -461,7 +472,6 @@ jobs:
         if: ${{ inputs.feed_only != true && inputs.build_only != true }}
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          VERSION: ${{ inputs.version }}
           DIGEST: ${{ steps.cert.outputs.digest }}
         run: |
           set -euo pipefail
@@ -517,7 +527,6 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-          VERSION: ${{ inputs.version }}
         run: |
           # 0 the tag's commit, the asset's bytes and the build identity inside it agree - silent
           # 1 they disagree - the job fails, because that is a release nobody should install
@@ -537,7 +546,6 @@ jobs:
         if: ${{ inputs.build_only != true }}
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           PAGE=alhayat-room-android-src/app/src/main/assets/app.html
@@ -660,5 +668,5 @@ jobs:
         run: |
           set -euo pipefail
           gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-web-deploy.yml/dispatches" \
-            -f ref=main -f "inputs[reason]=the cut published ${{ inputs.version }}; the site follows the app" >/dev/null
-          echo "dispatched the room web deploy after publishing ${{ inputs.version }}"
+            -f ref=main -f "inputs[reason]=the cut published $VN; the site follows the app" >/dev/null
+          echo "dispatched the room web deploy after publishing $VN"
