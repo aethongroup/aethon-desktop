@@ -448,6 +448,33 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
     else bad('a declared language reaches the package the shell reads it from', `exited ${r.code}, lang ${JSON.stringify(got && got.lang)}`);
   }
 
+  // A DESK PROGRAM'S build.files IS A HAND LIST, and the refusal that catches a gap in it had no case: the
+  // workflow runs --check-desk-payloads against the real desk trees, which pass, so nothing had watched this
+  // fire - and a refusal nobody has watched fire is a sentence, not a check. Measured 2026-12-23:
+  // prism/desk-src/main.js and cortex/desk-src/updater.cjs both required ./update-check.cjs and neither
+  // build.files named it, so both packages would have thrown "Cannot find module" before a window existed.
+  {
+    const d = join(root, 'desk-gap');
+    mkdirSync(join(d, 'demo-desk-src'), { recursive: true });
+    writeFileSync(join(d, 'demo-desk-src', 'package.json'), JSON.stringify({ name: 'demo-desk', build: { files: ['main.js'] } }, null, 1));
+    writeFileSync(join(d, 'demo-desk-src', 'main.js'), "const u = require('./update-check.cjs');\nmodule.exports = u;\n");
+    writeFileSync(join(d, 'demo-desk-src', 'update-check.cjs'), 'module.exports = {};\n');
+    const r = spawnSync(process.execPath, [process.argv[1], '--check-desk-payloads', d], { encoding: 'utf8' });
+    fired('desk-requires-an-unshipped-module');
+    expectFail('a desk program whose build.files omits a required module is refused by name', { code: r.status, out: (r.stdout || '') + (r.stderr || '') }, 'build.files does not carry it');
+  }
+  {
+    const d = join(root, 'desk-ok');
+    mkdirSync(join(d, 'demo-desk-src'), { recursive: true });
+    writeFileSync(join(d, 'demo-desk-src', 'package.json'), JSON.stringify({ name: 'demo-desk', build: { files: ['main.js', 'update-check.cjs'] } }, null, 1));
+    writeFileSync(join(d, 'demo-desk-src', 'main.js'), "const u = require('./update-check.cjs');\nmodule.exports = u;\n");
+    writeFileSync(join(d, 'demo-desk-src', 'update-check.cjs'), 'module.exports = {};\n');
+    const r = spawnSync(process.execPath, [process.argv[1], '--check-desk-payloads', d], { encoding: 'utf8' });
+    const out = (r.stdout || '') + (r.stderr || '');
+    if (r.status === 0 && /every relative require, transitively, resolves/.test(out)) pass('a desk program whose build.files names every required module passes');
+    else bad('a desk program whose build.files names every required module passes', `exited ${r.status}: ${out.trim().split('\n')[0]}`);
+  }
+
   // THE OPENING SCREEN'S TWO REFUSALS, AND THE BAKE ITSELF. Both refusals arrived with the bake step on
   // 2026-12-28 and had no case at all, so nothing had watched them fire; the suite was red for a fixture that
   // carried no splash, which hid that as well.
