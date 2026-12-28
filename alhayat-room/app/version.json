@@ -1,10 +1,10 @@
 {
-  "version": "1.5.330",
-  "webVersion": "1.5.330",
+  "version": "1.5.331",
+  "webVersion": "1.5.331",
   "date": "2026-12-28",
   "notes": {
-    "ar": "كل زرار في البرنامج بقى ليه نفس العمق: أزرار الشريط اللي تحت ورموز شاشة الكود كانوا مفلطحين، ودلوقتي بقوا زي باقي الأزرار. وكمان التحديث بقى جوة البرنامج: لما مصدر التحديث يقرا نسخة قديمة، البرنامج بيسأل إصداراته هو ويجيب الأحدث، ومش بينزّل نسخة أقدم ولا بيعرضها كإنها الأحدث.",
-    "en": "Every button in the program now has the same depth: the bottom bar's items and the code screen's marks were flat, and now they carry the lift every other button has. The update also lives inside the program: when the update source reads a stale version, the program asks its own releases for the newest one, and it never offers an older build or presents one as the newest."
+    "ar": "إشعار التحديث بقى بعرض جمله هو، مش بعرض الشاشة كلها: الرسالة وزرار التحديث بقوا جنب بعض بدل ما يكونوا في طرفين متباعدين، وفي العربي الإشعار بيبدأ من اليمين وفي الإنجليزي من الشمال.",
+    "en": "The update notice is now as wide as its own sentence instead of the whole window: the message and its Update button sit together instead of at the two ends of a wide row, reading right-to-left in Arabic and left-to-right in English."
   },
   "id_def": 4
 }

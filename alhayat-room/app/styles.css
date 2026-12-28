@@ -460,15 +460,23 @@ body.gated::after{display:none}
    carrying a fill, a 34px shadow and a rounded box floating over the gradient - so the first thing the eye landed on
    was the thing that looked most generated. It is a row now: a hairline under it, the version on one side, the action
    on the other, and no fill to lift it off the page. */
+/* AS WIDE AS ITS OWN SENTENCE, NOT AS WIDE AS THE WINDOW. Measured 2026-12-28 on the desktop window at 1280px:
+   .tx was flex:1, so the notice's sentence was pushed to the RTL start and its Update button to the far end of the
+   same row, 900px of nothing between a fact and the control that acts on it. Two frames of that row read as one
+   fact in two corners, and that is how it was reported. The row now shrinks to what it carries, capped so a long
+   note cannot stretch it back across the window; the direction decides which end the sentence and the button take,
+   so Arabic reads sentence-then-button from the right and English from the left, with the same 12px gap. */
 .banner{margin:10px 18px 0;display:flex;align-items:center;gap:12px;justify-content:space-between;
+  width:fit-content;max-width:min(100%,640px);
   background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 2px;box-shadow:none;backdrop-filter:none}
-.banner .tx{flex:1;min-width:0}
+.banner .tx{flex:0 1 auto;min-width:0}
 .banner .tx b{display:block;font-size:12px;color:#fff;font-weight:700}
 .banner .tx small{display:block;font-size:10px;color:var(--txt-55);margin-top:2px;white-space:normal;overflow-wrap:anywhere;line-height:1.6}
 .banner .go{background:var(--accent);color:#10251F;border-radius:10px;padding:8px 12px;font-size:11px;font-weight:800;flex:0 0 auto}
 /* the update that cannot install: the reason, the two steps, and the two addresses, in one card that
    stays until it is dismissed - a toast is gone in two seconds and cannot carry a link */
-.banner.blocked{display:block}
+/* the blocked notice is a card with two addresses and three actions in it, so it keeps the width it needs */
+.banner.blocked{display:block;width:auto;max-width:none}
 .banner.blocked .tx{width:auto}
 .banner.blocked .tx small{margin-top:3px;line-height:1.65}
 .banner .updlinks{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:9px}
@@ -738,7 +746,9 @@ body.gated .view{padding-bottom:24px}
   .langs{flex-wrap:wrap;overflow:visible}
   .sim .simtools button{font-size:11px;padding:7px 11px}
   .nav{left:50%;transform:translateX(-50%);max-width:720px;width:calc(100% - 64px)}
-  .banner{max-width:980px;margin:10px auto 0;padding:8px 0}
+  /* the wide layout centres a 980px column; the notice inside it is content-width, so it is pinned to the column's
+     own start rather than to the window's middle - Arabic hugs the right of that column, English the left */
+  .banner{max-width:980px;margin:10px auto 0;padding:8px 0;width:fit-content;margin-inline-start:0;margin-inline-end:auto}
 }
 @media (min-width: 1280px){
   .view{max-width:1280px}
