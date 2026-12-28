@@ -67,8 +67,21 @@ yes | "$SM" --licenses >/dev/null 2>&1 || true
 [ -x "$ADB" ] || { echo "COULD-NOT-RUN: no adb at $ADB after installing platform-tools"; exit 3; }
 [ -x "$EMU" ] || { echo "COULD-NOT-RUN: no emulator binary at $EMU after installing the emulator package"; exit 3; }
 
-echo no | "$AVDM" create avd --force -n "$AVD" --package "$IMAGE" > /tmp/mkt-avd.log 2>&1 || { tail -10 /tmp/mkt-avd.log; echo "COULD-NOT-RUN: the AVD could not be created from $IMAGE"; exit 3; }
-printf 'hw.cpu.ncore=2\nhw.ramSize=2048\n' >> "$HOME/.android/avd/$AVD.avd/config.ini" 2>/dev/null || true
+# THE AVD IS VERIFIED, NOT ASSUMED. Run 52278143039 spent 60s watching an emulator told to open an AVD that did
+# not exist: avdmanager printed nothing, exited 0, and its output had gone to a file nobody read, so the first
+# sign was "Unknown AVD name [mkt]" from the emulator a minute later. The directory is named explicitly, the
+# output stays in the log, and the .ini is checked before the emulator starts.
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+mkdir -p "$ANDROID_AVD_HOME"
+echo "avd home: $ANDROID_AVD_HOME"
+echo no | "$AVDM" create avd --force -n "$AVD" -k "$IMAGE" --device pixel_2 2>&1 | tee /tmp/mkt-avd.log | sed 's/^/    avdmanager: /'
+if [ ! -f "$ANDROID_AVD_HOME/$AVD.ini" ]; then
+  echo "COULD-NOT-RUN: avdmanager finished and there is no $AVD.ini in $ANDROID_AVD_HOME, so no AVD existed to start. Its output:"
+  sed 's/^/    /' /tmp/mkt-avd.log
+  exit 3
+fi
+printf 'hw.cpu.ncore=2\nhw.ramSize=2048\n' >> "$ANDROID_AVD_HOME/$AVD.avd/config.ini" 2>/dev/null || true
+echo "avd created: $ANDROID_AVD_HOME/$AVD.ini"
 
 # 2. START IT. Software emulation is forced only when it was asked for, and the emulator is told so in the one
 #    variable it reads for that, rather than by passing a flag it rejects.
