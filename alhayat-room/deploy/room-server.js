@@ -796,6 +796,16 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  /* THE SOCKET ROUTE, mirrored for the build check and for local work. The Worker checks the account BEFORE it looks
+     at the upgrade header, so a tokenless call answers 401 like its neighbours; this process has no sockets and no
+     accounts it can trust, so it gives the same refusal for the same reason. A route exempt from the probe would be a
+     route nobody checks - main's words, 2026-12-27. */
+  if (url.pathname === "/ws") {
+    const acc = tokens.get(String(url.searchParams.get("token") || ""));
+    res.writeHead(acc ? 426 : 401, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify(acc ? { ok: false, error: "websocket_required" } : { ok: false, error: "no_account" }));
+  }
+
   /* THE RELAY ROUTE, mirrored for the build check and for local work. The Worker mints credentials from a key in its
      environment; this process has no such key, so it answers the unconfigured shape honestly instead of pretending. */
   if (url.pathname === "/turn/ice") {
