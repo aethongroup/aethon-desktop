@@ -956,6 +956,23 @@ if (process.argv.includes('--self-test')) {
       failures.push('a feed row with a file and no /dl rule was not named: ' + JSON.stringify(caught));
     const silent = rowsWithoutDlRules(feed, ['/dl/ferry/windows', '/dl/ferry/android', '/dl/prism/web']);
     if (silent.length !== 0) failures.push('a complete set of rules was reported as missing rows: ' + JSON.stringify(silent));
+    /* A ROW NO RELEASE CARRIES, BOTH WAYS. The second case matters as much as the first: a row this generation
+       DID resolve must never be accused, or the guard would red every honest row the moment a carry was missed. */
+    {
+      const carried = { ferry: { platforms: { mac: { state: 'build', tag: 'ferry-v0.1.26', file: 'FERRY.exe' } } } };
+      const invented = { ferry: { platforms: { mac: { state: 'build', tag: 'ferry-v9.9.9', file: 'FERRY.dmg' } } } };
+      const resolvedHere = { ferry: { mac: { tag: 'ferry-v0.1.26' } } };
+      const bad = rowsWithNoRelease(invented, resolvedHere);
+      if (bad.length !== 1 || bad[0].product !== 'ferry' || bad[0].os !== 'mac' || bad[0].tag !== 'ferry-v9.9.9') {
+        failures.push('a row naming a release nothing read was not caught by name: ' + JSON.stringify(bad));
+      }
+      if (rowsWithNoRelease(carried, resolvedHere).length) {
+        failures.push('a row this generation resolved was accused of having no release behind it');
+      }
+      if (rowsWithNoRelease({ prism: { platforms: { mac: { state: 'withheld', reason: 'no dmg' } } } }, {}).length) {
+        failures.push('a withheld row was accused of naming a release, so a product that did not ship reads as a defect');
+      }
+    }
     const withheld = rowsWithoutDlRules({ prism: { platforms: { mac: { state: 'withheld' } } } }, []);
     if (withheld.length !== 0) failures.push('a withheld row was counted as a missing route: ' + JSON.stringify(withheld));
     const nothing = rowsWithoutDlRules({}, []);
@@ -3894,6 +3911,36 @@ export function rowsWithoutDlRules(all, sources) {
       if (!row || !row.tag || !row.file) continue;
       const src = `/dl/${product}/${os}`;
       if (!written.has(src)) missing.push({ src, product, os, tag: row.tag, file: row.file });
+    }
+  }
+  return missing;
+}
+
+/* A ROW NO RELEASE CARRIES IS NOT A DOWNLOAD, IT IS A CLAIM NOBODY CAN HONOUR.
+ *
+ * Measured 2026-12-28: ferry/mac and ferry/mac-intel sat in dl-required-rows.json as rows the feed was expected to
+ * carry, and FERRY has never published a dmg - its releases hold an exe, an AppImage, a deb and two apks. The rows
+ * were never in a release list, and the file's own reason for keeping them ("mac is declared blocked in
+ * blocked-platforms.json") pointed at a file whose blocked array was empty. A row like that is worse than a
+ * missing row: the page offers a download that no release produced, and every check downstream reads it as a
+ * product that simply has not shipped yet.
+ *
+ * The comparison is against what this generation RESOLVED, which includes the rows it carried forward, so a row
+ * from an older feed is not accused of having no release. What it catches is a row that nothing resolved - a row
+ * invented to satisfy a list. Pure, so a fixture can drive it in both directions. */
+export function rowsWithNoRelease(all, resolvedRows) {
+  const known = new Set();
+  for (const byOs of Object.values(resolvedRows || {})) {
+    for (const r of Object.values(byOs || {})) {
+      if (r && r.tag) known.add(String(r.tag));
+    }
+  }
+  const missing = [];
+  for (const [product, body] of Object.entries(all || {})) {
+    for (const [os, row] of Object.entries((body && body.platforms) || {})) {
+      if (!row || row.state !== 'build' || !row.tag) continue;
+      if (known.has(String(row.tag))) continue;
+      missing.push({ product, os, tag: row.tag, file: row.file || null });
     }
   }
   return missing;
@@ -7888,6 +7935,17 @@ export function hasDlCatchAll(lines) {
  * that grows one entry per product reached 106 entries and stopped applying everything past the 100th (see
  * EMIT_PAIR_RULES). A row is reachable when a rule answers its path - its own line, or the catch-all - so the
  * comparison is against what the table actually resolves, and a table with neither still refuses. */
+/* AND EVERY BUILD ROW MUST TRACE TO A RELEASE THIS GENERATION READ. A row nothing resolved is a row nobody can
+   download: the release it names does not exist, so the message says which tag it looked for and what file it
+   expected, and the next person can check the claim instead of trusting it. */
+{
+  const orphans = rowsWithNoRelease(all, resolved);
+  if (orphans.length) {
+    throw new Error('refusing to write the feed: ' + orphans.length + ' row(s) name a release this generation never read, so the download they offer has nothing behind it - '
+      + orphans.slice(0, 8).map((o) => `${o.product}/${o.os} (looked for release ${o.tag}, expected ${o.file || 'a file'})`).join(', ')
+      + (orphans.length > 8 ? `, and ${orphans.length - 8} more` : ''));
+  }
+}
 {
   const hasCatchAll = hasDlCatchAll(lines);
   if (!hasCatchAll) {
