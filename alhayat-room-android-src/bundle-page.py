@@ -15,7 +15,7 @@ Two things are injected and must not be lost:
     would talk to itself and every room call would fail.
   * an alhayat-web-<x.y.z> stamp in the head, which is what the build reads its version from.
 """
-import argparse, base64, json, os, re, sys
+import argparse, base64, json, os, re, subprocess, sys
 
 def _room_base():
     """tools/release/room_base.py, from wherever this build was checked out."""
@@ -234,8 +234,24 @@ def main():
     if declares_build_tag(html):
         sys.exit('refusing: %s/index.html carries a hand-written <meta name="build">; the room shell stamp '
                  'comes from version.json only, or the package declares a shell nobody deployed' % S)
-    html = html.replace('</head>', '<meta name="build" content="alhayat-room-web-%s">\n</head>' % shell_v, 1)
-    print('room shell: alhayat-room-web-%s, from %s/version.json' % (shell_v, S))
+    # THE PAGE CARRIES THE CONTENT ID THE SITE CARRIES, NOT A DISPLAY STAMP. Measured 2026-12-28 on the published
+    # 1.5.322 APK: its assets/app.html said <meta name="build" content="alhayat-room-web-1.5.322"> while the site
+    # served vf67414e88520, so room-parity-check.mjs - whose whole job is to hold the installed app to the served
+    # page - could only report DRIFT, because a release number and a content id are two different kinds of name
+    # for the same build. The site moved to the content id at 1.5.321 (build.sh writes it from build-id.py); this
+    # script was the second writer of the same page and kept the old stamp. One derivation, two packagers.
+    cid = ''
+    try:
+        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        cid = subprocess.run([sys.executable, os.path.join(repo, 'tools/release/build-id.py'), 'alhayat-room',
+                              '--from-tree', S], capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1]
+    except Exception as e:
+        sys.exit('refusing: the content id could not be derived from %s (%s), and a package stamped with a release '
+                 'number instead is a package the parity check cannot compare with the site' % (S, e))
+    if not re.match(r'^v[0-9a-f]{7,}$', cid or ''):
+        sys.exit('refusing: build-id.py named %r, which is not a v-plus-hex content id' % cid)
+    html = html.replace('</head>', '<meta name="build" content="%s">\n</head>' % cid, 1)
+    print('room shell: alhayat-web-%s, content id %s, from %s/version.json' % (shell_v, cid, S))
     left = sorted(set(re.findall(r'["\']((?:icons|brand|fonts)/[^"\']+)["\']', html)))
     # and any script or stylesheet the page still asks for by name: a packaged page that fetches its own code
     # from a server that answers every unknown path with this same page is the failure above, and it was only
