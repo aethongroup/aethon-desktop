@@ -215,7 +215,7 @@ if (NO_CHECK_LINKS && !PUBLISHES_NOTHING && !process.argv.includes('--allow-drop
 }
 const CHECK_LINKS = !NO_CHECK_LINKS;
 console.log(`link check: ${CHECK_LINKS ? 'on - every row that names a file is fetched and the bytes hashed' : 'OFF - this generation publishes nothing (--no-check-links with --allow-dropped-fields)'}`);
-import { carryDisagreement, classifyCarriedLong, carryComparison, staleComparisons, COMPARISON_FIELDS, carriedNote } from './carry-verdict.mjs';
+import { carryDisagreement, carriedIsUnmeasured, classifyCarriedLong, carryComparison, staleComparisons, COMPARISON_FIELDS, carriedNote } from './carry-verdict.mjs';
 const ASSETS_OUT = arg('assets', null) ? resolve(String(arg('assets', null))) : null;
 /* THIS COMMAND'S OUTPUT WILL BE PUBLISHED. A flag on the command line is the only thing that distinguishes a
  * tree that is about to be deployed from a tree a check built to compare against - both pass --publishes-nothing,
@@ -1853,6 +1853,20 @@ if (process.argv.includes('--self-test')) {
     if (carryDisagreement({}, {}, '/latest/forge/windows', unread)) failures.push('a previous row with no note was treated as carried');
     if (carryDisagreement(noted, { disagreement: { fresh: true } }, '/latest/forge/windows', unread)) {
       failures.push('a fresh note this generation was overwritten by a carried one');
+    }
+
+    /* A ROUTE NOBODY ASKED IS NOT A ROUTE THAT DISAGREED. The second case matters as much as the first: a
+       route this generation DID ask must never be filed as unmeasured, or a real disagreement hides behind
+       a word that sounds like an excuse. */
+    {
+      const askedHere = new Set(['/latest/forge/windows']);
+      const neverAsked = new Set();
+      if (!carriedIsUnmeasured('/latest/prism/android', neverAsked)) {
+        failures.push('a route no generation asked was treated as measured, so a stale reading stays in the disagreement column');
+      }
+      if (carriedIsUnmeasured('/latest/forge/windows', askedHere)) {
+        failures.push('a route this generation asked was treated as unasked, so a real disagreement would be hidden as unmeasured');
+      }
     }
 
     /* A CARRIED NOTE IS A MEASUREMENT AND IT KEEPS ITS OWN SHAPE, AND PAST THE LIMIT IT IS NOT PUBLISHED.
@@ -5259,6 +5273,24 @@ if (previousFeed && previousFeed.products) {
             previousGenerated: (previousFeed && previousFeed.generated) || null,
             asked: askedRoutes.has(route),
           });
+          /* A ROUTE NOBODY ASKED DID NOT DISAGREE. This branch used to publish the carried note in the
+             disagreement column whether or not any generation had asked the edge about the route, so a row
+             nothing measured looked like a row that was measured and found wrong. It is neither: it goes
+             under not_measured, which says what happened - nothing read this route this generation - and
+             leaves the disagreement column for comparisons that were actually taken. */
+          if (carriedIsUnmeasured(route, askedRoutes)) {
+            const lastMeasured = (prevRow.disagreement.measured && prevRow.disagreement.measured.measured_at)
+              || prevRow.disagreement.first_seen || 'an unrecorded time';
+            nextRow.not_measured = {
+              route,
+              last_measured: lastMeasured,
+              carried_count: carriedCount,
+              why: 'the feed carried no /latest line for this route, so no generation asked the edge about it. '
+                + 'This is not a disagreement and not a resolution: it is a route nothing measured.',
+            };
+            carriedNotes.push(`${product}/${os}`);
+            continue;
+          }
           nextRow.disagreement = carried.note;
           carriedNotes.push(`${product}/${os}`);
           /* The route is carried with the sentence because whether this is the edge's fault is decided

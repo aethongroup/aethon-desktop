@@ -18,6 +18,16 @@ export function carryDisagreement(prevRow, nextRow, route, answeredRoutes) {
   return !answeredRoutes.has(route);
 }
 
+/* A ROUTE NOBODY ASKED IS NOT A ROUTE THAT DISAGREED.
+   Measured 2026-12-28: prism/android carried a 1.0.156 reading for an hour while the router answered
+   1.0.157, because the generation carried no /latest line for that route and so nothing read the edge.
+   The note was true when it was taken and false ever after, and it sat in the one column a reader is
+   supposed to trust. A route that was not asked belongs under "not measured this generation", which is a
+   statement about this generation, not a claim about the release. Pure, so the planted case can hold it. */
+export function carriedIsUnmeasured(route, askedRoutes) {
+  return !askedRoutes.has(route);
+}
+
 /* A note carried past the threshold is one of two different facts, and only one of them is the edge's fault:
      - the edge was asked for the route this generation and did not answer with a build: a missing route;
      - the generation never asked, because the feed carried no /latest line for it: nothing read the edge, so
