@@ -462,10 +462,19 @@ jobs:
           # by the shared PAT seven minutes before the run that filled it, and the row that said so was printed
           # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
           bash tools/release/provenance-step.sh "$TAG" --preflight --repo "${GITHUB_REPOSITORY}"
-          gh release create "$TAG" datum-tv-release.apk --draft --title "DATUM TV $V" \
+          # THE ASSET NAME CARRIES ITS VERSION, FROM THIS CUT ONWARD. It was datum-tv-release.apk for every cut,
+          # so three releases - v1.0.7, v1.0.8, v1.0.9 - carry one name with different bytes, and the
+          # duplicate-name gate reads a name entering the installer class on every cut. Every other product puts
+          # the version in the file name (AlHayat-Room-1.5.322.apk), which is why they never collide. The defect
+          # is the name, not the gate: teaching the gate to tolerate it would make it tolerant of the one thing
+          # it exists to catch. The three published assets keep their names - a download link that changes name
+          # breaks whoever holds it - so this begins with the next cut and the older rows stay as they are.
+          ASSET="DATUM-TV-$V.apk"
+          cp datum-tv-release.apk "$ASSET"
+          gh release create "$TAG" "$ASSET" --draft --title "DATUM TV $V" \
             --notes "DATUM TV $V. The shell is CORTEX's updater over this repository's bundled site; the identity document is at assets/version.json. $PROOF"
-          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF datum-tv-release.apk \
-            || { echo "FAIL: datum-tv-release.apk is not on draft $TAG, so the release stays a draft"; exit 1; }
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$ASSET" \
+            || { echo "FAIL: $ASSET is not on draft $TAG, so the release stays a draft"; exit 1; }
           gh release edit "$TAG" --draft=false
           STATE=$(gh release view "$TAG" --json isDraft --jq .isDraft)
           test "$STATE" = "false" || { echo "FAIL: $TAG is still a draft (isDraft=$STATE) after the publish step"; exit 1; }
