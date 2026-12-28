@@ -91,6 +91,13 @@ jobs:
           OUT="$GITHUB_WORKSPACE/shots"; mkdir -p "$OUT"
           say() { echo "=== $*"; }
           could() { echo "COULD-NOT-RUN: $*"; exit 3; }
+          # THE IDLE WAIT CANNOT SETTLE ON A SCREEN THAT IS ALWAYS MOVING. Every dump in the first two runs answered
+          # "ERROR: could not get idle state" on a screen that was perfectly readable, and the standard cause is
+          # animation: uiautomator waits for the window to stop changing. The scales go to 0 before the first dump and
+          # come back to 1 on the way out, so nothing else on this guest is measured with animation switched off.
+          anim_off() { for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$s" 0 >/dev/null 2>&1; done; }
+          anim_on() { for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$s" 1 >/dev/null 2>&1; done; echo "=== animation scales restored to 1"; }
+          trap anim_on EXIT
           fail() { local m="$*"; case "$m" in FAIL:*) ;; *) m="FAIL: $m" ;; esac; echo "::error::$m"; }
           # THE SCREEN IS READ FROM THE DEVICE'S OWN TREE, AND A FAILED READ SAYS SO.
           # Run 52263742017 read nothing off a screen that plainly carried the offer: its frame shows
@@ -158,6 +165,8 @@ jobs:
           LAUNCHER=$(adb shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail -1 | tr -d '\r')
           [ -n "$LAUNCHER" ] || could "the device resolves no launchable activity for $PKG"
           adb logcat -c >/dev/null 2>&1 || true
+          anim_off
+          say "animation scales set to 0 for the duration of this walk, so uiautomator's idle wait can settle"
           adb shell am start -W -n "$LAUNCHER" >/dev/null 2>&1
           sleep "$SETTLE"
           shot 01-after-launch
