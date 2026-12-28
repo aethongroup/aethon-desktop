@@ -120,6 +120,15 @@ jobs:
           echo "visible X windows: $( { xdotool search --onlyvisible --name . 2>/dev/null || true; } | wc -l | tr -d ' ')"
           xwininfo -root -tree 2>/dev/null | sed -n '1,25p' || true
           import -window root frames/01-before.png 2>/dev/null || echo "COULD-NOT-RUN: import could not photograph the display"
+          # THE HUE THIS PAIR IS LOCKED TO. Al-Hayat Room walks its accent through twelve hues at 4.5 s each, so two
+          # frames taken seconds apart differ in colour for no reason at all - and on 2026-12-28 exactly that was read
+          # as a key press recolouring the app. The first frame's accent hue is measured here and every later frame in
+          # this run is taken only once the rotation has come back to it, and carries the hue in its name.
+          HUE=$(python3 tools/desktop/proof/pixel-hue.py frames/01-before.png --accent 2>/dev/null || true)
+          case "${HUE:-}" in
+            ''|*COULD-NOT-RUN*) echo "COULD-NOT-RUN: the first frame's accent hue could not be measured, so the second frame cannot be hue-locked - every caption from this run must say the pair is not locked"; HUE="";;
+            *) mv -f frames/01-before.png "frames/01-before-h${HUE%%.*}.png"; echo "HUE=$HUE" >> "$GITHUB_ENV"; echo "the first frame is at accent hue $HUE, and the second will wait for the rotation to come back to it";;
+          esac
           ls -l frames/ | awk '{print $5, $9}'
           if ! kill -0 "$APPPID" 2>/dev/null; then echo "FAIL: the app exited before the press"; tail -40 /tmp/app.log; echo FAIL > ev/verdict.txt; exit 1; fi
           echo "PASS: the app is running and the before frame is taken"
@@ -157,7 +166,15 @@ jobs:
             sleep 2
           done || true
           sleep 3
-          import -window root frames/02-after-press.png 2>/dev/null || echo "COULD-NOT-RUN: import could not photograph the display"
+          # HUE-LOCKED, NOT "THREE SECONDS LATER". The wait is on the app's own rotation: the frame is taken when the
+          # accent is back at the first frame's hue, and named with the hue it was taken at. If the rotation never comes
+          # back inside 90s the frame is still kept and says it is NOT locked - the caption rule, in the file name.
+          if [ -n "${HUE:-}" ]; then
+            bash tools/desktop/proof/frame-at-hue.sh --target "$HUE" --out frames/02-after-press --timeout 90 --tolerance 8 || true
+          else
+            import -window root frames/02-after-press-hunknown.png 2>/dev/null || echo "COULD-NOT-RUN: import could not photograph the display"
+            echo "COULD-NOT-RUN: this pair is NOT hue-locked - the first frame's hue was never measured"
+          fi
           cp "$LOG" ev/update.log || true
           echo "--- log after the press:"; cat "$LOG" || true
           echo "visible X windows now: $( { xdotool search --onlyvisible --name . 2>/dev/null || true; } | wc -l | tr -d ' ')"

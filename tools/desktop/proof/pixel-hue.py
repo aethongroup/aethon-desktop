@@ -50,16 +50,39 @@ def main(argv):
         print(__doc__)
         return 3
     path = argv[0]
-    if argv[1] == '--median':
-        # the accent is the most saturated colour in the middle band, so the median hue of the pixels that are
-        # saturated enough is the accent's own - no coordinates to keep in step with the layout
-        out = subprocess.run(['magick', 'convert', path, '-crop', '600x400+340+300', '+repage',
-                              '-colorspace', 'HSL', '-format', '%[fx:mean.r]', 'info:'],
+    if argv[1] == '--accent':
+        # THE ACCENT, FOUND BY ITS OWN PROPERTY RATHER THAN BY A COORDINATE. The accent is the one strongly saturated
+        # colour on the screen, so the frame is read as pixels and the median hue of the saturated ones is taken. A
+        # coordinate would have to be kept in step with the layout and would silently measure the wrong element the
+        # first time the screen moved; this cannot.
+        crop = argv[2] if len(argv) > 2 else '900x600+190+100'
+        out = subprocess.run(['magick', 'convert', path, '-crop', crop, '+repage', 'txt:-'],
                              capture_output=True, text=True)
         if out.returncode != 0:
             print('COULD-NOT-RUN: %s could not be read (%s)' % (path, (out.stderr or '').strip()))
             return 3
-        print('%.1f' % (float(out.stdout.strip()) * 360))
+        hues = []
+        for line in out.stdout.splitlines():
+            if 'srgb(' not in line:
+                continue
+            try:
+                body = line.split('srgb(')[1].split(')')[0]
+                parts = [float(v.strip()) for v in body.split(',')[:3]]
+            except Exception:
+                continue
+            r, g, b = [v * 255 if v <= 1.0 else v for v in parts]
+            mx, mn = max(r, g, b), min(r, g, b)
+            if mx <= 0:
+                continue
+            sat = (mx - mn) / mx
+            if sat < 0.35 or mx < 60:      # the page's ground and text are neither saturated nor bright enough
+                continue
+            hues.append(hue(r, g, b))
+        if not hues:
+            print('COULD-NOT-RUN: no saturated accent pixel in %s, so the hue this frame was taken at is unknown' % path)
+            return 3
+        hues.sort()
+        print('%.1f' % hues[len(hues) // 2])
         return 0
     x, y = int(argv[1]), int(argv[2])
     print('%.1f' % hue(*rgb_of(path, x, y)))
