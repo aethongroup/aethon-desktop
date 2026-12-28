@@ -1004,6 +1004,27 @@ jobs:
             echo "floor now $VCODE"
           fi
 
+      - name: The body names the commit these bytes were built from
+        # A BUILD ID IS NOT A COMMIT. This lane's body said "EON for Android, carrying the bundled web app
+        # a76bb431" - a build id, which is a content hash of the web tree and cannot be resolved to a tree, so a
+        # reader of that release could check nothing out from it. Measured 2026-12-28: eon-android is the one tag
+        # family in the archive whose bodies have never named a commit, which is also why the release-body check
+        # could not name it as a red - a family with no commit-naming body is judged from now, so its releases
+        # stay LEGACY and the next one it publishes is the first that can fail. The sentence is
+        # tools/release/name-the-commit.sh, the same one every other publisher calls, so this family stops being
+        # the exception rather than getting a sentence of its own.
+        # --soft-3 because a build-only dispatch never creates the release: nothing to write onto is not a defect
+        # in a body, and this step runs before the draft is published so the sentence is in the body a person
+        # reads when the release goes public.
+        if: ${{ inputs.publish == 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          bash "$GITHUB_WORKSPACE/tools/release/name-the-commit.sh" "eon-android-v$VERSION" \
+            --commit "$GITHUB_SHA" --repo "${{ github.repository }}" --soft-3
+
       - name: Publish the draft, now that its asset is up and its tag names the build
         # The create carries --draft, so a run cancelled between creating the release and uploading its asset leaves
         # a draft nobody can fetch instead of a tag behind its assets. The publish sits here, after the upload and
