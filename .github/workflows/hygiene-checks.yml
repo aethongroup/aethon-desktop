@@ -804,9 +804,14 @@ jobs:
       # expression-cap failed, "Publish a red receipt" was skipped, and the red reached nobody; the checker, run
       # by hand on this file, names five jobs the reporters do not wait for. A rule that only lives in a comment
       # is a rule with no verdict, so it runs here, in the job that already has the tree.
-      - name: The red reporter waits for every job in this file
+      # EVERY FILE THAT HAS A REPORTER, NOT ONLY THIS ONE. The call below used to name this file as its argument, so
+      # the check could only ever speak about hygiene-checks.yml - and workflow-hygiene.yml, which carries the same
+      # two reporters, was never read. Measured 2026-12-28: nineteen of its jobs were missing from both needs: lists,
+      # and the checker run by hand named every one of them while the wired call stayed green because it was not
+      # asked about that file. A check wired to one file is a check with a blind spot the size of the other files.
+      - name: Every red reporter waits for every job in its own file
         shell: bash
-        run: node tools/ci/check-reporter-needs.mjs .github/workflows/hygiene-checks.yml
+        run: node tools/ci/check-reporter-needs.mjs
       - name: Which files this push touched
         shell: bash
         run: |
