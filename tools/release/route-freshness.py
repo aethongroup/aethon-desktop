@@ -2484,7 +2484,7 @@ def main():
             print("WARNING: the previous duplicate table could not be kept (%s), so a growth next run will "
                   "not be nameable from a diff" % _e)
         with open(FULL_TABLE.replace(".md", ".json"), "w") as fh:
-            _json.dump(payload, fh)
+            json.dump(payload, fh)
         print(f"FULL TABLE: every duplicated name and every copy written to {table} - publish it as a File and link it, do not paste it here")
         print("duplicate names: %d payload (%s), %d installer/other (%s)"
               % (classes["payload"],
