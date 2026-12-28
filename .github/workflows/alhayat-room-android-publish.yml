@@ -274,7 +274,12 @@ jobs:
         env:
           DATUM_BUILD_PRODUCT: alhayat-room
           DATUM_BUILD_PLATFORMS: android
-        run: node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
+        # THE VERSION IS PASSED IN THE STEP, NOT INHERITED FROM GITHUB_ENV. The writer refuses a lease that does
+        # not name the version it is claiming, and the `env:` context above cannot read a GITHUB_ENV value - this
+        # workflow's own note says so a few steps up. VERSION is exported by the version step, so the shell has
+        # it; the check that reads this file wants to see it here rather than trust that it arrives.
+        run: |
+          DATUM_BUILD_VERSION="$VERSION" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
 
       - name: Build the release APK
         if: ${{ inputs.feed_only != true }}

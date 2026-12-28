@@ -9,12 +9,17 @@ name: MAKTAB Library Android build
 # repository; its signer fingerprint is not the room's. The key step below does not assume any of that: if the
 # secret is absent it says so by name and the run stops as a COULD-NOT-RUN, because a package signed with the
 # room's key would install as an update of the room on a phone carrying both.
+# THE PUBLISH INPUT DECLARES ITS TYPE, AND THAT IS NOT DECORATION. check-build-status-hooks.mjs reads
+# inputs.publish.type, and an input without a type reads to it as a workflow with no publish input at all - which
+# is how this file came to report "guards on inputs.publish, but this workflow declares no publish input" while
+# the input sat right there. string, because the guards compare against 'true'.
 on:
   workflow_dispatch:
     inputs:
       publish:
         description: 'Publish the release. false builds and proves only.'
         required: false
+        type: string
         default: 'false'
 
 permissions:
@@ -29,6 +34,12 @@ jobs:
     name: Build, prove the identity, install it, and read the icon
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # A JOB-LEVEL permissions BLOCK REPLACES THE WORKFLOW-LEVEL ONE, so id-token has to be here and not only at
+    # the top: the build lease is written with the runner's OIDC token, and without this the write is refused
+    # while the step still looks like it ran. contents: write stays because the publish step creates a release.
+    permissions:
+      contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
