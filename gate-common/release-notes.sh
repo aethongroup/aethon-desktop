@@ -208,11 +208,33 @@ shell_of_body() {
   printf '%s\n' "${1:-}" | sed -n 's/.*built from the shell \([^ ]*\) \(that\|in\) .*/\1/p' | head -1
 }
 
+# A BODY THAT COULD NOT BE READ IS NOT A BODY THAT NAMES NOTHING. Measured 2026-12-28 on
+# alhayat-room-desktop-v1.5.329: the note was written and printed by the step one line above, and the check
+# behind it reported "names no shell build" - a verdict about a body it had not read, which is the same fault as
+# a check that could not look reporting green. A read that answers nothing is retried once, and an empty answer
+# is named as such rather than turned into a finding about the release.
 body_shell_of() {
   local tag body
   tag="${1:?body-shell needs a tag}"
-  body=$(gh release view "$tag" --json body --jq .body)
+  body=$(gh release view "$tag" --json body --jq .body 2>/dev/null) || body=""
+  if [ -z "${body:-}" ]; then
+    sleep "${RELEASE_NOTES_RETRY_SLEEP:-2}"
+    body=$(gh release view "$tag" --json body --jq .body 2>/dev/null) || body=""
+  fi
   shell_of_body "$body"
+}
+
+# Whether the body could be read at all, asked separately so a caller can say "could not look" rather than
+# reporting the empty string as a body that names nothing.
+body_is_readable() { # <tag>
+  local tag body
+  tag="${1:?body-is-readable needs a tag}"
+  body=$(gh release view "$tag" --json body --jq .body 2>/dev/null) || body=""
+  if [ -z "${body:-}" ]; then
+    sleep "${RELEASE_NOTES_RETRY_SLEEP:-2}"
+    body=$(gh release view "$tag" --json body --jq .body 2>/dev/null) || body=""
+  fi
+  [ -n "${body:-}" ]
 }
 
 # The shell the live site serves for a version, read once.
@@ -496,10 +518,21 @@ cmd_check() {
   local tag tmp body body_stamp
   tag="$1"
   tmp=$(mktemp -d)
-  body=$(gh release view "$tag" --json body --jq .body)
-  body_stamp=$(body_shell_of "$tag")
+  body=$(gh release view "$tag" --json body --jq .body 2>/dev/null) || body=""
+  if [ -z "${body:-}" ]; then
+    # THE SAME RETRY AS body_shell_of, so a read that answers nothing is a moment, not a finding.
+    sleep "${RELEASE_NOTES_RETRY_SLEEP:-2}"
+    body=$(gh release view "$tag" --json body --jq .body 2>/dev/null) || body=""
+  fi
+  if [ -z "${body:-}" ]; then
+    # NOTHING WAS READ, SO NOTHING IS SAID ABOUT THE RELEASE. This used to fall through to the sentence below,
+    # which told the reader the body names no shell build - about a body nobody had seen.
+    echo "COULD NOT LOOK: $tag's body came back empty twice, so whether it names a shell build was not measured. Nothing was concluded about the release and it stays a draft."
+    exit 3
+  fi
+  body_stamp=$(shell_of_body "$body")
   if [ -z "$body_stamp" ]; then
-    echo "FAIL: $tag's body names no shell build, so it cannot be checked against its assets"
+    echo "FAIL: $tag's body names no shell build, so it cannot be checked against its assets. The body that was read begins: $(printf '%s' "$body" | head -1)"
     exit 1
   fi
   echo "body says: $body_stamp"
@@ -963,8 +996,9 @@ case "${1:-}" in
   check) shift; cmd_check "$@" ;;
   missing) shift; cmd_missing "$@" ;;
   body-shell) shift; body_shell_of "${1:-}" ;;
+  body-is-readable) shift; body_is_readable "${1:-}" && exit 0 || exit 1 ;;
   recorded-address) shift; recorded_address "${1:-}" ;;
   site-shell) shift; site_shell "$@" ;;
   note-body) shift; note_body "$@" ;;
-  *) echo "usage: $0 stamp FILE [HOST] | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM | body-shell TAG | site-shell VERSION SITE [KIND] | recorded-address SITE | note-body PRODUCT VERSION STAMP SITE" >&2; exit 2 ;;
+  *) echo "usage: $0 stamp FILE [HOST] | write TAG PRODUCT VERSION SITE PATTERN... | check TAG | missing PRODUCT VERSION PLATFORM | body-shell TAG | body-is-readable TAG | site-shell VERSION SITE [KIND] | recorded-address SITE | note-body PRODUCT VERSION STAMP SITE" >&2; exit 2 ;;
 esac

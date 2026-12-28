@@ -3187,7 +3187,11 @@ jobs:
           # not per platform, and four reads of a moving target is four chances to compare against a
           # different number.
           body_shell=$(bash gate-common/release-notes.sh body-shell "$TAG")
-          [ -n "$body_shell" ] || { echo "FAIL: $TAG's body names no shell, so which shell this release carries was not measured - it stays a draft"; exit 1; }
+          # COULD NOT LOOK AND NAMES NO SHELL ARE DIFFERENT FACTS. Measured 2026-12-28 on
+          # alhayat-room-desktop-v1.5.329: the note was written and printed one line above, and this check said the
+          # body named no shell - a verdict about a body it had not read. An empty read now says so, and only a
+          # body that was actually read and carries no shell sentence is a finding about the release.
+          [ -n "$body_shell" ] || { if bash gate-common/release-notes.sh body-is-readable "$TAG"; then echo "FAIL: $TAG's body was read and names no shell, so which shell this release carries was not measured - it stays a draft"; exit 1; else echo "COULD NOT LOOK: $TAG's body came back empty twice, so whether it names a shell was not measured - it stays a draft"; exit 3; fi }
           # A product that carries its own page has no site to be held to. FERRY is that product: it
           # runs a server on the phone and serves the page it ships, so the shell in the package is the
           # committed one and the build already proved it byte for byte. Saying "cannot be measured" and
