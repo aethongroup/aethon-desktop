@@ -1,4 +1,10 @@
-# Bodies that will never name a commit, and why. One per line: <tag>  <reason>. The reason is required.
+# Bodies that cannot be reconciled with the commit they name, and why. One per line: <tag>  <reason>. The reason is
+# required. Two shapes are recorded here: a body that will never name a commit at all (setup-kit-v15, no writer), and
+# a body that names one and still cannot be reconciled with its release - two legs cut from two different commits
+# under one tag, or a tag that cannot reach the commit the body names. The second shape is not repairable by editing
+# the body, and naming one leg's commit as the release's would be worse than the red.
 # An entry whose body now names a commit, or whose release this run was not given, is named in the output:
 # an exception that no longer applies is a hole nobody can see.
 setup-kit-v15	hand-written body: no workflow in this repository creates the setup-kit tag, so there is no writer to change and inventing one for a single tag would be a mechanism for something that happens once.
+lucid-desktop-v1.10.51	two legs cut from two different commits under one tag: build-identity-win.json says source_commit 3e667e76, build-identity-linux.json says 42a9200d, and the tag f93f4838 is on neither. The body names the Windows leg's commit as "built at commit", which states one leg's fact as the release's; naming any single commit would keep that error, so there is no correct edit to the body. Recorded 2026-12-28.
+ferry-android-v0.1.22	the body says "built from aethongroup/aethon-desktop at d6347824" and the tag dd3c9df6 cannot reach d6347824, which is in this repository. Either the body names the wrong commit or the tag was placed on another, and nothing in the release distinguishes the two, so the body cannot be corrected without knowing which. Recorded 2026-12-28.

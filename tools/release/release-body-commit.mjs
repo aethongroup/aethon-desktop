@@ -276,6 +276,21 @@ export function applyRecordedAbsent(rows, recorded) {
   return { amended, notRead };
 }
 
+/* A RECORDED EXCEPTION THAT IS NOT "NO COMMIT AT ALL". The exceptions file was written for bodies that will never
+   name a commit, and two of the nine failures measured on 2026-12-28 are a different fact: the body DOES name a
+   commit, and the release cannot be reconciled with it - two legs cut from two different commits under one tag, or a
+   tag that cannot reach the commit the body names. Neither is repairable by editing the body (naming one leg's
+   commit as the release's would be worse than the red), so each is recorded with its reason and stops being a red.
+   An unrecorded unreachable body stays a red: recording is how a person takes responsibility for it, not how the
+   check learns to look away. */
+export function applyRecordedUnreachable(rows, exceptions) {
+  const recorded = new Map((exceptions || []).map((e) => [e.tag, e.why || '']));
+  for (const r of rows) {
+    if (r.verdict !== 'NAMED_UNREACHABLE') continue;
+    if (recorded.has(r.tag)) { r.verdict = 'NAMED_UNREACHABLE_RECORDED'; r.recordedWhy = recorded.get(r.tag); }
+  }
+}
+
 /* The recorded historical set: tags, one per line, '#' comments allowed. A missing file is not an empty set -
    an empty set would silently make every legacy body "new debt" on the first run after somebody deleted it. */
 export function readHistory(text) {
@@ -427,10 +442,10 @@ export function judgeDebt(rows, baseline, exceptions) {
     newOnes: fails.filter((f) => f.published > baseline.recordedAt),
     exceptions: (exceptions || []).map((e) => {
       const row = rowByTag.get(e.tag);
-      const state = !row ? 'not read' : (row.verdict === 'FAIL' ? 'standing' : 'amended');
+      const state = !row ? 'not read' : ((row.verdict === 'FAIL' || row.verdict === 'NAMED_UNREACHABLE_RECORDED') ? 'standing' : 'amended');
       return { ...e, state };
     }),
-    staleException: (exceptions || []).some((e) => { const r = rowByTag.get(e.tag); return r && r.verdict !== 'FAIL'; }),
+    staleException: (exceptions || []).some((e) => { const r = rowByTag.get(e.tag); return r && r.verdict !== 'FAIL' && r.verdict !== 'NAMED_UNREACHABLE_RECORDED'; }),
     unreadException: (exceptions || []).some((e) => !rowByTag.has(e.tag)),
     exceptionNoReason: (exceptions || []).some((e) => !e.why),
   };
@@ -504,6 +519,17 @@ function selftest() {
   applyRecordedAbsent(rowsUnrec, new Map());
   want(rowsUnrec[0].verdict === 'NAMED_UNPLACED', 'an unrecorded absent body is a FAIL that says to name the repository');
   const rowsAmended = judge([rel('v1', 'built from commit ' + D, now)], tags, RULE_FROM, now, ev2('YES'));
+  { const rr = [{ tag: 'v1', verdict: 'NAMED_UNREACHABLE', why: 'x' }];
+    applyRecordedUnreachable(rr, [{ tag: 'v1', why: 'two legs, one tag' }]);
+    want(rr[0].verdict === 'NAMED_UNREACHABLE_RECORDED' && rr[0].recordedWhy === 'two legs, one tag', 'an unreachable body recorded with its reason is debt, and keeps the reason');
+    const r2 = [{ tag: 'v1', verdict: 'NAMED_UNREACHABLE', why: 'x' }];
+    applyRecordedUnreachable(r2, []);
+    want(r2[0].verdict === 'NAMED_UNREACHABLE', 'an unreachable body nobody recorded stays a red');
+    const dd2 = judgeDebt([{ tag: 'v1', verdict: 'NAMED_UNREACHABLE_RECORDED', published: '2026-01-01T00:00:00Z' }], { count: 0, releasesRead: 1, recordedAt: '2026-12-01T00:00:00Z' }, [{ tag: 'v1', why: 'two legs, one tag' }]);
+    want(dd2.exceptions[0].state === 'standing' && !dd2.staleException, 'a recorded unreachable exception is standing, not stale');
+    const dd3 = judgeDebt([{ tag: 'v1', verdict: 'NAMED_OTHER', published: '2026-01-01T00:00:00Z', named: 'a'.repeat(40) }], { count: 0, releasesRead: 1, recordedAt: '2026-12-01T00:00:00Z' }, [{ tag: 'v1', why: 'two legs, one tag' }]);
+    want(dd3.staleException, 'a recorded exception whose release no longer has the problem is named stale, so the hole cannot become permanent');
+  }
   const am = applyRecordedAbsent(rowsAmended, readAbsent('v1\tgone\n'));
   want(am.amended.length === 1 && am.amended[0].verdict === 'NAMED_OTHER', 'a recorded tag that is no longer absent is named so its line can be removed');
   const nr = applyRecordedAbsent([], readAbsent('v9\tgone\n'));
@@ -713,10 +739,11 @@ let absent = new Map();
 let absentReadable = true;
 try { absent = readAbsent(readFileSync(absentPath, 'utf8')); } catch (e) { absentReadable = false; }
 const recordedAbsent = applyRecordedAbsent(rows, absent);
+const recordedUnreachable = applyRecordedUnreachable(rows, exceptions);
 const debt = judgeHistory(rows, history);
 const count = (v) => rows.filter((x) => x.verdict === v).length;
 const bad = rows.filter((x) => x.verdict === 'FAIL' || x.verdict === 'UNRESOLVED' || x.verdict === 'NAMED_UNREACHABLE' || x.verdict === 'NAMED_ABSENT' || x.verdict === 'NAMED_FOREIGN_ABSENT' || x.verdict === 'NAMED_UNPLACED');
-const reach = count('NAMED_UNREACHABLE') + count('NAMED_ABSENT') + count('NAMED_FOREIGN_ABSENT') + count('NAMED_UNPLACED');
+const reach = count('NAMED_UNREACHABLE') + count('NAMED_UNREACHABLE_RECORDED') + count('NAMED_ABSENT') + count('NAMED_FOREIGN_ABSENT') + count('NAMED_UNPLACED');
 const drafts = rows.filter((x) => x.verdict === 'DRAFT');
 const other = rows.filter((x) => x.verdict === 'NAMED_OTHER');
 if (argv.includes('--json')) console.log(JSON.stringify({ rows, counts: { pass: count('PASS'), fail: count('FAIL'), named_other: count('NAMED_OTHER'), unresolved: count('UNRESOLVED'), draft: count('DRAFT'), legacy: count('LEGACY') } }, null, 2));
@@ -726,12 +753,13 @@ else {
   for (const o of rows.filter((x) => x.verdict === 'NAMED_OTHER_ELSEWHERE')) console.log(`NAMED_OTHER: ${o.tag}: ${o.why}`);
   for (const o of rows.filter((x) => x.verdict === 'NAMED_UNREACHABLE')) console.log(`FAIL: ${o.tag}: ${o.why}`);
   for (const o of rows.filter((x) => x.verdict === 'NAMED_FOREIGN_ABSENT')) console.log(`FAIL: ${o.tag}: ${o.why}`);
+  for (const o of rows.filter((x) => x.verdict === 'NAMED_UNREACHABLE_RECORDED')) console.log(`recorded unreachable: ${o.tag}: ${o.why}; recorded because ${o.recordedWhy}`);
   for (const o of rows.filter((x) => x.verdict === 'NAMED_UNPLACED')) console.log(`FAIL: ${o.tag}: ${o.why} - it names no repository, so whether that commit exists anywhere was not measured, and a commit named in a body must carry its repository when it lives elsewhere`);
   for (const o of rows.filter((x) => x.verdict === 'NAMED_ABSENT_RECORDED')) console.log(`recorded absent: ${o.tag}: ${o.why}; recorded because ${o.recordedWhy}`);
   for (const o of rows.filter((x) => x.verdict === 'NAMED_UNMEASURED')) console.log(`COULD-NOT-LOOK: ${o.tag}: ${o.why}`);
   console.log(`SUMMARY: ${releases.length} releases read, ${count('PASS')} pass, ${count('FAIL')} fail, ${count('NAMED_OTHER')} named another commit, ${count('UNRESOLVED')} unresolved, ${count('DRAFT')} draft (not judged), ${count('LEGACY')} legacy (published before their own family\'s cut-off)`);
   if (count('NAMED_OTHER') || reach || count('NAMED_UNMEASURED') || count('NAMED_ABSENT_RECORDED')) {
-    console.log(`named-commit ancestry: ${count('NAMED_OTHER')} reachable (report only), ${count('NAMED_OTHER_ELSEWHERE')} in another repository that has it (report only), ${count('NAMED_UNREACHABLE')} not reachable (fail), ${count('NAMED_FOREIGN_ABSENT')} missing from the repository the body names (fail), ${count('NAMED_UNPLACED')} unplaceable and unrecorded (fail), ${count('NAMED_ABSENT_RECORDED')} absent and recorded (debt), ${count('NAMED_UNMEASURED')} not measured (could-not-look)`);
+    console.log(`named-commit ancestry: ${count('NAMED_OTHER')} reachable (report only), ${count('NAMED_OTHER_ELSEWHERE')} in another repository that has it (report only), ${count('NAMED_UNREACHABLE')} not reachable (fail), ${count('NAMED_UNREACHABLE_RECORDED')} not reachable and recorded (debt), ${count('NAMED_FOREIGN_ABSENT')} missing from the repository the body names (fail), ${count('NAMED_UNPLACED')} unplaceable and unrecorded (fail), ${count('NAMED_ABSENT_RECORDED')} absent and recorded (debt), ${count('NAMED_UNMEASURED')} not measured (could-not-look)`);
   }
   if (!absentReadable) console.log(`the recorded absent set could not be read (${absentPath}), so every body naming a commit this repository does not have is a FAIL this run - a missing file makes this stricter, never greener`);
   else console.log(`commits this repository no longer has: ${count('NAMED_ABSENT_RECORDED')} of ${absent.size} recorded`);
