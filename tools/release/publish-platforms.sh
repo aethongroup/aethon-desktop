@@ -303,3 +303,48 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     fi
   } >> "$GITHUB_STEP_SUMMARY"
 fi
+
+# THE FEED ROW IS A DOWNSTREAM RECORD, NOT A GATE ON THE ASSET. The asset is the thing a person installs, so a
+# slow feed writer must never hold a working APK hostage - and it must never be silent either. Measured
+# 2026-12-28: MAKTAB 1.0.1 was published at 11:33:28Z and the feed still had no maktab-library/android row
+# fourteen minutes later while a generation ran. So: ask the clock, wait a bounded time, then
+#   - row present and naming this release  -> say so, done;
+#   - row absent after the wait            -> the publish stands, and the run and the release body both say the
+#                                             feed had not caught up, with the minute it looked;
+#   - row present naming ANOTHER version   -> stop. A feed that is wrong about which build is current is worse
+#                                             than a feed that is late.
+# The family is read, not string-matched by guesswork: the platform suffix is stripped and the result has to be
+# a product in products.json, or the step skips and says what it stripped to.
+FEED_TARGET=$(bash "$HERE/feed-target-for-family.sh" "$FAMILY") || FEED_RC_TARGET=$?
+FEED_RC_TARGET="${FEED_RC_TARGET:-0}"
+if [ "$FEED_RC_TARGET" != "0" ]; then
+  echo "feed: skipped - $FEED_TARGET"
+else
+  FEED_PRODUCT="${FEED_TARGET% *}"
+  FEED_PLATFORM="${FEED_TARGET#* }"
+  FEED_VERSION="${TAG##*-v}"
+  echo "feed: $FAMILY -> product $FEED_PRODUCT, platform $FEED_PLATFORM, version $FEED_VERSION"
+  gh workflow run feed-due.yml --ref main -R "$REPO" >/dev/null 2>&1 \
+    && echo "feed: asked feed-due.yml on main to look at the mark" \
+    || echo "feed: could not ask feed-due.yml to regenerate (nothing failed here - the publish stands)"
+  FEED_READ=0
+  node "$HERE/feed-carries-cut.mjs" --product "$FEED_PRODUCT" --version "$FEED_VERSION" \
+    --platform "$FEED_PLATFORM" --timeout 300 --interval 20 > /tmp/feed-check.txt 2>&1 || FEED_READ=$?
+  cat /tmp/feed-check.txt
+  if [ "$FEED_READ" = "0" ]; then
+    echo "feed: the feed carries $FEED_PRODUCT $FEED_PLATFORM $FEED_VERSION"
+  elif grep -q 'does not carry it after' /tmp/feed-check.txt; then
+    LOOKED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    echo "::warning title=Feed had not caught up at publish time::$TAG is published and the feed did not carry $FEED_PRODUCT $FEED_PLATFORM $FEED_VERSION when this run looked at $LOOKED. The asset is live; the row is a downstream record and this run does not fail for it."
+    BODY=$(gh release view "$TAG" --repo "$REPO" --json body --jq .body)
+    printf '%s\n\nThe feed had not caught up at publish time: this release was public at %s and datum-dl did not yet carry %s %s. The asset above is the published one; the row is a record that follows it.\n' \
+      "$BODY" "$LOOKED" "$FEED_PRODUCT" "$FEED_PLATFORM" > /tmp/feed-note.md
+    gh release edit "$TAG" --repo "$REPO" --notes-file /tmp/feed-note.md >/dev/null \
+      && echo "feed: the release body now says the feed had not caught up at $LOOKED" \
+      || echo "feed: the body could not be updated to say the feed had not caught up (the publish stands)"
+    [ -n "${GITHUB_STEP_SUMMARY:-}" ] && { echo ""; echo "**Feed had not caught up at publish time** ($LOOKED): $TAG is public and the feed did not yet carry $FEED_PRODUCT $FEED_PLATFORM $FEED_VERSION."; } >> "$GITHUB_STEP_SUMMARY"
+  else
+    echo "FAIL: the feed carries $FEED_PRODUCT $FEED_PLATFORM at a version that is not $FEED_VERSION, so the feed is wrong about which build is current. That is worse than a feed that is late, so this stops."
+    exit 1
+  fi
+fi
