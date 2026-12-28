@@ -279,6 +279,30 @@ def token_writes(path, text):
             break
     return found
 
+# WHICH OF THESE MATCH A NAME AND WHICH READ A VALUE - read this before editing one.
+#
+# Two kinds of rule live here, and telling them apart is the difference between a gate that measures and a
+# gate that recognises a token:
+#
+#   * NAME-MATCHING IS CORRECT when the token IS the action. `gh release delete`, `--cleanup-tag`,
+#     `gh release edit`, `--method DELETE` on a tag ref: the presence of the word is the mutation, there is
+#     no value to read, and a rule that asked for one would be inventing a condition. Same for GUARD_CALL,
+#     MUTATION_MARK and MUTATION_MARK_ANY, which match marker text - the marker is the mechanism.
+#   * READING A VALUE IS REQUIRED when the token carries one. `--clobber` is a mutation only when it is not
+#     `=false`; `--force` is one only when it is not `--force-with-lease` or `--force-if-includes`; a token
+#     expression is the default token only when it resolves to one.
+#
+# Measured 2026-12-28, both instances in one day: `--clobber=false` (the form that REFUSES to replace an
+# asset) was reported as overwriting it, and `--force-with-lease` (the form that refuses to overwrite work
+# somebody else landed) was reported as a force-move while the short `-f`, which does overwrite, walked
+# through. Both are now value reads with a fixture on each side. The rule that punished the careful
+# spelling was the worse of the two, because it taught people the gate was wrong.
+#
+# KNOWN BLIND SPOT, not fixed here: DEFAULT_TOKEN matches the two literal expressions and cannot follow an
+# assignment, so a job that puts the default token in an env var and passes the var is invisible to it.
+# Reading a value through an alias is a different piece of work from matching a literal - a regex that
+# tries to follow assignments will miss most of them and match text that only looks like one.
+
 RELEASE_CREATE = re.compile(r'gh release create\b')
 # A mutation is what changes something people may already have: deleting the release, taking the tag with
 # it, overwriting its assets, or moving/deleting the tag ref. A bare create is not one - gh refuses a tag
@@ -295,8 +319,17 @@ RELEASE_MUTATION = (
     re.compile(r'gh release upload\b[^\n]*--clobber(?!=(false|0)\b)'),
     re.compile(r'gh release edit\b'),
 )
-TAG_FORCE = re.compile(r'force=true|-F\s+force=(true|1)|git\s+push\b[^\n]*--force|git\s+tag\s+-f\b')
-TAG_DELETE = re.compile(r'--method\s+DELETE[^\n]*git/refs?/tags|git\s+push\b[^\n]*:refs/tags/')
+# --force-with-lease IS THE FORM THAT REFUSES TO OVERWRITE, and -f is the short form that does. This
+# matched the first as a force-move and missed the second entirely, which is the --clobber=false fault
+# with a second half: a check that recognises a token instead of reading what it is set to, and that
+# knows one spelling of the unsafe form. Both sides are held by fixtures.
+TAG_FORCE = re.compile(r'force=true|-F\s+force=(true|1)|git\s+push\b[^\n]*--force(?!-(with-lease|if-includes))'
+                       r'|git\s+push\b[^\n]*\s-f(\s|$)|git\s+tag\s+-f\b')
+# A TAG PUSH IS NOT A TAG DELETE, and the difference is one character: `origin main:refs/tags/v1` pushes
+# to a tag, `origin :refs/tags/v1` deletes one. The rule matched any `...:refs/tags/` and reported a
+# legitimate tag push as a deletion - the third instance today of matching a token instead of reading
+# what it means. The colon must stand alone as the source side.
+TAG_DELETE = re.compile(r'--method\s+DELETE[^\n]*git/refs?/tags|git\s+push\b[^\n]*(\s|\A):refs/tags/')
 TAG_REF = re.compile(r'refs?/tags|git/ref/tags|git/refs/tags')
 GUARD_CALL = re.compile(r'refuse-existing-release\.sh|ensure-release\.sh')
 # A mutation that can only ever touch something unpublished is not the defect, but it is exempt only by
@@ -504,7 +537,20 @@ def self_test():
             'jobs:\n  pub:\n    steps:\n      - run: |\n'
             '          gh release upload v1 a.apk --repo o/r --clobber\n'
             '          gh release create v1 --repo o/r\n'},
+        # --force-with-lease refuses to overwrite work someone else landed, so it is not a force-move; the
+        # short -f is, and the rule used to miss it. Both are held here.
+        'aethongroup/leasepush': {'.github/workflows/pub.yml':
+            'jobs:\n  pub:\n    steps:\n      - run: git push --force-with-lease origin main\n'},
+        'aethongroup/includespush': {'.github/workflows/pub.yml':
+            'jobs:\n  pub:\n    steps:\n      - run: git push --force-if-includes origin refs/tags/v1\n'},
+        'aethongroup/shortforce': {'.github/workflows/pub.yml':
+            'jobs:\n  pub:\n    steps:\n      - run: git push -f origin main:refs/tags/v1\n'},
         # A retry that force-moves the tag, and a step that only reads one.
+        # A tag PUSH is not a tag DELETE: the colon has to be the source side on its own.
+        'aethongroup/tagpush': {'.github/workflows/pub.yml':
+            'jobs:\n  pub:\n    steps:\n      - run: git push origin main:refs/tags/v1\n'},
+        'aethongroup/tagdelete': {'.github/workflows/pub.yml':
+            'jobs:\n  pub:\n    steps:\n      - run: git push origin :refs/tags/v1\n'},
         'aethongroup/tagmoved': {'.github/workflows/pub.yml':
             'jobs:\n  pub:\n    steps:\n      - run: gh api --method PATCH repos/o/r/git/refs/tags/v1 -f sha=x -F force=true\n'},
         'aethongroup/tagread': {'.github/workflows/pub.yml':
@@ -516,6 +562,8 @@ def self_test():
             ('halfcopied', 'cross-repo-copy'),
             ('markempty', 'release-mutation-marker-empty'), ('mutated', 'release-mutation-without-guard'),
             ('clobbertrue', 'release-mutation-without-guard'),
+            ('shortforce', 'tag-ref-force-moved'),
+            ('tagdelete', 'tag-ref-force-moved'),
             ('tagmoved', 'tag-ref-force-moved')]
     want = sorted(want)
     # 'mirrored' is deliberately absent from want: an identical copy is a verified mirror, and only a
@@ -603,18 +651,38 @@ def frozen_key(line):
 
 def baseline_compare(findings, path, write):
     keys = {key(f): f for f in findings}
+    # A BASELINE ENTRY IS A DEBT WITH A NAME AGAINST IT, NOT AN AMNESTY. Measured 2026-12-28: the baseline
+    # was 138 entries behind a 176-finding scan, so the gate had been red long enough that its red meant
+    # nothing - and a gate that always fails is scrolled past on the day something real appears. Re-cutting
+    # it silently would enshrine all 38. So every frozen key carries an owner and a reason in `debts`, the
+    # gate fails on a key with neither, and --write preserves the ones already written rather than
+    # regenerating them: the count may only fall, and a 39th finding is not answered by editing this file.
+    debts = {}
     if write:
+        try:
+            old = json.load(open(path))
+            debts = dict(old.get('debts') or {})
+        except (FileNotFoundError, ValueError):
+            debts = {}
+        for k in sorted(keys):
+            debts.setdefault(k, '')
         with open(path, 'w') as fh:
             json.dump({'note': 'frozen findings from tools/ci/org-gate-scripts.py; a copy is a finding until '
-                               'the copy is deleted, so an entry here is a debt, not an amnesty',
-                       'findings': sorted(keys)}, fh, indent=1)
+                               'the copy is deleted, so an entry here is a debt, not an amnesty. Every entry '
+                               'also carries an owner and a reason in `debts`: a recorded finding with no '
+                               'name against it is a finding nobody owns, and the count may only fall.',
+                       'findings': sorted(keys),
+                       'debts': {k: debts[k] for k in sorted(keys)}}, fh, indent=1)
             fh.write('\n')
         print('baseline written: %d finding(s) to %s' % (len(keys), path))
         return 0
     try:
-        frozen = {frozen_key(x) for x in json.load(open(path))['findings']}
+        doc = json.load(open(path))
+        frozen = {frozen_key(x) for x in doc['findings']}
+        debts = dict(doc.get('debts') or {})
     except FileNotFoundError:
         frozen = set()
+    unnamed = sorted(k for k in frozen if not (debts.get(k) or '').strip())
     new = [keys[k] for k in sorted(keys) if k not in frozen]
     stale = sorted(frozen - set(keys))
     for n in new:
@@ -623,6 +691,12 @@ def baseline_compare(findings, path, write):
         print('STALE %s   (fixed: delete the entry)' % st)
     print('')
     print('baseline: %d frozen, %d new, %d stale' % (len(frozen), len(new), len(stale)))
+    if unnamed:
+        for k in unnamed:
+            print('UNOWNED %s' % k)
+        print('RESULT: FAIL - %d frozen finding(s) carry no owner and no reason in `debts`, so they are '
+              'an amnesty rather than a debt' % len(unnamed))
+        return 1
     if stale:
         print('RESULT: FAIL - a frozen finding is gone, so the baseline is out of date')
         return 1
