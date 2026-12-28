@@ -1,7 +1,7 @@
 {
   "product": "maktab",
   "artifact": "maktab-android",
-  "version": "1.0.0",
-  "versionCode": 10000,
-  "note": "The first Android package of MAKTAB. The number is the tree's and the workflow reads it here - nothing types it. 1.0.0 because nothing has been published for maktab-android: measured 2026-12-28, aethongroup/aethon-desktop carries no maktab-android tag and no maktab-android release, and the only maktab tag is maktab-library-desktop-v1.0.1, which names a different artifact. versionCode follows the datum-tv convention (major*10000 + minor*100 + patch) so it is 10000; the next package must be above it and must carry the same certificate, alias maktab."
+  "version": "1.0.1",
+  "versionCode": 10001,
+  "note": "The product's number, not a second one: maktab-library-desktop-v1.0.1 is published and on the download page, so the Android package of the same product carries 1.0.1 rather than starting again at 1.0.0 - a person holding a phone at 1.0.0 and a laptop at 1.0.1 would be told two different things about one library. versionCode 10001 is above nothing published for Android (this is the first Android package) and follows the rule major*10000 + minor*100 + patch; the cut refuses when this record and the rule disagree. The number is read by .github/workflows/maktab-android.yml from this file - nothing types it."
 }
