@@ -23,6 +23,18 @@ permissions:
   contents: write
 
 on:
+  # A WRAPPER CHANGE IS APP BYTES, SO IT IS A REASON TO CUT. The chain that publishes this product runs from
+  # the page's deploy: alhayat-room-web-deploy (and the Al-Hayat page deploy) dispatch this workflow once the
+  # page they serve is live. That chain cannot see a change to the wrapper's own source - MainActivity touches
+  # no page file, so no page deploy runs, so nothing is dispatched, and a wrapper fix lands on main and reaches
+  # no phone. Measured 2026-12-28: the fix that makes a class link's fragment reach the page (202e486b3) had
+  # nothing to start it. This trigger is that missing start, and only for the wrapper's own source: a change to
+  # this pipeline alone still cuts nothing, per docs/decisions/2026-12-13-app-version-comes-from-the-page.md.
+  push:
+    branches:
+      - main
+    paths:
+      - 'alhayat-android-src/**'
   workflow_dispatch:
     inputs:
 # The version is not an input. It is read from the page this run wraps, after the page has been
@@ -74,7 +86,8 @@ jobs:
     # policy that allows main only: this workflow cannot be dispatched from a branch.
     environment: signing
     env:
-      SITE: ${{ inputs.site }}
+      # A push carries no inputs, so the site a push-triggered cut wraps is the one the product serves.
+      SITE: ${{ inputs.site || 'https://alhayat-789.pages.dev/' }}
       AH_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
@@ -111,13 +124,25 @@ jobs:
             cp page-src/app/app.html /tmp/page.html
             echo "the page comes from bench-alhayat ${{ inputs.page_repo_sha }}, the committed build"
           else
-            curl -fsSL --retry 3 -o /tmp/page.html "$SITE"
+            # A PAGE THAT CANNOT BE READ IS A SENTENCE, NOT A FALLBACK. A remembered sha is exactly what
+            # produced the 1.5.329 proof that was measuring an old feed: if the site cannot be fetched, this
+            # run stops and says what it could not read rather than wrapping something it cannot name.
+            curl -fsSL --retry 3 -o /tmp/page.html "$SITE" \
+              || { echo "FAIL: the page at $SITE could not be fetched, so this run cannot say which page it wraps. Nothing was built, and no remembered sha was used in its place."; exit 1; }
           fi
           GOT=$(sha256sum /tmp/page.html | cut -d' ' -f1)
           echo "the site serves $GOT ($(wc -c </tmp/page.html) bytes)"
+          # WHEN NO DISPATCH NAMED A PAGE, THE RUN RESOLVES IT ITSELF - through this same fetch and this same
+          # hash, so there is one resolution rather than two. The version still comes from the page; what a
+          # push changes is only who named it.
+          WANT_SHA="${{ inputs.page_sha }}"
+          if [ -z "$WANT_SHA" ]; then
+            WANT_SHA="$GOT"
+            echo "NO DISPATCH NAMED A PAGE: this run was started by a push to the wrapper's own source, so the page it wraps is the one $SITE serves now, hashed here as $WANT_SHA"
+          fi
           case "$GOT" in
-            "${{ inputs.page_sha }}"*) echo "this run was asked for ${{ inputs.page_sha }}" ;;
-            *) echo "FAIL: this run was asked to wrap page ${{ inputs.page_sha }} and the site serves $GOT"
+            "$WANT_SHA"*) echo "this run wraps page $WANT_SHA" ;;
+            *) echo "FAIL: this run was asked to wrap page $WANT_SHA and the site serves $GOT"
                echo "      Nothing was built. A build that wraps a page nobody reviewed is the fault this check removes."
                exit 1 ;;
           esac

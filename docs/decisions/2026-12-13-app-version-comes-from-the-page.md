@@ -47,3 +47,27 @@ download page under a 2.6.14 installer.
 - `tools/release/tag-exact.sh` — a tag is not moved onto a later commit; a
   collision names the tag, the commit it carries and the fix, and does not blame
   the credential.
+
+## Amendment, 2026-12-28: app source cuts, pipeline edits do not
+
+This document excluded "a change that touches only this pipeline" from being a reason to cut a
+version, because such a change produces a package byte-identical to the last one except for its
+commit stamp and the signature over it. That exclusion is about the pipeline, and it was being read
+as if it also covered the application's own source.
+
+It does not. A change to the wrapper's source - `alhayat-android-src/**` and its siblings - is app
+bytes: the package a phone installs is different, so the change has to reach a phone. Measured
+2026-12-28: the fix that makes a class link's fragment reach the page (202e486b3) landed on main and
+had nothing to start it, because the only thing that dispatched a cut was the page's deploy and the
+fix touched no page file.
+
+So:
+
+- a change to app source is a reason to cut, and `alhayat-android-publish.yml` carries a push trigger
+  on `alhayat-android-src/**` for exactly that;
+- a change to the pipeline alone still cuts nothing;
+- the version still comes from the page. A push carries no inputs, so the run resolves the page it
+  wraps itself - the same fetch and the same hash a dispatch is checked against, one resolution
+  rather than two - and if that page cannot be read the run stops with a sentence naming what it
+  could not read. It never falls back to a remembered sha: a remembered sha is what produced the
+  1.5.329 proof that was measuring an old feed.
