@@ -1,6 +1,6 @@
 {
-  "recorded_at": "2026-12-27T18:15:00Z",
-  "post_cut_off_bodies_naming_nothing": 559,
-  "releases_read": 2000,
-  "why": "559 bodies published after their family's cut-off named no commit when the writer change landed on 2026-12-27. They are not amendable: a body that never named a commit has no commit to restore, and inventing one is worse than the gap. The writers are fixed (tools/release/name-the-commit.sh, called by every publisher that still wrote nothing), so the rule from here is that the archive may not grow: a body published after recorded_at that names no commit is named and fails the run, and the standing debt is one line."
+  "recorded_at": "2026-12-28T13:40:45Z",
+  "post_cut_off_bodies_naming_nothing": 126,
+  "releases_read": 2203,
+  "why": "126 bodies published after their family's cut-off name no commit, read at 2026-12-28T13:40:45Z over 2203 releases. The fall from 559 is NOT an amendment of 433 bodies: nobody edited them. It is an extractor fix in tools/release/release-body-commit.mjs, landed 2026-12-28 in the commit that taught commitInBody that a shell build id is not a commit (\"built from the shell <12 hex>\" in the desktop lanes) and that a full 40-hex run beats a shorter unmarked one - so 433 bodies that had always named a commit were being read as naming none. Recorded this way rather than as 433 amendments, because a body that was misread was never broken and the next reader must not go looking for edits that never happened. They are not amendable in the old sense either: a body that truly names no commit has no commit to restore. The writers are fixed (tools/release/name-the-commit.sh, called by every publisher that still wrote nothing), so the rule from here is that the archive may not grow: a body published after recorded_at that names no commit is named and fails the run, and the standing debt is one line. This baseline is about bodies that name NOTHING. A body that names a commit its tag cannot reach, or one it cannot place in any repository, is a different failure and is never counted here."
 }
