@@ -28,6 +28,20 @@ export function carriedIsUnmeasured(route, askedRoutes) {
   return !askedRoutes.has(route);
 }
 
+/* A NOT-MEASURED NOTE IS CLEARED BY ASKING, exactly as a carried disagreement is - and it was not.
+   Measured 2026-12-28: products.ident.platforms.web carried not_measured from 00:11:42.608Z through every
+   generation since, with "the feed carried no /latest line for this route, so no generation asked the edge
+   about it", while the edge answered /latest/ident/web with a 302 to the right zip and the generation DID
+   ask that route - the carry pass runs before the edge is asked, so its set of asked routes is empty by
+   construction. The drop pass below clears a carried disagreement; nothing cleared this. The note is only
+   honest while the route was genuinely not asked. */
+export function notMeasuredClears(row, askedRoutes, disagreedRoutes) {
+  if (!row || !row.not_measured) return false;
+  const route = row.not_measured.route;
+  if (!route) return false;
+  return askedRoutes.has(route) && !disagreedRoutes.has(route);
+}
+
 /* A note carried past the threshold is one of two different facts, and only one of them is the edge's fault:
      - the edge was asked for the route this generation and did not answer with a build: a missing route;
      - the generation never asked, because the feed carried no /latest line for it: nothing read the edge, so

@@ -215,7 +215,7 @@ if (NO_CHECK_LINKS && !PUBLISHES_NOTHING && !process.argv.includes('--allow-drop
 }
 const CHECK_LINKS = !NO_CHECK_LINKS;
 console.log(`link check: ${CHECK_LINKS ? 'on - every row that names a file is fetched and the bytes hashed' : 'OFF - this generation publishes nothing (--no-check-links with --allow-dropped-fields)'}`);
-import { carryDisagreement, carriedIsUnmeasured, classifyCarriedLong, carryComparison, staleComparisons, COMPARISON_FIELDS, carriedNote } from './carry-verdict.mjs';
+import { carryDisagreement, carriedIsUnmeasured, notMeasuredClears, classifyCarriedLong, carryComparison, staleComparisons, COMPARISON_FIELDS, carriedNote } from './carry-verdict.mjs';
 const ASSETS_OUT = arg('assets', null) ? resolve(String(arg('assets', null))) : null;
 /* THIS COMMAND'S OUTPUT WILL BE PUBLISHED. A flag on the command line is the only thing that distinguishes a
  * tree that is about to be deployed from a tree a check built to compare against - both pass --publishes-nothing,
@@ -1892,6 +1892,30 @@ if (process.argv.includes('--self-test')) {
       if (carriedIsUnmeasured('/latest/forge/windows', askedHere)) {
         failures.push('a route this generation asked was treated as unasked, so a real disagreement would be hidden as unmeasured');
       }
+    }
+
+    /* A NOT-MEASURED NOTE IS CLEARED BY ASKING TOO, and the case that matters is the one that ran all night:
+       ident/web carried "no generation asked the edge about it" while the generation asked /latest/ident/web
+       every time and the edge answered 302 to the row's own file. Measured 2026-12-28, last_measured stuck at
+       00:11:42.608Z through six generations. A route the edge answered is not unmeasured; a route that
+       disagreed keeps its note because that is a fresh measurement, not a carried one. */
+    {
+      const asked = new Set(['/latest/ident/web']);
+      const disagreed = new Set();
+      const row = { not_measured: { route: '/latest/ident/web', carried_count: 1, last_measured: '2026-12-28T00:11:42.608Z' } };
+      if (!notMeasuredClears(row, asked, disagreed)) {
+        failures.push('a not-measured note on a route the edge answered was kept, which is how ident/web carried one all night');
+      }
+      if (notMeasuredClears(row, new Set(), disagreed)) {
+        failures.push('a not-measured note was cleared for a route nothing asked, so the row would claim a measurement it never took');
+      }
+      if (notMeasuredClears(row, asked, new Set(['/latest/ident/web']))) {
+        failures.push('a not-measured note was cleared on a route that disagreed this generation, so a fresh disagreement would be dropped');
+      }
+      if (notMeasuredClears({ disagreement: {} }, asked, disagreed)) {
+        failures.push('a row with no not_measured note was treated as carrying one');
+      }
+      if (notMeasuredClears(null, asked, disagreed)) failures.push('a missing row was treated as carrying a not_measured note');
     }
 
     /* A CARRIED NOTE IS A MEASUREMENT AND IT KEEPS ITS OWN SHAPE, AND PAST THE LIMIT IT IS NOT PUBLISHED.
@@ -5317,8 +5341,10 @@ if (previousFeed && previousFeed.products) {
               route,
               last_measured: lastMeasured,
               carried_count: carriedCount,
-              why: 'the feed carried no /latest line for this route, so no generation asked the edge about it. '
-                + 'This is not a disagreement and not a resolution: it is a route nothing measured.',
+              why: 'the feed carries no line for this route, so this generation did not ask the edge about it. '
+                + 'This is not a disagreement and not a resolution: it is a route nothing measured, and the '
+                + 'sentence is about the feed rather than about the edge, because a route nobody asked cannot '
+                + 'say the edge was silent.',
             };
             carriedNotes.push(`${product}/${os}`);
             continue;
@@ -7103,10 +7129,22 @@ if (ASSETS_OUT) {
   for (const [product, body] of Object.entries(all)) {
     for (const [os, row] of Object.entries((body && body.platforms) || {})) {
       const route = `/latest/${product}/${os}`;
-      if (!row || !row.disagreement) continue;
-      if (!edgeAnsweredRoutes.has(route) || disagreedRoutes.has(route)) continue;
-      resolvedNotes.push(`${product}/${os}: note dropped - ${route} was asked this generation and answered the file the row names (last measured ${row.disagreement.first_seen || 'an unrecorded time'})`);
-      delete row.disagreement;
+      if (!row) continue;
+      if (row.disagreement && edgeAnsweredRoutes.has(route) && !disagreedRoutes.has(route)) {
+        resolvedNotes.push(`${product}/${os}: note dropped - ${route} was asked this generation and answered the file the row names (last measured ${row.disagreement.first_seen || 'an unrecorded time'})`);
+        delete row.disagreement;
+        continue;
+      }
+      /* THE OTHER KIND OF NOTE, CLEARED THE SAME WAY. A row the carry pass put under not_measured was put
+         there because the pass runs before the edge is asked and its set of asked routes is empty by
+         construction - so the note stayed for ever on routes the generation asks every time. Measured
+         2026-12-28: ident/web carried it from 00:11:42.608Z while the edge answered /latest/ident/web with a
+         302 to the row's own file. */
+      if (notMeasuredClears(row, edgeAnsweredRoutes, disagreedRoutes)) {
+        const nm = row.not_measured;
+        resolvedNotes.push(`${product}/${os}: not-measured note dropped - ${route} was asked this generation and answered the file the row names (it had been carried ${nm.carried_count || 1} generation(s), last measured ${nm.last_measured || 'an unrecorded time'})`);
+        delete row.not_measured;
+      }
     }
   }
   if (resolvedNotes.length) {
