@@ -391,6 +391,11 @@ jobs:
         run: |
           set +e
           apk=$(ls "$GITHUB_WORKSPACE"/apk/IDENT-Android-*.apk 2>/dev/null | head -1)
+          # THE BUILT APK IS WHERE THE BUILD PUTS IT, not where a later step renames it. The asset the publish
+          # step writes (AlHayat-Room-<version>.apk and its siblings) does not exist yet when this step runs, so
+          # this glob found nothing on every cut whose build had succeeded and the icon was never measured.
+          # Measured 2026-12-28: runs 52323763099 and 52324976214 both printed COULD-NOT-RUN for that reason.
+          [ -n "$apk" ] || apk=$(ls "$GITHUB_WORKSPACE"/android/sentrix/app/build/outputs/apk/release/app-release.apk 2>/dev/null | head -1)
           if [ -z "$apk" ]; then
             echo "COULD-NOT-RUN: no apk/IDENT-Android-*.apk in the build output, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
             echo "::warning title=No apk/IDENT-Android-*.apk in the build output::this cut's icon was not measured"
