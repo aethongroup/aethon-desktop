@@ -631,7 +631,11 @@ jobs:
           # A refused dispatch is not a failed build. "HTTP 403: Resource not accessible by integration"
           # means the token lacks actions: write - a permission the run never had - and dressing that as a
           # wrong release sends the reader to look at the release instead of at the permissions block.
-          if out=$(gh workflow run downloads-page.yml --repo "${{ github.repository }}" 2>&1); then
+          # A WRITER, BECAUSE THIS STEP READS THE FEED AFTERWARDS. The readback below fetches
+          # tools/release/feed-readback.mjs and expects this release's row to be there; a mark run returns at once,
+          # so the readback would read the previous feed and the failure would name the release instead of the
+          # caller. Measured 2026-12-28: a bare dispatch marks and returns red since 5e1314922.
+          if out=$(gh workflow run downloads-page.yml --repo "${{ github.repository }}" -f writer=1 2>&1); then
             printf '%s\n' "$out" | grep . || true
             echo "download feed rebuild dispatched"
           else

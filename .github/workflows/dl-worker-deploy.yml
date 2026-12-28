@@ -496,7 +496,12 @@ jobs:
             echo "page run $id"
           else
             before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')
-            gh workflow run downloads-page.yml --ref main
+            # THIS CALLER IS A WRITER, AND NOW SAYS SO. It breaks out of the wait below on completed/success and
+            # then compares the worker's store with the page's. A mark run concludes success in seconds, so that
+            # comparison reads the page as it was before this deploy and reports the two stores agreed - the
+            # silent direction. Measured 2026-12-28: a bare dispatch is a mark and a mark is red, so this call
+            # could not have produced a generation at all.
+            gh workflow run downloads-page.yml --ref main -f writer=1
             echo "dispatched the page and feed regeneration"
             id=0
             for i in $(seq 1 30); do
