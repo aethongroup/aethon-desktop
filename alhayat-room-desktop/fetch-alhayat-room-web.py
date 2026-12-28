@@ -115,7 +115,10 @@ def wanted_stamp():
             v = json.load(f).get('webVersion') or json.load(open(vj, encoding='utf-8')).get('version')
     except Exception:
         return None
-    return 'alhayat-room-web-' + str(v) if v else None
+    # THE RELEASE LIVES IN THE PAGE'S MARKER SINCE 2026-12-27, not in its build meta: the meta names the
+    # content id (the build the bytes are), and the marker names the release a person reads. This comparison
+    # follows the marker, so it still asks "is the host serving the page this cut is for".
+    return 'alhayat-web-' + str(v) if v else None
 PRODUCT = 'Al-Hayat Room'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
@@ -187,16 +190,20 @@ def main():
         m = re.search(rb'<meta name="build" content="([^"]+)">', b)
         return m.group(1).decode('utf-8') if m else ''
 
+    def _marker_of(b):
+        m = re.search(rb'<!--\s*alhayat-web-([0-9]+(?:\.[0-9]+)+)\s*-->', b)
+        return m.group(1).decode('utf-8') if m else ''
+
     named = _site_version()
-    got = _stamp_of(page)
-    if named and got and named not in got:
+    got = _marker_of(page)
+    if named and got and named != got:
         print('the read got %s and the site names %s; reading once more with a buster' % (got, named))
         try:
             page, ctype, fetched_from = get(site + '/?cb=%d' % int(time.time() * 1000))
         except Exception as e:
             fail('the second read failed for %s/ : %s' % (site, e))
-        got = _stamp_of(page)
-        if named and got and named not in got:
+        got = _marker_of(page)
+        if named and got and named != got:
             fail('the page this cut read is %s and the site names %s, twice: the first read and a busted second\n'
                  '  read agreed with each other and not with the site, so this is the fetch path and not a cache.\n'
                  '  Cut again once the deploy has landed, or fix the read.' % (got, named))
@@ -213,11 +220,16 @@ def main():
              '  served: %d bytes sha256 %s\n'
              '  The pin names this cut\'s own stamp, so these are the bytes it should be serving; a page that'
              % (PINNED_BYTES, PINNED_SHA256, len(page), sha))
-    stamp = re.search(rb'<meta name="build" content="([^"]+)">', page)
-    if not stamp:
+    # THE IDENTITY THE PACKAGE RECORDS IS THE META BUILD (a content id); THE RELEASE THIS CUT IS FOR IS THE
+    # MARKER. Both are required, and the comparison below is against the marker.
+    ident = _stamp_of(page)
+    if not ident:
         fail('the served page carries no <meta name="build">, so a package built on it could not say '
              'which shell it wraps')
-    stamp = stamp.group(1).decode('utf-8')
+    if not got:
+        fail('the served page carries no alhayat-web marker, so the release it belongs to cannot be read and '
+             'this cut cannot say which page it is wrapping')
+    stamp = 'alhayat-web-' + got
     if not PINNED_STAMP:
         fail('the served page says it is %r, and this fetcher pins no stamp yet: the page did not carry one\n'
              '  when the pin was taken, so there is nothing to compare and a package built now could not say\n'
