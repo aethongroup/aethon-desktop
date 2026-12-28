@@ -157,6 +157,7 @@ console.log(`${result.guarded.length} hash-guarded file(s) found by the heuristi
 for (const u of result.uncovered) console.log('  UNGUARDED  ' + u.file + '  (' + u.why + ')');
 if (result.uncovered.length) {
   console.log(`\nFAIL: ${result.uncovered.length} hash-guarded file(s) are not marked -text, so a checkout on another platform can rewrite the bytes their hash names`);
+  console.log('THE RULE: a workflow or script that pins a sha256 of a file is the moment that file becomes hash-guarded, so the change that adds the pin adds its -text line in the same commit - the file named above is the one that change forgot.');
   process.exit(1);
 }
 console.log('PASS: every hash-guarded file this check can see is marked -text');

@@ -39,3 +39,8 @@ tools/release/datum-oauth.pin.json -text
 tests/open-mark-embedded-regression.mjs -text
 cortex/site-src/public/app.js -text
 tools/release/handoff-guard.mjs -text
+# Found by tools/ci/hash-guarded-files-are-binary.mjs on 2026-12-28: its name sits on a line in
+# .github/workflows/alhayat-room-android-publish.yml that also names a .sha256 sidecar, so the check's
+# heuristic reads it as hash-guarded. Nothing hashes this file today - marking it costs one line and takes
+# the question away, and a log reader whose bytes never change is not a thing anyone has to think about.
+tools/ci/log-verdict.mjs -text
