@@ -1359,7 +1359,7 @@ jobs:
     # hash-guarded-binary, dialog-gate and desk-copy - so a red in any of them was reported to nobody; the run
     # on 2026-12-26 23:24Z failed in expression-cap and this job never ran. tools/ci/check-reporter-needs.mjs
     # now runs in the touched job above, so the next job added without being listed here is a red in this file.
-    needs: [expression-cap, rule-fixtures, hash-guarded-binary, dialog-gate, gate-rules, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints]
+    needs: [expression-cap, rule-fixtures, hash-guarded-binary, dialog-gate, gate-rules, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints, version-literal-defaults]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
@@ -1378,7 +1378,7 @@ jobs:
     # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
     # says the run measured nothing instead of listing failures it did not have.
     if: cancelled()
-    needs: [expression-cap, rule-fixtures, hash-guarded-binary, dialog-gate, gate-rules, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints]
+    needs: [expression-cap, rule-fixtures, hash-guarded-binary, dialog-gate, gate-rules, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints, version-literal-defaults]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
