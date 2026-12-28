@@ -625,7 +625,9 @@ jobs:
           # A refused dispatch is not a failed build. "HTTP 403: Resource not accessible by integration"
           # means the token lacks actions: write - a permission the run never had - and dressing that as a
           # wrong release sends the reader to look at the release instead of at the permissions block.
-          if out=$(gh workflow run downloads-page.yml --repo "${{ github.repository }}" 2>&1); then
+          if [ "${FEED_REBUILD_SUSPENDED:-1}" = "1" ]; then
+            echo "SUSPENDED: not asking downloads-page.yml for a rebuild - every ask is an arrival in one concurrency group and a third arrival cancels the pending generation, so the scheduled generation is the only writer until the one-writer mark lands (tools/release/feed-dirty.sh). Delete this block to restore."
+          elif out=$(gh workflow run downloads-page.yml --repo "${{ github.repository }}" 2>&1); then
             printf '%s\n' "$out" | grep . || true
             echo "download feed rebuild dispatched"
           else

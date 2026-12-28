@@ -41,7 +41,9 @@ STUB
     printf '{"version":"9.9.8","tag":"cortex-desktop-v9.9.8","file":"m.dmg"}' > "$T/mac.json"
   }
   scen() { scenw "$ST" "$1"; }
-  go() { STUBDIR="$T" PATH="$T/bin:$PATH" ROUTE_HOST=https://route.invalid ROUTE_TRIES=2 ROUTE_SLEEP=0 WIN_TAG="$VT" "$@" bash "$me" cortex-desktop-v9.9.9 9.9.9 mac 2>&1; }
+  # FEED_REBUILD_SUSPENDED=0 here so every case below exercises the dispatch it was written for; the suspend
+  # has its own case at the foot of this block, and it overrides the value through `env`.
+  go() { STUBDIR="$T" PATH="$T/bin:$PATH" ROUTE_HOST=https://route.invalid ROUTE_TRIES=2 ROUTE_SLEEP=0 WIN_TAG="$VT" FEED_REBUILD_SUSPENDED=0 "$@" bash "$me" cortex-desktop-v9.9.9 9.9.9 mac 2>&1; }
   scen 9.9.9
   out=$(go env REDRAFT_ON_FAIL=true) && rc=0 || rc=$?
   if [ "$rc" = 0 ] && grep -q 'all three routes agree' <<<"$out" && ! grep -q -- '--draft=true' "$T/gh.log"; then echo "self-test ok: routes that agree pass, and the release is left public"
@@ -67,6 +69,15 @@ STUB
   if [ "$rc" = 1 ] && ! grep -q -- '--draft=true' "$T/gh.log" && ! grep -q 'dl-worker-deploy' "$T/gh.log" && ! grep -q 'downloads-page' "$T/gh.log" && grep -q 'was already public before this run' <<<"$out"; then
     echo "self-test ok: a release this run did not undraft is never pulled back, and the output says why"
   else bad=$((bad+1)); echo "self-test FAIL: redraft condition (exit $rc): $out"; fi
+  # THE SUSPEND IS A BEHAVIOUR NOW, SO IT GETS A CASE: a suspended run must not ask the publisher at all,
+  # and must say why in its own output rather than looking like a publisher that was never reached.
+  # The scenario that reaches the publisher is the stale-linux one with REDRAFT_ON_FAIL: that is the run in
+  # which the release is pulled back, so the block that asks downloads-page.yml is the one being suppressed.
+  scen 9.9.8
+  out=$(go env REDRAFT_ON_FAIL=true FEED_REBUILD_SUSPENDED=1) && rc=0 || rc=$?
+  if ! grep -q 'workflow run downloads-page.yml' "$T/gh.log" && grep -q 'SUSPENDED: not asking downloads-page.yml' <<<"$out"; then
+    echo "self-test ok: while rebuilds are suspended the publisher is not asked, and the line says why"
+  else bad=$((bad+1)); echo "self-test FAIL: a suspended run still asked the publisher (exit $rc): $out"; fi
   [ "$bad" = 0 ] && echo "PASS self-test" || echo "FAIL self-test: $bad case(s)"
   exit "$bad"
 fi
@@ -159,7 +170,9 @@ if [ "$fail" != 0 ]; then
     # regenerates it. feed-freshness deliberately waits 45 minutes before treating that as a fault, so waiting for it is
     # waiting for a window that exists to avoid noise, not to fix this. Measured 2026-12-14: ORION and Al-Hayat 404'd on
     # every platform from the pull until the publisher was run by hand.
-    if gh workflow run downloads-page.yml >/dev/null 2>&1; then
+    if [ "${FEED_REBUILD_SUSPENDED:-1}" = "1" ]; then
+      echo "SUSPENDED: not asking downloads-page.yml for a rebuild - every ask is an arrival in one concurrency group and a third arrival cancels the pending generation, so the scheduled generation is the only writer until the one-writer mark lands (tools/release/feed-dirty.sh). Delete this block to restore."
+    elif gh workflow run downloads-page.yml >/dev/null 2>&1; then
       echo "publisher requested: downloads-page.yml, so the feed stops naming $TAG"
     else
       echo "FAIL: the pull could not request the publisher (downloads-page.yml); the feed may keep naming $TAG and every download for it may answer 404"

@@ -177,6 +177,10 @@ function report(rows) {
 }
 
 async function fix() {
+  if (process.env.FEED_REBUILD_SUSPENDED !== '0') {
+    console.log('SUSPENDED: not dispatching downloads-page.yml - every ask is an arrival in one concurrency group and a third arrival cancels the pending generation, so the scheduled generation is the only writer until the one-writer mark lands (tools/release/feed-dirty.sh). Delete this block to restore.');
+    return;
+  }
   console.log('dispatching downloads-page.yml to regenerate the door');
   try {
     execFileSync('gh', ['workflow', 'run', 'downloads-page.yml', '--repo', 'aethongroup/aethon-desktop'], { encoding: 'utf8', stdio: 'inherit' });

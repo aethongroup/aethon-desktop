@@ -181,7 +181,10 @@ else
       FEED_RUN=""
       for ATTEMPT in 1 2; do
         BEFORE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-        if ! gh workflow run downloads-page.yml --repo "$REPO" --ref main; then
+        if [ "${FEED_REBUILD_SUSPENDED:-1}" = "1" ]; then
+          echo "  SUSPENDED: not asking downloads-page.yml for a rebuild - every ask is an arrival in one concurrency group and a third arrival cancels the pending generation, so the scheduled generation is the only writer until the one-writer mark lands (tools/release/feed-dirty.sh). Delete this block to restore."
+          break
+        elif ! gh workflow run downloads-page.yml --repo "$REPO" --ref main; then
           echo "  feed dispatch attempt $ATTEMPT: the request was refused"
           continue
         fi
