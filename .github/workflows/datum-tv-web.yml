@@ -52,6 +52,17 @@ jobs:
         # stated once in tools/release/web-version-spent.sh with its five planted cases in that file.
         run: bash tools/release/web-version-spent.sh datum-tv --package datum-tv/web/version.json --tree datum-tv/web --site https://datum-tv.pages.dev
 
+      - name: The catch-all can tell a miss from a page, proved locally
+        # The live audit measures the deployed host; this proves the handler this tree deploys, before anything
+        # is uploaded. It drives datum-tv/functions against a local host that answers every path with the shell
+        # at 200 and one that answers a JSON 404, and requires a data path to change and a page path not to.
+        # --selftest is run in the same step: a passthrough handler must fail exactly the cases that ask it to
+        # change something, or the gate is measuring nothing.
+        run: |
+          set -euo pipefail
+          node tools/release/catchall-data-path.test.mjs --site datum-tv
+          node tools/release/catchall-data-path.test.mjs --site datum-tv --selftest
+
       - name: Publish
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -61,7 +72,11 @@ jobs:
           [ "${{ inputs.confirm }}" = "publish" ] || { echo "FAIL: confirm was not the word publish" >&2; exit 1; }
           test -d datum-tv/web || { echo "FAIL: datum-tv/web is not in this checkout" >&2; exit 1; }
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "FAIL: no Cloudflare API token in this repository's secrets" >&2; exit 1; }
-          OUT=$(bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages deploy datum-tv/web --project-name=datum-tv --branch=main --commit-dirty=true 2>&1 | tee /dev/stderr)
+          # RUN FROM THE SITE'S OWN DIRECTORY, because that is where wrangler looks for the Functions tree
+          # that answers a missing path with data instead of with the page. The shape is CORTEX's, which is
+          # live: deploy-cortex.sh cds into cortex/site-src and deploys public/ with functions/ beside it.
+          # Uploading datum-tv/web from the repository root would carry the assets and none of the Functions.
+          OUT=$( cd datum-tv && bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages deploy web --project-name=datum-tv --branch=main --commit-dirty=true 2>&1 | tee /dev/stderr )
           DEPLOY_URL=$(printf '%s\n' "$OUT" | grep -o 'https://[A-Za-z0-9.-]*\.pages\.dev' | tail -1)
           [ -n "$DEPLOY_URL" ] || { echo "FAIL: wrangler returned no *.pages.dev URL, so where this deployed is not known"; exit 1; }
           # THE DEPLOYMENT IS ASKED WHAT IT SERVES, BEFORE THE ALIAS IS. Every check below reads the production
@@ -75,6 +90,17 @@ jobs:
           RB=${PIPESTATUS[0]}
           set -e
           bash tools/release/gate-exit.sh "the deployment's /version.json read-back" "$RB" /tmp/readback-datum-tv.txt
+          # A DEPLOYMENT THAT ANSWERS A PATH THAT CANNOT EXIST WITH ITS OWN PAGE IS A DEPLOYMENT THAT LIES ABOUT
+          # THE STATUS. Measured on the live site 2026-12-28 12:08 EET: /nope.json, /nope-xyz.js and
+          # /missing/app.js answered 200 with index.html, so a program that asked for data read success and got
+          # something it cannot parse. The Functions tree beside this site fixes it; this step is what proves
+          # the functions actually shipped, because a tree that is in the checkout and not in the upload would
+          # pass every other check in this workflow.
+          set +e
+          node tools/release/assert-not-found-contract.mjs --base "$DEPLOY_URL" 2>&1 | tee /tmp/contract-datum-tv.txt
+          CR=${PIPESTATUS[0]}
+          set -e
+          bash tools/release/gate-exit.sh "the deployment answers a path that cannot exist with data" "$CR" /tmp/contract-datum-tv.txt
           HOST=${DEPLOY_URL#https://}
           ALIAS="https://$(printf '%s' "$HOST" | sed 's/^[0-9a-f]\{8\}\.//')"
           echo "the deploy printed $DEPLOY_URL, so the project answers at $ALIAS"

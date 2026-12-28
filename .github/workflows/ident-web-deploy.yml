@@ -313,6 +313,17 @@ jobs:
       - name: No page in this tree is an empty file, before any of it is uploaded
         run: node tools/release/check-deploy.mjs ident-web
 
+      - name: The catch-all can tell a miss from a page, proved locally
+        # The worker in this tree already forwards the console's API paths to the Worker that answers them, and
+        # everything else is the static file the tree carries - which on 2026-12-28 answered /nope.json and
+        # /missing/app.js with 200 and index.html. This drives ident-web/_worker.js against a local host that
+        # answers the shell at 200 and one that answers a JSON 404, and requires the data paths to change while
+        # the page routes and a real document do not. --selftest runs the passthrough case in the same step.
+        run: |
+          set -euo pipefail
+          node tools/release/catchall-data-path.test.mjs --site ident-web
+          node tools/release/catchall-data-path.test.mjs --site ident-web --selftest
+
       - name: Deploy
         id: deploy
         env:
@@ -338,6 +349,18 @@ jobs:
           bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /version.json 2>&1 | tee /tmp/readback-ident.txt
           RB=${PIPESTATUS[0]}
           bash tools/release/gate-exit.sh "the deployment's /version.json read-back" "$RB" /tmp/readback-ident.txt
+          # A PATH THAT CANNOT EXIST MUST ANSWER DATA, NOT THE PAGE. Measured on the live site 2026-12-28 12:08
+          # EET: /nope.json, /nope-xyz.js and /missing/app.js answered 200 with index.html. The worker in this
+          # tree now converts exactly those answers, and this step asks the deployment this run made.
+          # /api/* IS DELIBERATELY NOT IN THE LIST: those paths are proxied to the console's Worker, which
+          # answers 401 JSON for a route it does not have - it names itself, which is the class the fleet audit
+          # records as AUTH-BEFORE-ROUTE rather than a swallow, and rewriting it here would hide a real 401.
+          set +e
+          node tools/release/assert-not-found-contract.mjs --base "$DEPLOYED_AT" \
+            --path /nope.json --path /nope-xyz.js --path /missing/app.js 2>&1 | tee /tmp/contract-ident.txt
+          CR=${PIPESTATUS[0]}
+          set -e
+          bash tools/release/gate-exit.sh "the deployment answers a path that cannot exist with data" "$CR" /tmp/contract-ident.txt
       - name: The site serves the bytes this tree builds
         # Pages uploads the directory, so the served document must be the file in the tree byte for byte - and
         # this is the step that separates a deploy that worked from a deploy that printed Success. The stamp

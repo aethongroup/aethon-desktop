@@ -31,9 +31,36 @@ export default {
     const url = new URL(request.url);
     const base = String((env && env.IDENT_API_UPSTREAM) || DEFAULT_API_BASE).replace(/\/+$/, '');
     if (API_PATHS.test(url.pathname)) return await proxy(request, url, base);
-    return await env.ASSETS.fetch(request);
+    const res = await env.ASSETS.fetch(request);
+    return dataPathMiss(url, res);
   },
 };
+
+/* A path that looks like a file, answered with the page, is a miss wearing a 200.
+ *
+ * Measured 2026-12-28 12:08 EET on the deployed site: /nope.json, /nope-xyz.js and /missing/app.js each
+ * answered 200 with index.html. The status said the file was there, the body was the page, and a program that
+ * asked for data read success and got something it cannot parse. That is the same defect as a blank line in a
+ * report, moved into HTTP: the reader cannot tell "no such route" from "the site is up".
+ *
+ * The page routes are untouched. This fires only for a path whose last segment carries a file extension and
+ * is not .html, and only when the answer came back as HTML - so a real document (/version.json) and a real
+ * page (/pricing, /, /app/settings) pass through exactly as they did before.
+ *
+ * The rule is written in docs/RULE-a-blank-is-not-an-answer.md, "The third case: a catch-all is not a route",
+ * and the same shape is live on CORTEX and in datum-tv/functions/. tools/release/catchall-data-path.test.mjs
+ * drives this file against a local host that answers the shell at 200 and one that answers a JSON 404. */
+const FILE_LIKE = /\.[a-z0-9]{1,8}$/i;
+function dataPathMiss(url, res) {
+  const last = url.pathname.split('/').pop() || '';
+  if (!FILE_LIKE.test(last) || /\.html?$/i.test(last)) return res;
+  const type = (res.headers.get('content-type') || '').toLowerCase();
+  if (res.status !== 404 && !type.startsWith('text/html')) return res;
+  return new Response(JSON.stringify({ error: 'not found', path: url.pathname }), {
+    status: 404,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
 
 async function proxy(request, url, base) {
   const upstream = new URL(url.pathname + url.search, base);
