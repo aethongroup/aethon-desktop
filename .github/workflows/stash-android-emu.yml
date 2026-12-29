@@ -256,7 +256,14 @@ jobs:
             bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 device-abi "adb is not on this runner, so the device's ABI could not be read and whether this APK can install here was not measured. Nothing is claimed about the APK."
             exit 0
           fi
-          DEV_ABI=$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' | tail -1)
+          # A READ THAT CAN FAIL MUST NOT KILL THE STEP. Measured 2026-12-29, run 52554707794: adb WAS on the runner
+          # (so the tool guard above passed) and no device was attached, so `adb shell` exited 1 - and under
+          # `set -euo pipefail` that killed the assignment and the whole step with exit 1, printing nothing after the
+          # ABI line and recording no verdict. The harness then said the honest thing ("no row recorded a verdict ...
+          # that is not a pass") about a step that had died without saying why. So the read is allowed to fail and the
+          # empty answer falls through to the verdict below, which is the sentence a reader needs: the device did not
+          # report its ABI, so nothing here is a verdict about the app.
+          DEV_ABI=$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' | tail -1 || true)
           echo "the APK carries: ${APK_ABIS:-<none>}"
           echo "the device is:   ${DEV_ABI:-<unreadable>}"
           if [ -z "${DEV_ABI:-}" ]; then
