@@ -138,7 +138,7 @@ var RoomDocument = class {
          caller pass through, rather than only on the routes that happened to be guarded. */
       const endedAt = await this.state.storage.get("classUntil");
       if (endedAt && Date.now() > endedAt)
-        return { ok: false, why: "this class has ended; ask your teacher for a new code", ended: true };
+        return { ok: false, why: ENDED_WHY, ended: true };
       const topic = String(msg.topic || "");
       const payload = String(msg.payload || "");
       const isDoc = /\/doc$/.test(topic);
@@ -169,6 +169,12 @@ var RoomDocument = class {
   }
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname.endsWith("/ended")) {
+      const until0 = await this.state.storage.get("classUntil");
+      return new Response(JSON.stringify({ ended: !!(until0 && Date.now() > until0) }), {
+        headers: { "content-type": "application/json", "cache-control": "no-store" }
+      });
+    }
     if (url.pathname.endsWith("/doc")) {
       const doc = await this.load();
       if (request.method === "GET") {
@@ -178,7 +184,7 @@ var RoomDocument = class {
       }
       const until = await this.state.storage.get("classUntil");
       if (until && Date.now() > until) {
-        return new Response(JSON.stringify({ ok: false, why: "this class has ended; ask your teacher for a new code" }), { status: 410, headers: { "content-type": "application/json" } });
+        return new Response(JSON.stringify({ ok: false, why: ENDED_WHY }), { status: 410, headers: { "content-type": "application/json" } });
       }
       const body = await request.json();
       const out = await this.accept({ ...body, type: "doc" });
@@ -211,7 +217,7 @@ var RoomDocument = class {
       if (!await this.state.storage.get("classUntil"))
         await this.state.storage.put("classUntil", until);
       if (now > until) {
-        return new Response(JSON.stringify({ ok: false, why: "this class has ended; ask your teacher for a new code" }), { status: 410, headers: { "content-type": "application/json" } });
+        return new Response(JSON.stringify({ ok: false, why: ENDED_WHY }), { status: 410, headers: { "content-type": "application/json" } });
       }
       /* 2026-12-29: a room's id must not be computable from its name. A page that generates a random 18-hex
          id sends it as `room`; the room is then that id, and the code becomes a password kept as a digest on
@@ -317,7 +323,7 @@ var RoomDocument = class {
       const until = await this.state.storage.get("classUntil");
       if (until && Date.now() > until) {
         try {
-          ws.send(JSON.stringify({ ok: false, why: "this class has ended; ask your teacher for a new code" }));
+          ws.send(JSON.stringify({ ok: false, why: ENDED_WHY }));
         } catch (_) {
         }
         return;
@@ -362,6 +368,13 @@ var RoomDocument = class {
   }
 };
 __name(RoomDocument, "RoomDocument");
+
+/* ONE SENTENCE, ONE PLACE. It was written out four times - the mint, the HTTP doc write, the socket's doc message and
+   the socket's chat message - so a fifth route could say something else and nobody would notice. Measured 2026-12-29:
+   a doc write after the end answered the generic "a write needs a room token" from the gate, because the gate ran
+   before anything asked the room whether it had ended, and a student holding a valid token learned the app was
+   broken instead of learning the class was over. */
+const ENDED_WHY = "this class has ended; ask your teacher for a new code";
 
 // src/index.js
 function isWriteRoute(method, path) {
@@ -444,6 +457,20 @@ var src_default = {
       return new Response("not here", { status: 404 });
     const room = roomKey(decodeURIComponent(m[1]));
     const token = url.searchParams.get("token") || request.headers.get("x-room-token") || "";
+    const id = env.ROOM.idFromName(room);
+    const stub = env.ROOM.get(id);
+    /* A CLOSED CLASS IS THE FIRST ANSWER, NOT THE SECOND. A request that is both ended and tokenless is told it is
+       ended, because that is the true reason and the token is not something the class can fix; and the sentence comes
+       from the one constant above rather than from whichever check happened to run first. */
+    if (isWriteRoute(request.method, path)) {
+      try {
+        const q = await stub.fetch(new Request(new URL("/r/" + room + "/ended", url)));
+        const j = await q.json().catch(() => null);
+        if (j && j.ended === true)
+          return new Response(JSON.stringify({ ok: false, why: ENDED_WHY }), { status: 410, headers: { "content-type": "application/json" } });
+      } catch (_) {
+      }
+    }
     const verdict = await gateRequest({ secret, method: request.method, path, token });
     if (!verdict.authed) {
       note(env, JSON.stringify({ at: (/* @__PURE__ */ new Date()).toISOString(), route: path, method: request.method, room, authed: false, allowed: verdict.allow, why: verdict.why }));
@@ -451,8 +478,6 @@ var src_default = {
     if (!verdict.allow) {
       return new Response("this room refuses that: " + verdict.why, { status: verdict.status, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
-    const id = env.ROOM.idFromName(room);
-    const stub = env.ROOM.get(id);
     const forward = new Request(new URL("/r/" + room + (m[2] || "/ws"), url), request);
     forward.headers.set("x-room-auth", verdict.authed ? "ok" : "none");
     const out = await stub.fetch(forward);
