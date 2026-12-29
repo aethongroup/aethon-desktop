@@ -133,17 +133,26 @@ async function main() {
            route that says retired with no build does not pass as one that answers the no-op. */
         if (retired) {
           if (r.retired !== true) diffs.push(`retired ${JSON.stringify(r.retired ?? null)}`);
+          /* THE ANSWER ABOUT A RETIRED PRODUCT NAMES ONLY ITSELF. main's decision, 2026-12-23 15:30, in the
+             Worker's own words: the row keeps version_file for the door's 302, but the version answer carries
+             no file, no url and no digest. This branch was still grading it by the earlier 07:30 shape, which
+             expected file and sha256 in the document, so on 2026-12-29 all six alhayat rows read as
+             disagreeing on "file (from version_file) null, sha256 (from version_sha256) null" while the
+             route, the sheet and the feed all agreed: a retired product is not offered, and its version
+             answer states the version, the tag, the retirement and the successor. Those are the facts
+             compared here; a file it does not publish is not one of them. */
           for (const [got, want, name] of [
             [r.version, row.version, 'version'],
             [r.tag, row.tag, 'tag'],
-            [r.file, row.version_file, 'file (from version_file)'],
-            [r.sha256, row.version_sha256, 'sha256 (from version_sha256)'],
+            [r.published, row.published, 'published'],
           ]) {
             if (want != null && (got ?? null) !== want) diffs.push(`${name} ${JSON.stringify(got ?? null)}`);
           }
           /* The Worker names the successor as an object - product, download, version - and a string is
              accepted too, so this does not care which shape the route grows. What is compared is the door
              path, because that is the fact the row carries: the successor's download URL must end at it. */
+          if (row.retired_of != null && r.retired_of !== row.retired_of) diffs.push(`retired_of ${JSON.stringify(r.retired_of ?? null)}`);
+          if (r.available !== false) diffs.push(`available ${JSON.stringify(r.available ?? null)}`);
           const successor = typeof r.successor === 'string'
             ? r.successor
             : (r.successor && (r.successor.download || r.successor.door)) || null;

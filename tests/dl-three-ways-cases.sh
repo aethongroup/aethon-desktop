@@ -64,6 +64,20 @@ routes "$ROUTE_OK"
 check "a release read that failed is could-not-measure, not a disagreement" 3 "$(run)"
 grep -q "UNREADABLE forge/android (not a disagreement" "$tmp/out" && echo "ok    and it is counted apart from the disagreements" || { echo "FAIL  and it is counted apart from the disagreements"; fails=$((fails+1)); }
 grep -q "0 disagree, 1 unreadable" "$tmp/out" && echo "ok    and the summary keeps the two counts apart" || { echo "FAIL  and the summary keeps the two counts apart"; fails=$((fails+1)); }
+# 9. A RETIRED ROW IS GRADED AS A RETIRED ROW, NOT AS A DOWNLOAD. main's decision 2026-12-23 15:30: the answer
+#    about a retired product names only itself - version, tag, retirement, successor - and carries no file,
+#    url or digest. On 2026-12-29 all six alhayat rows read as disagreeing because this check still demanded
+#    the file and the sha in a document that is deliberately without them.
+RET_ROW='{"state":"retired","retired":true,"retired_of":"alhayat-room","door":"/dl/alhayat-room/windows","version":"2.6.25","tag":"alhayat-desktop-v2.6.25","version_file":"Al-Hayat-2.6.25-x64.exe","version_sha256":"c015da1a1e9e5ebe7963a67d62f58f322ef187fe78c5eb056ec5efb69d5f1df4","published":"2026-12-22T20:38:20Z"}'
+RET_DOC='{"product":"alhayat","os":"windows","state":"retired","retired":true,"available":false,"retired_of":"alhayat-room","successor":{"product":"alhayat-room","download":"https://aethon-dl.aethongroup.workers.dev/dl/alhayat-room/windows","version":"https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/windows"},"version":"2.6.25","tag":"alhayat-desktop-v2.6.25","published":"2026-12-22T20:38:20Z"}'
+printf '{"products":{"alhayat":{"platforms":{"windows":%s}}}}' "$RET_ROW" > "$tmp/feed.json"; page 'nothing here'
+releases '{"alhayat-desktop-v2.6.25":{"assets":[{"name":"Al-Hayat-2.6.25-x64.exe","size":1,"digest":"sha256:c015da1a1e9e5ebe7963a67d62f58f322ef187fe78c5eb056ec5efb69d5f1df4"}]}}'
+routes '{"alhayat/windows":'"$RET_DOC"'}'
+check "a retired row whose answer names itself agrees" 0 "$(run)"
+BAD_DOC=$(printf '%s' "$RET_DOC" | sed 's/"retired_of":"alhayat-room"/"retired_of":"something-else"/')
+routes '{"alhayat/windows":'"$BAD_DOC"'}'
+check "a retired row answered with the wrong successor is named" 1 "$(run)"
+grep -q 'retired_of "something-else"' "$tmp/out" && echo "ok    and the wrong successor is printed" || { echo "FAIL  and the wrong successor is printed"; fails=$((fails+1)); }
 
 echo
 [ "$fails" -eq 0 ] && { echo "every case behaved as its name says"; exit 0; }
