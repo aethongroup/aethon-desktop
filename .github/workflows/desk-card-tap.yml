@@ -39,10 +39,30 @@ jobs:
           set -e
           test -f sentrix-desk-src/package.json || { echo "FAIL: sentrix-desk-src/package.json is not in this tree"; exit 1; }
           cd sentrix-desk-src && (npm ci --no-audit --no-fund 2>/dev/null || npm install --no-audit --no-fund) 2>&1 | tail -3
+      - name: The Electron the measured step will launch, installed before it is measured
+        # THE LAUNCH IS NOT PART OF WHAT THIS GATE MEASURES. On run 52508984842 the measured step spent its window
+        # fetching Electron through `npx --yes electron@33` and the shell's "DevTools listening on ws://..." arrived
+        # after the gate had already given up. So the package is installed here, pinned to the same major the launch
+        # asks for, and the measured step launches that binary through ELECTRON_BIN. A cache step that cannot fetch
+        # fails the run loudly, because a silent miss would degrade into a download inside the measured step - the
+        # same fault with a new name.
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/electron-cache"
+          cd "$RUNNER_TEMP/electron-cache"
+          npm init -y >/dev/null 2>&1
+          npm install --no-audit --no-fund electron@33
+          BIN="$RUNNER_TEMP/electron-cache/node_modules/electron/dist/electron"
+          test -x "$BIN" || { echo "FAIL: electron@33 installed but its binary is not at $BIN, so the measured step would fetch it instead"; exit 1; }
+          echo "BIN=$BIN" >> "$GITHUB_ENV"
+          echo "electron: $BIN"
+
       - name: Click the control and read the card back
         # One click, one screenshot, one sentence. The script builds the state the control needs (an audit
         # entry, through the app's own Templates view) and says CANNOT MEASURE rather than passing or failing
         # when a control it needs is not on screen - a gate that cannot pass is worse than no gate.
+        env:
+          ELECTRON_BIN: ${{ env.BIN }}
         run: bash tools/release/desk-tap-card.sh sentrix-desk-src 9222
       - name: Keep the picture, whatever the verdict
         if: always()
