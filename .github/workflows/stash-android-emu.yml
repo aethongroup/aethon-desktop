@@ -607,6 +607,10 @@ jobs:
         with:
           name: arm64-linux-probe-evidence
           path: ev-probe/
+          # A WEEK, because a probe log is read while one launch question is open and that question closes in
+          # days; the run that answers it is named in the note that cites the artifact. An artifact that
+          # needs longer than a week says so on itself, which is what an explicit value forces.
+          retention-days: 7
           if-no-files-found: warn
 
   # ---- the arm64 host that can actually run the emulator -------------------------------------------
@@ -701,4 +705,8 @@ jobs:
         with:
           name: arm64-mac-probe-evidence
           path: ev-probe/
+          # A WEEK, because a probe log is read while one launch question is open and that question closes in
+          # days; the run that answers it is named in the note that cites the artifact. An artifact that
+          # needs longer than a week says so on itself, which is what an explicit value forces.
+          retention-days: 7
           if-no-files-found: warn
