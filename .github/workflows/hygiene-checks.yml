@@ -129,6 +129,10 @@ jobs:
           python3 tools/ci/lint-verdict-recorder.py --self-test
           python3 tools/ci/lint-verdict-recorder.py
           bash tools/release/device-verdict-run.test.sh
+          # The platform-set guard reads a DRAFT, and the tag endpoint cannot see one. Its fixture runs the shape
+          # the publish step carried until 2026-12-30 against a draft and shows it failing, so the case that
+          # stopped nur-android-v1.0.21's first cut is one this workflow would catch rather than describe.
+          bash tools/release/platform-set-guard.test.sh
   version-literal-defaults:
     name: No proof-shaped workflow offers a version as a dispatch default
     # WHY THIS EXISTS. On 2026-12-28 the alhayat-room desktop update proof went red with "FAIL: no offer of 1.5.329"
