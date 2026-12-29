@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+
+/* A RECEIVER THAT RECORDS, NOT A SENDER THAT BELIEVES.
+ *
+ * The room app's own Log.i("AlHayatShare", ...) says what it meant to hand over, and a share that delivers a
+ * zero-byte file logs exactly the same line as one that works. This app declares ACTION_SEND, reads the stream it
+ * is actually given, and writes four separate facts - the name, the byte count, the type it was told, and whether
+ * the stream opened at all - because "the stream would not open" and "zero bytes" are different failures and a
+ * single "shared ok" would hide both. */
+android {
+    namespace 'com.datum.shareprobe'
+    compileSdk 33
+    defaultConfig {
+        applicationId 'com.datum.shareprobe'
+        minSdk 21
+        targetSdk 33
+        versionCode 1
+        versionName '1.0'
+    }
+}
