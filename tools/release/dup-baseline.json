@@ -1,13 +1,13 @@
 {
   "payload": 32,
-  "other": 80,
-  "total": 112,
-  "accepted_at": "2026-12-28T07:12:23Z",
+  "other": 84,
+  "total": 116,
+  "accepted_at": "2026-12-29T18:32:52Z",
   "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
-  "reason": "Re-cut on 2026-12-28 from duplicate-names.json generated 2026-12-28T06:10:45.640Z, the table the feed served at 07:10Z. The previous 78 was a fold of a table measured 2026-12-21T18:26:15Z, six days older, and the units between them are names: datum-tv-release.apk, which entered tonight and whose producer now puts its version in the asset name, and one name that entered between 12-21 and 12-27 and could not be named because the run compared a count against a six-day-old number instead of the baseline's own names. The names accepted here are the full folded set at that stamp, and 78 to 80 is a real table replacing a stale fold, not a regression.",
+  "reason": "Re-cut on 2026-12-29 from duplicate-names.json generated 2026-12-29T17:41:01.128Z, the table the feed served at 20:31Z. installer/other moves 80 to 84 and payload does not move, because LUCID shipped the same four unblock files unchanged in two consecutive releases: LUCID-linux-unblock.sh and LUCID-linux-unblock.txt in lucid-desktop-v1.10.184 and lucid-desktop-v1.10.179, and LUCID-windows-unblock.cmd and LUCID-windows-unblock.txt in the same two. They are duplicate NAMES across releases, not duplicate bytes, and that is the only reason this is acceptable: the bytes are the same in both, so no two download URLs claim different content under one name. If a later release ships a different LUCID-linux-unblock.sh under the same name the count will not move and this check will not see it - that is the limit of a name count and it is written here so the next reader knows it.",
   "basis": "duplicate-names.json payload/installer, sidecars and web families folded",
-  "measured_from_feed": "2026-12-28T06:10:45.640Z",
-  "source": "duplicate-names.json (generated 2026-12-28T06:10:45.640Z)",
+  "measured_from_feed": "2026-12-29T17:41:01.128Z",
+  "source": "duplicate-names.json (generated 2026-12-29T17:41:01.128Z)",
   "payload_names": [
     "SHA256SUMS",
     "cortex-payload-manifest.json",
@@ -75,9 +75,13 @@
     "LUCID-Linux-amd64.deb",
     "LUCID-Linux-x86_64.AppImage",
     "LUCID-Setup.exe",
+    "LUCID-linux-unblock.sh",
+    "LUCID-linux-unblock.txt",
     "LUCID-macOS-arm64.dmg",
     "LUCID-macOS-x64.dmg",
     "LUCID-macOS.sha256",
+    "LUCID-windows-unblock.cmd",
+    "LUCID-windows-unblock.txt",
     "LUCID.apk",
     "Nour.apk",
     "Nour.apk.txt",
@@ -124,7 +128,7 @@
     "stash-x86_64.apk",
     "stash.apk"
   ],
-  "names_sha256": "5688c52cb58d1ccff6f0c53f85f9ebfae6f27622341f03415df00bb72f68f565",
+  "names_sha256": "45277360a7d5be0b39a514ba54a51a504e1374bab86eaaa2cae1c652e24527c1",
   "history": [
     {
       "payload": 62,
@@ -250,6 +254,15 @@
       "accepted_at": "2026-12-21T19:16:54Z",
       "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
       "reason": "eon-web is its own payload family and will keep its own ids: EON's web payload is built from the site rather than from a desktop tree, so its names are content-addressed per site build and have nothing to fold under. A family of one today is the right shape. Accepted by main 2026-12-21 21:16, after the versioned eon-web tag eon-web-v1.12.34-d94bfc1b-s2acb5bf (published 16:45:26Z) created the family.",
+      "basis": "duplicate-names.json payload/installer, sidecars and web families folded"
+    },
+    {
+      "payload": 32,
+      "other": 80,
+      "total": 112,
+      "accepted_at": "2026-12-28T07:12:23Z",
+      "accepted_by": "agent-01M98C133VY9781Y6785DG3MC1",
+      "reason": "Re-cut on 2026-12-28 from duplicate-names.json generated 2026-12-28T06:10:45.640Z, the table the feed served at 07:10Z. The previous 78 was a fold of a table measured 2026-12-21T18:26:15Z, six days older, and the units between them are names: datum-tv-release.apk, which entered tonight and whose producer now puts its version in the asset name, and one name that entered between 12-21 and 12-27 and could not be named because the run compared a count against a six-day-old number instead of the baseline's own names. The names accepted here are the full folded set at that stamp, and 78 to 80 is a real table replacing a stale fold, not a regression.",
       "basis": "duplicate-names.json payload/installer, sidecars and web families folded"
     }
   ]
