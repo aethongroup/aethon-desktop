@@ -794,7 +794,21 @@ async function assetVerdict(answers, row) {
 
 /* The release URL's tag is the path segment after /download/. The two layers disagree about which tag
    is true, and the tag is the thing a person can look up, so it is what the feed records. */
-const tagOfUrl = (u) => { const m = /\/download\/([^/]+)\//.exec(u || ''); return m ? m[1] : (u || null); };
+const tagOfUrl = (u) => {
+  const m = /\/download\/([^/]+)\//.exec(u || '');
+  if (m) return m[1];
+  /* THE WORKER'S OWN SHAPE, WHICH THIS PARSER DID NOT KNOW. The door answers /dl/<p>/<os> with a 302 to
+     https://aethon-dl.aethongroup.workers.dev/gh/<owner>/<repo>/<tag>/<file>, and that URL carries no
+     "/download/" segment - so this function returned the WHOLE URL as if it were a tag. Measured
+     2026-12-29 on generation 08:27:10: four ident rows carried a disagreement whose worker_tag was
+     "https://aethon-dl.aethongroup.workers.dev/dl/ident/windows" against a feed_tag of ident-v2.2.101,
+     a pair that can never match, while every one of those routes resolved to the row's own tag. A check
+     that cannot pass on a correct route is not a check: it reports four disagreements every generation
+     and teaches its readers to ignore the number. */
+  const w = /\/gh\/[^/]+\/[^/]+\/([^/]+)\//.exec(u || '');
+  if (w) return w[1];
+  return u || null;
+};
 
 /* Which side of a route comparison is newer, when that can be known at all. A tag that carries a
    dotted version can be ordered; a tag that carries a content id (prism-web-v62471ce) cannot, and
@@ -1747,6 +1761,18 @@ if (process.argv.includes('--self-test')) {
     if (newer.disagreements.length) failures.push('edge row: a router AHEAD of the row was recorded as a disagreement, which would withdraw a download that works');
     if (newer.ahead.length !== 1) failures.push('edge row: a router ahead of the row was not recorded as the feed lagging a release');
     const silent = await deriveEdgeRules([], 'https://example.invalid', answers.unpublished, { rows: [row], retryMs: 0 });
+    /* THE DOOR'S OWN ANSWER SHAPE. The door answers /dl/<p>/<os> with a 302 to the worker's
+       /gh/<owner>/<repo>/<tag>/<file>, which carries no "/download/" segment - and until 2026-12-29 tagOfUrl
+       returned that whole URL as if it were a tag. Four ident rows were then published as disagreeing on
+       every generation ("worker_tag: https://aethon-dl.../dl/ident/windows" against "ident-v2.2.101") while
+       every one of those routes resolved to the row's own tag. Both directions, because a parser that only
+       ever clears is as wrong as one that never does. */
+    const workerOwnTag = async () => ({ status: 302, location: 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/eon-android-v1.12.17/EON-Android-1.12.17.apk' });
+    const own = await deriveEdgeRules([], 'https://example.invalid', workerOwnTag, { rows: [row], retryMs: 0 });
+    if (own.disagreements.length) failures.push(`edge row: a route answering the worker's own URL for the row's tag produced ${own.disagreements.length} disagreement(s)`);
+    const workerOlderTag = async () => ({ status: 302, location: 'https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/eon-android-v1.12.16/EON-Android-1.12.16.apk' });
+    const olderGh = await deriveEdgeRules([], 'https://example.invalid', workerOlderTag, { rows: [row], retryMs: 0 });
+    if (olderGh.disagreements.length !== 1 || olderGh.disagreements[0].source !== 'row') failures.push("edge row: a route answering the worker's own URL for an OLDER tag was not recorded as a row disagreement");
     if (silent.disagreements.length !== 1 || silent.disagreements[0].code !== 'route_not_published') failures.push('edge row: a route that answers no redirect was not recorded as a missing route');
     /* THE SITE IS THE AUTHORITY, AND A WORKER THAT LAGS IS A NOTE. On 2026-12-28 the site's
        /latest/ident/web followed /dl/ident/web and landed on the row's own file while the Worker answered
@@ -2419,7 +2445,7 @@ if (process.argv.includes('--self-test')) {
     for (const f of failures) console.error('self-test FAIL: ' + f);
     process.exit(1);
   }
-  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it; and since the served tree writes /latest as one splat, every build row is asked on its own - a route that answers an older build is a note on the row, a route ahead of it is the feed lagging a release, and a route that answers no redirect is a missing route, and none of the three writes a /latest rule; and a web row states the version its tag or file name carries, a name and bytes that agree carry no note, and a nameless row states the artifact\'s version whether the live app agrees, differs, or reports a build id - agreement is never a refusal - while an unreadable zip and an artifact with no version are still refused and named');
+  console.log('self-test: 1.11.9 published after 1.12.11 keeps 1.12.11 and records regression; a changed asset under one tag is reported; a hash tag is unparsed, not guessed; the edge rule is the Worker\'s own Location, and an unpublished route, a redirect with no Location and a Worker that answers another asset each stop the run; a 403 or a network error on the visibility read is not an answer, and is asked again with the token; a cached answer stands in for a read that failed, a repo with neither leaves its rows marked UNKNOWN instead of refusing the page\'s table, the router\'s own table still stops in that state because it has nothing behind it, and a served tree with rows in the feed and no /latest rule still stops when every repo answered that it is not reachable without our token; a platform a newer release left out is marked with that release and its reason, and one published without the waiver is not; the version-parity table matches the router\'s families platform by platform, and parity reports a product at three versions and not one that agrees; every route says which answer it is - build or withheld - and a route with both or neither is refused rather than written; and a store list naming a product the router does not have is refused rather than silently dropping a real one; and a reason that withholds a build the resolver still finds is refused unless it is an override with a sentence and a future review date, so a withdrawn build leaves the feed instead of sitting behind a button that answers 404; and a quarantined run exits 1 when a row is wrong and 3 when the rows could not be measured at all; and a HEAD that could not be made is COULD-NOT-MEASURE - the row is served and the check owed - while a 404 still withholds it; and since the served tree writes /latest as one splat, every build row is asked on its own - a route that answers an older build is a note on the row, a route ahead of it is the feed lagging a release, and a route that answers no redirect is a missing route, and none of the three writes a /latest rule, and a route answering the door\'s own /gh/ URL for the row\'s tag is agreement while the same shape naming an older tag is still a disagreement; and a web row states the version its tag or file name carries, a name and bytes that agree carry no note, and a nameless row states the artifact\'s version whether the live app agrees, differs, or reports a build id - agreement is never a refusal - while an unreadable zip and an artifact with no version are still refused and named');
   /* A DECLARATION MAY NOT WITHHOLD A RELEASE THAT EXISTS. The mac and mac-intel cases are the pair that matters:
      the same shape, one whose source still answers not_built and one whose source now answers a build. If they
      cannot be made to behave differently here, the check is not measuring what it claims. */
@@ -5877,6 +5903,10 @@ if (previousFeed && previousFeed.products) {
             const lastMeasured = (prevRow.disagreement.measured && prevRow.disagreement.measured.measured_at)
               || prevRow.disagreement.first_seen || 'an unrecorded time';
             nextRow.not_measured = {
+              /* A NAMED STATE, NOT A BLANK. "not_measured" reads like a failure of the route; what
+                 happened is that the feed carries no line for it, so no generation asked the edge. The
+                 state names that, and the sentence that follows says which side the silence is about. */
+              state: 'not_asked',
               route,
               last_measured: lastMeasured,
               carried_count: carriedCount,
@@ -7925,6 +7955,16 @@ if (ASSETS_OUT) {
            older build cannot take a working download away from a row that names one that works. The
            note records which side is behind, and it is re-measured next generation because the route
            is now in the asked set. */
+        /* AND A ROUTE THAT NAMES THE ROW'S OWN TAG HAS NOT DISAGREED. Before this, the branch below
+           recorded a disagreement unconditionally, so a correct route was published as a fault for ever.
+           The comparison is now tag against tag - parsed out of whatever shape the door answered with -
+           and agreement is recorded as agreement rather than as a disagreement nobody can clear. */
+        const workerTagHere = d.router_tag || tagOf(d.worker);
+        const rowTagHere = d.row_tag || tagOf(d.feed);
+        if (workerTagHere && rowTagHere && workerTagHere === rowTagHere) {
+          console.error(`ROUTE AGREES WITH THE ROW: ${d.product}/${d.os} - ${d.route} answers ${workerTagHere}, which is the row's own tag`);
+          continue;
+        }
         const note = `The router answers ${d.router_tag || tagOf(d.worker)} for ${d.route} and this generation's row names ${d.row_tag || tagOf(d.feed)}. `
           + 'The row is served from the release list: its own file answers, and a route that names an older build is not a reason to withdraw a download that works. '
           + 'Asked directly because the served tree writes /latest as one splat onto /dl, so the feed carries no /latest line for this route.';
