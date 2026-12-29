@@ -943,7 +943,11 @@ fi
 # The declared fallbacks are named here, on the release line, and not left inside the gate's log: a green
 # run is exactly when nobody opens that log, and a fallback is a locale that will read English.
 SERVED=$(mktemp)
-node tools/release/i18n_served_gate.mjs "$OUT" > "$SERVED"
+# Measured 2026-12-29: this call passed no --declared, and the gate's own fallback scan needs a product
+# name it was never given, so it read ZERO declarations and refused every release carrying a new string -
+# four runs in a row died at "96 offered locale(s) short of the asked list" while the record that excuses
+# exactly that sat in the tree unread. The record is named here now.
+node tools/release/i18n_served_gate.mjs "$OUT" --declared tools/release/prism-caption-fill-pending.json > "$SERVED"
 grep -E '^declared English fallbacks:' "$SERVED" || echo "declared English fallbacks: none"
 tail -2 "$SERVED"
 rm -f "$SERVED"
