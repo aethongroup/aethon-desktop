@@ -1,0 +1,112 @@
+name: Desktop installer - why does /S not return
+# A DIAGNOSTIC, NOT A GATE. Run 52533117306 sat in "Install it with the Mark of the Web in place and nothing
+# unblocked" for twenty-four minutes fifty-three seconds before the job timeout killed it: LUCID.Setup.1.10.184.exe
+# under /S did not come back on a clean windows-2022 runner, while the digest step took a second and the download
+# five. /S is our self-update path - an installer that waits for a human under /S means the updater waits forever on
+# a machine with nobody at the keyboard - so this asks which of the two it is: a prompt the silent flag does not
+# skip, or a genuinely long operation.
+#
+# It records and exits 3 with what it saw. It never claims an install verdict; the motw gate owns that.
+on:
+  workflow_dispatch:
+    inputs:
+      asset_url:
+        description: 'The published installer, as a github.com release asset URL'
+        required: true
+        type: string
+      sha256:
+        description: 'The sha256 those bytes must have'
+        required: true
+        type: string
+      label:
+        description: 'Product label, for the artifact name'
+        required: true
+        type: string
+      wait_seconds:
+        description: 'How long to watch the silent install before reporting'
+        required: false
+        default: '180'
+        type: string
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The bytes are the published bytes
+        shell: bash
+        env:
+          URL: ${{ inputs.asset_url }}
+          WANT: ${{ inputs.sha256 }}
+        run: |
+          set -uo pipefail
+          f="$RUNNER_TEMP/$(basename "${URL%%\?*}")"
+          code=$(curl -sSL -o "$f" -w '%{http_code}' "$URL") || code=000
+          size=$(wc -c < "$f" 2>/dev/null | tr -d ' ' || echo 0)
+          echo "downloaded $code, $size byte(s)"
+          [ "$code" = "200" ] || { echo "::error::COULD-NOT-RUN: the download answered $code"; exit 3; }
+          got=$(sha256sum "$f" | awk '{print $1}' | tr -d '\\')
+          if [ "$got" != "$WANT" ]; then echo "::error::COULD-NOT-RUN: digest $got is not the published $WANT"; exit 3; fi
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+        id: dl
+
+      - name: Run it with /S and watch what it does
+        shell: pwsh
+        env:
+          FILE: ${{ steps.dl.outputs.file }}
+          LABEL: ${{ inputs.label }}
+          WAIT: ${{ inputs.wait_seconds }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          # The mark, written the way a browser writes it - the same premise the gate uses, so this diagnoses
+          # the same situation rather than a friendlier one.
+          Set-Content -LiteralPath $env:FILE -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" -Encoding ascii
+          $sig = Get-AuthenticodeSignature -LiteralPath $env:FILE
+          Write-Output "=== authenticode: $($sig.Status)"
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process -FilePath $env:FILE -ArgumentList '/S' -PassThru
+          Write-Output "=== started pid $($p.Id) at $([int]$sw.Elapsed.TotalSeconds)s; watching for $($env:WAIT)s"
+          $wait = [int]$env:WAIT
+          $snapshots = @()
+          for ($t = 0; $t -lt $wait; $t += 15) {
+            Start-Sleep -Seconds 15
+            $tree = @(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -eq $p.Id -or $_.ParentProcessId -eq $p.Id })
+            $rows = foreach ($c in $tree) {
+              $gp = Get-Process -Id $c.ProcessId -ErrorAction SilentlyContinue
+              [pscustomobject]@{
+                at_s      = [int]$sw.Elapsed.TotalSeconds
+                pid       = $c.ProcessId
+                ppid      = $c.ParentProcessId
+                name      = $c.Name
+                cmd       = ($c.CommandLine -replace '\s+', ' ').Substring(0, [Math]::Min(140, ($c.CommandLine -replace '\s+', ' ').Length))
+                window    = if ($gp) { $gp.MainWindowTitle } else { '' }
+                has_window = if ($gp) { $gp.MainWindowHandle -ne 0 } else { $false }
+              }
+            }
+            $snapshots += $rows
+            if ($p.HasExited) { Write-Output "=== the installer exited at $([int]$sw.Elapsed.TotalSeconds)s with $($p.ExitCode)"; break }
+          }
+          Write-Output "=== process tree over time (pid, ppid, name, window title):"
+          $snapshots | Format-Table -AutoSize | Out-String -Width 400 | Write-Output
+          # ANY WINDOW AT ALL on this runner, which is how a prompt shows itself when nobody is looking at it.
+          Write-Output "=== every process with a visible window:"
+          Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } |
+            Select-Object Id, ProcessName, MainWindowTitle | Format-Table -AutoSize | Out-String -Width 400 | Write-Output
+          # An NSIS installer writes its own log when asked, and a silent run that stalls often left something.
+          Write-Output "=== installer logs left behind:"
+          Get-ChildItem -Path $env:TEMP, "$env:LOCALAPPDATA" -Filter '*.log' -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-10) } |
+            Select-Object -First 10 FullName, Length, LastWriteTime | Format-Table -AutoSize | Out-String -Width 400 | Write-Output
+          # What did it install, if anything, while we watched.
+          Write-Output "=== apps present under LOCALAPPDATA\Programs:"
+          Get-ChildItem "$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue | Select-Object Name | Format-Table -AutoSize | Out-String | Write-Output
+          if (-not $p.HasExited) {
+            Write-Output "COULD-NOT-RUN: the installer had not exited after $wait seconds; the tree above says whether it was waiting on a window or working. Nothing is claimed about the install."
+            try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { }
+            exit 3
+          }
+          Write-Output "=== the installer exited $($p.ExitCode) after $([int]$sw.Elapsed.TotalSeconds)s"
+          exit 0
