@@ -14,9 +14,16 @@ The rule: an apostrophe inside ${...} is a defect, whether it is lone (the file 
 open) or paired (the file parses and the message quietly loses its words). Nested
 $(...), $'...' and "..." inside the expansion have their own quoting and are not counted.
 
+THE WORKFLOWS ARE CHECKED TOO, AND THEIR EXPRESSIONS ARE NOT. A shell line inside a workflow's run:
+block is the same shell and the same hazard, and until 2026-12-30 this lint walked only *.sh, so a paired
+apostrophe there was invisible to it and to bash -n both. What is NOT a hazard is ${{ ... }}: GitHub
+substitutes those before any shell sees the line, so their quotes never reach the parser. They are stripped
+before the scan, and a case below pins that, because a lint that reds on every workflow expression is a
+lint somebody turns off.
+
 Usage:
   lint-expansion-quotes.py [--self-test] [PATH ...]
-  With no PATH, every *.sh in the repository is checked.
+  With no PATH, every *.sh and every .github/workflows/*.yml in the repository is checked.
 Exit 0 clean, 1 on a violation, 2 on a bad invocation.
 """
 import os
@@ -106,8 +113,12 @@ def region(text, start):
     return None, -1
 
 
+GITHUB_EXPR = re.compile(r"\$\{\{.*?\}\}", re.S)
+
+
 def check_text(text):
     """Return [(line, word)] for every apostrophe found inside a ${...} expansion."""
+    text = GITHUB_EXPR.sub("", text)  # GitHub resolves these before any shell runs
     text = blank_heredocs(text)
     found = []
     i = 0
@@ -177,6 +188,10 @@ def shell_files(root):
         for f in sorted(files):
             if f.endswith(".sh"):
                 yield os.path.join(base, f)
+            elif f.endswith((".yml", ".yaml")) and os.path.basename(base) == "workflows" and os.path.basename(os.path.dirname(base)) == ".github":
+                # A run: block is the same shell. Only the workflows, not every YAML in the tree: a chart
+                # value or a config file is not shell and its ${...} is somebody else's language.
+                yield os.path.join(base, f)
 
 
 def run(paths):
@@ -208,6 +223,10 @@ CASES = [
     ("clean expansion", 'echo "${X:-the label scale}"\n', 0),
     ("an apostrophe in a comment hides nothing", '# don\'t\necho "${X:-the labels\' scale}"\n', 1),
     ("an apostrophe in a double-quoted string hides nothing", 'echo "it\'s"\necho "${X:-a b\'c}"\n', 1),
+    # a workflow expression is resolved before any shell runs, so its quotes are not this hazard
+    ("a GitHub expression with a quoted fallback", "run: echo \"${{ inputs.tag || 'none' }}\"\n", 0),
+    # and the same file, one line later, carrying the hazard a shell would see
+    ("a workflow run line with an apostrophe in a default", "run: echo \"${V:-the labels' scale}\"\n", 1),
 ]
 
 
