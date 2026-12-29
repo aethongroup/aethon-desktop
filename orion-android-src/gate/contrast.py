@@ -251,6 +251,60 @@ def record_reason(reason, env_reason):
     return (reason or env_reason or '').strip()
 
 
+def outside_scrolling_grid(L, d):
+    """Why this label cannot be judged from these frames, or '' when it can be.
+
+    A LABEL BELOW THE FOLD OF A GRID THAT SCROLLS IS NOT A LABEL THAT FAILED TO PAINT. Its box is
+    inside the window, so the frame has pixels there, but the grid's own overflow has not drawn it:
+    the lit frame and the bare frame are identical in that box for that reason alone, and this judge
+    used to read that identity as "not painted in any of the 5 frames" - a sentence that accuses the
+    product of something the frame cannot show. Measured on the live v915 page at 844x390/dark on
+    2026-12-29: #homegrid is a scroll container showing 66..276 with 316 px of content, "Terminal"
+    sits at 114..132 inside that box and moves 190 pixels between the lit and bare frames, while
+    "About ORBIT" sits at 330..354, outside the box, and moves 0. Same frame, same page, two
+    different readings - so a zero delta says nothing about the label until the box is known to be
+    inside the container that scrolls it.
+
+    Only a grid the reading itself calls scrollable is judged this way: on a grid that does not
+    scroll, a label outside the grid box is a layout defect for fit.py to name, not a capture fact.
+    """
+    if not d.get('scrollable'):
+        return ''
+    top, bottom = d.get('gridTop'), d.get('gridBottom')
+    if top is None or bottom is None:
+        return ''
+    y0 = L.get('y')
+    if y0 is None:
+        return ''
+    y1 = y0 + (L.get('h') or 0)
+    if y1 <= top + 1 or y0 >= bottom - 1:
+        return ('its box is %s..%s and the grid that scrolls it shows %s..%s, so the label is outside '
+                'the grid\'s own box: no frame carries it until the grid is scrolled to it, and a lit '
+                'frame identical to the bare one in that box is the clip, not a failed paint'
+                % (y0, y1, top, bottom))
+    return ''
+
+
+def inside_grid_box(L, d):
+    """A sentence placing this label inside the box of the grid that scrolls it, or ''.
+
+    The companion to outside_scrolling_grid(): that one answers "is this box outside the container",
+    this one answers "is it inside, so that a zero delta in the frames is a draw that did not happen".
+    Both need the reading to say the grid scrolls and to carry its box; without those the judge has no
+    ground to say either thing and says so.
+    """
+    if not d.get('scrollable'):
+        return ''
+    top, bottom = d.get('gridTop'), d.get('gridBottom')
+    y0 = L.get('y')
+    if top is None or bottom is None or y0 is None:
+        return ''
+    y1 = y0 + (L.get('h') or 0)
+    if y0 >= top - 1 and y1 <= bottom + 1:
+        return 'y %s..%s inside %s..%s' % (y0, y1, top, bottom)
+    return ''
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--panel-width', type=int, default=0,
@@ -381,6 +435,9 @@ def main():
             a.scale = float(d.get('dpr') or 1)
         except Exception:
             a.scale = 1.0
+    # THE READING, UNDER ITS OWN NAME. `d` is reused further down as a pixel distance between two
+    # frames, so a guard that read the reading back out of `d` on a later label would be handed an int.
+    reading = d
     labels = d.get('labels') or []
     if not labels:
         print('NOT MEASURED: the fit probe reported no labels, so contrast was not measured')
@@ -431,6 +488,7 @@ def main():
     where = a.where or key_prefix
 
     rows = []
+    skipped = []
     for L in labels:
         col = parse_color(L.get('c'))
         if not col:
@@ -446,6 +504,14 @@ def main():
         if x1 - x0 < 2 or y1 - y0 < 2:
             print('NOT MEASURED: label %r falls outside the screenshot' % (L.get('t'),))
             return 3
+        why_out = outside_scrolling_grid(L, reading)
+        if why_out:
+            # Not judged, and not returned on: one label below the fold must not throw away the
+            # readings of the twenty that are on the glass. The row prints what it did not judge.
+            print('NOT MEASURED: label %r was not judged: %s' % (L.get('t'), why_out))
+            skipped.append({'label': L.get('t'), 'why': why_out,
+                            'rect': [L.get('x'), L.get('y'), L.get('w'), L.get('h')]})
+            continue
         r, g, b, al = col
 
         per_frame = []
@@ -511,10 +577,29 @@ def main():
             per_frame.append(stat)
 
         if lits and not per_frame:
-            print('NOT MEASURED: the label %r was not painted in any of the %d painted frame(s) - the largest '
-                  'change inside its box was %s against the bare frame, and a painted label moves it by '
-                  'hundreds - so neither row has a label to measure'
-                  % (L.get('t'), len(lits), ', '.join('%d (frame %d)' % (v, i) for i, v in unpainted)))
+            # WHAT A ZERO DELTA MEANS DEPENDS ON WHERE THE BOX IS, AND THE TWO ARE NOT THE SAME FINDING.
+            # This sentence used to read "was not painted in any of the 5 frames" for both cases, which
+            # accuses the shell of having no label where it placed one. Measured on the 0.6.90 run of
+            # 2026-12-29 at 844x390/dark: the fit reading put "Terminal" at 226,114 (inside a grid of
+            # 66..168, colour rgb(255,255,255), shadow in the DOM) and all five frames were identical to
+            # the bare ones inside that box - a correctly placed label the renderer did not draw. A label
+            # outside its container reads differently and is handled above by outside_scrolling_grid().
+            inside = inside_grid_box(L, reading)
+            if inside:
+                print('NOT MEASURED: the renderer did not paint the label %r. The page placed it inside '
+                      'the grid (%s) and inside the window with a colour this judge read, so the frames had '
+                      'the pixels to show it - and in all %d painted frame(s) that box is identical to the '
+                      'bare frame (largest change %s). That is a draw that did not happen, not a label the '
+                      'shell failed to place: do not read it as the product having no label here, and do '
+                      'not close it as a pass either.'
+                      % (L.get('t'), inside, len(lits),
+                         ', '.join('%d (frame %d)' % (v, i) for i, v in unpainted)))
+            else:
+                print('NOT MEASURED: no painted frame carries the label %r - the largest change inside its '
+                      'box was %s against the bare frame - and the reading does not place that box inside '
+                      'a grid box this judge can read, so whether the shell put a label there is not '
+                      'established by these frames'
+                      % (L.get('t'), ', '.join('%d (frame %d)' % (v, i) for i, v in unpainted)))
             return 3
         if lits and any(f['median'] is not None for f in per_frame):
             worst = min(range(len(per_frame)),
@@ -537,6 +622,13 @@ def main():
                      'sh': L.get('sh'), 'bg': L.get('bg'), 'bgi': L.get('bgi'),
                      'painted': len(per_frame), 'lit': bool(lits)})
 
+    if skipped:
+        print('  not judged at %s: %d label(s) outside the box of the grid that scrolls them (%s)'
+              % (where, len(skipped), ', '.join(s['label'] for s in skipped)))
+    if not rows:
+        print('NOT MEASURED: every label in this reading sits outside the box of the grid that '
+              'scrolls it, so no label at %s was judged and this is not a contrast reading' % (where,))
+        return 3
     rows.sort(key=lambda r: (r['median'] if r['median'] is not None else r['box_median'] or 0))
     if len(frames) > 1:
         print('contrast at %s: %d frame(s) of the wall judged one at a time, the worst kept'
