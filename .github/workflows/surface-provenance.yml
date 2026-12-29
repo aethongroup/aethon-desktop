@@ -161,6 +161,29 @@ jobs:
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           bash tools/release/gate-exit.sh "every surface's live deployment traces to a workflow run" "$rc" /tmp/provenance.txt
 
+      - name: The unreadable set is held to its baseline, and the count is printed
+        id: unreadable
+        if: always()
+        # A PERMANENT RED IS IGNORED WITHIN A WEEK; A PERMANENT GREEN ON AN UNREADABLE SURFACE IS THE LIE THIS
+        # FILE EXISTS TO REMOVE. The header's own sentence - "a debt to be written down, not an alarm to be
+        # raised at night" - is true about the artifact and false about the gate, because the scheduled run's
+        # colour is what a person reads as "every surface traced". So the verdict is a comparison against a
+        # committed record, and the count is printed on every run so the green never hides the number:
+        #
+        #   red    the current set of unreadable surfaces contains one the record did not
+        #   green  the set holds, or it shrank (and the record is rewritten to match)
+        #   first  the record did not exist, so this run writes it, dated, with the writer - a first reading
+        #          and not a verdict, said in as many words
+        #
+        # THE RECORD HOLDS THE NAMES, NOT THE COUNT. "Four unreadable" is the same number whether nothing moved
+        # or one was fixed while another broke, and only the set can tell those apart.
+        #
+        # AND A FAILING RUN NEVER BLESSES ITS OWN DEBT: the script exits on growth before it writes anything.
+        run: |
+          set -uo pipefail
+          node tools/ci/surface-unreadable.mjs --self-test
+          node tools/ci/surface-unreadable.mjs --table /tmp/provenance.txt --baseline tools/ci/surface-unreadable-baseline.json --write
+
       - name: Publish the table at a known path, for people who are not signed in
         # A table that only exists in the job summary can only be read by somebody who can already open the run,
         # which is the opposite of an audit. This writes the same table to a committed file, so the newest one is
@@ -183,11 +206,14 @@ jobs:
             cat /tmp/provenance.txt 2>/dev/null || echo 'the check produced no output'
             echo '```'
           } > "$TABLE"
-          if git diff --quiet -- "$TABLE" && git diff --cached --quiet -- "$TABLE"; then
+          BASELINE=tools/ci/surface-unreadable-baseline.json
+          if git diff --quiet -- "$TABLE" "$BASELINE" && git diff --cached --quiet -- "$TABLE" "$BASELINE"; then
             echo "unchanged since the last run"
             exit 0
           fi
-          git add "$TABLE"
+          # THE RECORD TRAVELS WITH THE TABLE. A baseline that only exists on a runner is not a record, and the
+          # next run would read its absence as a first reading every time.
+          git add "$TABLE" "$BASELINE"
           git -c user.name='surface provenance' -c user.email='provenance@aethongroup.invalid' \
             commit -m "surface provenance: the table for run ${{ github.run_id }} on ${{ github.sha }}"
           # The push races every other lane. Retry with autostash, and say so plainly if it never lands: a table
@@ -225,7 +251,11 @@ jobs:
           case "$rc" in
             0) echo "every surface traced to a workflow run" ;;
             1) echo "FAIL: at least one surface is serving a deployment no workflow recorded - see the lines above, each names the deployment id, the surface and the commit the record does have" ;;
-            3) echo "::error title=COULD-NOT-RUN::could-not-run for at least one surface: nothing failed, but those surfaces are not proved either - each is named above"; exit 3 ;;
+            # A SURFACE THAT COULD NOT BE READ IS NOT AN ALARM BY ITSELF, AND IT IS NOT A PASS EITHER. The step
+            # above decides: it reds when the unreadable set contains something the committed baseline did not,
+            # and it greens when the set holds. Reding here as well would make the threshold meaningless - the
+            # job would be red on every night it has ever been red, which is the shape that gets ignored.
+            3) echo "::warning title=could-not-run for at least one surface::nothing failed, but those surfaces are not proved either - each is named above, and the unreadable-set step decides whether this is new (red) or held (green)"; exit 0 ;;
             # AN EMPTY CODE IS NOT A VERDICT. On 2026-12-21 this printed "the check did not finish (rc=)" and
             # failed the job: the checker had been killed or crashed before it could exit, so the run carried
             # a blank where a result belongs and read as a product finding. A killed process reports a signal,
