@@ -303,3 +303,26 @@ is about. And when a count is going to be used more than once, make the measurem
 fixture that makes it fire - tools/ci/check-status-after-pipe.py is that check for this one, and it
 prints nothing on 755 shell files, which is only worth something because its fixture proves it can
 print something.
+
+## A helper duplicated into a script is a fix that has already been half-applied (2026-12-29)
+
+On 29 December the ORION install step's heartbeat printed "the first boot of the installed system:
+8104s of 5400s". Two populations in one number: 8104 was the age of the whole script and 5400 was
+the ceiling of the stage the label named. Three readers took the natural reading - the first boot
+has run half again past its bound - and one of them reported to the fleet that the first boot's
+ceiling does not bite. It does bite: install-test.sh compares the stage's own elapsed against
+FB_CEIL and breaks out of the wait.
+
+The line was computed in TWO places. tools/ci/phase.sh computes it for the scripts that source it,
+and build/install-test.sh carries a private copy of the same arithmetic. Fixing one would have left
+the other printing the misleading number with total confidence, and nothing would have said which
+copy a given heartbeat came from.
+
+So: when a fix lands on a computation, first find out how many places compute it. If the answer is
+more than one, unifying them is part of the fix, not a tidy-up afterwards - and the fixture should
+prove the one copy with the case that produced the defect (here: a stage that starts long after the
+script does, which is the case that made the two ages look like one number).
+
+Assert the absence of the wrong sentence as well as the presence of the right one. "8104s of 5400s
+never appears" is the assertion that would have caught this; "240s of 5400s appears" would not, and
+the wrong sentence is what misled three readers in one night.
