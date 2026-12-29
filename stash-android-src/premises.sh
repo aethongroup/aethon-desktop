@@ -72,6 +72,16 @@ else
   miss "every premise that needs python3" "python3"
 fi
 
+# THE CRASH READER HAS TO BE ABLE TO SAY NO, because it is the instrument that answers "why did the app die"
+# and an instrument that always prints something is worse than none. Its selftest plants our own crash, another
+# process's crash, a log with no crash and a missing file, and requires four different answers.
+if need_python; then
+  run "the crash reader can tell a crash from a kill (crash-excerpt selftest)" \
+    bash "$ROOT/tools/android/crash-excerpt.sh" --self-test
+else
+  miss "the crash reader can tell a crash from a kill (crash-excerpt selftest)" "bash"
+fi
+
 # EVERY PACK'S PROVENANCE RECORD HAS TO DESCRIBE THE PACK THAT IS THERE. This is the check that caught the
 # Arabic pack on 2026-12-29: eleven keys were added to ar.properties in two commits and its record still
 # described the 128-key pack from 25 December, so the record was refused rather than summed. It belongs

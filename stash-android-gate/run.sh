@@ -1098,7 +1098,31 @@ sleep 10
 shot 01-launch
 ui 01-launch
 PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
-if [ -n "$PID" ]; then note "process alive after 10 s: pid $PID"; else fail "the process was gone 10 s after launch"; fi
+if [ -n "$PID" ]; then
+  note "process alive after 10 s: pid $PID"
+else
+  # WHY IT DIED, from the log this gate has been capturing since launch. Measured 2026-12-29: the row said
+  # "the process was gone 10 s after launch" and nothing else, the crash sat in ev/logcat-full.txt on the
+  # runner, the delivery step ships only ev/*.png, and the file died with the runner - so the question "why"
+  # cost a whole re-run. A row that says the app died and not why is the shape this fleet spent the day
+  # removing: the same defect as a check that reds for two reasons and prints one sentence.
+  fail "the process was gone 10 s after launch"
+  # THE DUMP IS TAKEN HERE, not read from a file a later line would have written: the full log is written at
+  # the end of the run (and again by the exit trap), so at this point it does not exist yet and reading it
+  # would answer "could not look" about a log that is one command away.
+  adb logcat -d > ev/logcat-full.txt 2>/dev/null || true
+  if [ -s ev/logcat-full.txt ]; then
+    bash tools/android/crash-excerpt.sh ev/logcat-full.txt --package "$PKG" > ev/crash-excerpt.txt 2>&1 || true
+  else
+    printf '%s\n' "COULD NOT LOOK: adb logcat -d produced nothing at the moment the process was found gone, so the reason it died was not read. That is not a finding about the app." > ev/crash-excerpt.txt
+  fi
+  sed 's/^/  /' ev/crash-excerpt.txt
+  if grep -q 'FATAL EXCEPTION' ev/crash-excerpt.txt; then
+    fail "the app crashed - the FATAL EXCEPTION is printed above and kept in ev/crash-excerpt.txt"
+  else
+    note "the log carries no FATAL EXCEPTION for $PKG, so this is not a Java crash: the process was killed or reclaimed, which points at the device or the launch rather than at an exception (ev/crash-excerpt.txt)"
+  fi
+fi
 adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | head -2 | sed 's/^/  /' | tee ev/resumed.txt
 
 echo "=== is it a real screen or a blank one"

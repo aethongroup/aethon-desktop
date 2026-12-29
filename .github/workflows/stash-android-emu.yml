@@ -437,8 +437,15 @@ jobs:
           set -uo pipefail
           shopt -s nullglob
           FRAMES=(ev/*.png)
-          if [ "${#FRAMES[@]}" -eq 0 ]; then
-            echo "NOT DELIVERED: the gate left no .png in ev/, so there was nothing to hand over (the run's own rows above say whether it got as far as a screen)."
+          # THE LOGS TRAVEL WITH THE FRAMES. Measured 2026-12-29: the app was gone ten seconds after launch,
+          # the gate had captured logcat three ways into ev/, this step uploaded only ev/*.png, and the file
+          # that answered "why" died with the runner - so the next question cost a whole re-run against a
+          # build nobody had changed. Evidence a run collected is evidence a run hands over.
+          LOGS=(ev/logcat-full.txt ev/logcat-live.txt ev/logcat-final.txt ev/crash-excerpt.txt)
+          KEPT=()
+          for f in "${LOGS[@]}"; do [ -s "$f" ] && KEPT+=("$f"); done
+          if [ "${#FRAMES[@]}" -eq 0 ] && [ "${#KEPT[@]}" -eq 0 ]; then
+            echo "NOT DELIVERED: the gate left no .png and no log in ev/, so there was nothing to hand over (the run's own rows above say whether it got as far as a screen)."
             exit 0
           fi
           echo "frames on the runner: ${#FRAMES[@]} ($(du -sh ev 2>/dev/null | cut -f1))"
@@ -463,11 +470,12 @@ jobs:
             echo "NOT DELIVERED: the release $TAG could not be created in $EVIDENCE_REPO: $(tail -2 /tmp/evidence-release.log 2>/dev/null)"
             exit 0
           fi
-          if ! GH_TOKEN="$PICK" gh release upload "$TAG" -R "$EVIDENCE_REPO" "${FRAMES[@]}" --clobber >/tmp/evidence-upload.log 2>&1; then
+          if ! GH_TOKEN="$PICK" gh release upload "$TAG" -R "$EVIDENCE_REPO" "${FRAMES[@]}" "${KEPT[@]}" --clobber >/tmp/evidence-upload.log 2>&1; then
             echo "NOT DELIVERED: the release $TAG was created but the frames did not upload: $(tail -2 /tmp/evidence-upload.log 2>/dev/null)"
             exit 0
           fi
-          echo "DELIVERED: ${#FRAMES[@]} frame(s) to https://github.com/$EVIDENCE_REPO/releases/tag/$TAG"
+          echo "DELIVERED: ${#FRAMES[@]} frame(s) and ${#KEPT[@]} log(s) to https://github.com/$EVIDENCE_REPO/releases/tag/$TAG"
+          [ "${#KEPT[@]}" -gt 0 ] && printf '  log: %s\n' "${KEPT[@]}"
           GH_TOKEN="$PICK" gh release view "$TAG" -R "$EVIDENCE_REPO" --json assets --jq '.assets[] | "  asset \(.name) \(.size) bytes"' 2>/dev/null || true
 
   # ---- the machine his phone actually is -----------------------------------------------------------
