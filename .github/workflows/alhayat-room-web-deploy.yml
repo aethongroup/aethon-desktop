@@ -39,6 +39,16 @@ on:
       - '!alhayat-room/*.md'           # README.md, SHELLS.md, NOTES-test-data.md - measured 404 on the host
       - '!alhayat-room/deploy/*.md'    # the generated copy's own notes
       - '!alhayat-room/maktab/**/*.md' # the inbox's docs; its pages come from its own project, not this deploy
+      #
+      # THE GATE'S OWN FILES ARE NAMED HERE, AND THAT IS THE POINT. Measured 2026-12-29: the commit that added the
+      # self-notes-store step to this file touched exactly two paths - this workflow and tools/tests/self-notes-store.mjs
+      # - and neither matched, so GitHub started nothing and the gate had never executed. A gate is wired only when a
+      # change that should trip it has tripped it; "the step is in the file" is the same false record as a step name
+      # that describes work its body does not do. These two lines are deliberately two named files and NOT 'tools/**':
+      # widening it back is how this workflow came to run 250 times in 14.6 hours, making a throwaway account on the
+      # live Worker on every push to tools/. A gate change publishes the page once; that is the price and it is cheap.
+      - '.github/workflows/alhayat-room-web-deploy.yml'
+      - 'tools/tests/self-notes-store.mjs'
       # THE DEPLOY FOLLOWS ITS OWN PRODUCT'S SOURCE, AND NOTHING ELSE. tools/release/** and tools/ci/** were
       # added here on 2026-12-22 so that a change to a shared guard would be re-exercised rather than needing a
       # manual dispatch. Measured 2026-12-23: this workflow ran 250 times in 14.6 hours - 88 of them push runs

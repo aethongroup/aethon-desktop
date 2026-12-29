@@ -2,6 +2,35 @@
 
 Things that have made a check lie, in this repository, with the evidence. Read this before writing one.
 
+## A gate is wired only when a change that should trip it has tripped it
+
+Not "the step exists". Not "the YAML parses". Not "I ran it by hand and it passed". A gate is wired when a
+change that would have failed without the fix has gone through it and passed with the fix - and the run that
+proves it is the same act as shipping it.
+
+Seen 2026-12-29, on a gate written that same afternoon: the commit that added `tools/tests/self-notes-store.mjs`
+to `alhayat-room-web-deploy.yml` touched only the workflow and the test, and that workflow's `paths` named
+`alhayat-room/**` alone. GitHub started nothing. The step was in the file, the test passed when run by hand,
+and the gate had never executed once. It was reported as wired, because the report was written from the file
+rather than from a run.
+
+The same shape, in the same fleet, twice more that day: a step that died in 0.27s on an unset variable before
+reaching its classifier (a red that measured nothing), and a gate dispatched standalone whose verdict artifact
+no job in that run consumed (a green that decided nothing). In all three the file looked right and no run had
+ever asked it a question it could fail.
+
+Two corollaries worth writing beside it:
+
+- If a check only parses, nothing ran. `node --check` answers "is this a syntax error", never "does this
+  reference exist when this line runs" - a literal refactored into a self-referencing constant passed it and
+  would have thrown on every request.
+- A step that has never printed a line has never been exercised. A green log whose steps are all names and no
+  output is a description of intent, not a measurement.
+
+What to do instead: plant the failure. Make the change that should trip the gate, watch it trip, then keep the
+fix. When the gate's own trigger is what you are fixing, the push that adds the trigger is the proof - it
+fires the run, and that run executing the step is the evidence, in the same act.
+
 ## A counting grep is a failing command, not a query
 
 `grep -c` exits 1 when the count is zero. Under `set -e` bash stops on that line, and pwsh 7 turns a native
