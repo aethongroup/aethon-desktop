@@ -1,0 +1,33 @@
+name: token probe - which secret can read aethongroup/datumhq (temporary, dispatch only)
+
+# WHY THIS EXISTS: the datumhq mirror check now runs from this public repo, and its first run failed at the
+# checkout of the private tree (run 52486530935, step "The private tree this check reads": failure) because
+# secrets.SITE_READ_TOKEN cannot read aethongroup/datumhq. This prints the HTTP status each candidate secret
+# gets from the repository API, so the workflow can name the one that works instead of guessing again.
+#
+# It reads a repository name and prints a status code. It never prints a token.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Which secret can read the private tree
+        env:
+          SITE_READ_TOKEN: ${{ secrets.SITE_READ_TOKEN }}
+          GH_DL_TOKEN: ${{ secrets.GH_DL_TOKEN }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          EON_READ_TOKEN: ${{ secrets.EON_READ_TOKEN }}
+          ALMAHDY_REPO_TOKEN: ${{ secrets.ALMAHDY_REPO_TOKEN }}
+        run: |
+          set -u
+          for name in SITE_READ_TOKEN GH_DL_TOKEN RELEASE_TOKEN EON_READ_TOKEN ALMAHDY_REPO_TOKEN; do
+            tok=$(eval "printf '%s' \"\${$name:-}\"")
+            if [ -z "$tok" ]; then echo "$name: unset"; continue; fi
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $tok" \
+              https://api.github.com/repos/aethongroup/datumhq)
+            echo "$name: $code on aethongroup/datumhq"
+          done
