@@ -2682,11 +2682,25 @@ const DESCRIPTION_UNLISTED = {
   // derivation refuses every run with "orbit are products the router knows and this page neither lists
   // nor explains" (run 51152874616, step 9).
   orbit: 'off this page with ORION: orbit is the ORION web build\'s own name, aliased to orion in the router so every link already sent keeps working, and the page does not advertise it for the same reason it does not advertise ORION (his 2026-12-17 «شيل اوريون»)',
-  // He retired the classroom build on 2026-12-20: every Al-Hayat release goes into the room app now, and the
-  // 2.7 package is the one he explicitly retired. The page was still offering it - AlHayat-2.7.14.apk on
-  // Android and the 2.6.24 desktop builds - beside a Room section that is the product. A route is not an
-  // advertisement: /dl/alhayat and /latest/alhayat keep answering, so every link already sent still works,
-  // and only the listing stops naming it.
+  // THE REASON THIS ENTRY GIVES IS NOT WHAT THE HISTORY SAYS. Read 2026-12-29 against the messages themselves
+  // rather than a summary of them: he took no decision on 2026-12-20 to retire the classroom build, and no
+  // message anywhere asks for Al-Hayat to come off this page. The nearest are 2026-12-19 01:15:20 EET
+  // "ياعم انت بترجع نسخة الحياة القديمة لي" and 01:15:36 "انت المفروض تعدل في الجديدة بعد كدا" - which app the
+  // work goes into, not what this page offers - and 2026-12-20 12:27:47 EET "نسخة الحياة الجديدة خلصت ولا لسة",
+  // asked that afternoon. Nor was he told: the messages sent to him that evening were about icons and marks.
+  //
+  // WHAT KEEPS IT FROM BEING A WRONG CALL CAME FOUR DAYS LATER, and it is why the entry stands: 2026-12-24
+  // 21:10:20 EET, "المفروض برنامج غرفة الحياة يتحول الى برنامج الحياة" - the room becomes the Al-Hayat program.
+  // The effect matches what he asked for. That is luck, not method: the retirement was written on a date when he
+  // had said no such thing, and a page that stops offering a product is a change he should hear about in the
+  // same breath it is made.
+  //
+  // LEFT AS IT IS ON PURPOSE. Main put the narrow question to him on 2026-12-29 - whether the old classroom 2.7
+  // should still be downloadable now that the room carries the name - and this page does not move until he
+  // answers. If he says yes, what comes out is this entry and RETIRED_REDIRECTS.alhayat in the Worker; the row
+  // then cannot simply go unlisted, because PAGE_ORDER has to name alhayat or the derivation refuses a product
+  // the router knows and this page neither lists nor explains (the refusal orbit hit, run 51152874616). The
+  // version layer stays as it is either way: an installed 2.7.14 must keep reading "nothing to do".
   alhayat: 'retired on 2026-12-20 - the Al-Hayat app is Al-Hayat Room now, so this page no longer offers the classroom build (2.7 on Android, 2.6.24 on desktop); its route is kept so links already sent keep working'
 };
 // A product that is reachable but not advertised says why in one sentence, on the page,
