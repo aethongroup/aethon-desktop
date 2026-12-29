@@ -110,6 +110,41 @@ printf '  %s\n' "$(printf '%s' "$LAST" | cut -c1-200)"
 
 if [ "$AGE_M" -gt "$BOUND" ]; then
   echo "STALE: the deployment audit's series has not moved for ${AGE_M} minutes, so the audit that writes it has stopped. Nothing inside that workflow can say so - it measures the gap it inherits, and a workflow that never runs inherits nothing."
+  # A GAP IS A LINE, NOT AN ABSENCE. The reader of a series sees a hole; the hole is the finding, and it should say
+  # so in the file it is a hole in. Measured 2026-12-29: the newest line was 05:43:24+0200 and the 06:0x, 07:0x and
+  # 08:0x fires produced no run at all, so the first thing to mention it was this watcher, three hours later, in
+  # another repository. The line written here carries the stale stamp rather than the current one on purpose: a
+  # fresh timestamp would reset the age and hide the gap it is recording. It is written once per gap - a fire that
+  # finds the gap already recorded says so and adds nothing, so a watcher running on every push does not fill the
+  # series with copies of one hole.
+  SILENT_LINE="$STAMP audit-deployments: SILENT - no audit line since this stamp (${AGE_M} minutes at $NOW); the hourly cron has not fired. Recorded where the gap became true, by aethon-desktop's watcher."
+  RECORDED=""
+  if printf '%s' "$LAST" | grep -q 'audit-deployments: SILENT'; then
+    RECORDED="ALREADY RECORDED: the newest line is itself the SILENT line for this gap, so this fire added nothing."
+  elif [ -n "$SERIES_FILE" ]; then
+    if printf '%s\n' "$SILENT_LINE" >> "$SERIES_FILE"; then
+      RECORDED="RECORDED the gap in $SERIES_FILE"
+    else
+      RECORDED="NOT RECORDED: $SERIES_FILE could not be appended to, so the gap stays an absence."
+    fi
+  elif [ -z "${GH_TOKEN:-}" ]; then
+    RECORDED="NOT RECORDED: GH_TOKEN is not set here, so the gap could not be written into $REPO $PATH_IN_REPO."
+  else
+    _sha=$(gh api "repos/$REPO/contents/$PATH_IN_REPO" --jq '.sha' 2>/dev/null)
+    if [ -z "${_sha:-}" ]; then
+      RECORDED="NOT RECORDED: the blob sha of $REPO $PATH_IN_REPO could not be read, so the gap was not written."
+    else
+      _new=$(printf '%s\n%s\n' "$BODY" "$SILENT_LINE" | base64 | tr -d '\n')
+      if _out=$(gh api -X PUT "repos/$REPO/contents/$PATH_IN_REPO" \
+                 -f message="audit-deployments: the series went quiet, recorded where it went quiet" \
+                 -f content="$_new" -f sha="$_sha" 2>&1); then
+        RECORDED="RECORDED the gap in $REPO $PATH_IN_REPO"
+      else
+        RECORDED="NOT RECORDED: writing the gap into $REPO failed ($(printf '%s' "$_out" | tail -1))."
+      fi
+    fi
+  fi
+  echo "$RECORDED"
   # THE THING THAT NOTICES THE SILENCE IS THE THING THAT BREAKS IT. A watcher that only reds leaves the series stopped
   # until a person reads the alarm, and an alarm nobody reads is the state this repository spent tonight fixing. The
   # dispatch is audit-only: it writes one series line and publishes nothing. It lands in the writer's own concurrency

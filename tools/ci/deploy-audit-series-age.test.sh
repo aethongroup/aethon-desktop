@@ -87,5 +87,23 @@ OUT=$(PATH="$T/bin:$PATH" GH_STUB_FAIL=1 GH_TOKEN=stub bash tools/ci/deploy-audi
 ok 'a refused dispatch still reds' "$rc" "1"
 has 'a refused dispatch says nobody was woken' "$OUT" "NOT DISPATCHED: asking aethongroup/orion-web to run deploy-audit.yml failed"
 
+# 9. THE GAP IS WRITTEN WHERE IT IS A GAP. A stale series gains one line saying it went quiet, and that line keeps
+#    the stale stamp: a fresh timestamp would reset the age and hide the hole it is recording.
+printf '2026-12-28T22:52:46+0200 audit-deployments: 82/99 projects\n' > "$T/gap.txt"
+OUT=$(PATH="$T/bin:$PATH" GH_TOKEN=stub bash tools/ci/deploy-audit-series-age.sh --series-file "$T/gap.txt" --now "$NOW" --commit abc1234 2>&1); rc=$?
+ok 'a stale fire still reds when it records the gap' "$rc" "1"
+has 'the stale fire says it recorded the gap' "$OUT" "RECORDED the gap in"
+ok 'exactly one line was added' "$(wc -l < "$T/gap.txt" | tr -d ' ')" "2"
+has 'the recorded line says SILENT' "$(tail -1 "$T/gap.txt")" "audit-deployments: SILENT - no audit line since this stamp"
+has 'the recorded line carries the stale stamp, not the clock' "$(tail -1 "$T/gap.txt")" "2026-12-28T22:52:46+0200"
+OUT=$(bash tools/ci/deploy-audit-series-age.sh --series-file "$T/gap.txt" --now "$NOW" --no-dispatch 2>&1); rc=$?
+ok 'the recorded gap still reads as stale, so the age was not reset' "$rc" "1"
+
+# 10. ONE GAP, ONE LINE. A watcher that runs on every push must not fill the series with copies of the same hole.
+OUT=$(PATH="$T/bin:$PATH" GH_TOKEN=stub bash tools/ci/deploy-audit-series-age.sh --series-file "$T/gap.txt" --now "$NOW" --commit abc1234 2>&1); rc=$?
+ok 'a second fire on the same gap still reds' "$rc" "1"
+has 'a second fire says the gap is already recorded' "$OUT" "ALREADY RECORDED:"
+ok 'a second fire adds no line' "$(wc -l < "$T/gap.txt" | tr -d ' ')" "2"
+
 if [ "$bad" = 0 ]; then echo "deploy-audit-series-age self-test: $n passed"; exit 0; fi
 echo "deploy-audit-series-age self-test: FAILED ($bad of $n)"; exit 1

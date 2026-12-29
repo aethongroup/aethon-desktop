@@ -27,6 +27,15 @@ on:
     # Hourly, at :41 - off the hour and off the writer's own :17, so a late writer and a late watcher do not land on
     # each other and read as each other.
     - cron: '41 * * * *'
+  # AND ON EVERY PUSH, BECAUSE THE CLOCK IS THE THING THAT STOPS. Measured 2026-12-29: this watcher's own hourly fires
+  # and the hourly Hygiene full run that also hosts it were both dropped from 02:0x to 07:0x, so the audit's series
+  # sat still from 05:43:24+0200 and the first thing to mention it was a reader three hours later. A watcher hosted
+  # only in crons inherits the failure it exists to catch - the third time that shape appeared in twelve hours. A
+  # push is not a schedule: it fires when somebody lands work, every few minutes in this repository, and it cannot be
+  # dropped by the scheduler that drops the cron. The job is one API read and, when the series is stale, one line
+  # written where the gap is.
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
