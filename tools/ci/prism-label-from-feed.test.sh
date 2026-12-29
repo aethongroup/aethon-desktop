@@ -46,9 +46,19 @@ cat > "$TMP/feed.json" <<'JSON'
   "web":{"version":"1.0.155"}}}}}
 JSON
 
+# BOUNDED, BECAUSE A FIXTURE THAT WAITS IS NOT A FIXTURE. Measured 2026-12-29: this one printed three PASS lines
+# and then never returned, so the whole gate arrived as a red with an empty annotation and a reader could not tell a
+# broken rule from a slow machine. Whatever the deploy is waiting for, the fixture will not wait with it: each call
+# gets a ceiling, and a call that hits it is reported by name as something that did not finish, which is neither a
+# pass nor a failure of the rule.
+CALL_TIMEOUT="${PRISM_LABEL_FIXTURE_TIMEOUT:-30}"
 run() { # <feed file> -> sets out and rc, stopping at the deploy step
-  out=$(cd "$ROOT" && PRISM_FEED_FILE="$1" PRISM_STOP_AT_DEPLOY=1 bash "$DEPLOY" 2>&1)
+  out=$(cd "$ROOT" && timeout "$CALL_TIMEOUT" env PRISM_FEED_FILE="$1" PRISM_STOP_AT_DEPLOY=1 bash "$DEPLOY" 2>&1)
   rc=$?
+  if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+    echo "DID-NOT-FINISH: the deploy did not answer within ${CALL_TIMEOUT}s for feed '$1' - it waited on something with no bound instead of refusing or continuing"
+    fails=$((fails+1))
+  fi
 }
 
 run "$TMP/feed.json"

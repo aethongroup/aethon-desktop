@@ -81,15 +81,43 @@ bad=0
 # name was not in the output at all and the only way to learn it was to re-run the suite by hand with a
 # bigger budget. The gate shows the first lines and the LAST line, so the names go in the last line: the
 # count alone starts a search, the count plus the names starts an investigation.
+# A HARNESS THAT CAN HANG IS A HARNESS THAT CAN SAY NEITHER YES NOR NO. Measured 2026-12-29: one fixture waited on
+# a network answer and never returned, so the CI job arrived as a red with an empty annotation - a reader could not
+# tell a broken rule from a slow machine, and it cost a lane a run and a half. So every fixture is bounded here, a
+# fixture that does not finish gets its OWN verdict (not "failed": nothing about its rule was measured), and the
+# verdict is emitted as a workflow error so the annotation carries the fixture's name and the reason rather than an
+# exit code.
+FIXTURE_TIMEOUT="${RULE_FIXTURE_TIMEOUT:-90}"
 failed=()
+timedout=()
 for f in "${files[@]}"; do
-  out=$(bash "$f" 2>&1) || { bad=$((bad + 1)); failed+=("$f"); echo "FAIL: $f"; printf '%s\n' "$out" | tail -6 | sed 's/^/    /'; continue; }
+  out=$(timeout "$FIXTURE_TIMEOUT" bash "$f" 2>&1); rc=$?
+  if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+    timedout+=("$f")
+    echo "DID-NOT-FINISH: $f did not finish within ${FIXTURE_TIMEOUT}s - this is not a failure of the rule it proves and it is not a pass: nothing was measured"
+    echo "::error title=rule fixtures::$f did not finish within ${FIXTURE_TIMEOUT}s, so its rule is unproven on this run (a wait with no bound is the usual cause)"
+    printf '%s\n' "$out" | tail -6 | sed 's/^/    /'
+    continue
+  fi
+  if [ "$rc" -ne 0 ]; then
+    bad=$((bad + 1)); failed+=("$f")
+    echo "FAIL: $f"
+    echo "::error title=rule fixtures::$f failed (exit $rc), so the rule it proves does not hold"
+    printf '%s\n' "$out" | tail -6 | sed 's/^/    /'
+    continue
+  fi
   echo "ok   $(basename "$f")"
 done
-if [ "$bad" -gt 0 ]; then
-  names=$(printf '%s, ' "${failed[@]}"); names=${names%, }
-  echo "FAILING FIXTURES ($bad of ${#files[@]}): $names"
-  echo "FAIL: $bad of ${#files[@]} rule fixture(s) did not pass - $names. A fixture that fails is a rule whose own proof does not hold."
-  exit 1
+if [ "$bad" -gt 0 ] || [ "${#timedout[@]}" -gt 0 ]; then
+  [ "$bad" -gt 0 ] && { names=$(printf '%s, ' "${failed[@]}"); names=${names%, }; echo "FAILING FIXTURES ($bad of ${#files[@]}): $names"; }
+  [ "${#timedout[@]}" -gt 0 ] && { tn=$(printf '%s, ' "${timedout[@]}"); tn=${tn%, }; echo "DID-NOT-FINISH FIXTURES (${#timedout[@]} of ${#files[@]}): $tn"; }
+  if [ "$bad" -gt 0 ]; then
+    echo "FAIL: $bad of ${#files[@]} rule fixture(s) did not pass - $names. A fixture that fails is a rule whose own proof does not hold."
+    exit 1
+  fi
+  # ONLY timeouts: nothing failed, and nothing about those rules was measured. That is could-not-measure, and it
+  # gets the code the fleet uses for it rather than a failure's code.
+  echo "COULD-NOT-RUN: ${#timedout[@]} rule fixture(s) did not finish, so their rules are unproven on this run - $tn"
+  exit 3
 fi
 echo "PASS: ${#files[@]} rule fixture(s) pass, each proving its rule refuses as well as passes"
