@@ -186,7 +186,7 @@ jobs:
         # Second, `with:` is not a shell: GitHub does not expand $REPO_IN there, so the action was handed
         # the literal string and refused it. The expression form is the only one that reaches an action's
         # input.
-        if: env.REPO_IN != '' && env.SELF_FILL != '1'
+        if: always() && env.REPO_IN != '' && env.SELF_FILL != '1' && steps.postcheck.outcome == 'success'
         uses: actions/checkout@v4
         with:
           repository: ${{ env.REPO_IN }}
@@ -354,6 +354,12 @@ jobs:
           fi
 
       - name: The product's own check, run on the product's own tree
+        # ALWAYS, BECAUSE A FILL THAT STOPPED STILL WROTE PACKS. Measured 2026-12-29 in run 52463099884: the fill
+        # filled 21 verified cells in eu, haw and ku, hit ident's product cap, and the run threw them away because
+        # this step and the three after it were skipped - neurons spent, nothing banked. The run stays red on the
+        # fill's own sentence; the packs it verified are still committed if this gate passes.
+        id: postcheck
+        if: always()
         # The fleet's bar for a fill is the product's own check, not a count this workflow makes up. That check is
         # named differently in every repository, and this step knew only one name: NUR's tools/i18n-chrome.mjs.
         # Measured 2026-12-23, ORBIT's first real fill filled 926 cells and the step printed COULD-NOT-RUN - the
@@ -383,7 +389,12 @@ jobs:
                 # and it FAILS here rather than printing and exiting 0. Measured 2026-12-29 on ident's tree: 96 of
                 # 96 packs at 90 percent with 43 keys missing, exit 1 - the number this run exists to move, and
                 # now a gate instead of a paragraph.
-                tools/check-packs.mjs) node "$root/$gate" --coverage 2>&1 | tee -a /tmp/product-check.txt | tail -30 ;;
+                # THE COMMIT GATE, NOT THE MILESTONE. It asserts what this run is responsible for - what it wrote
+                # parses, invents no key, leaves no blank, carries its marker, and lost nothing the base commit
+                # had - and prints coverage per pack before and after. Global coverage is progress, not
+                # permission: refusing on it would mean a fill could only commit by completing all 96 packs in
+                # one run, which the product cap guarantees it will not. --milestone is that other gate.
+                tools/check-packs.mjs) node "$root/$gate" --after-fill 2>&1 | tee -a /tmp/product-check.txt | tail -30 ;;
                 *) node "$root/$gate" 2>&1 | tee -a /tmp/product-check.txt | tail -30 ;;
               esac
               status=${PIPESTATUS[0]}
@@ -411,7 +422,7 @@ jobs:
         # differences: the branch is named for the run so two fills cannot overwrite each other, and the change
         # arrives as a pull request rather than as a push to main - the fill is generated text, and the gate that
         # judges generated text should run on it before main carries it.
-        if: env.REPO_IN == ''
+        if: always() && env.REPO_IN == '' && steps.postcheck.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
@@ -512,7 +523,7 @@ jobs:
         # packs live here, so this step ran for a self fill, cd'd into a site-repo that correctly does not
         # exist, and failed after the fill had already been paid for - CORTEX's 51242048912 bought 35 cells
         # (te 2, tg 4, ug 29) and lost them there, and ORBIT's 51242006667 lost 492 the same night.
-        if: env.REPO_IN != '' && env.SELF_FILL != '1'
+        if: always() && env.REPO_IN != '' && env.SELF_FILL != '1' && steps.postcheck.outcome == 'success'
         run: |
           set -euo pipefail  # a failed add, commit or push stops the step; this is what the rule asks for
           cd site-repo
@@ -572,7 +583,7 @@ jobs:
       - name: The fill comes back as a pull request, when the packs live here
         # A branch nobody can find is the same as no branch. This opens the pull request for a self fill, so the
         # filled packs arrive where a person reviews them; it does not merge anything, and it does not touch main.
-        if: env.SELF_FILL == '1'
+        if: always() && env.SELF_FILL == '1' && steps.postcheck.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
