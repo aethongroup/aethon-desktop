@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 set -e
+# PIPEFAIL IS DELIBERATELY ABSENT HERE, and this note exists so nobody "fixes" it later. Line 331 reads the status of
+# `ps aux | grep -c <wm>` on purpose: grep -c exits 1 when it matches nothing (no window manager - a real answer of 0) and 2
+# when it cannot read its input (not measured), and the case below tells those two apart. Under pipefail that read would
+# report the pipeline instead of grep, collapsing two answers into one. tools/ci/check-status-after-pipe.py lists this file
+# only if the read is at top level, and the marker below is what tells it this one is meant.
 # Every value read out of a JSON file on a Windows runner ends its line with CRLF, and a path, a tag or a
 # hash with a trailing carriage return is not that path, tag or hash: a check that compared one read that
 # way reported 260 files missing from a tarball that held every one of them (run 48573182999). One reader,
@@ -327,7 +332,7 @@ trap 'rc=$?; if [ $rc -ne 0 ]; then echo "=== DIAG summary: app.log=$([ -s /tmp/
 # and 2 when it cannot read its input (not measured). `|| true` collapsed those into the same empty string
 # and made the exit code unreachable, so the two are read apart here and the case below still refuses
 # anything that is not a number.
-_wm_rc=0
+_wm_rc=0  # no-status-after-pipe: deliberate - see the header: grep -c 1 = no match, 2 = unreadable
 _wm_running="$(ps aux 2>/dev/null | grep -cE '[o]penbox|[f]luxbox|[i]cewm|[m]etacity')" || _wm_rc=$?
 case $_wm_rc in
   0) : ;;

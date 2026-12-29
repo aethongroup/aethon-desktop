@@ -32,6 +32,14 @@ jobs:
         run: bash tools/ci/test-compare-mirror.sh
       - name: The FORGE host verdict's ten cases, including the two could-not-measure ones
         run: bash tools/tests/forge-host-verdict-cases.sh
+      - name: A status read that comes from a pipeline is found, and a substitution used as an argument is not
+        shell: bash
+        # THE FIXTURE FIRST, then the tree. A clean run over 755 clean shell files proves nothing on its own - the point is that the
+        # same tool prints the finding on a file that has one, and stays quiet on the shapes that only look like it. Measured
+        # 2026-12-29: the loose rule that started this sweep matched 34 files and the defect set was empty.
+        run: |
+          bash tools/ci/check-status-after-pipe.test.sh
+          python3 tools/ci/check-status-after-pipe.py
       - name: Every artifact has a retention, so none sits on the platform default
         shell: bash
         # A convention that lives only in a sweep creeps back: the sweep fixed today's 66 and the next workflow somebody writes

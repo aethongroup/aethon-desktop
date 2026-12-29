@@ -285,3 +285,21 @@ explains why a dangerous branch is safe is weaker than not having the branch.
 The general form: before claiming what a package does, RUN THE BUILDER and read the artifact
 it produces. Reading the source page and inferring the package is the same mistake as reading
 a function and inferring its output.
+
+## A measurement is only as good as its population (2026-12-29)
+
+On 28 December a sweep reported "28 release scripts read $? after a pipe, and the reading is tail
+status", and the number travelled for a day as a count of defects. Read by hand the next evening,
+all 34 files the rule matched read `$?` after a command with NO PIPE AT IT - the pipe was somewhere
+else in the file, which is what the pattern had matched. The defect set was EMPTY.
+
+The population was wrong, not the arithmetic. "Scripts that contain a pipe and read $?" is not
+"scripts that read a pipe's status", and the second set is the one with the defect in it. A count
+of the wrong population is worse than no count, because it carries the authority of a number and
+nobody re-derives it.
+
+So: before quoting a count, say what population it counted and check that it is the one the claim
+is about. And when a count is going to be used more than once, make the measurement a check with a
+fixture that makes it fire - tools/ci/check-status-after-pipe.py is that check for this one, and it
+prints nothing on 755 shell files, which is only worth something because its fixture proves it can
+print something.
