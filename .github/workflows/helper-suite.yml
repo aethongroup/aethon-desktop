@@ -15,10 +15,10 @@ name: Shared helpers - their own cases, run when a helper changes
 #     A change to one of those re-runs nothing and this suite would not catch it.
 #   - the WRAPPERS are a separate question, not a gap: tools/release/wrangler.sh (6 callers), wrangler3.sh (3) and
 #     git-auth.sh (2) mostly pass arguments through, and a wrapper with nothing to assert is not a missing test.
-#   - tools/ci/record-deployment.mjs is named here for a specific reason: the only test that mentions it
-#     (tools/ci/site-deploy-promote-test.sh, which IS wired into almahdy-site-deploy.yml) names it in a COMMENT and never
-#     invokes it. A suite built from a filename match would have run that test, gone green, and claimed coverage of a
-#     helper nothing exercises. It needs a case written, not a trigger added.
+#   - tools/ci/record-deployment.mjs HAS ITS OWN CASES NOW, and they are here, but only because a case file was WRITTEN
+#     for it rather than a trigger pointed at it: the only test that mentions the helper (tools/ci/site-deploy-promote-test.sh,
+#     wired into almahdy-site-deploy.yml) names it in a COMMENT and never invokes it, so a suite built from a filename
+#     match would have run that test, gone green, and claimed coverage of a helper nothing exercises.
 # The suite covers what it covers, and the list of what it does not is in this file.
 on:
   push:
@@ -77,3 +77,6 @@ jobs:
 
       - name: site-gate.py - a planted case for every claim the gate makes
         run: python3 tools/site-gate-selftest.py
+
+      - name: record-deployment.mjs - the refusals, the one-line append, and --json on every exit path
+        run: bash tools/ci/record-deployment.test.sh
