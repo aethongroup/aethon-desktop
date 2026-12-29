@@ -217,3 +217,16 @@ Windows.
 
 The same family as the wiring entry above: a signal that never reaches the thing that decides. A step that prints
 its verdict and a step that exits with it are different steps, and only the first survives the platform.
+
+## A green on head N proves commits 1..N together, not each one
+
+2026-12-29: a commit that wired a check into gate-selftests.yml was pushed as
+1a99e8d5 and its run 52567095535 was CANCELLED a second later by the concurrency
+group, because another lane pushed 5a49a68c. The run that proved the wiring was the
+later head, and it was valid only because that head carried the change.
+
+So when a run is cancelled by the concurrency group, the proof belongs to the head
+that survived, and that is only valid if the surviving head CONTAINS the change.
+Quote the head and check the change is an ancestor of it: `git merge-base
+--is-ancestor <change> <head>`. A run id is not evidence of a change unless the
+change is in it - the same rule as everything else here, one layer up.
