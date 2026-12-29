@@ -61,7 +61,16 @@ class CDP {
     // connecting fine - a driver that got the address right and the transport wrong. send() when it exists,
     // write() for a raw socket or a global WebSocket implementation.
     if (typeof this.ws.send === 'function') this.ws.send(frame); else this.ws.write(frame);
-    return new Promise((res) => this.pending.set(id, { res }));
+    // A REQUEST THAT IS NEVER ANSWERED MUST NOT WAIT FOREVER. Run 52586243352 sat nine minutes in the step with
+    // nothing printed: the browser answered the connection and then stopped answering, and this promise had no
+    // ceiling. Twenty seconds is far above any CDP reply on a local socket, and a timeout here fails with a
+    // sentence instead of leaving the gate to die at its own silence timeout with no reason recorded.
+    return new Promise((res, rej) => {
+      this.pending.set(id, { res });
+      setTimeout(() => {
+        if (this.pending.has(id)) { this.pending.delete(id); rej(new Error('the browser did not answer ' + method + ' within 20s')); }
+      }, 20000).unref?.();
+    });
   }
 }
 
