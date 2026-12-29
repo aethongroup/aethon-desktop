@@ -892,6 +892,25 @@ def layers_report(ws):
     tree = {}
     ws.send(json.dumps({'id': nxt(), 'method': 'LayerTree.enable'}))
     _, why = wait_for(None, 3.0, tree)
+    # A TREE ARRIVES IN PIECES. layerTreeDidChange carries the layers that changed, not the whole tree:
+    # the first event at this viewport held 4 records and the tree behind it held 26, and reading one
+    # event as the tree is how a report says "one content layer" about a screen composited in 26. So the
+    # events are unioned over a settle window that extends while the count is still growing, and the
+    # count reported is what the union holds.
+    if tree:
+        settle_until = time.time() + 1.5
+        before = len(tree)
+        while time.time() < settle_until:
+            try:
+                msg = json.loads(ws.recv())
+            except Exception:
+                break
+            if msg.get('method') == 'LayerTree.layerTreeDidChange':
+                for L in (msg.get('params') or {}).get('layers') or []:
+                    tree[L['layerId']] = L
+                if len(tree) != before:
+                    before = len(tree)
+                    settle_until = time.time() + 1.5
     if not tree:
         ws.send(json.dumps({'id': nxt(), 'method': 'Runtime.evaluate', 'params': {
             'expression': "(function(){var d=document.documentElement;"
