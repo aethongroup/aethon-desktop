@@ -30,7 +30,15 @@ after it. That window is generous in one direction and stingy in the other - a
 branch that exits inside a `case` arm more than three lines down reads as
 no-exit, and a branch that exits for an unrelated reason three lines down reads
 as covered. Both errors are reported rather than hidden, because this check's
-job is to be re-read, not to be trusted blind. --explain prints the window it
+job is to be re-read, not to be trusted blind.
+
+All three rules have been seen to fire on a real workflow file, not only in the
+self-test. Rule three had to be repaired first: as written it anchored on `name:`
+and compared against a step name that already had the prefix stripped, and it
+matched step names against job names, so it reported unnamed=0 on the whole tree -
+which is not a clean tree, it is a rule that could not fire. Found by planting a
+verdict step that names nothing in alhayat-bidi-ime.yml and watching the run stay
+green. --explain prints the window it
 used for every finding so a reader can disagree with it.
 
 Usage:
@@ -41,7 +49,12 @@ import argparse, os, re, sys
 
 NONZERO = re.compile(r'(?:^|[;&|(\s])(?:exit|return)\s+([1-9][0-9]*)\b')
 EXITZERO = re.compile(r'(?:^|[;&|(\s])exit\s+0\b')
-VERDICT_NAME = re.compile(r'^\s*name:\s*.*(verdict|what the app said|what this run is evidence of|against the live)', re.I)
+# The step name as read_steps returns it, with the `name:` prefix already gone.
+# The first version anchored on `name:` and so could never match a real step - the
+# rule reported unnamed=0 on the whole tree, which is not a clean tree, it is a
+# rule that could not fire (found 2026-12-29 by planting a verdict step that names
+# nothing in a real workflow and watching it stay green).
+VERDICT_NAME = re.compile(r'(verdict|what the app said|what this run is evidence of|against the live)', re.I)
 
 
 def read_steps(path):
@@ -63,10 +76,17 @@ def read_steps(path):
             else:
                 body.append((i, line))
                 continue
+        if re.match(r'^\s*-\s', line):
+            # A new list item is a new step: the previous step's name must not leak
+            # into a step that has none. Without this, a step with only `run:` was
+            # reported under the name of the step above it - or, before the `- ` was
+            # allowed for, under its JOB's name, which is how the unnamed rule came
+            # to report a job title as a verdict step.
+            step_name = ''
         if re.match(r'^\s*run:\s*[|>]', line):
             run_indent = indent
             continue
-        m = re.match(r'^\s*name:\s*(.+?)\s*$', line)
+        m = re.match(r'^\s*(?:-\s*)?name:\s*(.+?)\s*$', line)
         if m:
             step_name = m.group(1).strip('"\'')
     if run_indent is not None:
