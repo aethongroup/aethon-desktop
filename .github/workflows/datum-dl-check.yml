@@ -34,6 +34,15 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          # A RETIRED ROW IS ANSWERED BY THE WORKER, AND WITHOUT ITS HOST THIS JOB CAN NEVER GRADE ONE.
+          # Measured 2026-12-29 on run 52466620099: six rows came back "route: unreadable (a retired row is
+          # answered by the Worker, and no worker host was given (--worker or DL_WORKER_HOST))", so the job's
+          # honest answer was exit 3 on every run - a red nobody could change from inside the job, which is a
+          # red people stop reading. The repository already carries vars.DL_WORKER_HOST for exactly this read.
+          # IT IS PASSED AS IT IS, AND AN UNSET VARIABLE IS NOT A PASS: with no value the script still says the
+          # host was not given, the rows stay unreadable, and the job still exits 3. What changes is only
+          # whether a row that CAN be read is read.
+          DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
         run: node tools/release/dl-three-ways.mjs
   routes:
     runs-on: ubuntu-latest
