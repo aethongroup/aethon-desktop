@@ -547,6 +547,7 @@
     "tools/release/check-package-page.mjs",
     "tools/release/check-page-label.mjs",
     "tools/release/check-shell-and-page-agree.py",
+    "tools/release/check-signing-identity.sh",
     "tools/release/check-version-agreement.mjs",
     "tools/release/check-worker-stamp.mjs",
     "tools/release/cortex-gate-verdict.sh",
