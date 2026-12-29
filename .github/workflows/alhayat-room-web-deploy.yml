@@ -693,7 +693,12 @@ jobs:
     needs: [deploy]
     # always(): the readback answers 'does the live origin serve this build', which is still the question when
     # a later step in the deploy job could not run.
-    if: always() && needs.deploy.outputs.held != '1' && needs.deploy.outputs.superseded != '1'
+    # A SKIPPED DEPLOY IS NOT A DEPLOY THAT HELD. The framework skips a job whose need was skipped, but
+    # always() opens that door and both guards then pass, because a skipped job leaves its outputs empty
+    # and '' != '1' is true. Run 52607604993, 2026-12-29: this job printed "the site serves an OLDER build
+    # than this run deployed" about a run that deployed nothing. A refusal, a skip and a success are three
+    # different things, so the result is required here and not inferred from the absence of a refusal.
+    if: always() && needs.deploy.result == 'success' && needs.deploy.outputs.held != '1' && needs.deploy.outputs.superseded != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

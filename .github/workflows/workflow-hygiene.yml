@@ -139,6 +139,10 @@ jobs:
         run: python3 tools/ci/lint-referenced-paths-exist.py
       - name: A read-back polls the artifact it grades, never a proxy for it
         run: python3 tools/ci/lint-readback-proxy.py
+      - name: The skipped-need lint refuses a readback that runs on a skipped deploy, before it judges the tree
+        run: python3 tools/ci/lint-skipped-need.py --self-test
+      - name: A job that runs when its need was skipped says what it requires of that need
+        run: python3 tools/ci/lint-skipped-need.py
       - name: A release whose bytes are correct is never un-published by a document downstream of it
         run: python3 tools/ci/lint-no-feed-revert.py
       - name: The route check goes red without un-publishing, proved on its own code
