@@ -22,6 +22,17 @@ on:
         required: false
         default: 'false'
         type: string
+      mac_retry:
+        # THE CALLER HAD NO WAY TO SAY IT, AND THE FINALIZE STEP ASKED FOR IT. Measured 2026-12-29: run
+        # 52495916074 ended with "FAIL: the macOS leg was refused a runner, and this release has not retried
+        # it. A refused runner is a retry, not an absence: dispatch this release again with mac_retry=true" -
+        # and mac_retry is an input of the reusable desktop-release.yml that this caller never passed, so the
+        # instruction could not be followed through the workflow that gave it. A refused runner is the one
+        # failure that looks like a pass to anyone reading the job list, so the retry has to be reachable.
+        description: 'Retry the macOS leg when it was refused a runner (queued and never started)'
+        required: false
+        default: 'false'
+        type: string
 
 permissions:
   contents: write
@@ -126,6 +137,7 @@ jobs:
       tag: ${{ needs.version.outputs.tag }}
       version: ${{ needs.version.outputs.version }}
       publish: ${{ inputs.publish }}
+      mac_retry: ${{ inputs.mac_retry }}
       # The multi-size .ico, not the single 1024 png: Windows asks for 16 to 256 and a lone large entry is
       # downscaled into every one of them. Both files are the same mark, and both are derived from the 1152px
       # resource inside the published ORION APK - see orion-mark/README.md for where that came from.
