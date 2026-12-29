@@ -145,6 +145,13 @@ mktree() { # dest
   rm -rf "$d"; mkdir -p "$d/tools"
   cp -a "$SRC" "$d/stash-android-src"
   cp -a "$(cd "$SRC/.." && pwd)/tools/release" "$d/tools/"
+  # tools/i18n TOO, BECAUSE THE BUILD'S OWN PREMISES NOW READ IT. Measured 2026-12-29: run 52562684473 on 72ad7de306
+  # failed K and K2 with "it did not name STASH_COMMIT" and "it did not name the missing stamp tool" - the build
+  # refused, but for the wrong reason, because premises.sh runs before the commit and stamp checks and its
+  # pack-provenance check died on "can't open file '/tmp/.../tools/i18n/pack-provenance.py'". A fixture tree that
+  # cannot get PAST the earlier stages cannot say anything about a later refusal: it reports the first thing that
+  # went wrong, which was the fixture's own incompleteness. The cases assert refusals the build makes after the
+  # premises, so the fixture tree has to carry everything the premises read.
   cp -a "$(cd "$SRC/.." && pwd)/.gitignore" "$d/" 2>/dev/null
   cp -a "$(cd "$SRC/.." && pwd)/.github" "$d/" 2>/dev/null
   rm -rf "$d/stash-android-src/out"
