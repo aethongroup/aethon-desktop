@@ -1,0 +1,79 @@
+name: Shared helpers - their own cases, run when a helper changes
+
+# ONE RUN PER HELPER CHANGE, NOT FORTY. A shared helper is used by dozens of workflows (require-secret.sh by 14,
+# install-pre-push-hook.sh by 7, wrangler.sh by 6), so adding each helper to each caller's path list would make one edit
+# to a helper start forty runs - the 250-run storm in a different costume. And a helper is code, not a product input: it
+# does not need forty subjects re-proving themselves, it needs its own cases run once.
+#
+# WHAT THIS DOES NOT PROVE, written here rather than remembered by whoever ran it last:
+#   - 20 helpers used by workflows have NO cases at all: tools/android/check-signer.sh, tools/android/permissions-agree.mjs,
+#     tools/apk-version.sh, tools/ci/workflow-expression-cap.py, tools/desktop/shell/check-about-stamp.mjs,
+#     tools/device/cortex_layout_probe.mjs, tools/release/check-deploy.mjs, tools/release/console-record-page.mjs,
+#     tools/release/datum-dl-worker/tag-families.mjs, tools/release/desk-copy.mjs, tools/release/held-dl-paths.mjs,
+#     tools/release/lint-install-lookup.mjs, tools/release/lucid-no-tech-in-chat.mjs, tools/release/record-streak.sh,
+#     tools/release/route-edge-freshness.mjs, tools/release/write-build-lease.mjs, tools/sw-precache-check.mjs.
+#     A change to one of those re-runs nothing and this suite would not catch it.
+#   - the WRAPPERS are a separate question, not a gap: tools/release/wrangler.sh (6 callers), wrangler3.sh (3) and
+#     git-auth.sh (2) mostly pass arguments through, and a wrapper with nothing to assert is not a missing test.
+#   - tools/ci/record-deployment.mjs is named here for a specific reason: the only test that mentions it
+#     (tools/ci/site-deploy-promote-test.sh, which IS wired into almahdy-site-deploy.yml) names it in a COMMENT and never
+#     invokes it. A suite built from a filename match would have run that test, gone green, and claimed coverage of a
+#     helper nothing exercises. It needs a case written, not a trigger added.
+# The suite covers what it covers, and the list of what it does not is in this file.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/release/**'
+      - 'tools/ci/**'
+      - 'tools/i18n/**'
+      - 'tools/android/**'
+      - 'tools/desktop/**'
+      - 'tools/device/**'
+      - 'tools/site-gate.py'
+      - 'tools/sw-precache-check.mjs'
+      - '.github/workflows/helper-suite.yml'
+  pull_request:
+    paths:
+      - 'tools/release/**'
+      - 'tools/ci/**'
+      - 'tools/i18n/**'
+      - 'tools/android/**'
+      - 'tools/desktop/**'
+      - 'tools/device/**'
+      - 'tools/site-gate.py'
+      - 'tools/sw-precache-check.mjs'
+      - '.github/workflows/helper-suite.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: helper-suite
+  cancel-in-progress: true
+
+jobs:
+  helpers:
+    name: The helpers with cases, each in its own step so a red names the one that failed
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # ONE STEP PER HELPER, deliberately: a single step running five files reports "the suite failed" and a reader has
+      # to open the log to learn which. Five steps make the run's own page name the helper.
+      - name: door-read.sh - five door states, and an unreachable door is not a verdict about the asset
+        run: bash tools/release/door-read.test.sh
+
+      - name: not-measured-streak.sh - a declared miss is counted, and the third consecutive one is a red
+        run: bash tools/release/not-measured-streak.test.sh
+
+      - name: probe-with-budget.sh - the pass, the disagreement that is not retried, the miss that is
+        run: bash tools/release/probe-with-budget.test.sh
+
+      - name: promote-release.sh - the publish gate's own cases, which ask the helper directly
+        run: bash tools/release/publish-gate.test.sh
+
+      - name: site-gate.py - a planted case for every claim the gate makes
+        run: python3 tools/site-gate-selftest.py
