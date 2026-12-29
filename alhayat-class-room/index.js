@@ -335,6 +335,15 @@ var RoomDocument = class {
       return;
     }
     const out = await this.accept({ ...msg, from: id, authed: att.auth === true });
+    /* A REFUSAL IS AN ANSWER, NOT A SILENCE. Measured 2026-12-29: after /end a chat message was refused inside accept()
+       and the sender was told nothing at all, which reads exactly like a message that went through - the failure the
+       whole end-guard exists to prevent. Whoever sent it is now told why it did not go. */
+    if (!out.ok) {
+      try {
+        ws.send(JSON.stringify({ ok: false, why: out.why || "refused" }));
+      } catch (_) {
+      }
+    }
     if (msg.type === "hello" && out.ok && out.doc.payload) {
       try {
         ws.send(JSON.stringify({ type: "msg", topic: out.doc.topic, payload: out.doc.payload }));
