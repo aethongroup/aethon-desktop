@@ -326,7 +326,7 @@ jobs:
             echo "COULD-NOT-RUN: one side of the comparison is empty (packaged '$PKG', site '$LIVE'), so whether this package carries the live build was not measured"
             echo "state=unmeasurable" >> "$GITHUB_OUTPUT"
             echo "reason=one side of the build-id comparison is empty (packaged '$PKG', site '$LIVE'), so drift was not measured" >> "$GITHUB_OUTPUT"
-            exit 0
+            exit 3
           fi
           if [ "$SAME" = 0 ]; then
             echo "state=clean" >> "$GITHUB_OUTPUT"

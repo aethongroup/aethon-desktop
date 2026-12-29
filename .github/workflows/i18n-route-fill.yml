@@ -722,7 +722,7 @@ jobs:
           node -e 'const fs=require("fs");const [p,product,code,ok,run,line]=process.argv.slice(1);const j=JSON.parse(fs.readFileSync(p,"utf8"));j.entries=(j.entries||[]).concat([{product,code,ok:ok==="1",run,at:new Date().toISOString(),line:(line||"").slice(0,300)}]).slice(-40);fs.writeFileSync(p,JSON.stringify(j,null,1)+"\n")' "$STATE" "$PRODUCT" "$CODE" "$OK" "${{ github.run_id }}" "$LINE"
           if ! git rev-parse --git-dir >/dev/null 2>&1; then
             echo "COULD-NOT-RUN: there is no checkout here, so the cause is not on the state branch for the next run"
-            exit 0
+            exit 3
           fi
           # The state branch is written with a commit object, not with a working tree: this run's checkout holds
           # the product's packs and is about to be thrown away, and a second checkout of this repository would
