@@ -139,6 +139,14 @@ jobs:
           set -euo pipefail
           node datumhq/tools/pins-from-feed.mjs --self-test
           node site-datum/tools/build-install-hub.mjs --self-test
+      - name: The reconcile moves a missed row and leaves a correct one alone, before it moves anything
+        # BOTH CASES DRIVEN THROUGH THE REAL WRITER, not through a copy of its rules: the feed is handed to
+        # tools/pins-from-feed.mjs as a data: URL and the pins file is a temp copy, so nothing is published and no
+        # row of the real tree is touched. A clock is not a reconcile - what has to be true is that the writer moves
+        # a row the feed has moved and does not rewrite a row that already agrees, which is the heartbeat that made
+        # every dispatch a commit on 2026-12-20.
+        run: sh datumhq/tools/pins-from-feed.test.sh
+
       - name: Move the pins that moved
         working-directory: datumhq
         env:
