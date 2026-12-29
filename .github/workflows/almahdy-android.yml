@@ -732,6 +732,14 @@ jobs:
           if not stamp:
               print("FAIL: no page stamp reached this step, so the APK would carry no identity")
               sys.exit(1)
+          # THE COMMIT IS PART OF THE IDENTITY, NOT A SIDE FILE. build-identity.json has carried it, but the
+          # document the fleet's package-vs-site check reads first is assets/version.json, and that one named
+          # the page and the version without saying which tree built it - so a package could not answer the
+          # one question a rebuild asks. Written here from the same GITHUB_SHA, and refused when it is empty
+          # rather than stamped with an empty string that reads like a fact.
+          if not os.environ.get('GITHUB_SHA', ''):
+              print("FAIL: no commit reached this step, so the APK would name no tree and nothing could say what built it")
+              sys.exit(1)
           built = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
           ident = {
               'product': 'almahdy',
@@ -745,7 +753,7 @@ jobs:
               'pageMd5': os.environ.get('PAGE_MD5', ''),
               'built': built,
           }
-          open(os.path.join(a, 'version.json'), 'w').write(json.dumps({'b': tag, 'id': sid, 'build': stamp, 'version': ident['version']}, indent=2) + '\n')
+          open(os.path.join(a, 'version.json'), 'w').write(json.dumps({'b': tag, 'id': sid, 'build': stamp, 'commit': ident['commit'], 'version': ident['version']}, indent=2) + '\n')
           open(os.path.join(a, 'build-stamp.json'), 'w').write(json.dumps({'stamp': stamp, 'product': 'almahdy', 'version': ident['version'], 'built': built}, indent=2) + '\n')
           open(os.path.join(a, 'build-identity.json'), 'w').write(json.dumps(ident, indent=2) + '\n')
           for f in ('version.json', 'build-stamp.json', 'build-identity.json'):
@@ -920,6 +928,14 @@ jobs:
           done
           STAMP=$(unzip -p "$APK" assets/build-stamp.json | python3 -c 'import sys,json;print(json.load(sys.stdin).get("stamp",""))')
           test "$STAMP" = "$PAGE_STAMP" || { echo "FAIL: the APK's stamp is '$STAMP' and this build was ordered for '$PAGE_STAMP'"; exit 1; }
+          # AND THE COMMIT OUT OF THE DOCUMENT THE CHECK READS. assets/version.json named the page and the
+          # version and not the tree, so the package could not answer which commit built it; the writer above
+          # stamps it now, and this reads it back out of the zip, because a fact written into the tree and
+          # never packaged is the failure this step exists to catch.
+          DOC_COMMIT=$(unzip -p "$APK" assets/version.json | python3 -c 'import sys,json;print(json.load(sys.stdin).get("commit","") or "")')
+          test -n "$DOC_COMMIT" || { echo "FAIL: $APK's assets/version.json names no commit, so nothing in the package says which tree built it"; exit 1; }
+          test "$DOC_COMMIT" = "$GITHUB_SHA" || { echo "FAIL: the APK's assets/version.json names commit '$DOC_COMMIT' and this run built '$GITHUB_SHA'"; exit 1; }
+          echo "identity ok: assets/version.json names commit $DOC_COMMIT"
           echo "identity ok: the APK carries page stamp $STAMP"
 
           # AND THE SHELL OUT OF THE ZIP. The staging row proved the bytes in the assets directory were the
