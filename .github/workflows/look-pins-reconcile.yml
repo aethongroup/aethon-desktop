@@ -79,6 +79,37 @@ jobs:
                   print('%s\t%s' % (pin.get('product', ''), pin.get('look', '')))
           PY
           )
+          # THE DEFAULTS HALF OF THE SAME FILE, AND THE HOLE THIS CLOSES. A defaults row whose subject is not in this
+          # tree pins the page it reads its default from, and the checker uses that digest as its proof of "this is the
+          # page this row is about" before it reads anything. The page moves on every deploy and nothing moved the pin,
+          # so on 2026-12-29 the checker refused maktab-library ("the page is not the page this row is about") and this
+          # job could not fix it - the writer walked only the pins rows - which left a hand edit as the only way out of
+          # the job that exists to keep this file out of people's hands. It walks them now, and re-pins a page ONLY when
+          # that page still carries the default the row pins; anything else is LEFT ALONE with the reason, the same way
+          # the pins walk leaves a row alone when its host cannot be read.
+          while IFS=$'\t' read -r product; do
+            [ -n "$product" ] || continue
+            rc=0
+            python3 tools/ci/refresh-look-default.py "$product" || rc=$?
+            case "$rc" in
+              0) if git diff --quiet -- tools/release/look-pins.json; then
+                   :
+                 else
+                   moved="$moved $product/default"
+                   git add -- tools/release/look-pins.json
+                   git -c user.name="aethon-ci" -c user.email="ci@aethongroup.invalid" \
+                     commit -q -m "look pin: $product/default follows the page its host serves"
+                 fi ;;
+              *) failed="$failed $product/default" ;;
+            esac
+          done < <(python3 - <<'PY'
+          import json
+          doc = json.load(open('tools/release/look-pins.json', encoding='utf-8'))
+          for row in doc.get('defaults', []):
+              if (row.get('source_of_truth') or {}).get('url'):
+                  print(row.get('product', ''))
+          PY
+          )
           if [ -n "$moved" ]; then echo "moved:$moved"; else echo "nothing moved; no row was written"; fi
           echo "moved=$moved" >> "$GITHUB_OUTPUT"
           echo "failed=$failed" >> "$GITHUB_OUTPUT"
@@ -93,6 +124,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The refresh's own cases first: a refresh that re-pinned a page not carrying the default would make the
+          # check below green about the wrong page, which is the one outcome that must never pass.
+          python3 tools/ci/refresh-look-default.py --self-test
           python3 tools/ci/look-pins-defaults.py --self-test
           python3 tools/ci/look-pins-defaults.py
 
