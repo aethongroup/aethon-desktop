@@ -205,6 +205,42 @@ jobs:
         shell: bash
         run: node tools/ci/hash-guarded-files-are-binary.mjs
 
+  # THE TREE CHECK ABOVE IS ALWAYS AFTER THE FACT. It reds on the run after a commit that pinned a file's sha256
+  # without marking it -text, which happened twice: setup-kit-shipped.json on 2026-12-25 and
+  # signing-identities.json on 2026-12-29 (5770850626). This job reads the COMMIT instead, so the change that
+  # adds a pin has to add the guard in the same change. Measured on the real history before landing: --base
+  # 5770850626^ --head 5770850626 reds naming tools/release/signing-identities.json and the pinning line, and
+  # --base 987cc28fa^ --head 987cc28fa passes because it adds no pin. Fetch depth 0 because the base has to be
+  # in the checkout; when it is not, the check exits 3 and says so rather than reporting coverage it did not have.
+  pin-and-guard-in-one-commit:
+    name: A sha256 pin and its -text guard land in the same commit
+    concurrency:
+      group: pin-and-guard-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: The check refuses when it should
+        shell: bash
+        run: node tools/ci/pin-needs-text-in-same-commit.mjs --self-test
+      - name: No commit pins a file's sha256 without marking it -text
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="${{ github.event.before }}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+          fi
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE" 2>/dev/null; then
+            echo "COULD-NOT-RUN: this event carries no base commit that is in this checkout (base='${BASE}'), so no new pin was measured. A run with nothing to compare is not a pass."
+            exit 3
+          fi
+          node tools/ci/pin-needs-text-in-same-commit.mjs --base "$BASE" --head "${{ github.sha }}"
+
   # A PAGE THAT CALLS prompt(), confirm() OR alert() CANNOT SHIP. prompt() returns null in the Android
   # shell and is unsupported in Electron, so the button does nothing on the platforms people install while
   # looking fine in a browser. This job runs the gate rather than describing it: the completeness guard

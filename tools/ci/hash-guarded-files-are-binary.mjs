@@ -47,6 +47,18 @@ function coveredBy(file, line) {
   return rx.test(file);
 }
 
+/* THE ONE EXTRACTION, SHARED. A line that pins a hash names a file; which file is the whole heuristic, and it
+   lived inline here until a second check needed the same answer. Two copies of a heuristic is two answers to
+   one question, so the loop is a function and both checks call it. */
+export function pathsNamedOnLine(line, trackedSet) {
+  const out = [];
+  for (const m of line.matchAll(/[\w./@-]+/g)) {
+    const cand = m[0].replace(/^\.\//, '');
+    if (EXT.test(cand) && trackedSet.has(cand)) out.push(cand);
+  }
+  return out;
+}
+
 export function guardedFiles(root) {
   const files = tracked(root);
   const set = new Set(files);
@@ -64,11 +76,8 @@ export function guardedFiles(root) {
     if (!/sha256/i.test(text)) continue;
     for (const line of text.split('\n')) {
       if (!/sha256/i.test(line)) continue;
-      for (const m of line.matchAll(/[\w./@-]+/g)) {
-        const cand = m[0].replace(/^\.\//, '');
-        if (EXT.test(cand) && set.has(cand) && cand !== f && !guarded.has(cand)) {
-          guarded.set(cand, 'a sha256 line in ' + f + ' names it');
-        }
+      for (const cand of pathsNamedOnLine(line, set)) {
+        if (cand !== f && !guarded.has(cand)) guarded.set(cand, 'a sha256 line in ' + f + ' names it');
       }
     }
   }
@@ -135,15 +144,21 @@ function selfTest() {
   return fail ? 1 : 0;
 }
 
-if (process.argv.includes('--self-test')) process.exit(selfTest());
-if (process.argv.includes('--help') || process.argv.includes('-h')) {
+/* THE CLI RUNS ONLY WHEN THIS FILE IS THE PROGRAM. A module that runs its command line on import cannot be
+   imported: tools/ci/pin-needs-text-in-same-commit.mjs reuses pathsNamedOnLine, and the first version of that
+   import ran THIS file's self-test and exited 0 before the other check had read a single line of its diff. */
+const ENTRY = process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).href;
+if (!ENTRY) {
+  // imported: nothing to do, the exports above are the whole interface
+} else if (process.argv.includes('--self-test')) process.exit(selfTest());
+else if (process.argv.includes('--help') || process.argv.includes('-h')) {
   console.log('Usage: node tools/ci/hash-guarded-files-are-binary.mjs [--root DIR] [--self-test]\n\n'
     + 'Refuses when a tracked file whose bytes a build hashes is not marked -text in .gitattributes.\n'
     + 'It finds guarded files from .sha256 sidecars and from tracked paths named on a sha256 line in a\n'
     + 'tracked script or workflow. That is a heuristic: a hash computed over a variable, a glob or a list\n'
     + 'built at runtime is invisible to it, so a pass means "every file it can see", never "every file".');
   process.exit(0);
-}
+} else {
 const rootArg = process.argv.indexOf('--root');
 const root = rootArg > -1 ? path.resolve(process.argv[rootArg + 1]) : process.cwd();
 let result;
@@ -162,3 +177,4 @@ if (result.uncovered.length) {
 }
 console.log('PASS: every hash-guarded file this check can see is marked -text');
 process.exit(0);
+}
