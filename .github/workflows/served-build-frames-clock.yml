@@ -47,6 +47,12 @@ jobs:
             tools/release/products.json
             frames-manifest.jsonl
           sparse-checkout-cone-mode: false
+      - name: The steps this workflow runs are the steps it is supposed to run
+        shell: bash
+        # THIS FILE HAD NO ENTRY IN tools/ci/workflow-steps.json, so check-workflow-steps could not see a step
+        # renamed or removed here - the same shape as the missing i18n path: a check that cannot look at the file
+        # it is meant to check. Registered 2026-12-29 with its step list, and this guard is the first of them.
+        run: node tools/ci/check-workflow-steps.mjs .github/workflows/served-build-frames-clock.yml
       - name: Every target is photographed, or named as unmeasured with what it needs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

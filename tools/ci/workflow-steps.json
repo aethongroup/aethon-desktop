@@ -1,44 +1,52 @@
 {
-  "_what": "The steps each guarded workflow job is supposed to run, in order. tools/ci/check-workflow-steps.mjs fails when a workflow's step list stops matching this, so a step cannot disappear as a side effect of an edit. Adding a step is a deliberate change in two places.",
-  "_why": "On 2026-12-25 an edit to alhayat-win-setup.yml replaced a block between an anchor line and a step name and deleted the step in between. The yaml still parsed, the run went green, and nothing could have said so: a step that is not there does not fail.",
-  "workflows": {
-    ".github/workflows/alhayat-win-setup.yml": [
-      "actions/checkout@v4",
-      "The steps this workflow runs are the steps it is supposed to run",
-      "The kit this run builds from, and the facts it must carry",
-      "The payload this setup wraps",
-      "Build the styled host, twice, with Al-Hayat's mark",
-      "The seal is on the file, and it is not the default icon",
-      "The built file carries the page's fields, read back out of it",
-      "Nothing on this installer says DATUM",
-      "actions/upload-artifact@v4"
-    ],
-    ".github/workflows/proof-sweep.yml": [
-      "actions/checkout@v4",
-      "The resolver's own verdicts are proved before it is trusted to resolve anything",
-      "Every repository this fleet publishes installers from",
-      "Resolve every declared product's newest published installer",
-      "Say what this run will measure, before it measures it",
-      "actions/checkout@v4",
-      "The gate is seen refusing before it is trusted",
-      "Every recorded installer direction measures on the shipped kit",
-      "actions/checkout@v4",
-      "The schema's own planted documents are graded before it grades the fleet",
-      "Every published APK's identity document, read out of the artifact itself",
-      "actions/checkout@v4",
-      "Name the products whose language claim has no harness",
-      "actions/checkout@v4",
-      "Read back every verdict this run recorded"
-    ],
-    ".github/workflows/windows-installer-ui-proof.yml": [
-      "The installer pages were measured before this run photographs anything",
-      "The token this job needs, read before it is used",
-      "Download the installer and check its bytes",
-      "Launch it with no switches and photograph every page",
-      "The verdict, in a word the caller can read",
-      "actions/upload-artifact@v4",
-      "Keep the frames",
-      "Every secret this run needed was read through the guard"
-    ]
-  }
+ "_what": "The steps each guarded workflow job is supposed to run, in order. tools/ci/check-workflow-steps.mjs fails when a workflow's step list stops matching this, so a step cannot disappear as a side effect of an edit. Adding a step is a deliberate change in two places.",
+ "_why": "On 2026-12-25 an edit to alhayat-win-setup.yml replaced a block between an anchor line and a step name and deleted the step in between. The yaml still parsed, the run went green, and nothing could have said so: a step that is not there does not fail.",
+ "workflows": {
+  ".github/workflows/alhayat-win-setup.yml": [
+   "actions/checkout@v4",
+   "The steps this workflow runs are the steps it is supposed to run",
+   "The kit this run builds from, and the facts it must carry",
+   "The payload this setup wraps",
+   "Build the styled host, twice, with Al-Hayat's mark",
+   "The seal is on the file, and it is not the default icon",
+   "The built file carries the page's fields, read back out of it",
+   "Nothing on this installer says DATUM",
+   "actions/upload-artifact@v4"
+  ],
+  ".github/workflows/proof-sweep.yml": [
+   "actions/checkout@v4",
+   "The resolver's own verdicts are proved before it is trusted to resolve anything",
+   "Every repository this fleet publishes installers from",
+   "Resolve every declared product's newest published installer",
+   "Say what this run will measure, before it measures it",
+   "actions/checkout@v4",
+   "The gate is seen refusing before it is trusted",
+   "Every recorded installer direction measures on the shipped kit",
+   "actions/checkout@v4",
+   "The schema's own planted documents are graded before it grades the fleet",
+   "Every published APK's identity document, read out of the artifact itself",
+   "actions/checkout@v4",
+   "Name the products whose language claim has no harness",
+   "actions/checkout@v4",
+   "Read back every verdict this run recorded"
+  ],
+  ".github/workflows/windows-installer-ui-proof.yml": [
+   "The installer pages were measured before this run photographs anything",
+   "The token this job needs, read before it is used",
+   "Download the installer and check its bytes",
+   "Launch it with no switches and photograph every page",
+   "The verdict, in a word the caller can read",
+   "actions/upload-artifact@v4",
+   "Keep the frames",
+   "Every secret this run needed was read through the guard"
+  ],
+  ".github/workflows/served-build-frames-clock.yml": [
+   "actions/checkout@v4",
+   "The steps this workflow runs are the steps it is supposed to run",
+   "Every target is photographed, or named as unmeasured with what it needs",
+   "'frames coverage: report, missing-product gate off until every product has a capture'",
+   "A row that cannot answer is a red clock",
+   "A product missing a width is a red clock"
+  ]
+ }
 }
