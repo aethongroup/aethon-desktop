@@ -1,10 +1,10 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "7cd345672e0d43760d98187de66fa2ec0dae011b",
-  "source_commit_date": "2026-12-29T12:24:57+02:00",
-  "source_commit_subject": "store: a 200 the app cannot use is a failed fetch, and the camera delete names itself",
-  "copied_at": "2026-12-29T12:25:30+02:00",
-  "copied_by": "Instinct, the push lane. The copy had drifted AHEAD of the source rather than behind it: two fixes existed only here - the Rooms lane's shape check (a 200 the app cannot read is a failed fetch, not a silent return) and the camera delete's own name for a screen reader - and the vendor check was right to red, because the next re-vendor would have deleted both. They were pushed to aethongroup/almahdy as 7cd3456 and this copy was re-vendored from that commit, so there is no local divergence to explain. not published",
+  "source_commit": "5345032be6e05573e8c776f4fb770d880a078caf",
+  "source_commit_date": "2026-12-29T13:27:18+02:00",
+  "source_commit_subject": "almahdy: the demo link draws the store, because demo's admin had no perm map",
+  "copied_at": "2026-12-29T13:28:00+02:00",
+  "copied_by": "Instinct, the push lane. Re-vendored from aethongroup/almahdy 5345032be6 after the ?demo fix landed in index.src.html at the repo root: can() required a perm map that demo()'s admin identity never carries, so every gated block in home() was false and #m stayed at its 30-character mount span. Not published from here.",
   "excluded": [
     ".git",
     ".github",
