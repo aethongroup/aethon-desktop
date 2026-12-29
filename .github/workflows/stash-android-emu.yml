@@ -422,6 +422,16 @@ jobs:
           memory: '3072'
 
           logcat-declared: none
+      # THE STEP'S OWN EVIDENCE, IN THE ONLY PLACE A READER WITHOUT ADMIN CAN SEE IT. On 2026-12-29 run
+      # 52587165304 failed here and the only readable reason was an annotation a LATER step happened to emit;
+      # the log that held the rest needs admin to open, so the lane that dispatched the run and the person
+      # waiting on it both had to ask somebody with a token what had happened. A failure that only the
+      # privileged can explain is the same defect as a death with no cause, one level up.
+      - name: The gate's last word, where a reader without admin can see it
+        if: failure()
+        shell: bash
+        run: bash tools/android/gate-last-word.sh --rows ev-gate/verdict.txt --evidence ev
+
       # The evidence does not go to this repository. An artifact in a public repository is downloadable by
       # anyone with read access, which for a public repository is everyone, and these are photographs of an
       # unreleased product on a real screen. The gate's own assertions decide pass or fail; the photographs
