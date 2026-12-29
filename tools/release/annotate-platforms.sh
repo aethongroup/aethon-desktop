@@ -10,6 +10,11 @@
 # nothing. The block this writes is replaced in place on every run, so it is always the state of the
 # tag rather than a growing pile of comments.
 set -euo pipefail
+# WHERE THIS SCRIPT LIVES, SO THE SIBLING IT CALLS IS FOUND. The install sentence is written by
+# install-evidence.sh beside this file, and the call names it as $HERE/install-evidence.sh. Measured
+# 2026-12-29 on run 52511000031: HERE was never defined, so under `set -u` the step died with
+# "line 133: HERE: unbound variable" - the call site was added and the variable it leans on was not.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tag="${1:?usage: tools/release/annotate-platforms.sh <tag> [--repo owner/repo] [--dry-run]}"
 repo=""
 dry=no
