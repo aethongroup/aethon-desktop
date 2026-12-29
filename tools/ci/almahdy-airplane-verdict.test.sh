@@ -22,7 +22,12 @@ d = yaml.safe_load(open(sys.argv[1], encoding='utf-8'))
 for job in (d.get('jobs') or {}).values():
     for step in (job.get('steps') or []):
         if step.get('name') == "The two rows' verdict, on its own":
-            sys.stdout.write(step['run'])
+            # Actions substitutes these before bash sees them; the fixture has to do the same or `${{` is a bad
+            # substitution and the branch that should exit 3 falls through to the PASS line.
+            run = step['run']
+            for expr, value in (('${{ steps.airplane-rows.outcome }}', 'success'),):
+                run = run.replace(expr, value)
+            sys.stdout.write(run)
             sys.exit(0)
 sys.exit('step not found')
 PY
@@ -51,7 +56,7 @@ case "$out" in
   *) bad "an unmeasured record did not exit 3: $(printf '%s' "$out" | tail -1)";;
 esac
 case "$out" in
-  *"COULD-NOT-RUN: a row could not be measured"*) ok "an unmeasured record prints the COULD-NOT-RUN sentence";;
+  *"COULD-NOT-RUN: the step airplane-rows answered"*) ok "an unmeasured record prints the COULD-NOT-RUN sentence";;
   *) bad "an unmeasured record did not print the COULD-NOT-RUN sentence";;
 esac
 case "$out" in
@@ -65,7 +70,7 @@ case "$out" in
   *) bad "no verdict record did not exit 3: $(printf '%s' "$out" | tail -1)";;
 esac
 case "$out" in
-  *"COULD-NOT-RUN: the rows left no verdict record"*) ok "no verdict record prints its COULD-NOT-RUN sentence";;
+  *"COULD-NOT-RUN: the step airplane-rows answered"*) ok "no verdict record prints its COULD-NOT-RUN sentence";;
   *) bad "no verdict record did not print its COULD-NOT-RUN sentence";;
 esac
 

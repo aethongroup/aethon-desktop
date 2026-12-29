@@ -2082,6 +2082,7 @@ jobs:
       - name: The airplane rows decide what they claim
         run: bash almahdy-android-src/gate/airplane.sh --self-test
       - name: Both airplane rows, on a phone with no signal
+        id: airplane-rows
         uses: ./.github/actions/android-emu
         with:
           api-level: 30
@@ -2116,7 +2117,7 @@ jobs:
             echo "no screenshot was captured, so there is nothing to look at: the record below says why"
           fi
           if [ ! -f "$V" ]; then
-            echo "COULD-NOT-RUN: the rows left no verdict record, so nothing here says whether the app works with no signal - and a job that measured nothing is not a pass"
+            echo "COULD-NOT-RUN: the step airplane-rows answered ${{ steps.airplane-rows.outcome }} and left no verdict record, so nothing here says whether the app works with no signal - and a job that measured nothing is not a pass"
             echo "::warning title=COULD-NOT-RUN::no airplane verdict record"
             exit 3
           fi
@@ -2127,7 +2128,7 @@ jobs:
             exit 1
           fi
           if grep -q 'rc=3' "$V"; then
-            echo "COULD-NOT-RUN: a row could not be measured, so this job is not green - the rows above say which row it was and what it could not see"
+            echo "COULD-NOT-RUN: the step airplane-rows answered ${{ steps.airplane-rows.outcome }} and a row in it could not be measured, so this job is not green - the rows above say which row it was and what it could not see"
             echo "::warning title=COULD-NOT-RUN::a row could not be measured"
             exit 3
           fi
