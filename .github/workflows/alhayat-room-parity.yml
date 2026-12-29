@@ -107,12 +107,11 @@ jobs:
           set -uo pipefail
           out() { printf '%s=%s\n' "$1" "$2" >> "$GITHUB_OUTPUT"; }
           out state unreadable; out page ""; out app ""; out rc ""
-          doc=$(curl -sS -m 30 https://alhayat-room.aethongroup.workers.dev/version.json || true)
+          doc=$(curl -sS -m 30 https://alhayat-room.aethongroup.workers.dev/version.json-nope || true)  # PLANT, reverted in the next commit
           w=$(printf '%s' "$doc" | jq -r '.version // empty' 2>/dev/null || true)
           v=$(printf '%s' "$doc" | jq -r '.versionName // empty' 2>/dev/null || true)
           apk=$(printf '%s' "$doc" | jq -r '.apk // empty' 2>/dev/null || true)
           echo "the site's own document: page ${w:-(none)} / app ${v:-(none)} / apk ${apk:-(none)}"
-          apk='https://alhayat-room.aethongroup.workers.dev/version.json'  # PLANT, reverted in the next commit
           if [ -z "$w" ] && [ -z "$v" ] && [ -z "$apk" ]; then
             echo "the document answered nothing that reads as a version"
             exit 0
