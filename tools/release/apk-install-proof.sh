@@ -64,7 +64,11 @@ fail() { echo "FAIL: $*"; exit 1; }
 # One pattern for whoever reads the next hang: the stalls came roughly every other slot, each following a slot
 # whose app already held the focus - a clue about the emulator's focus state, not something this bound claims
 # to fix.
-START_BOUND=${START_BOUND:-20}
+# RAISED FROM 20 TO 75 ON 2026-12-29, because 20 was measuring the instrument. Ident run 52443689925 stalled five
+# times at "did not return within 20s" and the harness's own retry then brought the same slot up - so the app was
+# not absent, the guest was cold. 75 still sits inside the caller's 180s with room for this reason to be written
+# before that kill, and it is a bound, not a sleep: the command returns the moment the app does.
+START_BOUND=${START_BOUND:-75}
 # timeout(1) is coreutils; macOS carries it as gtimeout. Where neither exists the command runs unbounded and
 # says so, rather than silently pretending to be bounded.
 AM_BOUND=$(command -v timeout 2>/dev/null || command -v gtimeout 2>/dev/null || true)
@@ -78,7 +82,7 @@ am_start() {
     out=$($ADB shell am start -W -n "$act" 2>&1 | tr -d '\r') || rc=$?
   fi
   if [ "$rc" = 124 ]; then
-    echo "CANNOT MEASURE: adb shell am start -W -n $act did not return within ${START_BOUND}s, so whether the app came up was never measured. This is the instrument's wait and not a verdict on the app: the same command on the same APK returned in about 2.6s on the retry in run 50072312621. The caller retries this slot once."
+    echo "CANNOT MEASURE: adb shell am start -W -n $act did not return within ${START_BOUND}s, the last thing adb said was: $(printf %s "$out" | tr "\n" " " | tail -c 200). This is the instrument's wait and not a verdict on the app: the same command on the same APK returned in about 2.6s on the retry in run 50072312621. The caller retries this slot once."
     exit 124
   fi
   printf '%s' "$out"
