@@ -11,6 +11,14 @@ mkdir -p ev
 # the only places a missing instrument ends the run: every other check records its red and carries on.
 ROWS=/tmp/gate-rows.txt
 : > "$ROWS"
+# WHICH STORE THIS RUN MEASURES, KNOWN BEFORE ANY FUNCTION READS IT. Measured 2026-12-30 on run 52623306778:
+# this was assigned only in the main body, far below verdict(), and verdict() reads it - so fatal(), which is
+# the function whose whole job is to say "the suite cannot continue", died inside its own report with
+# "run.sh: line 567: STORE_KIND: unbound variable" under `set -u`, and left ev/verdict.txt truncated at
+# `store=` with no store_kind, no commit and no counts. The run that most needs a readable verdict is the one
+# that gets a broken one. It is set here, and every read below still carries a default for the next function
+# that reads it early.
+STORE_KIND=${ALMAHDY_STORE_KIND:-unknown}
 stop() {  # stop <reason> - the suite cannot continue this early, and says so as a row
   printf "COULD-NOT-RUN|[the suite's own precondition: read] the suite cannot continue: %s\n" "$1" >> "$ROWS"
   echo "COULD-NOT-RUN: [the suite's own precondition: read] the suite cannot continue: $1"
@@ -564,7 +572,7 @@ verdict() {  # verdict [state] [exit code]
     echo "version=${ALMAHDY_VERSION:-unknown}"
     echo "version_code=${ALMAHDY_VERSION_CODE:-unknown}"
     echo "store=${SITE_HOST:-unknown}"
-    echo "store_kind=${STORE_KIND}"
+    echo "store_kind=${STORE_KIND:-unknown}"
     echo "commit=${GITHUB_SHA:-unknown}"
     echo "passed=$pass"
     echo "failed=$red"
@@ -819,7 +827,7 @@ echo "site under test: $SITE_HOST"
 # judged. It records them not-applicable, by name, and the gate-store run for the same cut is where they
 # are measured - that run is what a publish requires. Unset means nobody said, and nobody said behaves
 # exactly as this gate did before the split: try the fixture, and refuse honestly when there is none.
-STORE_KIND=${ALMAHDY_STORE_KIND:-unknown}
+# STORE_KIND is set at the top of this file, before verdict() can read it; it is not set here.
 # The gate-store run this publish names. The rows that need a session were judged there, so on a publishing
 # run this gate declares them instead of measuring a store that cannot carry a fixture account. It stands down
 # only when a run is actually named: a publish that names none has measured those rows nowhere, and it has to
