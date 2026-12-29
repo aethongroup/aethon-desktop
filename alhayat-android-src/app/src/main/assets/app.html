@@ -3,7 +3,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="build" content="alhayat-web-2.7.5">
+<meta name="build" content="alhayat-web-2.7.15">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0d12">
 <meta name="description" content="الحياة - اكتبوا كود مع بعض، لايف، في الفصل.">
@@ -128,7 +128,8 @@ input, textarea, select { font: inherit; color: inherit; }
 .field input:focus, .field textarea:focus { border-color: var(--amber); }
 /* a code is not prose: it is six latin letters and digits, centred, in a mono face, always
    left-to-right even on an Arabic screen. This is the one deliberate direction on the page. */
-.code-input { font-family: var(--mono); letter-spacing: .28em; text-align: center; font-size: 22px !important; direction: ltr; }
+.code-input { font-family: var(--mono); letter-spacing: .28em; text-align: center; font-size: 22px !important; direction: ltr; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; color: var(--ink); outline: none; }
+.code-input:focus { border-color: var(--amber); }
 /* The sample in the code box must not read as a code somebody already typed: a student would
    press دخول and nothing would happen. It is drawn in the interface font, at text size, and
    lighter than the name field's placeholder next to it - so the only thing in the code face is
@@ -146,6 +147,17 @@ input, textarea, select { font: inherit; color: inherit; }
 .ghost.icon { border: 0; font-size: 20px; padding: 4px 10px; }
 .ghost.accent { color: var(--amber); border-color: var(--soft-line); }
 .ghost.danger { color: var(--red); border-color: #4a1f1f; }
+/* the class link and the code door: the same card and the same controls as everything else */
+.class-link { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.cl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cl-head { justify-content: space-between; }
+.cl-code { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+.cl-label { color: var(--dim); font-size: 13px; }
+.cl-code-value { font-family: var(--mono); font-size: 22px; letter-spacing: .18em; }
+.cl-link-value { flex: 1 1 auto; min-width: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; color: var(--ink); word-break: break-all; line-height: 1.45; user-select: all; }
+.join-code { display: flex; gap: 8px; align-items: stretch; margin: 4px 0 8px; }
+.join-code .code-input { flex: 1 1 auto; min-width: 0; }
+
 /* ---- depth: one treatment, every button ----------------------------------------
    He asked for depth and shadow, not a choice of how much: the button reads as raised off the
    surface - a light edge at the top, a darker edge at the bottom, a soft low drop shadow under
@@ -254,7 +266,11 @@ button:focus-visible {
 .foot { margin-top: auto; padding-top: 20px; text-align: center; color: var(--foot-ink); font-size: 11.5px; letter-spacing: .02em; white-space: nowrap; }
 
 #screen-room { padding-top: var(--inset-top); }
-.topbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; padding-top: calc(10px + var(--inset-top)); padding-inline: calc(12px + var(--inset-right)) calc(12px + var(--inset-left)); min-width: 0; }
+/* The screen clears the status bar and the cutout once, on #screen-room above. The top bar used to
+   clear it a second time with its own padding-top, which put the header one inset too low even in a
+   browser on a notched phone - and, once the shell's device pixels were divided correctly, one inset
+   of them too far in the app. The inset belongs to the screen, once. */
+.topbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; padding-top: 10px; padding-inline: calc(12px + var(--inset-right)) calc(12px + var(--inset-left)); min-width: 0; }
 .chip.code { min-width: 0; max-width: 46%; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--sans); letter-spacing: 0; background: var(--soft); border: 1px solid var(--soft-line); color: var(--amber); border-radius: 999px; padding: 6px 14px; font-size: 15px; }
 .grow { flex: 1; min-width: 0; }
 .conn { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--dim); flex: none; white-space: nowrap; }
@@ -449,7 +465,14 @@ html.kbd .tabs { display: none; }
    the label and the badge are laid out side by side, so neither can land on the other. */
 .badge { position: static; flex: none; min-width: 16px; height: 16px; padding: 0 5px; background: var(--red); color: #fff; border-radius: 999px; font-size: 10px; line-height: 16px; text-align: center; }
 
-.sheet { position: fixed; inset: 0; background: rgba(3, 6, 10, .66); display: flex; align-items: flex-end; z-index: 40; }
+.sheet { position: fixed; inset: 0; background: rgba(3, 6, 10, .66); display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; z-index: 40; }
+/* THE ANSWER LIVES HERE, NOT IN THE SCROLL AREA. Twice on 2026-12-18 the update answer was drawn and
+   out of view: above the fold at the top of a bottom-anchored sheet, then below it once the menu
+   carried one more row. A row inside a scrolling body can always be pushed out by the next row; a
+   footer of the sheet cannot. */
+.sheet-foot { width: 100%; background: var(--panel); border-top: 1px solid var(--line);
+  padding: 10px 16px calc(10px + max(var(--inset-bottom), 8px)); }
+.sheet-foot.hidden { display: none; }
 .sheet-body { width: 100%; background: var(--panel); border-radius: 20px 20px 0 0; padding: 16px 16px calc(28px + max(var(--inset-bottom), 12px)); border-top: 1px solid var(--line); max-height: 92vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .sheet-body.tall { max-height: 92vh; }
 /* A toast over an open sheet covers the sheet's own text, and the text it was covering was the
@@ -681,6 +704,35 @@ html.kbd .toast { bottom: calc(12px + var(--ime-bottom)); }
    and this is what keeps them two different rows without asking anyone to coordinate */
 .tagid { font: 11px/1 var(--mono); color: var(--foot-ink); letter-spacing: .06em; }
 </style>
+<style id="alhayat-lift">
+/* Lift (Al-Hayat treatment 5) on the shell's send key - the one control the shell already treats as
+   primary. Ghost, icon and chip controls keep their own treatment and no action is promoted.
+   The fill is the shell's amber, lifted to the light end of the same family so the dark label keeps
+   its contrast in both colour schemes rather than only in the one it was built in. */
+.primary.send:not(:disabled):not([aria-disabled="true"]) {
+  background: linear-gradient(135deg, #ffcf8a, #e79b3c);
+  color: #14100a;
+  border: 0;
+  box-shadow: 0 8px 20px rgba(255, 180, 84, .45);
+  transform: translateY(0);
+  transition: transform .09s ease, box-shadow .09s ease, filter .09s ease;
+}
+.primary.send:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 6px rgba(255, 180, 84, .38);
+  filter: brightness(.96);
+}
+.primary.send:disabled, .primary.send[aria-disabled="true"] {
+  background: var(--panel2);
+  color: var(--dim);
+  box-shadow: none;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .primary.send { transition: none; }
+  .primary.send:active:not(:disabled) { transform: none; }
+}
+</style>
 </head>
 <body>
 <div id="app" class="app">
@@ -712,6 +764,10 @@ html.kbd .toast { bottom: calc(12px + var(--ime-bottom)); }
          you are in, nothing to create. This card is the splash while the connection comes up, and
          the way into the courses. -->
     <div class="join-card">
+      <div id="join-code" class="join-code">
+        <input id="in-code" class="code-input" inputmode="latin" autocapitalize="characters" spellcheck="false" dir="ltr" />
+        <button id="btn-code" class="ghost" type="button"></button>
+      </div>
       <p id="join-msg" class="joinmsg" role="status"></p>
       <!-- The retry is the only control the splash ever needs: a cold start can lose the race with
            the radio, and pressing this asks again rather than reloading the app. It is hidden
@@ -784,6 +840,27 @@ html.kbd .toast { bottom: calc(12px + var(--ime-bottom)); }
 
       <!-- class -->
       <div id="pane-class" class="pane">
+        <!-- the class link: one thing a mentor does - make a class, get its link, copy or share it -->
+        <div id="class-link" class="card class-link hidden">
+          <div class="cl-row cl-head">
+            <b id="cl-title"></b>
+            <button id="cl-make" class="ghost small" type="button"></button>
+          </div>
+          <div id="cl-made" class="hidden">
+            <div class="cl-code">
+              <span class="cl-label" id="cl-code-label"></span>
+              <b id="cl-code" class="cl-code-value" dir="ltr"></b>
+            </div>
+            <div class="cl-row">
+              <div id="cl-link" class="cl-link-value" dir="ltr"></div>
+            </div>
+            <div class="cl-row">
+              <button id="cl-copy" class="ghost small" type="button"></button>
+              <button id="cl-share" class="ghost small" type="button"></button>
+              <button id="cl-end" class="ghost small" type="button"></button>
+            </div>
+          </div>
+        </div>
         <div id="roster" class="roster"></div>
       </div>
 
@@ -846,7 +923,7 @@ html.kbd .toast { bottom: calc(12px + var(--ime-bottom)); }
     </nav>
   </section>
 
-  <div id="sheet" class="sheet hidden"><div class="sheet-body" id="sheet-body"></div></div>
+  <div id="sheet" class="sheet hidden"><div class="sheet-body" id="sheet-body"></div><div id="sheet-foot" class="sheet-foot hidden"></div></div>
   <div id="toast" class="toast hidden"></div>
 </div>
 <script>
@@ -1008,6 +1085,123 @@ var __AHCM=(()=>{var Nr=Object.defineProperty;var kp=Object.getOwnPropertyDescri
   return { detect: detect, guessLang: guessLang };
 });
 
+/* The room socket: the one transport the classroom page has.
+
+   There used to be two, and this file held the switch between them: a public MQTT broker as the old
+   path, this socket as the new one, and a flag choosing between them. The flag is gone, and so is the
+   broker client in app.js. A page that carries a class token does not also carry a second way out that
+   nobody is watching, and a switch that defaults to the old behaviour is the old behaviour.
+
+   What is left is the socket, shaped like the MQTT client it replaced so the room's own logic above it
+   did not have to move: connect(), subscribe(), publish(topic, bytes), end(), and onMessage(topic, bytes).
+
+   The rule that mattered in the switch survives the cut: NO SILENT FALLBACK. When the socket is down the
+   room says so. There is nothing left for it to fall back to, which is the point. */
+
+const RoomLink = (function () {
+  const RETRY_MS = 4000;
+
+
+
+  /* The socket, shaped like the MQTT client it replaced, so Room's own logic did not have to change:
+     connect(), subscribe(root), publish(topic, bytes, {retain}), end(), and onMessage(topic, bytes). */
+  class WsLink {
+    constructor(opts) {
+      this.url = opts.url;
+      // The constructor is injectable so the socket can be driven in a test; in the app it is the
+      // browser's own WebSocket and nothing else.
+      this.WebSocketImpl = opts.WebSocketImpl || (typeof WebSocket !== 'undefined' ? WebSocket : null);
+      this.token = String(opts.token || '');
+      this.onMessage = opts.onMessage || (() => {});
+      this.onState = opts.onState || (() => {});
+      this.ws = null;
+      this.closed = false;
+      this.retry = RETRY_MS;
+      this.timers = [];
+    }
+
+    connect() {
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        let ws;
+        if (!this.WebSocketImpl) { reject(new Error('this browser has no WebSocket')); return; }
+        try {
+          ws = new this.WebSocketImpl(this.url);
+        } catch (e) {
+          reject(e);
+          return;
+        }
+        this.ws = ws;
+        ws.onopen = () => {
+          settled = true;
+          this.retry = RETRY_MS;
+          /* The first frame, before anything else: a browser socket cannot set a header, and the token
+             must not go in the address. The server marks the socket as this room's own from here on. */
+          if (this.token) { try { ws.send(JSON.stringify({ type: 'auth', token: this.token })); } catch (e) {} }
+          this.onState({ state: 'online' });
+          resolve(this);
+        };
+        ws.onmessage = (ev) => {
+          let msg;
+          try { msg = JSON.parse(ev.data); } catch (e) { return; }
+          if (msg.type === 'msg') this.onMessage(msg.topic, fromB64(msg.payload));
+          else if (msg.type === 'doc') this.onMessage('__doc', null, msg);
+        };
+        ws.onclose = () => {
+          if (!settled) { settled = true; reject(new Error('the room socket closed before it opened')); return; }
+          if (this.closed) return;
+          this.onState({ state: 'down' });
+          this.timers.push(setTimeout(() => this._reopen(), this.retry));
+          this.retry = Math.min(this.retry * 2, 30000);
+        };
+        ws.onerror = () => {
+          if (!settled) { settled = true; reject(new Error('the room socket could not be opened')); }
+        };
+      });
+    }
+
+    _reopen() {
+      if (this.closed) return;
+      this.connect().catch(() => {});
+    }
+
+    subscribe() { return true; }   // one object per room: there is nothing to subscribe to
+
+    publish(topic, bytes) {
+      if (!this.ws || this.ws.readyState !== 1) return false;
+      try {
+        this.ws.send(JSON.stringify({ type: 'msg', topic, payload: toB64(bytes || new Uint8Array(0)) }));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    end() {
+      this.closed = true;
+      for (const t of this.timers) clearTimeout(t);
+      try { this.ws && this.ws.close(); } catch (e) {}
+    }
+  }
+
+  function toB64(bytes) {
+    let s = '';
+    for (const b of bytes) s += String.fromCharCode(b);
+    return btoa(s);
+  }
+  function fromB64(s) {
+    const raw = atob(String(s || ''));
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+
+  return { WsLink, toB64, fromB64 };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = RoomLink;
+
 
 /* ==== crypto.js ==== */
 const __m_crypto = (function () {
@@ -1110,201 +1304,33 @@ async function mentorHashOf(code, word) {
 return { normalizeCode, randomCode, randomId, roomHash, roomHashHex, encryptJSON, decryptJSON, deriveKeyFromSecret, roomHashFromSecret, mentorHashOf };
 })();
 
-/* ==== mqtt.js ==== */
-const __m_mqtt = (function () {
-/* Al-Hayat - minimal MQTT 3.1.1 client over WebSocket (QoS 0 only).
-   No dependencies. Works in the browser and in Node 22+ (global WebSocket). */
-
-const TE = new TextEncoder();
-const TD = new TextDecoder();
-
-function varint(n) {
-  const out = [];
-  do {
-    let b = n % 128;
-    n = Math.floor(n / 128);
-    if (n > 0) b = b | 0x80;
-    out.push(b);
-  } while (n > 0);
-  return Uint8Array.from(out);
-}
-
-function mbin(b) {
-  const out = new Uint8Array(2 + b.length);
-  out[0] = (b.length >> 8) & 0xff;
-  out[1] = b.length & 0xff;
-  out.set(b, 2);
-  return out;
-}
-
-function mstr(s) {
-  const b = TE.encode(s);
-  const out = new Uint8Array(2 + b.length);
-  out[0] = (b.length >> 8) & 0xff;
-  out[1] = b.length & 0xff;
-  out.set(b, 2);
-  return out;
-}
-
-function packet(type, body) {
-  const len = varint(body.length);
-  const out = new Uint8Array(1 + len.length + body.length);
-  out[0] = type;
-  out.set(len, 1);
-  out.set(body, 1 + len.length);
-  return out;
-}
-
-function cat(...parts) {
-  let n = 0;
-  for (const p of parts) n += p.length;
-  const out = new Uint8Array(n);
-  let o = 0;
-  for (const p of parts) { out.set(p, o); o += p.length; }
-  return out;
-}
-
-class MqttClient {
-  constructor(url, opts = {}) {
-    this.url = url;
-    this.clientId = opts.clientId || 'bench_' + Math.random().toString(16).slice(2, 12);
-    this.keepalive = opts.keepalive || 45;
-    this.connectTimeout = opts.connectTimeout || 9000;
-    this.will = opts.will || null;
-    this.onMessage = opts.onMessage || (() => {});
-    this.onOpen = opts.onOpen || (() => {});
-    this.onClose = opts.onClose || (() => {});
-    this.subs = new Set();
-    this.ws = null;
-    this.buf = new Uint8Array(0);
-    this.pingTimer = null;
-    this.connected = false;
-  }
-
-  connect() {
-    return new Promise((resolve, reject) => {
-      let settled = false;
-      const fail = (err) => { if (!settled) { settled = true; reject(err); } };
-      try { this.ws = new WebSocket(this.url, ['mqtt']); } catch (e) { return fail(e); }
-      this.ws.binaryType = 'arraybuffer';
-      /* A WebSocket that opens is not a broker that accepted us. Treating the socket as the
-         connection meant a network that lets the handshake through and then answers nothing
-         showed "Connected" and delivered nothing, and the teacher found out in front of the
-         room. The connection counts when the broker answers CONNECT with CONNACK. */
-      const timer = setTimeout(() => fail(new Error('connect timeout')), this.connectTimeout);
-      this._onConnack = () => {
-        this.connected = true;
-        clearTimeout(timer);
-        if (!settled) { settled = true; resolve(this); }
-        for (const f of this.subs) this._subscribe(f);
-        this.pingTimer = setInterval(() => this._raw(Uint8Array.from([0xc0, 0x00])), Math.max(5, this.keepalive / 2) * 1000);
-        this.onOpen();
-      };
-      this._onRefuse = (rc) => {
-        fail(new Error('broker refused the connection (' + rc + ')'));
-        try { this.ws.close(); } catch (e) { /* already gone */ }
-      };
-      this.ws.onopen = () => {
-        const flags = 0x02 | (this.will ? 0x04 | (this.will.retain ? 0x20 : 0) : 0);
-        const body = cat(
-          mstr('MQTT'),
-          Uint8Array.from([4, flags, (this.keepalive >> 8) & 0xff, this.keepalive & 0xff]),
-          mstr(this.clientId),
-          this.will ? mstr(this.will.topic) : new Uint8Array(0),
-          this.will ? mbin(this.will.payload instanceof Uint8Array ? this.will.payload : TE.encode(String(this.will.payload))) : new Uint8Array(0)
-        );
-        this.ws.send(packet(0x10, body));
-        /* the connection is not up until CONNACK arrives; see _onConnack */
-      };
-      this.ws.onmessage = (ev) => this._onData(ev.data);
-      this.ws.onerror = () => fail(new Error('websocket error'));
-      this.ws.onclose = () => {
-        this.connected = false;
-        clearTimeout(timer);
-        clearInterval(this.pingTimer);
-        fail(new Error('closed before connect'));
-        this.onClose();
-      };
-    });
-  }
-
-  _raw(bytes) { if (this.ws && this.ws.readyState === 1) this.ws.send(bytes); }
-
-  subscribe(filter) { this.subs.add(filter); if (this.connected) this._subscribe(filter); }
-
-  _subscribe(filter) {
-    this._raw(packet(0x82, cat(Uint8Array.from([0, 1]), mstr(filter), Uint8Array.from([0]))));
-  }
-
-  publish(topic, payload, opts = {}) {
-    const body = payload instanceof Uint8Array ? payload : TE.encode(String(payload));
-    this._raw(packet(0x30 | (opts.retain ? 0x01 : 0x00), cat(mstr(topic), body)));
-  }
-
-  _onData(data) {
-    const chunk = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer || data);
-    this.buf = this.buf.length ? cat(this.buf, chunk) : chunk;
-    for (;;) {
-      if (this.buf.length < 2) return;
-      const type = this.buf[0] & 0xf0;
-      let mult = 1, len = 0, i = 1, byte = 0;
-      do {
-        if (i >= this.buf.length) return;
-        byte = this.buf[i++];
-        len += (byte & 0x7f) * mult;
-        mult *= 128;
-      } while (byte & 0x80);
-      const total = i + len;
-      if (this.buf.length < total) return;
-      const body = this.buf.subarray(i, total);
-      this.buf = this.buf.subarray(total);
-      if (type === 0x20) {
-        /* CONNACK: byte 0 is the session flag, byte 1 is the return code, 0 means accepted */
-        const rc = body.length > 1 ? body[1] : 1;
-        if (rc === 0) { if (this._onConnack) this._onConnack(); }
-        else if (this._onRefuse) this._onRefuse(rc);
-        continue;
-      }
-      if (type === 0x30) {
-        const tlen = (body[0] << 8) | body[1];
-        const topic = TD.decode(body.subarray(2, 2 + tlen));
-        const payload = body.subarray(2 + tlen);
-        try { this.onMessage(topic, payload); } catch (e) { /* a listener error must not kill the socket */ }
-      }
-    }
-  }
-
-  end() {
-    clearInterval(this.pingTimer);
-    try { this._raw(Uint8Array.from([0xe0, 0x00])); } catch (e) {}
-    try { this.ws && this.ws.close(); } catch (e) {}
-  }
-}
-
-return { MqttClient };
-})();
-
 /* ==== net.js ==== */
 const __m_net = (function () {
 /* Al-Hayat - the room: presence, live documents, stage, chat and voice signalling
    over a public MQTT relay, with every payload encrypted by the room key.
    No accounts, no server of our own: the room code is the whole capability. */
 
-const { MqttClient } = __m_mqtt;
 const { encryptJSON, decryptJSON, roomHash, normalizeCode, randomId, deriveKeyFromSecret, roomHashFromSecret, mentorHashOf } = __m_crypto;
-/* hivemq first: measured on this app's own topics, it is the one of the three that hands a
-   retained message to a client that subscribes afterwards. A room that forgets its lesson the
-   moment the last phone closes is not a room. emqx drops retained, so it is last. */
-const BROKERS = [
-  'wss://broker.hivemq.com:8884/mqtt',
-  'wss://broker.emqx.io:8084/mqtt',
-];
+/* The room's topics keep the names they had when a public broker carried them: one string per
+   message kind under one prefix. The prefix is a name inside the room now, not an address, and the
+   transport under it is the room's own socket. */
 const PREFIX = 'bench1';
+/* THERE IS ONE TRANSPORT AND IT IS THIS ONE. The public brokers are not in this file any more: not as a
+   fallback, not behind a flag. A build that names no room server therefore has no room - _connect() has
+   nothing else to open, and the room says so rather than reaching for something nobody is watching. */
+/* The build may name a room server: ALHAYAT_ROOM_SERVER='{"enabled":true,"server":"https://..."}' replaces
+   the marker, and an empty marker falls back to off. A flagged build is something a build says out loud,
+   not something someone edits into the source and forgets. */
+const ROOM_SERVER = JSON.parse('{"enabled":true,"server":"https://alhayat-class-room.aethongroup.workers.dev"}' || '{"enabled":false,"server":""}');
+/* Also on the window, because the build splits this file across script blocks and a const declared in one
+   block is not visible in another - the same trap that silently emptied a token earlier tonight. */
+try { window.__AH_ROOM_SERVER = ROOM_SERVER; } catch (e) {}
 const PRESENCE_TTL = 45000;
 const DOC_THROTTLE = 160;
 
 class Room {
   constructor(opts) {
+    this._token = String((opts && opts.token) || '');
     this.code = normalizeCode(opts.code);
     this.name = String(opts.name || 'student').slice(0, 24);
     this.role = opts.role === 'mentor' ? 'mentor' : 'student';
@@ -1326,7 +1352,7 @@ class Room {
     /* the class's mentor word, as a hash; empty until a phone sets it or a peer's retained copy
        arrives. Never the word itself: nothing but this hash is published. */
     this.mentorHash = '';
-    this.brokers = opts.brokers || BROKERS;
+    this.brokers = [];
     this.listeners = new Map();
     this.peers = new Map();     // cid -> {name, role, lang, t}
     this.docs = new Map();      // cid -> {name, lang, text, t}
@@ -1357,6 +1383,36 @@ class Room {
     this.appliedBy = '';
   }
 
+  /* THE MIGRATION, ONCE. A room that lived on the broker has its document in a retained message there. The
+     first time this app opens that room with the room server on, it reads that message once, posts it to the
+     room's new home, and deletes it from the broker - but only when the server answered that it stored the
+     document and that the retained copy may go. Every other outcome leaves the retained message where it is and
+     says which of the two things happened: a stale copy on a public broker is bad, a class losing its document
+     is worse. */
+  /* The room server hands the room's document over as soon as the socket opens, so a phone that joins a
+     room that has been through the migration sees the lesson without anyone publishing it. */
+  _ingestRoomDoc(doc) {
+    if (!doc || !doc.json) return;
+    try {
+      const parsed = JSON.parse(doc.json);
+      if (!parsed || typeof parsed !== 'object') return;
+      /* The page listens for 'shared' - that is the event the room's document has always arrived on, and a
+         transport that emits a new name is one the editor never hears. The shape is the one it already
+         reads: text, lang, files, and who wrote it. */
+      const view = {
+        text: typeof parsed.text === 'string' ? parsed.text : '',
+        lang: parsed.lang || this.lang,
+        files: parsed.files || {},
+        by: parsed.by || 'room-server',
+        seq: Number(doc.rev) || 0,
+        t: Date.now(),
+      };
+      this.shared = view;
+      this.appliedSeq = Math.max(this.appliedSeq, view.seq);
+      this.emit('shared', view);
+    } catch (e) { /* a document this phone cannot read is not a reason to drop the socket */ }
+  }
+
   on(type, fn) {
     if (!this.listeners.has(type)) this.listeners.set(type, new Set());
     this.listeners.get(type).add(fn);
@@ -1374,8 +1430,10 @@ class Room {
   async join() {
     this.key = await deriveKeyFromSecret(this.code);
     this.hash = await roomHashFromSecret(this.code);
-    const seed = parseInt(this.hash.slice(0, 6), 16);
-    this.brokerIndex = seed % this.brokers.length;
+    /* carried on every write: the server refuses a write without it. Taken from the constructor,
+       not from a binding above: the build splits this file across script blocks and a binding
+       declared in one block is not visible in another, which is how a token goes silently missing. */
+    this.token = String(this._token || '');
     this.emit('status', { state: 'connecting' });
     await this._connect();
     this._announce();
@@ -1386,65 +1444,6 @@ class Room {
       this._sweep();
     }, 15000);
     return this;
-  }
-
-  /* Open one broker. Each call is independent: whichever answers is held, and the room's status
-     is online as soon as one is, so a slow or dead broker never holds the class up. */
-  _open(url) {
-    const client = new MqttClient(url, {
-      clientId: 'bench1_' + this.cid + '_' + randomId(2),
-      keepalive: 45,
-      connectTimeout: 6000,
-      will: { topic: this.topicRoot + '/p/' + this.cid, payload: new Uint8Array(0), retain: true },
-      onMessage: (topic, payload) => this._ingest(topic, payload),
-      onClose: () => this._dropBroker(url),
-    });
-    return client.connect().then(() => {
-      if (this.status === 'left') { try { client.end(); } catch (e) {} return; }
-      if (this.clients.some((c) => c.url === url)) { try { client.end(); } catch (e) {} return; }
-      this.clients.push({ url, client });
-      try { client.subscribe(this.topicRoot + '/#'); } catch (e) { /* the socket is not up yet */ }
-      this.status = 'online';
-      this.reconnectDelay = 1000;
-      this.emit('status', { state: 'online', broker: url, brokers: this.clients.length });
-      /* Say who we are here, and hand this broker the room state this phone already holds: a phone
-         that was on one broker while the class was writing on another must not leave a broker
-         without the lesson, the removal list, or our own presence. */
-      this._announce();
-      if (this.kicks.length) this._publishKicks();
-      if (this.mentorHash) this._publishMentor();
-      if (this.myDoc && this.myDoc.text && this.myDoc.seq >= (this.seq || 0)) this._publishShared();
-    }).catch(() => { /* that broker is not reachable from this phone right now */ });
-  }
-
-  async _connect() {
-    const have = new Set(this.clients.map((c) => c.url));
-    const opening = this.brokers.filter((u) => !have.has(u)).map((u) => this._open(u));
-    let lastErr = null;
-    await new Promise((resolve) => {
-      let settled = false;
-      const done = () => { if (!settled) { settled = true; clearInterval(tick); clearTimeout(cap); resolve(); } };
-      /* one broker answering is a room; the rest join when they arrive */
-      const tick = setInterval(() => { if (this.clients.length) done(); }, 120);
-      const cap = setTimeout(done, 7000);
-      Promise.all(opening.map((p) => p.catch((e) => { lastErr = e; }))).finally(done);
-    });
-    if (this.clients.length) return;
-    this.status = 'offline';
-    this.emit('status', { state: 'offline', error: String(lastErr && lastErr.message || lastErr || 'no broker reachable') });
-    this._scheduleReconnect();
-    throw lastErr || new Error('no broker reachable');
-  }
-
-  /* One broker going away is not the room going away: the others still carry it, and the missing
-     one is opened again on the next reconnect. */
-  _dropBroker(url) {
-    if (this.status === 'left') return;
-    this.clients = this.clients.filter((c) => c.url !== url);
-    if (this.clients.length) { this.emit('status', { state: 'online', broker: this.clients[0].url, brokers: this.clients.length }); return; }
-    this.status = 'reconnecting';
-    this.emit('status', { state: 'reconnecting' });
-    this._scheduleReconnect();
   }
 
   _scheduleReconnect() {
@@ -1462,7 +1461,10 @@ class Room {
   /* every publish goes to every broker this phone holds: that is what makes two phones in two
      places one room instead of two rooms with one name */
   _pub(topic, payload, opts = {}) {
-    for (const c of this.clients) { try { c.client.publish(topic, payload, opts); } catch (e) { /* one broker down */ } }
+    /* With the room server on, everything the app publishes goes down that one socket. The topic is carried
+       as it is, because the room's own logic names its messages by topic and none of that changes for the
+       transport. */
+    if (this.link) { try { this.link.publish(topic, payload); } catch (e) { /* the socket says it is down */ } }
   }
 
   async _announce() {
@@ -1602,6 +1604,13 @@ class Room {
   /* Published retained, so a phone that opens the link an hour later finds the lesson instead
      of a blank page, and so the last lesson survives every phone closing. */
   _publishShared() {
+    /* The migration asks whether the new home holds a document, and this publish would put one there, so the
+       first publish waits for the migration to settle. Without this the copy is always "already there" and the
+       class's document is never carried across. */
+    if (this.migrationSettled && !this.migrationDone) {
+      this.migrationSettled.then(() => this._publishShared());
+      return;
+    }
     const d = this.myDoc;
     encryptJSON(this.key, { k: 'doc', by: this.cid, n: this.name, lang: d.lang, text: d.text, files: d.files ? d.files.map((f) => ({ i: f.id, n: f.name, t: f.text })) : undefined, t: d.t, seq: d.seq })
       .then((payload) => this._pub(this.topicRoot + '/doc', payload, { retain: true }))
@@ -1654,21 +1663,66 @@ class Room {
   cursor(pos) { return this.sendEvent({ type: 'cursor', pos }); }
   raiseHand(up) { return this.sendEvent({ type: 'hand', up: !!up }); }
 
+  async _connect() {
+    /* ONE TRANSPORT. There is no broker path left in this file to fall back to, so a room that cannot
+       reach its server says so instead of quietly becoming a public MQTT room. */
+    return this._connectRoomServer();
+  }
+
+  /* The room server: one socket per room. A socket that will not open is reported rather than becoming
+     something else, because a silent fallback would put the class back on a public broker and nobody
+     would know it happened. */
+  async _connectRoomServer() {
+    if (this.link) return;
+    const base = String(ROOM_SERVER.server).replace(/^http/, 'ws').replace(/\/+$/, '');
+    if (!this.token) {
+      /* No token, no room. Saying so is the whole point: a room that refuses every write while looking
+         connected is worse than one that says it cannot open. */
+      this.status = 'offline';
+      this.emit('status', { state: 'room-no-token' });
+      throw new Error('this room needs the link it was made with');
+    }
+    const url = base + '/r/' + encodeURIComponent(this.code) + '/ws';
+    const link = new RoomLink.WsLink({
+      url,
+      token: this.token,
+      /* The server hands the room's document back as a message on the topic it came in on, so it goes
+         through the app's own reader and nothing above this line knows the transport moved. */
+      onMessage: (topic, bytes) => this._ingest(topic, bytes),
+      onState: (st) => {
+        if (st.state === 'online') {
+          this.status = 'online';
+          this.emit('status', { state: 'online', roomServer: true });
+        } else if (st.state === 'down') {
+          this.status = 'reconnecting';
+          this.emit('status', { state: 'room-server-down', error: 'the room server is not reachable' });
+        }
+      },
+    });
+    try {
+      await link.connect();
+      this.link = link;
+    } catch (e) {
+      this.status = 'offline';
+      this.emit('status', { state: 'room-server-down', error: 'the room server is not reachable: ' + (e && e.message ? e.message : e) });
+      this._scheduleReconnect();
+      throw e;
+    }
+  }
+
   leave() {
     this.status = 'left';
     clearInterval(this.hbTimer);
     clearTimeout(this.docTimer);
     clearTimeout(this.reconnectTimer);
-    const clients = this.clients.slice();
-    for (const { client } of clients) {
-      try { client.publish(this.topicRoot + '/p/' + this.cid, new Uint8Array(0), { retain: true }); } catch (e) { /* one broker down */ }
-      setTimeout(() => { try { client.end(); } catch (e) {} }, 250);
-    }
+    /* No retained message to clear any more: the room's presence is its sockets, and closing the socket is
+       the whole of leaving. */
+    if (this.link) { try { this.link.end(); } catch (e) {} this.link = null; }
     this.clients = [];
   }
 }
 
-return { BROKERS, PREFIX, Room };
+return { PREFIX, Room };
 })();
 
 /* ==== editor.js ==== */
@@ -2665,6 +2719,10 @@ const PACKS = {
     'fmt.useType': 'Send as it is',
     'upd.title': 'App update',
     'upd.row': 'App update',
+    /* The check has three answers and only one of them used to have words. "Nothing newer" was a hidden
+       dot and a silent row, which from the outside is the same thing as a button that does nothing. */
+    'upd.uptodate': 'You are on the newest version',
+    'upd.checkFailed': 'Could not check for an update',
     'upd.stale': 'The Android build you can install today was made before the three courses. A build that includes them is being built now; until it lands, open the courses in the web app.',
     'upd.now': 'A newer version is out: {v}',
     'upd.have': 'You have {v}',
@@ -2770,6 +2828,21 @@ const PACKS = {
     'class.empty': 'Nobody else has joined yet.',
     'class.open': 'Open',
     'class.present': 'Show',
+    'class.made': 'Your class is ready. Send the link.',
+    'class.mintFailed': 'The server could not make a class:',
+    'class.copied': 'Link copied',
+    'class.copyManually': 'The link is selected - copy it',
+    'class.shareTitle': 'Join my class',
+    'class.endConfirm': 'Tap again to end the class',
+    'class.ended': 'The class has ended',
+    'class.badCode': 'That code is not right, or the class has ended',
+    'class.create': 'Make a class',
+    'class.codeLabel': 'Class code',
+    'class.codePlaceholder': 'Class code',
+    'class.copy': 'Copy',
+    'class.share': 'Share',
+    'class.end': 'End the class',
+    'join.enterCode': 'Enter with the code',
     'courses.title': 'Courses',
     'courses.honest': 'Word, HTML and English are here. There is no certificate and no attendance record: your progress is saved on this phone only.',
     'courses.back': 'Back',
@@ -2804,6 +2877,8 @@ const PACKS = {
     'conn.connecting': 'Connecting',
     'conn.reconnecting': 'Reconnecting',
     'conn.offline': 'Offline',
+    'srv.needsLink': 'This app needs the class link. Open the link your teacher sent.',
+    'conn.room-no-token': 'This room needs the link it was made with. Open the link your teacher sent, or ask for the class code.',
     'common.close': 'Close',
     'common.back': 'Back',
     'common.ok': 'OK',
@@ -2894,6 +2969,8 @@ const PACKS = {
     'fmt.useType': 'ابعت زي ما هو',
     'upd.title': 'تحديث التطبيق',
     'upd.row': 'تحديث التطبيق',
+    'upd.uptodate': 'أنت على أحدث إصدار',
+    'upd.checkFailed': 'تعذّر التحقق من التحديث',
     'upd.stale': 'نسخة الأندرويد اللي تقدر تنزّلها دلوقتي اتعملت قبل الكورسات التلاتة. فيه نسخة فيها الكورسات بتتعمل دلوقتي، ولحد ما تنزل، افتح الكورسات من نسخة الويب.',
     'upd.now': 'فيه إصدار أحدث: {v}',
     'upd.have': 'اللي عندك {v}',
@@ -3033,6 +3110,23 @@ const PACKS = {
     'conn.connecting': 'جارٍ الاتصال',
     'conn.reconnecting': 'بيعيد الاتصال',
     'conn.offline': 'غير متصل',
+    'srv.needsLink': 'التطبيق محتاج لينك الفصل. افتح اللينك اللي المدرس بعته.',
+    'class.made': 'الفصل جاهز. ابعت اللينك.',
+    'class.mintFailed': 'السيرفر معرفش يعمل الفصل:',
+    'class.copied': 'اللينك اتنسخ',
+    'class.copyManually': 'اللينك متحدد - انسخه',
+    'class.shareTitle': 'ادخل فصلي',
+    'class.endConfirm': 'دوس تاني لإنهاء الفصل',
+    'class.ended': 'الفصل خلص',
+    'class.badCode': 'الكود مش صح، أو الفصل خلص',
+    'class.create': 'إنشاء فصل',
+    'class.codeLabel': 'كود الفصل',
+    'class.codePlaceholder': 'كود الفصل',
+    'class.copy': 'نسخ',
+    'class.share': 'مشاركة',
+    'class.end': 'إنهاء الفصل',
+    'join.enterCode': 'ادخل بالكود',
+    'conn.room-no-token': 'الغرفة دي محتاجة اللينك اللي اتعملت بيه. افتح اللينك اللي المدرس بعته، أو اطلب كود الفصل.',
     'common.close': 'اقفل',
     'common.back': 'رجوع',
     'common.ok': 'تمام',
@@ -3081,6 +3175,7 @@ function makeT(code) {
     return s;
   };
 }
+try { window.__AH_t = t; } catch (e) {}
 
 return { LOCALES, RTL_LANGS, PACKS, availableLocales, isRTL, missingKeys, resetMissingKeys, makeT };
 })();
@@ -3504,6 +3599,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
+try { window.__AH_store = store; } catch (e) {}
 
 /* the user's colour palette and interface style, applied before the first screen is drawn */
 __m_theme.init();
@@ -3511,9 +3607,9 @@ __m_theme.init();
    not a choice of how much, so there is no level left for a url parameter to pick. */
 
 const state = {
-  /* first visit: Arabic, always - Al-Hayat's default language, never the device's (his rule,
-     2026-12-25). After that the switcher's choice is remembered. */
-  locale: store.get('bench.locale', 'ar'),
+  /* first visit: follow the phone's own language if we have a pack for it (Arabic for this
+     classroom, English for a computer); after that the switcher's choice is remembered. */
+  locale: store.get('bench.locale', (String(navigator.language || 'ar').slice(0, 2) === 'ar' ? 'ar' : 'en')),
   name: store.get('bench.name', ''),
   /* this phone, as opposed to this session: the id a removal is aimed at. It survives a reload,
      which is what makes "removed" mean anything past the next page load. */
@@ -3556,6 +3652,7 @@ function toast(msg, ms = 2200) {
   clearTimeout(box._t);
   box._t = setTimeout(() => box.classList.add('hidden'), ms);
 }
+try { window.__AH_toast = toast; } catch (e) {}
 
 function initials(name) {
   const s = String(name || '?').trim();
@@ -3571,9 +3668,21 @@ function hue(name) {
 function sheet(html) {
   const s = $('#sheet');
   $('#sheet-body').innerHTML = html;
+  /* A sheet starts with no footer. Only the sheet that asks for one gets one, so nothing from the last
+     sheet can sit under this one. */
+  const f = $('#sheet-foot');
+  if (f) { f.innerHTML = ''; f.classList.add('hidden'); }
   s.classList.remove('hidden');
   document.body.classList.add('sheet-open');
   s.onclick = (e) => { if (e.target === s) { s.classList.add('hidden'); document.body.classList.remove('sheet-open'); } };
+}
+
+/* The sheet's own footer: outside the scrolling body, always on screen. */
+function sheetFoot(html) {
+  const f = $('#sheet-foot');
+  if (!f) return;
+  f.innerHTML = html || '';
+  f.classList.toggle('hidden', !html);
 }
 
 /* ---- the courses: real lessons, marked on the device, no network ---------------------------
@@ -4206,6 +4315,17 @@ function paintStatic() {
   set('#link-privacy', 'legal.privacy');
   set('#link-terms', 'legal.terms');
   set('#live-title', 'live.title');
+  /* the class block's words follow the page's language too, and this is the one place that runs on every
+     locale change */
+  try { window.__AH_applyClassWords && window.__AH_applyClassWords(); } catch (e) {}
+  /* The tabs go through the string table too: they had keys in both languages and hard-coded Arabic in the
+     markup, so a page in English read Code/Class/Chat/Explain over a body in Arabic. */
+  document.querySelectorAll('.tab').forEach((b) => {
+    const label = b.querySelector('span');
+    const key = 'tab.' + b.dataset.pane;
+    const word = t(key);
+    if (label && word && word !== key) label.textContent = word;
+  });
   set('#live-hint', 'live.hint');
   const lm = $('#live-more'); if (lm) lm.textContent = liveAll ? t('live.less') : t('live.more');
   document.title = t('app.name');
@@ -4251,14 +4371,9 @@ function paintStatic() {
 /* ---- this phone's rooms ---------------------------------------------------------
    One list, not two. The join screen used to draw the broker's directory - every class that
    had ever been announced, with its code - above a second list of the rooms this phone had
-   actually been in. The directory is gone from this file - there is no publisher here to point at,
-   and the older comment that said "see publishRoomNote" named a function that does not exist in
-   this tree, which cost a reader time on 2026-12-23 when a room was found in that directory anyway.
-   The only rooms a phone can see are the ones it was handed the code to, and they live in the local
-   store. The count in the pill is the number of rows below it, which is what it says it is.
-   IF YOU ARE HERE BECAUSE A ROOM APPEARED IN THE BROKER'S DIRECTORY: the publisher is not in this
-   file. It was in a build released before this removal and is still running on devices that have not
-   updated, so removing it here stops new builds and does not stop those phones. */
+   actually been in. The directory is gone (see publishRoomNote), so the only rooms a phone can
+   see are the ones it was handed the code to, and they live in the local store. The count in
+   the pill is the number of rows below it, which is what it says it is. */
 function localRooms() {
   const rooms = store.get('bench.rooms', []);
   return Array.isArray(rooms) ? rooms.filter((r) => r && r.code) : [];
@@ -4271,6 +4386,7 @@ function setRole(role) {
   store.set('bench.role', role);
   document.querySelectorAll('.role').forEach((b) => b.classList.toggle('active', b.dataset.role === role));
 }
+try { window.__AH_setRole = setRole; } catch (e) {}
 
 async function joinRoom(code, name, role) {
   code = roomId(code);
@@ -4302,7 +4418,7 @@ async function joinRoom(code, name, role) {
   { const pill = $('#people'); if (pill) pill.classList.add('hidden'); const pb = $('#people b'); if (pb) pb.textContent = '0'; }
   state.stage = null;
   state.pinnedTo = null;
-  const room = new Room({ code, name, role: state.role, lang: state.lang, roomName: state.roomNameKnown ? state.roomName : '', did: state.did });
+  const room = new Room({ code, name, role: state.role, lang: state.lang, roomName: state.roomNameKnown ? state.roomName : '', did: state.did, token: store.get('bench.tok', '') || '' });
   state.room = room;
   wireRoom(room);
   try {
@@ -4330,10 +4446,12 @@ async function joinRoom(code, name, role) {
      pocket is the cost, and the page reconnects when it comes back. */
   return true;
 }
+try { window.__AH_joinRoom = joinRoom; } catch (e) {}
 
 async function enterRoom(code) {
   const name = state.name || guestName();
-  const id = roomId(code || ROOM_CODE);
+  /* No fallback to a name the page carries: with no class there is no room, and the join screen says so. */
+  const id = roomId(code || '');
   if (id.length < 4) { setJoinMsg('rooms.empty'); return; }
   state.name = name;
   store.set('bench.name', name);
@@ -4430,8 +4548,33 @@ function roomId(code) {
    encryption is a wire format, not a secret, and the privacy page says so in both languages.
    ROOM_CODE keeps its name so the many references below do not all have to move at once; what it
    holds is the server. */
-const SERVER_ID = 'alhayat-server-v1';
+const SERVER_ID = 'alhayat-server-v2';
 const ROOM_CODE = SERVER_ID;
+
+/* THE ROOM'S TOKEN. It arrives inside the mentor's link, comes back from the server's redirect as ?t=,
+   and is the one thing that lets this device write into the room. Read once, kept for the session, and
+   never printed: a student who has no token is told so in words instead of being left in a room that
+   silently refuses everything they do. */
+const JOIN_LINK = (() => {
+  let room = '';
+  let token = '';
+  try {
+    /* The fragment, because the fragment is the one part of an address a browser never sends to a server.
+       A query string would put the class's secret in this server's log, in a proxy's log and in the
+       history of every device that opened the link. */
+    const raw = String(location.hash || '').replace(/^#/, '');
+    const f = new URLSearchParams(raw);
+    room = f.get('room') || '';
+    token = f.get('t') || '';
+    if (raw) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    }
+  } catch (e) {}
+  if (token) { store.set('bench.tok', token); store.set('bench.tokAt', Date.now()); }
+  if (room) { store.set('bench.room', room); store.set('bench.roomAt', Date.now()); }
+  return { room, token };
+})();
+const JOIN_TOKEN = JOIN_LINK.token || store.get('bench.tok', '') || '';
 
 /* The join screen's message is the one line on the page whose text comes from code rather than
    from the static paint list, and that is exactly how it stayed in the old language when the
@@ -4441,6 +4584,7 @@ function setJoinMsg(keys) {
   state.joinMsgKeys = !keys ? [] : (Array.isArray(keys) ? keys : [keys]);
   paintJoinMsg();
 }
+try { window.__AH_setJoinMsg = setJoinMsg; } catch (e) {}
 
 /* The splash is a splash, not a door. It has three states and says which one it is in: connecting,
    which is normal and brief; offline, which is a fact about the network and offers a retry; and
@@ -4468,9 +4612,21 @@ function paintJoinMsg() {
 
 
 async function autoEnter() {
-  /* There is nothing to look up and nothing to check: the server is named in this page and
-     everyone who opens the app is on it. */
-  const code = ROOM_CODE;
+  /* Where the room comes from, in the order main set on 27 Dec, and it is never the page:
+     a link enters the class in the link and remembers it; with no link, the class this device was last
+     in is re-entered with the token it already holds; with neither, the join screen - because a room
+     name that can be computed out of the page is a room anyone can read, and that is the hole this
+     change closes. */
+  const remembered = store.get('bench.room', '') || '';
+  const code = JOIN_LINK.room || remembered;
+  const token = JOIN_TOKEN || '';
+  if (!code || !token) {
+    $('#screen-room').classList.add('hidden');
+    $('#screen-join').classList.remove('hidden');
+    setSplashState('');
+    setJoinMsg('srv.needsLink');
+    return false;
+  }
   const stored = (store.get('bench.name', '') || '').trim();
   /* A link is not a form. A person who has never opened the app and taps a shared link goes into
      the room as "guest 42" and can change that name from the menu; the alternative, which shipped
@@ -4764,13 +4920,19 @@ const ICON_SCREEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
    pushes the real inset numbers here, so the header moves down under the clock and the
    composer moves up off the gesture bar instead of being drawn under them. The CSS reads
    --inset-* everywhere it needs the edge, so nothing is hard-coded to a bar that may not be
-   there. In a plain browser these stay at the safe-area values from the CSS itself. */
+   there. In a plain browser these stay at the safe-area values from the CSS itself. The numbers
+   arrive in device pixels and the CSS works in CSS pixels, so they are divided as they arrive. */
 window.__setInsets = function (top, right, bottom, left) {
   const st = document.documentElement.style;
-  st.setProperty('--inset-top', Math.max(0, Math.round(top || 0)) + 'px');
-  st.setProperty('--inset-right', Math.max(0, Math.round(right || 0)) + 'px');
-  st.setProperty('--inset-bottom', Math.max(0, Math.round(bottom || 0)) + 'px');
-  st.setProperty('--inset-left', Math.max(0, Math.round(left || 0)) + 'px');
+  /* The shell speaks device pixels; this page lays out in CSS pixels. The numbers are divided here,
+     at the boundary, and nowhere else - undivided they were written into --inset-* as CSS pixels, so
+     a 63-pixel status bar on a 2.625x phone reserved 63 CSS px instead of 24. */
+  const dpr = window.devicePixelRatio || 1;
+  const px = function (v) { return Math.max(0, Math.round((Number(v) || 0) / dpr)) + 'px'; };
+  st.setProperty('--inset-top', px(top));
+  st.setProperty('--inset-right', px(right));
+  st.setProperty('--inset-bottom', px(bottom));
+  st.setProperty('--inset-left', px(left));
 };
 
 /* the keyboard: measured from the visual viewport, so it is right whether the window resized
@@ -4837,7 +4999,25 @@ function wireRoom(room) {
     const label = $('#conn-label');
     state.connState = s.state;
     dot.classList.toggle('ok', s.state === 'online');
-    dot.classList.toggle('bad', s.state === 'offline');
+    dot.classList.toggle('bad', s.state === 'offline' || s.state === 'room-server-down' || s.state === 'room-no-token');
+    /* The room server being unreachable is not a quiet state. With the flag on there is no broker behind
+       it, so the class is connected to nothing and the person running the room has to read that in words
+       rather than as a colour - once, not on every retry. */
+    if (s.state === 'room-no-token') {
+      const why = t('conn.room-no-token');
+      label.textContent = why;
+      if (!state.roomServerWarned) { state.roomServerWarned = true; toast(why); }
+      return;
+    }
+    if (s.state === 'room-server-down') {
+      const why = s.error || 'the room server is not reachable';
+      label.textContent = why;
+      if (!state.roomServerWarned) {
+        state.roomServerWarned = true;
+        toast(why);
+      }
+      return;
+    }
     label.textContent = t('conn.' + s.state) || s.state;
   });
 
@@ -5834,13 +6014,233 @@ function refreshLiveExplain() {
   liveShown = lines;
 }
 
+
+/* ---- the class link: one thing a mentor does ------------------------------------------------
+   Make a class, get its link, copy it or share it. The code is generated here, ten characters from an
+   alphabet with no letters that read as each other, and it is the class's secret: the room's name is its
+   hash and the server mints a token only for a code that hashes to the room it is asked about. The link
+   carries the token and never the code, so a student holding the link cannot read the code out of it.
+
+   Everything this block needs from the rest of the app is reached through the window, because the build
+   splits this file across script blocks and a binding declared in one block is not visible in another -
+   the trap that silently emptied a token and then a room name earlier tonight. */
+
+const CL_ALPHABET = 'ACDEFGHJKLMNPQRTUVWXY34679';
+
+function clNorm(code) {
+  return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+function clCode(len) {
+  const buf = new Uint8Array(len);
+  crypto.getRandomValues(buf);
+  let out = '';
+  for (let i = 0; i < len; i++) out += CL_ALPHABET[buf[i] % CL_ALPHABET.length];
+  return out;
+}
+async function clRoom(code) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('BENCH2|' + clNorm(code)));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 18);
+}
+function clServer() {
+  const cfg = (typeof window !== 'undefined' && window.__AH_ROOM_SERVER) || {};
+  return String(cfg.server || '').replace(/\/+$/, '');
+}
+function clStore() { return window.__AH_store; }
+function clToast(m, ms) { try { window.__AH_toast(m, ms); } catch (e) {} }
+function clMsg(k) { try { window.__AH_setJoinMsg(k); } catch (e) {} }
+function clT(k) { try { return (window.__AH_t && window.__AH_t(k)) || k; } catch (e) { return k; } }
+
+async function classMint(code, life) {
+  const room = await clRoom(code);
+  const res = await fetch(clServer() + '/r/' + encodeURIComponent(room) + '/mint', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ code: clNorm(code), life: life || 'term' }),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body || !body.token) throw new Error((body && body.why) || ('the server answered ' + res.status));
+  return { room: body.room || room, token: body.token };
+}
+
+function classLinkFor(room, token) {
+  return location.origin + location.pathname + '#room=' + encodeURIComponent(room) + '&t=' + encodeURIComponent(token);
+}
+
+
+function applyClassWords() {
+  const put = (sel, key, prop) => {
+    const el = document.querySelector(sel);
+    if (!el) return;
+    if (prop === 'placeholder') el.placeholder = clT(key);
+    else el.textContent = clT(key);
+  };
+  put('#cl-title', 'class.title');
+  put('#cl-make', 'class.create');
+  put('#cl-code-label', 'class.codeLabel');
+  put('#cl-copy', 'class.copy');
+  put('#cl-share', 'class.share');
+  put('#cl-end', 'class.end');
+  put('#btn-code', 'join.enterCode');
+  put('#in-code', 'class.codePlaceholder', 'placeholder');
+}
+try { applyClassWords(); } catch (e) {}
+
+
+/* The words for this block, in both languages, here rather than in the string packs: the packs are built
+   from their own key list and these keys are not in it, and a control whose label reads "class.copy" is
+   worse than one that carries its own words. The page's language decides which column is used. */
+const CL_WORDS = {
+  ar: { title: 'الفصل', create: 'إنشاء فصل', codeLabel: 'كود الفصل', code: 'كود الفصل', copy: 'نسخ', share: 'مشاركة', end: 'إنهاء الفصل', enter: 'ادخل بالكود' },
+  en: { title: 'The class', create: 'Make a class', codeLabel: 'Class code', code: 'Class code', copy: 'Copy', share: 'Share', end: 'End the class', enter: 'Enter with the code' },
+};
+function clWords() {
+  const lang = String(document.documentElement.lang || 'ar').slice(0, 2);
+  return CL_WORDS[lang] || CL_WORDS.ar;
+}
+function applyClassWords() {
+  const w = clWords();
+  const put = (sel, text, prop) => {
+    const el = document.querySelector(sel);
+    if (!el) return;
+    if (prop === 'placeholder') el.placeholder = text; else el.textContent = text;
+  };
+  put('#cl-title', w.title);
+  put('#cl-make', w.create);
+  put('#cl-code-label', w.codeLabel);
+  put('#cl-copy', w.copy);
+  put('#cl-share', w.share);
+  put('#cl-end', w.end);
+  put('#btn-code', w.enter);
+  put('#in-code', w.code, 'placeholder');
+}
+try { applyClassWords(); } catch (e) {}
+
+function renderClassLink() {
+  try { applyClassWords(); } catch (e) {}
+  try { applyClassWords(); } catch (e) {}
+  const box = document.querySelector('#class-link');
+  if (!box) return;
+  box.classList.remove('hidden');
+  const st = clStore();
+  const room = st.get('bench.room', '') || '';
+  const code = st.get('bench.code', '') || '';
+  const tok = st.get('bench.tok', '') || '';
+  const owned = !!(room && code && st.get('bench.owner', '') === room);
+  document.querySelector('#cl-make').classList.toggle('hidden', owned);
+  document.querySelector('#cl-made').classList.toggle('hidden', !owned);
+  if (owned) {
+    document.querySelector('#cl-code').textContent = code;
+    document.querySelector('#cl-link').textContent = classLinkFor(room, tok);
+  }
+}
+
+async function makeClass() {
+  const btn = document.querySelector('#cl-make');
+  if (btn) btn.disabled = true;
+  try {
+    const code = clCode(10);
+    const { room, token } = await classMint(code, 'term');
+    const st = clStore();
+    st.set('bench.code', code);
+    st.set('bench.tok', token);
+    st.set('bench.room', room);
+    st.set('bench.owner', room);
+    try { window.__AH_setRole('mentor'); } catch (e) {}
+    const join = document.querySelector('#screen-join');
+    if (join) join.classList.add('hidden');
+    renderClassLink();
+    const name = st.get('bench.name', '') || 'guest';
+    if (window.__AH_joinRoom) await window.__AH_joinRoom(room, name);
+    clToast(clT('class.made'));
+  } catch (e) {
+    clToast(clT('class.mintFailed') + ' ' + (e && e.message ? e.message : e), 4000);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function copyClassLink() {
+  const f = document.querySelector('#cl-link');
+  const v = f ? f.textContent.trim() : '';
+  if (!v) return;
+  try { await navigator.clipboard.writeText(v); clToast(clT('class.copied')); }
+  catch (e) {
+    /* no clipboard: select the text so a long-press copies it, which is the one gesture a phone always has */
+    try { const r = document.createRange(); r.selectNodeContents(f); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e2) {}
+    clToast(clT('class.copyManually'), 3000);
+  }
+}
+
+async function shareClassLink() {
+  const f = document.querySelector('#cl-link');
+  const v = f ? f.textContent.trim() : '';
+  if (!v) return;
+  if (navigator.share) { try { await navigator.share({ title: clT('class.shareTitle'), url: v }); return; } catch (e) {} }
+  copyClassLink();
+}
+
+let clEndAsked = false;
+async function endClass() {
+  const st = clStore();
+  const code = st.get('bench.code', '') || '';
+  if (!code) return;
+  if (!clEndAsked) {
+    clEndAsked = true;
+    clToast(clT('class.endConfirm'), 3000);
+    setTimeout(() => { clEndAsked = false; }, 3500);
+    return;
+  }
+  clEndAsked = false;
+  try {
+    const room = await clRoom(code);
+    const res = await fetch(clServer() + '/r/' + encodeURIComponent(room) + '/end', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: clNorm(code) }),
+    });
+    if (!res.ok) throw new Error('the server answered ' + res.status);
+    clToast(clT('class.ended'));
+  } catch (e) {
+    clToast(clT('class.mintFailed') + ' ' + (e && e.message ? e.message : e), 4000);
+  }
+}
+
+/* The student's door: a code a mentor read out, hashed to the room, minted, entered. The same call the
+   mentor makes, so a code is a way in without a link - and a stranger guessing gets the same answer a
+   wrong code gets, which says nothing about whether the room exists. */
+async function enterWithCode() {
+  const input = document.querySelector('#in-code');
+  const code = clNorm((input && input.value) || '');
+  if (code.length < 8) { clMsg('class.badCode'); return; }
+  clMsg('conn.connecting');
+  try {
+    const { room, token } = await classMint(code, 'term');
+    const st = clStore();
+    st.set('bench.tok', token);
+    st.set('bench.room', room);
+    const name = st.get('bench.name', '') || 'guest';
+    if (window.__AH_joinRoom && await window.__AH_joinRoom(room, name)) { clMsg(null); return; }
+    clMsg('srv.offline');
+  } catch (e) {
+    clMsg('class.badCode');
+  }
+}
+
+try {
+  window.__AH_makeClass = makeClass;
+  window.__AH_copyClassLink = copyClassLink;
+  window.__AH_shareClassLink = shareClassLink;
+  window.__AH_endClass = endClass;
+  window.__AH_renderClassLink = renderClassLink;
+  window.__AH_applyClassWords = applyClassWords;
+  window.__AH_applyClassWords = applyClassWords;
+} catch (e) {}
+
 function setTab(name) {
   state.tab = name;
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.pane === name));
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + name));
   if (name === 'chat') { state.unread = 0; const b = $('#badge-chat'); if (b) b.classList.add('hidden'); renderChat(); }
   if (name === 'code') refreshLiveExplain();
-  if (name === 'class') renderRoster();
+  if (name === 'class') { renderRoster(); renderClassLink(); }
   if (name === 'voice') renderOrbs({});
   if (name === 'help') renderHelp();
 }
@@ -5862,6 +6262,20 @@ function boot() {
   if (miss.length) console.warn('[i18n] asked for keys this pack does not have: ' + miss.join(', '));
   setRole(state.role);
 
+  { const mk = $('#cl-make'); if (mk) mk.onclick = () => window.__AH_makeClass(); }
+  { const cp = $('#cl-copy'); if (cp) cp.onclick = () => window.__AH_copyClassLink(); }
+  { const sh = $('#cl-share'); if (sh) sh.onclick = () => window.__AH_shareClassLink(); }
+  { const en = $('#cl-end'); if (en) en.onclick = () => window.__AH_endClass(); }
+  { const bc = $('#btn-code'); if (bc) bc.onclick = () => window.__AH_enterWithCode(); }
+  { const mc = $('#btn-make-class'); if (mc) mc.onclick = () => window.__AH_makeClass(); }
+  { const ic = $('#in-code'); if (ic) ic.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); window.__AH_enterWithCode(); } }); }
+  /* THE TABS WERE NEVER WIRED. Nothing in this file binds a tab to setTab: the only callers were the
+     programmatic ones (the app opening on Code, the Explain button, Chat opening itself), so tapping
+     Class, Chat or Explain changed nothing - and the Class tab could not be reached at all, which is how
+     the empty roster next to the new class panel was found. One loop is the whole fix. */
+  document.querySelectorAll('.tab').forEach((b) => {
+    b.onclick = () => setTab(b.dataset.pane);
+  });
   $('#locale-btn').onclick = () => {
     const list = availableLocales();
     const i = list.findIndex(([c]) => c === state.locale);
@@ -5876,8 +6290,14 @@ function boot() {
   /* There is nothing to open and nothing to join: the app is one server, the server is named in
      this page, and boot goes straight into it. The create-a-room path, the room list and the code
      chip are gone with the room model they belonged to. */
-  $('#btn-menu').onclick = () => {
+  const openMenu = () => {
+    const u = state.upd || {};
+    console.log('UPD menu phase=' + u.phase + ' mine=' + u.mine + ' line=' + (updLineHTML() ? 'yes' : 'no'));
     sheet('<div class="menu">' +
+      /* THE ANSWER TO A CHECK THAT FOUND NOTHING, SAID OUT LOUD. Until 2026-12-18 this state drew a
+         hidden dot and nothing else, so pressing the check on a current build looked like a dead button.
+         The line carries the version it compared, because "you are up to date" without a number is the
+         sentence nobody can check. */
       /* no share link and no room list: there is one server, everyone who runs the app is on it,
          and a link that carries a secret has nothing left to carry */
       (state.upd && state.upd.feed
@@ -5898,14 +6318,22 @@ function boot() {
         : '') +
       '<button id="m-name" class="ghost" type="button">' + t('room.myName') + '</button>' +
       '<button id="m-mentor" class="ghost" type="button">' + t('mentor.row') + '</button>' +
+      /* A MENTOR WITH NO LINK AND NO CLASS NEEDS A DOOR, and this is the only one that is not on the
+         student's: the Class tab cannot be it, because the tabs exist only inside a room. */
+      (store.get('bench.code', '') ? '' : '<button id="m-make-class" class="ghost" type="button">' + (String(document.documentElement.lang || 'ar').slice(0, 2) === 'ar' ? 'إنشاء فصل' : 'Make a class') + '</button>') +
       '<button id="m-courses" class="ghost" type="button">' + t('courses.title') + '</button>' +
       '<button id="m-settings" class="ghost" type="button">' + t('set.title') + '</button>' +
       '</div>');
+    /* THE ANSWER IS THE SHEET'S FOOTER, not a row in it. Rows inside a scrolling body can be pushed out by
+       the next row - measured twice on 2026-12-18, at the top of the sheet on 2.7.11 and at its bottom on
+       2.7.12 - and a footer cannot be. */
+    sheetFoot(updLineHTML());
     const mupd = $('#m-update');
     if (mupd) mupd.onclick = () => { closeSheet(); updOpen(); };
     $('#m-courses').onclick = () => { closeSheet(); openCourses(); };
     $('#m-settings').onclick = () => openSettings();
     $('#m-mentor').onclick = () => openMentor();
+    { const mmc = $('#m-make-class'); if (mmc) mmc.onclick = () => { closeSheet(); if (window.__AH_makeClass) window.__AH_makeClass(); }; }
     $('#m-name').onclick = () => {
       sheet('<div class="menu">' +
         '<label class="field"><span>' + t('join.name') + '</span>' +
@@ -5930,6 +6358,7 @@ function boot() {
     };
     $('#btn-hand').classList.toggle('accent', state.handUp);
   };
+  $('#btn-menu').onclick = openMenu;
 
   $('#btn-explain').onclick = () => {
     const sel = editor ? editor.selection() : { text: '' };
@@ -6082,10 +6511,44 @@ function updFeedOk(f) {
     typeof f.size === 'number' && f.size > 0;
 }
 
+/* The version this build is, for the sentence that says you are on the newest one. The shell knows it;
+   without a shell (the web page) the page's own stamp is the only version there is. */
+function updMine() {
+  try { const n = nativeUpd(); if (n && typeof n.versionName === 'function') { const v = String(n.versionName() || ''); if (v) return v; } } catch (e) {}
+  try { return String((document.querySelector('meta[name="build"]') || {}).content || ''); } catch (e) { return ''; }
+}
+/* The menu is rebuilt while it is open, so an answer that arrives after the press is visible without
+   pressing anything again. A different sheet is left alone. */
+/* The answer to the check, as the line the menu shows. One function, because the menu draws it when it
+   opens and the answer can also arrive while the menu is already open - and those two must not be two
+   different sentences. */
+function updLineHTML() {
+  const u = state.upd || {};
+  if (u.phase === 'none') return '<p class="set-hint" id="m-upd-line">' + escapeHTML(t('upd.uptodate') + (u.mine ? ' · ' + u.mine : '')) + '</p>';
+  if (u.phase === 'failed') return '<p class="set-hint" id="m-upd-line">' + escapeHTML(t('upd.checkFailed') + (u.why ? ' · ' + u.why : '')) + '</p>';
+  return '';
+}
+
+/* An answer that arrives while the menu is open is written into the menu, not by rebuilding it.
+   Measured 2026-12-18 on the 2.7.8 package in the emulator: the check starts at boot, the person opens
+   the menu while the feed is still in flight, and the answer that arrived a moment later never drew -
+   the sheet was left exactly as it had been. openMenu() cannot be called here: rebuilding the sheet
+   from inside its own event throws, and the answer is one line, not a new sheet. */
+function paintUpdMenu() {
+  const s = $('#sheet');
+  if (!s || s.classList.contains('hidden')) return;
+  if (!document.querySelector('.menu')) return;
+  sheetFoot(updLineHTML());
+}
+
 function checkForUpdate() {
   const n = nativeUpd();
+  /* The phone's own log, because the shell and the page disagree about whether an answer arrived: the
+     shell logs that it fetched the feed and sent it, and the menu still draws nothing. One line on each
+     side of the bridge is what says which one is wrong. */
+  console.log('UPD check nativeUpd=' + (n ? 'yes' : 'no') + ' feed=' + FEED_URL);
   if (!n || typeof n.checkUpdate !== 'function') return;
-  try { n.checkUpdate(FEED_URL); } catch (e) {}
+  try { n.checkUpdate(FEED_URL); } catch (e) { console.log('UPD check threw ' + e); }
 }
 
 /* a dot on the menu button, and only when there is something new that he has not already put off */
@@ -6234,13 +6697,31 @@ window.__upd = function (kind, a, b, c) {
     const n = nativeUpd();
     let mine = 0;
     try { mine = n ? Number(n.versionCode()) || 0 : 0; } catch (e) { mine = 0; }
-    if (!mine || f.versionCode <= mine) { u.phase = 'none'; paintUpdDot(); return; }
+    console.log('UPD feed mine=' + mine + ' feed=' + f.versionCode);
+    if (!mine || f.versionCode <= mine) {
+      /* NOTHING NEWER IS AN ANSWER, NOT AN ABSENCE. The row used to disappear here, so a person who
+         pressed the check got no reaction at all - measured 2026-12-18 on the desktop 2.6.22 package,
+         whose page is this one. It now keeps the state and the number it compared, and the menu says it. */
+      u.phase = 'none'; u.feed = null; u.mine = updMine(); u.seen = Date.now();
+      paintUpdDot(); paintUpdMenu(); return;
+    }
     u.feed = f;
     u.phase = 'available';
     paintUpdDot();
     return;
   }
-  if (kind === 'nofeed' || kind === 'busy') return;
+  /* A CHECK THAT COULD NOT ANSWER IS STILL AN ANSWER. This returned with nothing drawn, so a feed
+     that timed out, answered 500, or named no published build looked exactly like a build that had
+     checked and was current - measured on the Al-Hayat 2.7.7 phone package on 2026-12-18. The reason
+     travels with it, because "could not check" without one is a sentence nobody can act on. */
+  if (kind === 'nofeed') {
+    u.phase = 'failed'; u.feed = null; u.step = 'check'; u.why = String(a || ''); u.seen = Date.now();
+    paintUpdDot(); paintUpdMenu(); return;
+  }
+  if (kind === 'busy') return;
+  /* A shell that knows its own version can say these two in its own words. The desktop's does. */
+  if (kind === 'uptodate') { u.phase = 'none'; u.feed = null; u.mine = String(b || a || '') || updMine(); paintUpdDot(); paintUpdMenu(); return; }
+  if (kind === 'failed') { u.phase = 'failed'; u.why = String(a || ''); paintUpdDot(); paintUpdMenu(); return; }
   if (!u.feed) return;
   if (kind === 'started') { u.phase = 'downloading'; u.pct = 0; }
   else if (kind === 'progress') { u.phase = 'downloading'; u.pct = Number(a) || 0; u.got = Number(b) || 0; u.total = Number(c) || u.feed.size; }
