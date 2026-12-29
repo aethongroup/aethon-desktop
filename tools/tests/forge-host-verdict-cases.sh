@@ -50,4 +50,14 @@ out=$(bash "$RULE" --live-id "" --deployed dep-2 --commit $OURS --history "$TMP/
 out=$(bash "$RULE" --live-id 0f2c --deployed 91aa --commit $OURS --history "$TMP/behind.json" --elapsed 70 2>&1); rc=$?
 [ $rc -eq 3 ] && printf '%s' "$out" | grep -q 'cannot tell a deployment still queued' && echo "ok 8 - the run that produced this rule exits 3" || { echo "FAIL 8 (rc=$rc): $out"; fails=$((fails+1)); }
 
-[ $fails -eq 0 ] && echo "forge-host-verdict: 8 case(s) ok" || { echo "forge-host-verdict: $fails case(s) failed"; exit 1; }
+# 9. THE STEP THAT COULD NOT START (run 52525926635): the token file is unset, so the history read must say
+#    what it could not measure rather than dying on an unbound variable with no output at all.
+out=$(bash "$ROOT/tools/release/forge-history-read.sh" --out "$TMP/none.json" 2>&1); rc=$?
+[ $rc -eq 3 ] && printf '%s' "$out" | grep -q 'no readable API token file' && echo "ok 9 - an unset token file is could-not-measure, exit 3, with a sentence" || { echo "FAIL 9 (rc=$rc): $out"; fails=$((fails+1)); }
+
+# 10. The same, with the variable set to a path that holds nothing: still could-not-measure, still a sentence.
+: > "$TMP/empty-token"
+out=$(bash "$ROOT/tools/release/forge-history-read.sh" --token-file "$TMP/empty-token" --out "$TMP/none.json" 2>&1); rc=$?
+[ $rc -eq 3 ] && printf '%s' "$out" | grep -q 'no readable API token file' && echo "ok 10 - an empty token file is could-not-measure" || { echo "FAIL 10 (rc=$rc): $out"; fails=$((fails+1)); }
+
+[ $fails -eq 0 ] && echo "forge-host-verdict: 10 case(s) ok" || { echo "forge-host-verdict: $fails case(s) failed"; exit 1; }

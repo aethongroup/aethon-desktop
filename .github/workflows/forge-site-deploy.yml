@@ -534,12 +534,17 @@ jobs:
           # answers are current, lagging, and could-not-measure, and the last one is exit 3 with what was read.
           # The rule lives in tools/release/forge-host-verdict.sh, fixtured by
           # tools/tests/forge-host-verdict-cases.sh, so the sentence is judged with the documents it judges.
+          # THE STEP MUST BE ABLE TO START. Measured 2026-12-29 on run 52525926635: this step read
+          # $CLOUDFLARE_API_TOKEN_FILE under `set -u` in an env that never set it, so bash exited 1 in 0.27s
+          # with no output at all - the verdict script and its eight fixtures were correct and none of them
+          # ran, and the red said nothing about why. The read is now a script with a sentence of its own.
           HIST=/tmp/forge-deployments.json; : > "$HIST"
+          bash "$GITHUB_WORKSPACE/tools/release/forge-history-read.sh" \
+            --token-file "${CLOUDFLARE_API_TOKEN_FILE:-${TOK:-}}" --out "$HIST" || true
           for _ in 1 2 3 4 5 6 7; do
             # pagination-cap-ok: pagination-cap-ok: takes the newest deployment's commit from a newest-first list, so it is the first item or nothing - a window cannot move the answer
-            if ! curl -fsS -H "Authorization: Bearer $(cat "$CLOUDFLARE_API_TOKEN_FILE")" "https://api.cloudflare.com/client/v4/accounts/958e5017e0e74e6858938ea978382ae9/pages/projects/aethonforge/deployments?per_page=20" -o "$HIST" 2>/dev/null; then
-              : > "$HIST"
-            fi
+            bash "$GITHUB_WORKSPACE/tools/release/forge-history-read.sh" \
+              --token-file "${CLOUDFLARE_API_TOKEN_FILE:-${TOK:-}}" --out "$HIST" || true
             NEWEST=$(jq -r '.result[0].deployment_trigger.metadata.commit_hash // ""' "$HIST" 2>/dev/null || true)
             [ "$NEWEST" = "${{ steps.forge.outputs.sha }}" ] && break
             sleep 10
