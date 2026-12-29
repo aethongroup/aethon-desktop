@@ -95,5 +95,18 @@ jobs:
         run: |
           set -eu
           rm -rf /tmp/dry-feed && mkdir -p /tmp/dry-feed
-          node tools/release/derive-downloads.mjs --out /tmp/dry-feed
+          # A RED THAT CANNOT SAY WHY FROM THE RUN IS A ROUND TRIP. On 2026-12-29 this step went red on
+          # 0635fb1 and its annotation said only "Process completed with exit code 1" - the generator's own
+          # sentence was in the log, which meant whoever read the run had to hold the log or route the
+          # question to someone who did. The sentence is put on the run here, in the title gate-exit.sh uses.
+          set +e
+          node tools/release/derive-downloads.mjs --out /tmp/dry-feed > /tmp/dry-gen.txt 2>&1
+          rc=$?
+          set -e
+          cat /tmp/dry-gen.txt
+          if [ "$rc" -ne 0 ]; then
+            why=$(grep -hE '^(FAIL|COULD-NOT-RUN|REFUSED|BLOCKED)' /tmp/dry-gen.txt | head -1 | cut -c1-400)
+            echo "::error title=FAILED - the dry generation::${why:-the dry generation exited $rc and printed no reason}"
+            exit "$rc"
+          fi
           echo "the generator ran to the end into /tmp/dry-feed, and published nothing"

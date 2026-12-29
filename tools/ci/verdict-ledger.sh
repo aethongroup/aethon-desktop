@@ -25,11 +25,17 @@ usage() {
 }
 
 record() {
-  local name="${1:-}" rc="${2:-}"
+  local name="${1:-}" rc="${2:-}" log="${3:-}" why=""
   [ -n "$name" ] || { echo "FAIL: a verdict needs the name of the check it is about" >&2; return 2; }
   case "$rc" in ''|*[!0-9]*) echo "FAIL: a verdict needs the check's own exit status, got '${rc}'" >&2; return 2 ;; esac
   mkdir -p "$DIR" || { echo "FAIL: cannot write the verdict ledger at $DIR" >&2; return 2; }
-  printf '%s\t%s\n' "$name" "$rc" >> "$LEDGER"
+  # THE SENTENCE THE CHECK ALREADY PRINTED, kept with the verdict so the aggregate can put it on the run.
+  # A caller that has the check's log passes it; one that does not still gets a named verdict. An annotation
+  # that says only "exit 1" is the same round trip as no annotation, so this is the argument that matters.
+  if [ -n "$log" ] && [ -f "$log" ] && [ "$rc" != 0 ]; then
+    why=$(grep -hE '^(FAIL|COULD-NOT-RUN|REFUSED|BLOCKED)' "$log" | head -1 | cut -c1-400)
+  fi
+  printf '%s\t%s\t%s\n' "$name" "$rc" "$why" >> "$LEDGER"
   case "$rc" in
     0) echo "PASS  $name" ;;
     3) echo "COULD-NOT-RUN  $name" ;;
@@ -44,14 +50,17 @@ report() {
     echo "      every check step runs with if: always() and calls: bash tools/ci/verdict-ledger.sh record \"<name>\" \"\$rc\""
     return 1
   fi
-  local total=0 fails=0 could=0 name rc code=0
-  while IFS=$'\t' read -r name rc; do
+  local total=0 fails=0 could=0 name rc why code=0
+  while IFS=$'\t' read -r name rc why; do
     [ -n "$name" ] || continue
     total=$((total + 1))
     case "$rc" in
       0) echo "PASS  $name" ;;
-      3) could=$((could + 1)); echo "COULD-NOT-RUN  $name" ;;
-      *) fails=$((fails + 1)); echo "FAIL  $name (exit $rc)" ;;
+      3) could=$((could + 1)); echo "COULD-NOT-RUN  $name"
+         # The same title gate-exit.sh uses for a gate that could not look, so one reader knows both.
+         echo "::error title=COULD NOT MEASURE - $name::${why:-this check could not measure and did not say why}" ;;
+      *) fails=$((fails + 1)); echo "FAIL  $name (exit $rc)"
+         echo "::error title=FAILED - $name::${why:-this check failed with exit $rc and printed no reason}" ;;
     esac
   done < "$LEDGER"
   echo "verdicts: $total recorded, $fails failed, $could could not run"
@@ -90,12 +99,27 @@ self_test() {
 
   rc=$(run 5 report); [ "$rc" = 1 ] || { echo "SELF-TEST FAIL: an empty ledger reported exit $rc, wanted 1 - nothing measured is not a pass"; fails=$((fails+1)); }
 
+  # A RED THAT NAMES ITSELF ON THE RUN. The annotation is what a lane reads without the log, so a failing
+  # verdict has to produce one, and a check that printed its own sentence has to carry it there.
+  printf 'FAIL: the pack gate refused this tree\n' > "$tmp/gate.log"
+  rc=$(run 8 record "a check with a sentence" 1 "$tmp/gate.log")
+  rc=$(run 8 record "a check with none" 1)
+  rc=$(run 8 report)
+  grep -q '::error title=FAILED - a check with a sentence::FAIL: the pack gate refused this tree' "$tmp/out8.txt" \
+    || { echo "SELF-TEST FAIL: the failing check's own sentence is not in the annotation"; fails=$((fails+1)); }
+  grep -q '::error title=FAILED - a check with none::this check failed with exit 1' "$tmp/out8.txt" \
+    || { echo "SELF-TEST FAIL: a failing check with no log produced no annotation"; fails=$((fails+1)); }
+  rc=$(run 9 record "a check that could not look" 3)
+  rc=$(run 9 report)
+  grep -q '::error title=COULD NOT MEASURE - a check that could not look::' "$tmp/out9.txt" \
+    || { echo "SELF-TEST FAIL: a could-not-run produced no annotation with the gate-exit title"; fails=$((fails+1)); }
+
   rc=$(run 6 record "" 0); [ "$rc" = 2 ] || { echo "SELF-TEST FAIL: a verdict with no name exited $rc, wanted 2"; fails=$((fails+1)); }
   rc=$(run 7 record "a check" "banana"); [ "$rc" = 2 ] || { echo "SELF-TEST FAIL: a non-numeric status exited $rc, wanted 2"; fails=$((fails+1)); }
 
   rm -rf "$tmp"
   if [ "$fails" -gt 0 ]; then echo "SELF-TEST FAILED: $fails case(s)"; return 1; fi
-  echo "selftest passed: 10 cases"
+  echo "selftest passed: 13 cases"
   return 0
 }
 
