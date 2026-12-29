@@ -37,13 +37,20 @@ if [ ! -f "$KS" ]; then
 fi
 
 check() { # name, condition-exit-code(0=pass), message
-  if [ "$2" -eq 0 ]; then echo "PASS $1"; else echo "FAIL $1 - $3"; fails=$((fails+1)); fi
+  if [ "$2" -eq 0 ]; then echo "PASS $1"; else
+    echo "FAIL $1 - $3"; fails=$((fails+1))
+    # THE LOG THE CHECK JUDGED, so "it did not name X" is answerable from the run instead of from another
+    # dispatch. Measured 2026-12-29: K and K2 failed this way twice, both times because the build had refused
+    # EARLIER for a reason the fixture could not see, and nothing in the run said which.
+    if [ -n "${LASTLOG:-}" ] && [ -f "$LASTLOG" ]; then echo "  --- the last 12 lines of $LASTLOG:"; tail -12 "$LASTLOG" | sed 's/^/  /'; fi
+  fi
 }
 present() { grep -q -- "$2" "$1" && echo 0 || echo 1; }
 absent() { grep -q -- "$2" "$1" && echo 1 || echo 0; }
 
 run() { # log, then env assignments...
   local log=$1; shift
+  LASTLOG="$log"
   env "$@" > "$log" 2>&1
   echo $?
 }
@@ -159,7 +166,10 @@ mktree() { # dest
 
 echo "== case K: a build with no commit to stamp must be refused"
 mktree "$TMP/noGit"
-codeK=$(run "$TMP/k.log" -u STASH_COMMIT -u GITHUB_SHA VNAME=1.0.5-test VCODE=6 KS="$KS" KS_PASS_FILE="$KS_PASS_FILE" \
+# PREMISES=0 ON PURPOSE: this case is about the commit check, and a premise that fails first makes the build
+# refuse for a reason that has nothing to do with the commit. The premises have their own coverage in
+# premises.sh and in the workflow; here they would only stand between the fixture and its subject.
+codeK=$(run "$TMP/k.log" -u STASH_COMMIT -u GITHUB_SHA PREMISES=0 VNAME=1.0.5-test VCODE=6 KS="$KS" KS_PASS_FILE="$KS_PASS_FILE" \
   "$TMP/noGit/stash-android-src/build.sh" "$APP" "$TMP/outK" "$AAR")
 check "K-exit-nonzero" "$([ "$codeK" -ne 0 ] && echo 0 || echo 1)" "exit was $codeK"
 check "K-named-STASH_COMMIT" "$(present "$TMP/k.log" 'STASH_COMMIT')" "it did not name STASH_COMMIT"
@@ -168,7 +178,7 @@ echo "== case K2: an archive with no stamp tool must be refused by name, not by 
 # The stamp tool is removed from the fixture rather than the fixture being built without it: the case is
 # about the build naming a missing input, not about a tree that never had one.
 rm -f "$TMP/noGit/tools/release/stash-payload-stamp.py"
-codeK2=$(run "$TMP/k2.log" STASH_COMMIT=0123456789abcdef0123456789abcdef01234567 VNAME=1.0.5-test VCODE=6 \
+codeK2=$(run "$TMP/k2.log" PREMISES=0 STASH_COMMIT=0123456789abcdef0123456789abcdef01234567 VNAME=1.0.5-test VCODE=6 \
   KS="$KS" KS_PASS_FILE="$KS_PASS_FILE" "$TMP/noGit/stash-android-src/build.sh" "$APP" "$TMP/outK2" "$AAR")
 check "K2-exit-nonzero" "$([ "$codeK2" -ne 0 ] && echo 0 || echo 1)" "exit was $codeK2"
 check "K2-named-the-stamp-tool" "$(present "$TMP/k2.log" 'no payload stamp tool')" "it did not name the missing stamp tool"
