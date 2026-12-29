@@ -76,5 +76,43 @@ for (const lang of ['self_plain']) {
   ok(n >= 3, 'the plain-storage sentence exists in Arabic, English and French (' + n + ' found)');
 }
 
+// 5. THE SEARCH, JUDGED BY RUNNING THE LINES THAT SHIP. "Finding it again is half the feature": a list that can
+// only be scrolled stops being a place to put links at about forty notes. The two lines that decide it are sliced
+// out of chat.js and run against a sandbox, so this is the shipping predicate and not a copy of it.
+function searchHarness() {
+  const from = src.indexOf('    const q = String(S.selfQ || "").trim().toLowerCase();');
+  const end = src.indexOf('    const notes = shown.map(');
+  if (from < 0 || end < 0 || end < from) { console.log('FAIL - the search lines are not where this test looks for them; the test is reading nothing'); process.exit(1); }
+  const lines = src.slice(from, end);
+  const sandbox = { S: { self: [], selfQ: '' } };
+  const fn = new Function('S', lines + '; return shown;');
+  return { run: (notes, q) => { sandbox.S.self = notes; sandbox.S.selfQ = q; return fn(sandbox.S); } };
+}
+{
+  const sh = searchHarness();
+  const notes = [
+    { id: 'n1', text: 'فكرة https://example.com/p', at: new Date().toISOString() },
+    { id: 'n2', text: 'prompt for the design lesson', at: new Date().toISOString() },
+  ];
+  // 3. a search for the note's own text finds it - and finds only it
+  const hit = sh.run(notes, 'example.com');
+  ok(hit.length === 1 && hit[0].id === 'n1', 'searching for a note\'s own text returns that note');
+  ok(sh.run(notes, 'PROMPT').length === 1, 'the search is case-insensitive');
+  ok(sh.run(notes, '').length === 2, 'an empty search shows everything rather than nothing');
+  // 5. THE NEGATIVE: with the note genuinely absent the search returns nothing, so case 3 cannot pass on a
+  //    predicate that always finds something.
+  ok(sh.run(notes, 'كلمة-مش-موجودة-خالص').length === 0, 'a search that matches nothing returns nothing');
+  ok(sh.run([], 'example.com').length === 0, 'with no notes at all the search returns nothing');
+}
+// 6. THE SURFACE IS THERE TO TYPE INTO AND TO SEARCH FROM, by the ids the page gives them.
+{
+  ok(/id="ahSelfSearch"/.test(src), 'the notes thread carries the search input the student types into');
+  ok(/id="ahSelfMsg"/.test(src), 'the notes composer carries the field the student types into (#ahSelfMsg)');
+  // the warning is not just a flag: the thread prints the sentence when the flag is set, and prints nothing when
+  // it is not. Both halves are asserted, because a warning nobody has seen fire is a warning nobody believes.
+  ok(/S\.selfPlain \? `<div class="ah-att-err">\$\{t\("self_plain"\)\}<\/div>` : ""/.test(src),
+     'the thread turns the plain-storage flag into the visible warning sentence');
+}
+
 console.log(fails === 0 ? 'self-notes-store: all cases ok' : 'self-notes-store: ' + fails + ' case(s) failed');
 process.exit(fails ? 1 : 0);
