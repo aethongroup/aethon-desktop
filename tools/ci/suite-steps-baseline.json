@@ -494,9 +494,21 @@
   }
  },
  "hygiene-checks.yml": {
-  "gate-rules": {
+  "gate-rules-a": {
+   "hidden": 3,
+   "suites": 10
+  },
+  "gate-rules-b": {
    "hidden": 0,
-   "suites": 32
+   "suites": 9
+  },
+  "gate-rules-c": {
+   "hidden": 0,
+   "suites": 11
+  },
+  "gate-rules-d": {
+   "hidden": 0,
+   "suites": 9
   },
   "publish-coverage-record": {
    "hidden": 0,
