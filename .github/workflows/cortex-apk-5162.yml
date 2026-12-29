@@ -16,6 +16,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # A WORKFLOW THAT CHECKS OUT AN OLD TREE TO BUILD OLD BYTES MUST STILL TAKE ITS MEASURING TOOLS FROM THE
+      # CURRENT ONE. The root below is the tree this APK was built from, which is what the package has to be
+      # compared against; harness/ is this commit, which is where the tools are that know how to compare it.
+      # Measured twice on 2026-12-30, in one workflow: derive-list.mjs did not exist when the gate tree was cut
+      # ("Cannot find module", run 52633836388), and the gate tree's pull-live-web.sh fetches with `curl -fsS`,
+      # so the four files this site serves by 308 were written empty and strict mode called them missing (run
+      # 52635301997). A tool from the tree the cut was made from is a tool from before the fix.
       - uses: actions/checkout@v4
         with:
           ref: gate-cortex-android-5162
