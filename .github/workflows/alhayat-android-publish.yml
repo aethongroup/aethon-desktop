@@ -479,6 +479,12 @@ jobs:
           name: alhayat-apk
           path: dist
 
+      - name: The device proof the install step wrote
+        uses: actions/download-artifact@v4
+        with:
+          name: alhayat-open-proof
+          path: ev
+
       - name: What the build leg measured, and that these are those bytes
         shell: bash
         run: |
@@ -591,7 +597,28 @@ jobs:
           # The install claim is this run's own: finalize needs the android job, whose device step ran
           # adb install -r on this APK and required "Success" before the open proof (alhayat-open-proof.sh).
           # Nothing here repeats a claim from a previous run, which is what a clobbered body used to do.
-          INSTALL_LINE="installed: the device step in this run installed these bytes on an Android emulator with adb install -r, which reported Success, and opened the page on it - $RUN_URL"
+          #
+          # THE SENTENCE IS NOW BUILT FROM THE PROOF THE INSTALL STEP WROTE, not typed here. Until 2026-12-29
+          # this line was a human's sentence: if the device step had silently not run, it was still written.
+          # The proof names the guest, the version the guest reported for the package, and the sha256 of the
+          # exact file adb was given - and this refuses when any of it is missing or names another version.
+          PROOF=ev/install-proof.json
+          test -s "$PROOF" || { echo "FAIL: the device step left no install proof at $PROOF, so this release may not claim a device install"; exit 1; }
+          INSTALL_LINE=$(python3 - "$PROOF" "$RUN_URL" "$VERSION" <<'PY'
+          import json, sys
+          proof, run_url, want = sys.argv[1], sys.argv[2], sys.argv[3]
+          d = json.load(open(proof))
+          dev, ver, sha = d.get("device", ""), d.get("version", ""), d.get("sha256", "")
+          missing = [k for k, v in (("device", dev), ("version", ver), ("sha256", sha)) if not v]
+          if missing:
+              print("FAIL: the install proof names no " + ", ".join(missing) + ", so it does not say where these bytes ran", file=sys.stderr)
+              sys.exit(1)
+          if ver != want:
+              print("FAIL: the device step installed version " + ver + " and this release publishes " + want, file=sys.stderr)
+              sys.exit(1)
+          print("installed: the device step in this run installed these bytes on " + dev + " with adb install -r, which reported Success, and opened the page on it - version " + ver + ", sha256 " + sha + " - " + run_url)
+          PY
+          ) || { echo "FAIL: the install proof could not be turned into a sentence, so this body would carry no measurement"; exit 1; }
           gh release view "$TAG" --repo "${{ github.repository }}" --json body --jq '.body' > /tmp/body.md
           test -s /tmp/body.md || { echo "FAIL: $TAG has no readable body, so what these bytes are cannot be written into it"; exit 1; }
           python3 - /tmp/body.md "$SRC_LINE" "$INSTALL_LINE" <<'PY'
