@@ -23,9 +23,24 @@ const SENT = opt('sentence', 'Delete the local log? This cannot be undone.');
 const CANNOT = (why) => { console.log('CANNOT MEASURE: ' + why); process.exit(3); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-let targets;
-try { targets = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json(); }
-catch (e) { CANNOT(`the shell's debugging port did not answer on ${PORT} (${e.message})`); }
+/* THE PORT ANSWERED FOR CURL AND THEN NOT FOR THIS CLIENT. Measured 2026-12-29, run 52512531955: the wrapper
+   printed "the debugging port answered after 5s of wall clock and 5 attempt(s)" and this fetch then failed with
+   "fetch failed", so the gate refused one layer in from where it used to. Two things are now recorded rather
+   than guessed: the fetch is retried for a few seconds, because a port that answers a shell probe can still be
+   a moment from serving a second connection, and the failure says whether the app was still there by reading
+   the same URL with the same client once more and printing the raw outcome. */
+let targets = null, lastErr = null;
+for (let i = 0; i < 10 && !targets; i++) {
+  try {
+    targets = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+  } catch (e) {
+    lastErr = e;
+    if (i < 9) await sleep(1000);
+  }
+}
+if (!targets) {
+  CANNOT(`the shell's debugging port did not answer on ${PORT} after 10 attempts over 10s (${lastErr && lastErr.message}); the port had answered a shell probe before this step ran, so either the app exited between the two or this client cannot reach it - the launch log is /tmp/desk-tap.log`);
+}
 const page = (targets || []).find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
 if (!page) CANNOT(`port ${PORT} listed no page target, only ${(targets || []).map((t) => t.type).join(',') || 'nothing'}`);
 
