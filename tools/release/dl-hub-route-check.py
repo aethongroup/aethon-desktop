@@ -366,6 +366,17 @@ def body_digest_verdict(body_digest, downloaded_digest):
         return None
     return "agrees" if body_digest == downloaded_digest else "disagrees"
 
+
+def api_digest_verdict(api_digest, downloaded_digest):
+    """The same three answers for the digest GitHub itself states for a release asset.
+
+    None when there is nothing to judge - no digest stated, or no bytes read - and that must never be read
+    as agreement: a row whose bytes this run did not download is not a row that agreed.
+    """
+    if not api_digest or api_digest == "AMBIGUOUS" or not downloaded_digest:
+        return None
+    return "agrees" if api_digest == downloaded_digest else "disagrees"
+
 # --- why a row has no digest, in words that tell a person what to do --------------------------------
 # "unread" is true of two very different releases. One publishes checksums and misses this file's name: a
 # naming gap in that release. The other publishes no checksum at all, and where the lane has published one
@@ -689,6 +700,47 @@ def main():
         SIDECARS[(repo, tag)] = table
         return table
 
+    API_DIGESTS = {}   # (repo, tag) -> {file name: digest}, from the release API's own per-asset field
+    API_UNREAD = {}    # (repo, tag) -> why the release API could not be read
+
+    def release_api_digests(repo, tag):
+        """GITHUB'S OWN PER-ASSET DIGEST: the third way a release states a digest, and the only one every
+        release carries.
+
+        Measured 2026-12-29: 120 releases and 501 assets across aethon-desktop, every asset carrying a
+        digest. maktab-android-v1.0.1 has no sidecar and no digest block in its body, so the row was
+        reported as unprovable - "only a new release fixes this" - while the API stated the row's own
+        sha256 for app-release.apk all along. That is the same shape as the body-digest miss on
+        2026-12-27, one source further along: the reader knew two ways a release can state a digest and
+        called every other way absent.
+
+        The rule does not move. The digest is compared against bytes this run downloaded, agreement proves
+        the row, and a digest that disagrees with those bytes is a red rather than a fallback to another
+        claim. A release API that cannot be read (a quota, a transport) is recorded as unread and never as
+        "this release states no digest", because those are a fact about us and a fact about the release.
+        """
+        if (repo, tag) in API_DIGESTS:
+            return API_DIGESTS[(repo, tag)]
+        table = {}
+        try:
+            status, body = fetch_text(f"https://api.github.com/repos/{repo}/releases/tags/{tag}", 20)
+            if status != 200:
+                API_UNREAD[(repo, tag)] = f"the release API answered {status}"
+            else:
+                doc = json.loads(body)
+                for a in doc.get("assets") or []:
+                    d = str(a.get("digest") or "").lower()
+                    if d.startswith("sha256:"):
+                        key = norm(a.get("name"))
+                        if key:
+                            table[key] = d.split(":", 1)[1]
+        except Exception as e:
+            API_UNREAD[(repo, tag)] = f"{type(e).__name__}: {e}"
+        if TRACE:
+            print(f"TRACE   release API {tag} states {len(table)} digest(s)", flush=True)
+        API_DIGESTS[(repo, tag)] = table
+        return table
+
     def sidecar_digest(slug, plat, u, asset_url=""):
         """(digest, where it came from) for exactly this file, or ("", why not) when there is none to read.
 
@@ -750,6 +802,20 @@ def main():
                 return "", "two sidecar entries on %s normalise to %s" % (tag, fname)
             if hit:
                 return hit, "platform sidecar"
+            # THE RELEASE API BEFORE THE RELEASE BODY: it states a digest for every asset on every
+            # release, and the body only for the releases whose lane wrote one. Both are compared against
+            # bytes this run downloaded, so neither is a weaker claim than the other.
+            api_digest = release_api_digests(repo, tag).get(norm(fname))
+            if api_digest:
+                got, why_not = downloaded_sha256(u)
+                if not got:
+                    return "", ("the release API on %s states a digest for %s and %s, so that digest was not "
+                                "compared against bytes" % (tag, fname, why_not))
+                if api_digest_verdict(api_digest, got) == "disagrees":
+                    return ("MISMATCH:" + api_digest,
+                            "the release API on %s says %s for %s and the downloaded bytes hash to %s"
+                            % (tag, api_digest, fname, got))
+                return got, "release API asset digest, compared against the downloaded bytes"
             body_digest = release_body_digests(repo, tag).get(norm(fname))
             if body_digest and body_digest != "AMBIGUOUS":
                 got, why_not = downloaded_sha256(u)
@@ -767,6 +833,11 @@ def main():
                             "was not measured" % (tag, BODY_ERROR[(repo, tag)], fname))
             if SIDECAR_UNREAD.get((repo, tag)):
                 return "", unread_source_note(tag, SIDECAR_UNREAD[(repo, tag)])
+            if API_UNREAD.get((repo, tag)):
+                # A QUOTA IS NOT A RELEASE THAT STATES NOTHING. Named, so the next pass can tell a row that
+                # could not be read from a row whose release genuinely carries no digest.
+                return "", ("the release API on %s could not be read (%s), so whether it states a digest for "
+                            "%s was not measured" % (tag, API_UNREAD[(repo, tag)], fname))
             return "", sidecar_gap_note(repo, tag, fname, SIDECAR_ASSETS.get((repo, tag)) or [])
         except Exception as e:
             # A read that failed is retried once before it is called unread: a transport hiccup that
@@ -1357,6 +1428,17 @@ Digests (sha256):
         bad.append("a body digest that differs from the downloaded bytes was not called a disagreement")
     if body_digest_verdict("", "b" * 64) is not None or body_digest_verdict("AMBIGUOUS", "b" * 64) is not None:
         bad.append("a row with no body line was judged instead of left unread")
+
+    # THE RELEASE API'S OWN DIGEST, in all three directions. A reader that only proves agreement is the
+    # defect this whole day was about, so the disagreement and the unreadable case are cases too.
+    if api_digest_verdict("d" * 64, "d" * 64) != "agrees":
+        bad.append("an API digest equal to the downloaded bytes was not called agreement")
+    if api_digest_verdict("d" * 64, "e" * 64) != "disagrees":
+        bad.append("an API digest that differs from the downloaded bytes was not called a disagreement")
+    if api_digest_verdict("", "e" * 64) is not None:
+        bad.append("a release that states no API digest was judged instead of left unread")
+    if api_digest_verdict("d" * 64, "") is not None:
+        bad.append("an API digest with no downloaded bytes to compare against was judged - unmeasured is not agreement")
 
     # A READ THAT FAILED IS NOT A RELEASE THAT IS EMPTY. The sentence must name the source and say the
     # question was not measured; the release-shape note must stay for a release that genuinely has none.
