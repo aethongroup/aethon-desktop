@@ -37,6 +37,63 @@ done
 couldnot() { echo "COULD NOT LOOK: $*"; exit 3; }
 fail() { echo "FAIL: $*"; FAILED=1; }
 
+# WHICH KIND OF DISAGREEMENT, because one FAIL for two different faults teaches a reader to skip it.
+#
+# A tag whose commit is not the commit the APK names is one of two things, and they call for opposite actions:
+#
+#   the tag is placed AFTER the code it names. The build's commit is an ancestor of the tag's, and the commits
+#     on top of it change nothing this product builds. The code at both commits is the same, so the bytes are
+#     what the tag's own tree contains and the label is the part that is wrong. Measured 2026-12-29 on
+#     stash-android-v1.1.6: the tag names d159c32b6, the APK was built from 150da4935, and the two commits
+#     between them touch release plumbing only. Moving the tag is the fix; a re-cut is not.
+#   different trees. The APK was built from code the tag does not carry. That release proves nothing, and the
+#     build is the part that is wrong.
+#
+# Both are still a FAIL: neither proves what the release carries. What changes is that the line now says which
+# one it is, so a reader knows whether to move a label or to withdraw a build.
+#
+# The facts are the repository's own comparison of the two commits: whether the build's commit is in the tag's
+# history, how far ahead the tag is, which commits that is, and which files they changed. When that read fails
+# the line says the kind was not measured, because a classification this script cannot make is not one it may
+# guess at. Which files count as "what this product builds" is declared once per family in products.json
+# ("source_paths"); a family that declares nothing gets the file list and a sentence saying the scope was not
+# measured, rather than a guess at it.
+explain_commit_gap() { # repo tag_sha build_sha family
+  local repo="$1" tsha="$2" bsha="$3" fam="$4" cmp status ahead behind commits nchanged scoped pat hit
+  cmp=$(gh api "repos/$repo/compare/$bsha...$tsha" 2>/dev/null) || cmp=""
+  if [ -z "$cmp" ] || ! printf '%s' "$cmp" | jq -e '.status' >/dev/null 2>&1; then
+    echo "WHICH KIND: not measured - the repository's comparison of the build's commit $bsha with the tag's commit $tsha could not be read, so whether this is a different tree or a tag placed after the code it names is unknown. Both commits are named above; read them before deciding what to do about this release."
+    return
+  fi
+  status=$(printf '%s' "$cmp" | jq -r '.status // ""')
+  ahead=$(printf '%s' "$cmp" | jq -r '.ahead_by // 0')
+  behind=$(printf '%s' "$cmp" | jq -r '.behind_by // 0')
+  commits=$(printf '%s' "$cmp" | jq -r '(.commits // [])[] | "\(.sha[0:9]) \(.commit.message | split("\n")[0])"' | paste -sd';' - | sed 's/;/; /g')
+  nchanged=$(printf '%s' "$cmp" | jq -r '(.files // []) | length')
+  scoped=$(jq -r --arg f "$fam" '(.source_paths[$f] // [])[]' "$IDENTITY_JSON" 2>/dev/null || true)
+  # A regex of the declared prefixes, so one read answers which changed files are this product's.
+  pat=""
+  if [ -n "$scoped" ]; then
+    pat="^($(printf '%s\n' "$scoped" | sed 's/[.[\*^$+?(){}|]/\\&/g' | paste -sd'|' -))"
+  fi
+  if [ "$status" = "ahead" ]; then
+    echo "WHICH KIND: THE TAG IS PLACED AFTER THE CODE IT NAMES, not a different tree. $bsha is an ancestor of $tsha; the tag is $ahead commit(s) ahead of the code the APK was built from${commits:+: $commits}."
+    if [ -z "$scoped" ]; then
+      echo "  and whether those commits touch what this product builds was not measured: products.json declares no source_paths for '$fam'. The $nchanged file(s) they changed: $(printf '%s' "$cmp" | jq -r '(.files // [])[0:8][] | .filename' | paste -sd, - | sed 's/,/, /g')"
+    else
+      hit=$(printf '%s' "$cmp" | jq -r --arg p "$pat" '[(.files // [])[] | select(.filename | test($p))] | length')
+      if [ "$hit" = "0" ]; then
+        echo "  and nothing this product builds changed between the two commits: none of the $nchanged file(s) they changed is under $(printf '%s' "$scoped" | paste -sd, - | sed 's/,/, /g'), so the code is the same at both commits and the tag is the part that is wrong - a label to move, not a build to withdraw."
+      else
+        echo "  AND THE PRODUCT'S TREE DIFFERS: $hit of the $nchanged file(s) they changed is under what this product builds ($(printf '%s' "$scoped" | paste -sd, - | sed 's/,/, /g')): $(printf '%s' "$cmp" | jq -r --arg p "$pat" '[(.files // [])[] | select(.filename | test($p)) | .filename][0:8][]' | paste -sd, - | sed 's/,/, /g'). The APK was built from code the tag does not carry, so this is a build to withdraw, not a label to move."
+      fi
+    fi
+  else
+    echo "WHICH KIND: DIFFERENT TREES. The comparison says '$status' ($ahead commit(s) ahead of the build's commit, $behind behind it), so $bsha is not in $tsha's history: the APK was built from code the tag does not carry. That release proves nothing and the build is the part that is wrong."
+    echo "  the file(s) that differ between them (the comparison lists at most 300): $(printf '%s' "$cmp" | jq -r '(.files // [])[0:8][] | .filename' | paste -sd, - | sed 's/,/, /g')"
+  fi
+}
+
 IDENTITY_JSON=${IDENTITY_JSON:-$(dirname "${BASH_SOURCE[0]:-$0}")/products.json}
 
 verify() { # tag repo asset dir sidecar
@@ -217,6 +274,7 @@ verify() { # tag repo asset dir sidecar
     echo "the build recorded commit $dcommit in $IDENTITY_ASSET"
     if [ "$dcommit" != "$sha" ]; then
       fail "tag $tag names commit $sha and $IDENTITY_ASSET says it was built from $dcommit"
+      explain_commit_gap "$repo" "$sha" "$dcommit" "$(printf '%s' "$tag" | sed -n 's/^\(.*\)-v[0-9][0-9.]*$/\1/p')"
     fi
     local tagver_d; tagver_d=$(printf '%s' "$tag" | sed -n 's/.*-v\([0-9][0-9.]*\)$/\1/p')
     [ -n "$tagver_d" ] && echo "tag $tag carries version $tagver_d"
@@ -273,6 +331,7 @@ verify() { # tag repo asset dir sidecar
   fi
   if [ "$commit" != "$sha" ]; then
     fail "tag $tag names commit $sha and the APK inside it says it was built from $commit"
+    explain_commit_gap "$repo" "$sha" "$commit" "$fam"
   fi
   # The tag's version and the APK's version, when the tag carries one.
   local tagver; tagver=$(printf '%s' "$tag" | sed -n 's/.*-v\([0-9][0-9.]*\)$/\1/p')
@@ -300,6 +359,7 @@ case "$1 $2" in
       repos/*/releases/tags/*) cat "$FIX/release.json";;
       repos/*/git/ref/tags/*) if [ -f "$FIX/ref404" ]; then echo '{"message":"Not Found","status":"404"}' >&2; exit 1; fi; cat "$FIX/ref.json";;
       repos/*/git/tags/*) cat "$FIX/annotated.json";;
+      repos/*/compare/*) if [ -f "$FIX/compare404" ]; then echo '{"message":"Not Found"}' >&2; exit 1; fi; cat "$FIX/compare.json";;
       *) echo "stub: unexpected api $p" >&2; exit 4;;
     esac;;
   "release download"*)
@@ -480,13 +540,76 @@ STUBEOF
   rc=$(IDENTITY_ASSET=ROOM-1.0.0-windows.build.txt runx room-desktop-v1.0.0 x/y ROOM-1.0.0-x64.exe "$(mktemp -d)" ROOM-1.0.0-windows.sha256)
   [ "$rc" = 3 ] || { echo "FAIL a desktop release with no build record is COULD-NOT-LOOK -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
 
+
+  # WHICH KIND. Until this case existed the check printed one FAIL for two different faults: a tag placed after
+  # the code it names, and an APK built from code the tag does not carry. The first is a label to move, the
+  # second is a build to withdraw, and a red that means both teaches a reader to skip it. The case is planted
+  # on the release that produced it - stash-android-v1.1.6, tag d159c32b6, APK built from 150da4935.
+  mkapk_stash() { # commit version out
+    local d; d=$(mktemp -d); mkdir -p "$d/assets"
+    printf '{"product":"stash","web_build":"none","version":"%s","source_commit":"%s"}\n' "$2" "$1" > "$d/assets/version.json"
+    (cd "$d" && zip -qX "$3" assets/version.json); rm -rf "$d"; }
+  ssetup() { # build_commit tag_commit comparejson
+    rm -f "$FIX"/*
+    mkapk_stash "$1" 1.1.6 "$FIX/stash.apk"
+    local s; s=$(sha256sum "$FIX/stash.apk" | cut -d' ' -f1); printf '%s  stash.apk\n' "$s" > "$FIX/stash.apk.sha256"
+    printf '%s' '{"tag_name":"stash-android-v1.1.6","draft":false,"assets":[{"name":"stash.apk"},{"name":"stash.apk.sha256"}]}' > "$FIX/release.json"
+    printf '%s' "{\"object\":{\"type\":\"commit\",\"sha\":\"$2\"}}" > "$FIX/ref.json"
+    printf '%s' "$3" > "$FIX/compare.json"; }
+
+  B=150da4935d81f8e8bef254dbd6419cd4efab57b0; T=d159c32b62ef42c2565304c9a47c019e39fafd59
+  ssetup "$B" "$T" '{"status":"ahead","ahead_by":2,"behind_by":0,"commits":[{"sha":"6d101899d0000000000000000000000000000000","commit":{"message":"datum-tv: one writer for the build document\n\nbody"}},{"sha":"d159c32b60000000000000000000000000000000","commit":{"message":"stash release: the digests go up with the files"}}],"files":[{"filename":"tools/release/publish-gate.sh"},{"filename":".github/workflows/stash-release.yml"},{"filename":"datum-tv/x.json"}]}'
+  rc=$(run stash-android-v1.1.6)
+  [ "$rc" = 1 ] || { echo "FAIL a tag placed after the code must still refuse -> $rc"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "THE TAG IS PLACED AFTER THE CODE IT NAMES" /tmp/vre.out || { echo "FAIL the tag-after-code case does not say which kind it is"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "is an ancestor of $T" /tmp/vre.out || { echo "FAIL the tag-after-code case does not name the ancestry it measured"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "the tag is 2 commit(s) ahead" /tmp/vre.out || { echo "FAIL the tag-after-code case does not say how far ahead"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "stash release: the digests go up with the files" /tmp/vre.out || { echo "FAIL the tag-after-code case does not list the commits on top"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "none of the 3 file(s) they changed is under stash-android-src/" /tmp/vre.out || { echo "FAIL the tag-after-code case does not say the product's tree is untouched"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "a label to move, not a build to withdraw" /tmp/vre.out || { echo "FAIL the tag-after-code case does not say what to do about it"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+
+  # The same ancestry, with one of the commits touching what STASH builds: the code really is different, and the
+  # sentence must say withdraw rather than move.
+  ssetup "$B" "$T" '{"status":"ahead","ahead_by":2,"behind_by":0,"commits":[{"sha":"d159c32b60000000000000000000000000000000","commit":{"message":"stash release: the digests go up with the files"}}],"files":[{"filename":"stash-android-src/app/src/com/aethon/stash/Engine.java"},{"filename":"tools/release/publish-gate.sh"},{"filename":"datum-tv/x.json"}]}'
+  rc=$(run stash-android-v1.1.6)
+  [ "$rc" = 1 ] || { echo "FAIL an ahead tag whose commits touch the product must refuse -> $rc"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "AND THE PRODUCT'S TREE DIFFERS" /tmp/vre.out || { echo "FAIL the touched-product case does not say the tree differs"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "1 of the 3 file(s) they changed is under what this product builds" /tmp/vre.out || { echo "FAIL the touched-product case does not count the product's files"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "stash-android-src/app/src/com/aethon/stash/Engine.java" /tmp/vre.out || { echo "FAIL the touched-product case does not name the file"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "a build to withdraw, not a label to move" /tmp/vre.out || { echo "FAIL the touched-product case does not say what to do about it"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+
+  # Neither ancestor nor descendant: the tag and the build are two different trees and no label can fix it.
+  ssetup "$B" "$T" '{"status":"diverged","ahead_by":1,"behind_by":1,"commits":[{"sha":"d159c32b60000000000000000000000000000000","commit":{"message":"stash release: the digests go up with the files"}}],"files":[{"filename":"stash-android-src/app/src/com/aethon/stash/Store.java"}]}'
+  rc=$(run stash-android-v1.1.6)
+  [ "$rc" = 1 ] || { echo "FAIL a diverged tag must refuse -> $rc"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "WHICH KIND: DIFFERENT TREES" /tmp/vre.out || { echo "FAIL the diverged case does not say the trees differ"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "says 'diverged'" /tmp/vre.out || { echo "FAIL the diverged case does not name what the comparison said"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+
+  # A family with no declared source paths is not guessed at: the file list is printed and the sentence says the
+  # scope was not measured.
+  setup "$D" 1.10.2 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
+  printf '%s' '{"status":"ahead","ahead_by":1,"behind_by":0,"commits":[{"sha":"d159c32b60000000000000000000000000000000","commit":{"message":"a commit"}}],"files":[{"filename":"tools/release/x.sh"}]}' > "$FIX/compare.json"
+  rc=$(run lucid-android-v1.10.2)
+  [ "$rc" = 1 ] || { echo "FAIL an ahead tag with no declared source paths must still refuse -> $rc"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "declares no source_paths for 'lucid-android'" /tmp/vre.out || { echo "FAIL the undeclared-scope case does not say the scope was not measured"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "tools/release/x.sh" /tmp/vre.out || { echo "FAIL the undeclared-scope case does not list the changed files"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+
+  # And when the comparison cannot be read, the kind is NOT MEASURED rather than assumed either way. The FAIL
+  # above it stands on its own: two commits were named and they are not one commit.
+  ssetup "$B" "$T" '{}'
+  : > "$FIX/compare404"
+  rc=$(run stash-android-v1.1.6)
+  [ "$rc" = 1 ] || { echo "FAIL an unreadable comparison must not turn the refusal into a pass -> $rc"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "WHICH KIND: not measured" /tmp/vre.out || { echo "FAIL the unreadable-comparison case does not say the kind was not measured"; tail -4 /tmp/vre.out; failed=$((failed+1)); }
+  rm -f "$FIX/compare404"
+
   setup "$C" 1.10.2 '{"object":{"type":"commit","sha":"'$C'"}}'
   printf '#!/usr/bin/env bash\necho "gh: 404" >&2\nexit 1\n' > "$STUB/gh"; chmod +x "$STUB/gh"
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 3 ] || { echo "FAIL an unreadable release is COULD-NOT-LOOK -> $rc"; failed=$((failed+1)); }
 
   rm -rf "$STUB" "$FIX"
   if [ "$failed" -gt 0 ]; then echo "selftest FAILED: $failed case(s)"; exit 1; fi
-  echo "selftest passed: agreeing release passes (plain and annotated tag); a release with no .apk names the artifacts it does carry instead of asking for one it never had; a DRAFT with no tag ref passes on its own target_commitish, refuses when that names another commit, and is COULD-NOT-LOOK when it names a branch - and a published release whose ref cannot be read is still COULD-NOT-LOOK; a sidecar opening with a \"# built on\" header still passes and one with no hash line is COULD-NOT-LOOK; another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK; and a DESKTOP release is measured from the build record the leg wrote beside the installer - agreeing passes, a record naming another commit refuses naming both, and a release with no record is COULD-NOT-LOOK; a desktop release without unzip on the runner is still NOT APPLICABLE while an APK without unzip is still COULD-NOT-LOOK"
+  echo "selftest passed: agreeing release passes (plain and annotated tag); a release with no .apk names the artifacts it does carry instead of asking for one it never had; a DRAFT with no tag ref passes on its own target_commitish, refuses when that names another commit, and is COULD-NOT-LOOK when it names a branch - and a published release whose ref cannot be read is still COULD-NOT-LOOK; a sidecar opening with a \"# built on\" header still passes and one with no hash line is COULD-NOT-LOOK; another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK; and a DESKTOP release is measured from the build record the leg wrote beside the installer - agreeing passes, a record naming another commit refuses naming both, and a release with no record is COULD-NOT-LOOK; a desktop release without unzip on the runner is still NOT APPLICABLE while an APK without unzip is still COULD-NOT-LOOK; and a tag that names another commit now says WHICH KIND it is - a tag placed after the code it names with the commits listed and the product tree untouched, the same ancestry with a product file changed, two diverged trees, an undeclared source scope, and a comparison that could not be read, which is NOT MEASURED rather than guessed"
   exit 0
 fi
 

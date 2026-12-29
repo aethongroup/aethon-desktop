@@ -546,6 +546,10 @@
     "stash-android": "assets/version.json",
     "_note_stash": "STASH writes assets/version.json, not the default build-identity.json: tools/release/stash-payload-stamp.py writes that path, and its own header explains why the document states web_build \"none\" instead of omitting the field - STASH packages no page, so there is no web build for it to be behind. Measured 2026-12-29: stash-android-v1.1.6 published and its provenance step answered COULD NOT LOOK because this map sent it looking for assets/build-identity.json while the APK carried assets/version.json with a payload id in it. A declared path that no build writes is not a missing identity; it is the wrong path, and the release was refused for it."
   },
+  "source_paths": {
+    "_note": "What each release family builds, as path prefixes inside this repository. Read by tools/release/verify-release-exact.sh when a tag's commit is not the commit the APK names: it is the difference between 'the tag sits after the code it names, so nothing this product builds changed and the label is what is wrong' and 'the APK was built from code the tag does not carry, so the build is what is wrong'. Declared here rather than inside the check for the same reason identity is: a list in the check goes stale. A family that is not named here is not guessed at - the check prints the changed files and says the scope was not measured.",
+    "stash-android": ["stash-android-src/", "tools/release/stash-payload-stamp.py"]
+  },
   "lucid": {
     "payload_from_run_tree": true,
     "_note_payload_from_run_tree": "Added 2026-12-24 on main's ruling. The payload is packed from the dispatched sha's own tree, not from the commit the site currently serves: the site deploy now refuses to serve a version with no published build behind it, so the site cannot go first, and a pack that required the site to be first closed the loop - 1.10.156 could not be packed (tree 1.10.155) and could not be deployed (no published payload). The pack prints the dispatched sha, the version read from that tree, and the version inside the packed payload; the site's own version is information only. PRISM does not carry this key.",
