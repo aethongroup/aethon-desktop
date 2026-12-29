@@ -273,6 +273,21 @@ JS = {
                 "top:Math.round(r.top*100)/100,h:Math.round(r.height*100)/100,"
                 "cs:getComputedStyle(e).height});}return o})(),"
                 "ua:(navigator.userAgent||'').slice(0,120)})})()"),
+    # THE LAYOUT THE PAGE IS IN, small enough to ask between frames. A stable screen is not the
+    # same as the same layout: settled_frames waits for two byte-identical screenshots, and a frame
+    # taken while a transient system bar is up is perfectly stable and still the wrong layout for
+    # the next one. The wrapper pads by the system's insets (MainActivity.applyInsets reads
+    # getInsets, not getInsetsIgnoringVisibility, so a swipe-revealed bar counts), the page relayouts
+    # inside 844x318, and the grid shrinks from a 210 px box to a 102 px one - measured 2026-12-29.
+    # The fit reading carries this state; run.sh asks for it again before the frames and refuses the
+    # row when the two differ.
+    'layout-state': ("(function(){var de=document.documentElement;"
+                     "var ins=null;try{ins=JSON.parse(window.ORION_HOST.insets())}catch(e){}"
+                     "return JSON.stringify({vw:innerWidth,vh:innerHeight,"
+                     "cssVw:de.clientWidth,cssVh:de.clientHeight,"
+                     "dpr:(window.devicePixelRatio||1),"
+                     "theme:(de.classList.contains('light')?'light':'dark'),"
+                     "insets:ins})})()"),
     'fit': ("(async function(){var de=document.documentElement,vw=innerWidth,vh=innerHeight;"
             # Which page is being judged, said by the page itself. On 9 Dec the fit gate reported
             # 770 px of 462 at 1280x740 with the chevron hidden while the shell owner read 554 of 462
@@ -834,12 +849,181 @@ def evaluate(target, expr):
     return str(value)
 
 
+def layers_report(ws):
+    """What the compositor says it is compositing, read from the page's own socket.
+
+    THE COUNT HAS TO COME FROM THE GLASS. On 2026-12-29 a headless Chrome said the shell composites
+    the whole desktop in one 844x390 content layer, and that is a fact about a browser whose page is
+    not the app's - a different window, a different renderer (software, no GPU), and a grid box 210 px
+    tall where the app's was 102. The same question asked inside the WebView is answered by the same
+    devtools domain, so the gate asks it there: LayerTree.enable, then the tree the compositor
+    publishes, with each layer's own stated reasons.
+
+    A tree that never arrives is a FAIL, not a zero. Zero layers is indistinguishable from "the
+    domain never answered" and would read as "the page composites nothing", so an empty answer comes
+    back as a sentence saying it was not measured. The nudge is one style write that touches
+    compositing and is undone in the same expression, for an image that publishes no tree until
+    something changes.
+    """
+    seq = [900]
+
+    def nxt():
+        seq[0] += 1
+        return seq[0]
+
+    def wait_for(reply_id, budget=6.0, seen=None):
+        end = time.time() + budget
+        while time.time() < end:
+            try:
+                msg = json.loads(ws.recv())
+            except Exception as exc:
+                return None, 'the page socket stopped answering: %s' % exc
+            if msg.get('method') == 'LayerTree.layerTreeDidChange' and seen is not None:
+                for L in (msg.get('params') or {}).get('layers') or []:
+                    seen[L['layerId']] = L
+            if seen is not None and seen:
+                # A tree has arrived: that is the answer this call was waiting for, whether or not the
+                # reply it asked for has been read yet.
+                return msg, ''
+            if reply_id is not None and msg.get('id') == reply_id:
+                return msg, ''
+        return None, 'no reply within %.0fs' % budget
+
+    tree = {}
+    ws.send(json.dumps({'id': nxt(), 'method': 'LayerTree.enable'}))
+    _, why = wait_for(None, 3.0, tree)
+    if not tree:
+        ws.send(json.dumps({'id': nxt(), 'method': 'Runtime.evaluate', 'params': {
+            'expression': "(function(){var d=document.documentElement;"
+                          "d.style.transform='translateZ(0)';d.style.transform='';return 'nudged'})()",
+            'returnByValue': True}}))
+        _, why2 = wait_for(None, 6.0, tree)
+        if not tree:
+            return {'layers': None,
+                    'sentence': 'the compositor published no layer tree (%s), so how many layers this '
+                                'screen is drawn in was not measured' % (why2 or why or 'no reason given')}
+    reasons = {}
+    for lid in list(tree):
+        ws.send(json.dumps({'id': nxt(), 'method': 'LayerTree.compositingReasons',
+                            'params': {'layerId': lid}}))
+        # seen=None: this call is waiting for ITS reply, so an arriving tree event must not cut it short
+        reply, _ = wait_for(seq[0], 3.0, None)
+        rs = ((reply or {}).get('result') or {}).get('reasons') or []
+        reasons[lid] = rs
+    # WHICH LAYERS BELONG TO A TILE, asked of the DOM by the layer's own backend node id, so the count
+    # is "layers on grid tiles" rather than "layers whose size looks like a tile". A layer with no node
+    # (the root, or a layer the compositor made for the window) is counted separately and named as such.
+    tiles = 0
+    named = []
+    for lid, L in tree.items():
+        nid = L.get('backendNodeId')
+        if not nid:
+            continue
+        ws.send(json.dumps({'id': nxt(), 'method': 'DOM.describeNode',
+                            'params': {'backendNodeId': nid}}))
+        reply, _ = wait_for(seq[0], 3.0, None)
+        node = ((reply or {}).get('result') or {}).get('node') or {}
+        attrs = node.get('attributes') or []
+        cls = ''
+        for i in range(0, len(attrs) - 1, 2):
+            if attrs[i] == 'class':
+                cls = attrs[i + 1]
+        tag = (node.get('nodeName') or '?').lower()
+        if 'lapp' in cls or (tag == 'button' and 'hg' in cls):
+            tiles += 1
+        elif cls or tag not in ('?', '#document'):
+            named.append('%s.%s' % (tag, cls.split()[0]) if cls else tag)
+    drawing = [L for L in tree.values() if L.get('drawsContent')]
+    counts = {}
+    for rs in reasons.values():
+        for r in rs:
+            counts[r] = counts.get(r, 0) + 1
+    return {'layers': len(tree), 'drawing': len(drawing), 'on_tiles': tiles,
+            'named': sorted(set(named))[:10],
+            'sizes': ['%sx%s' % (L.get('width'), L.get('height')) for L in drawing],
+            'reasons': counts,
+            'sentence': 'the compositor published %d layer(s), %d of them drawing content, %d on a grid '
+                        'tile (%s)%s'
+                        % (len(tree), len(drawing), tiles,
+                           ', '.join(sorted({'%sx%s' % (L.get('width'), L.get('height'))
+                                             for L in drawing})) or 'none',
+                           '' if not counts else '; stated reasons: ' +
+                           ', '.join('%s x%d' % (k, v) for k, v in sorted(counts.items())))}
+
+
+LAYOUT_FIELDS = ('vw', 'vh', 'cssVw', 'cssVh', 'dpr', 'theme')
+
+
+def layout_state(d):
+    """The layout inputs a reading was taken under, as a flat comparable token.
+
+    Accepts either a fit reading (which carries hostInsets) or the answer of the layout-state
+    bridge (which carries insets). Everything that moves the grid is in here: the viewport in
+    CSS pixels, the pixel ratio, the theme, and the wrapper's four insets. It is deliberately
+    small: the question is "is this the same layout", not "what does the screen look like".
+    """
+    d = d or {}
+    ins = d.get('insets') if isinstance(d.get('insets'), dict) else None
+    if ins is None:
+        ins = d.get('hostInsets') if isinstance(d.get('hostInsets'), dict) else {}
+    if not isinstance(ins, dict):
+        ins = {}
+    tok = {}
+    for k in LAYOUT_FIELDS:
+        v = d.get(k)
+        tok[k] = None if v is None else (round(v, 2) if isinstance(v, float) else v)
+    tok['insets'] = {k: ins.get(k) for k in ('top', 'bottom', 'left', 'right')}
+    return tok
+
+
+def layout_diff(reading, current):
+    """(True, '') when the two states are the same layout, else (False, a sentence naming both).
+
+    An unknown field on either side is not a match: a state that cannot be read cannot stand for
+    the one the reading was taken under, and guessing that it did is how a box from one layout gets
+    judged against pixels from another.
+    """
+    a, b = layout_state(reading), layout_state(current)
+    diffs = []
+    for k in LAYOUT_FIELDS + ('insets',):
+        if a.get(k) != b.get(k):
+            diffs.append('%s %s vs %s' % (k, json.dumps(a.get(k), sort_keys=True),
+                                          json.dumps(b.get(k), sort_keys=True)))
+    if not diffs:
+        return True, ''
+    return False, ('the layout the reading was taken under is not the layout on screen now (%s)'
+                   % '; '.join(diffs))
+
+
 def main():
+    # THE TWO LAYOUT VERBS RUN OFF THE DEVICE: they read files, so a gate row can be tested without
+    # an emulator, and the comparison itself has one implementation rather than one per caller.
+    if sys.argv[1:2] == ['layout-token']:
+        if len(sys.argv) != 3:
+            print('usage: bridges.py layout-token <reading.json>')
+            return 2
+        print(json.dumps(layout_state(json.load(open(sys.argv[2]))), sort_keys=True))
+        return 0
+    if sys.argv[1:2] == ['layout-diff']:
+        if len(sys.argv) != 4:
+            print('usage: bridges.py layout-diff <reading.json> <state.json>')
+            return 2
+        try:
+            reading = json.load(open(sys.argv[2]))
+            current = json.load(open(sys.argv[3]))
+        except Exception as exc:
+            print('DIFFERENT: one of the two states could not be read (%s), so whether the frames '
+                  'were taken in the layout the reading describes was not established' % exc)
+            return 0
+        same, why = layout_diff(reading, current)
+        print(('same: %s' % json.dumps(layout_state(reading), sort_keys=True)) if same
+              else ('DIFFERENT: %s' % why))
+        return 0
     if sys.argv[1:2] == ['shot']:
         if len(sys.argv) != 3:
             print('usage: bridges.py shot <file.png>')
             return 2
-    elif len(sys.argv) != 2 or sys.argv[1] not in JS:
+    elif len(sys.argv) != 2 or (sys.argv[1] not in JS and sys.argv[1] != 'layers'):
         print('usage: bridges.py shot <file.png> | bridges.py %s' % '|'.join(sorted(JS)))
         return 2
     pid_ = pid()
@@ -871,6 +1055,11 @@ def main():
             f.write(base64.b64decode(data))
         print('wrote %s' % sys.argv[2])
         return 0
+    if sys.argv[1] == 'layers':
+        rep = layers_report(ws)
+        print(json.dumps(rep))
+        print(rep.get('sentence') or 'the compositor gave no sentence')
+        return 0 if rep.get('layers') is not None else 3
     if sys.argv[1] == 'fit':
         # Ask every target and judge the first that actually holds the launcher. A target
         # that reports no #homegrid is not evidence about the page until the others have

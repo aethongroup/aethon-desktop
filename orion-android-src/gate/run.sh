@@ -609,6 +609,36 @@ check_theme() {  # check_theme <label> <dark|light>: wallpaper matches the theme
     fi
   fi
   echo "  wallpaper: ${WALL_ID:-not identified, so whether this baseline was measured over the same picture is unknown}"
+  # A STABLE SCREEN IS NOT THE SAME AS THE SAME LAYOUT. settled_frames above waits for two byte-identical
+  # screenshots, and a frame taken while a transient system bar is up is perfectly stable and still the
+  # wrong layout for the next one: the wrapper pads by the system's insets (MainActivity.applyInsets reads
+  # getInsets, not getInsetsIgnoringVisibility, so a swipe-revealed bar counts), the page relayouts inside
+  # 844x318, and #homegrid's box shrinks from 210 px tall to 102 - measured 2026-12-29 on v915. The fit
+  # reading carries the state it was taken under; this asks the page for its state now and refuses the row
+  # when the two differ, naming both, instead of judging a box from one layout against pixels from another.
+  # Terminal's y is 114 at every height from 260 to 390, so this guard is not a correction to the label
+  # verdicts already read at a size where it did not move; it is what keeps the next label, whose position
+  # does depend on the height, from being judged across two layouts.
+  LAYOUT_STATE_FILE="/tmp/layout-at-frames-$1-$2.json"
+  if python3 "$G/bridges.py" layout-state > "$LAYOUT_STATE_FILE" 2>/dev/null && [ -s "$LAYOUT_STATE_FILE" ]; then
+    LAYOUT_VERDICT=$(python3 "$G/bridges.py" layout-diff "ev/fit-$1-$2.json" "$LAYOUT_STATE_FILE" 2>&1 || true)
+  else
+    LAYOUT_VERDICT="DIFFERENT: the page did not answer the layout-state bridge, so whether these frames would be taken in the layout the reading describes was not established"
+  fi
+  echo "  layout at the frames: $LAYOUT_VERDICT"
+  case "$LAYOUT_VERDICT" in
+    same:*) : ;;
+    *)
+      echo "  NOT MEASURED: at $1 in the $2 theme no contrast row was judged: $LAYOUT_VERDICT"
+      python3 "$G/bridges.py" labels-release >/dev/null 2>&1 || true
+      return 0 ;;
+  esac
+  # THE COUNT COMES FROM THE GLASS. A headless Chrome once said this shell composites the desktop in one
+  # layer, and that was a delta read as a tree; the compositor inside the app is the only one whose answer
+  # counts. One devtools call, printed with the row, and a tree that never arrives is a NOT MEASURED line
+  # rather than a zero - zero layers and "the domain never answered" must not read the same.
+  LAYERS_OUT=$(python3 "$G/bridges.py" layers 2>&1 || true)
+  echo "  layers: $(printf '%s' "$LAYERS_OUT" | tail -1)"
   for i in 1 2 3 4 5; do
     f="ev/lit-$1-$2-$i.png"
     python3 "$G/bridges.py" shot "$f" >/dev/null 2>&1 || true
