@@ -6491,3 +6491,23 @@ What that means in practice:
   generation which can carry its release is queued; it cannot prove the row arrived. Say which of the two the check
   proves, in the sentence it prints.
 - A check that could not look has not passed: exit 3, COULD-NOT-RUN, never a silent green.
+
+## A proof run against a reverted file looks exactly like a proof that failed.
+
+Measured 2026-12-29 while proving a new refusal message in orion-web's `tools/check-tree.mjs`. The edit was
+parked with `git stash` so the tree could be made clean for two planted fixtures. A later `git reset --hard`
+discarded the stash with the edit inside it, and the next two fixture runs executed the **unpatched** file.
+
+Both runs printed the old message. Read as evidence, that says "the new branch did not fire" - and the natural
+next move is to debug the branch. The branch was fine; the file under test did not contain it. The only thing
+that caught it was noticing the sentence I expected was absent *entirely* rather than wrong, then grepping the
+file for it. It was re-applied from a saved copy and both branches proved properly.
+
+  a fixture that runs against a reverted file is silent, and its output is plausible: the old behaviour, in the
+  old words, with a clean exit. Before debugging a proof that did not fire, confirm the file under test still
+  contains the change - grep for the new sentence, diff the file, or run the tool's own self-test - and only
+  then read the result.
+
+  park an edit as a patch file (`git diff > /tmp/name.patch`) when the tree has to be clean for a fixture, not as
+  a stash. A stash is invisible state that a reset can eat, and when it goes the loss is silent; a patch file is
+  a thing you can see, re-apply, and check by line count. A proof is only about the code if the code is there.
