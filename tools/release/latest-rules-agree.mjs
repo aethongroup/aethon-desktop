@@ -102,6 +102,35 @@ export function compareTagVersions(edgeTag, feedTag) {
 
 /* The comparison itself: feed rows in, edge answers in, four buckets out. Pure, so the self-test drives
    it with no network and a fixture can fail when the rule is taken away. */
+/* PAST THE HOP: A RULE CAN NAME THE RIGHT TAG AND HAND NOTHING.
+ *
+ * The comparison above reads the tag out of the Location and stops there, so a rule answering the right tag whose
+ * file has gone - a deleted asset, a moved release, a door that 404s - passes it. That is the "the page hands you
+ * nothing" defect seen from the other side, and one HEAD closes it: the feed carries a door per row, so the check
+ * asks the door the page itself links to and requires a file to be behind it.
+ *
+ * It reads the door rather than the Location's target on purpose. The target is often a github.com release asset
+ * in a private repository, which answers 404 to this check's unauthenticated request for a file that is perfectly
+ * there - a probe that reports a defect it invented. The door is public, is what a person clicks, and 404s only
+ * when the file is genuinely not served.
+ *
+ * get is a parameter so the cases can be driven without a network: a probe that can only be tested against
+ * production is a probe nobody tests. */
+export async function probeAsset(row, get = fetch, ua = UA) {
+  const url = (row && (row.door || row.url)) || '';
+  if (!url) return { reason: 'the feed states no door for this row, so whether the file behind the rule is served was not measured' };
+  let res;
+  try {
+    res = await get(url, { method: 'HEAD', redirect: 'follow', headers: { 'user-agent': ua } });
+  } catch (e) {
+    return { reason: 'the door could not be read (' + String((e && e.message) || e) + '), so whether the file is served is not known' };
+  }
+  if (res.status !== 200) return { reason: 'the rule names the right tag but its door answered ' + res.status + ', so a person following it gets no file' };
+  const len = Number(res.headers.get('content-length') || 0);
+  if (!len) return { reason: 'the door answered 200 with no content-length, so whether there is a file behind it was not measured' };
+  return null;
+}
+
 export function compareRows(feed, edgeFor) {
   const agree = [], behind = [], feedLag = [], unmeasured = [];
   const products = (feed && feed.products) || {};
@@ -156,7 +185,7 @@ export function verdict(counts) {
   return 0;
 }
 
-function selfTest() {
+async function selfTest() {
   const failures = [];
   // The rule this file was written to learn, and the one that found the reader defect on 2026-12-14:
   // a uniform failure across every row is an instrument, not a product. A check whose failure mode is
@@ -233,6 +262,23 @@ function selfTest() {
   if (verdict(staleAtGithub) !== 1) failures.push('location: a stale tag behind a releases/download path must be red');
   // and a shape this check does not know is still unreadable, not a pass
   if (tagOfLocation('https://example.com/somewhere/else/file.apk') !== null) failures.push('location: an unknown shape must read as no tag');
+  /* PAST THE HOP, driven with planted answers: the probe is only worth having if it can be made to fail. */
+  {
+    const okGet = async () => ({ status: 200, headers: { get: () => '1024' } });
+    const noLen = async () => ({ status: 200, headers: { get: () => null } });
+    const gone = async () => ({ status: 404, headers: { get: () => null } });
+    const throws = async () => { throw new Error('connection reset'); };
+    const live = await probeAsset({ door: 'https://example.invalid/gh/o/r/tag/f.apk' }, okGet);
+    if (live !== null) failures.push('asset: a door answering 200 with a length must pass, got ' + JSON.stringify(live));
+    const empty = await probeAsset({ door: 'https://example.invalid/gh/o/r/tag/f.apk' }, noLen);
+    if (!empty || !/no content-length/.test(empty.reason)) failures.push('asset: a 200 with no length must be could-not-measure, not a pass: ' + JSON.stringify(empty));
+    const missing = await probeAsset({ door: 'https://example.invalid/gh/o/r/tag/f.apk' }, gone);
+    if (!missing || !/answered 404/.test(missing.reason)) failures.push('asset: a door that 404s must be named as no file, got ' + JSON.stringify(missing));
+    const broke = await probeAsset({ door: 'https://example.invalid/gh/o/r/tag/f.apk' }, throws);
+    if (!broke || !/could not be read/.test(broke.reason)) failures.push('asset: a door that throws must be could-not-measure, got ' + JSON.stringify(broke));
+    const nodoor = await probeAsset({ tag: 't', file: 'f' }, okGet);
+    if (!nodoor || !/no door/.test(nodoor.reason)) failures.push('asset: a row with no door must say so rather than pass, got ' + JSON.stringify(nodoor));
+  }
   // 5. the shape is logged, the secret is not, and a null tag stays behind. The signed asset URL is the shape
   //    GitHub answers for a private download; its secret is in the query and the opaque segments.
   const signed = 'https://release-assets.githubusercontent.com/github-production-release-asset/123456/abc-def?sp=r&sig=SECRETVALUE123&token=TOPSECRET#FRAGTOKEN9';
@@ -259,7 +305,7 @@ function selfTest() {
   process.exit(0);
 }
 
-if (process.argv.includes('--self-test')) selfTest();
+if (process.argv.includes('--self-test')) await selfTest();
 
 /* The workflow calls this instead of spelling the branches out in shell, so the rule above is the only
    implementation and the fixture above is testing the thing that runs. */
@@ -361,18 +407,29 @@ if (counts.behind.length && MODE !== 'all' && asked.length < keys.length) {
   prefetched = await askKeys(asked);
   counts = compare();
 }
-const code = verdict(counts);
+/* THE ROWS THAT AGREED STILL HAVE TO SERVE SOMETHING. One HEAD each, over the rows this run asked, because a
+   rule that names the right tag and hands nothing is the same defect from the other side. */
+const dead = [];
+for (const a of counts.agree) {
+  const cut = a.row.indexOf('/');
+  const row = feed.products[a.row.slice(0, cut)].platforms[a.row.slice(cut + 1)];
+  const bad = await probeAsset(row);
+  if (bad) dead.push({ row: a.row, tag: a.tag, reason: bad.reason });
+}
+let code = verdict(counts);
+if (dead.length && code === 0) code = 1;
 const askedNote = `${asked.length} of ${keys.length} row(s) asked (${MODE === 'all' ? 'every row' : 'one row per product'})`;
 
 if (process.argv.includes('--json')) {
-  console.log(JSON.stringify({ feed: FEED, router: ROUTER, verdict: code, rows_asked: asked.length, rows_total: keys.length, mode: MODE, agree: counts.agree.length, behind: counts.behind, feed_lag: counts.feedLag || [], unmeasured: counts.unmeasured }, null, 2));
+  console.log(JSON.stringify({ feed: FEED, router: ROUTER, verdict: code, rows_asked: asked.length, rows_total: keys.length, mode: MODE, agree: counts.agree.length, behind: counts.behind, feed_lag: counts.feedLag || [], unmeasured: counts.unmeasured, dead_asset: dead }, null, 2));
 } else {
   for (const f of (counts.feedLag || [])) console.log(`FEED LAG: ${f.row} - the feed states ${f.feed_tag}, the edge answers ${f.edge_tag} (HTTP ${f.status}), which is newer: a release landed after this generation, so the route is right and the feed is behind`);
   for (const b of counts.behind) console.log(`BEHIND: ${b.row} - the feed states ${b.feed_tag}, the edge answers ${b.edge_tag || 'nothing'} (HTTP ${b.status})${b.edge_tag ? '' : '; Location shape: ' + b.shape}`);
   const shapes = {};
   for (const b of counts.behind) if (!b.edge_tag) shapes[b.shape] = (shapes[b.shape] || 0) + 1;
   for (const k of Object.keys(shapes)) console.log(`unreadable Location shape: ${shapes[k]} row(s) answered ${k}`);
+  for (const d of dead) console.log(`DEAD ASSET: ${d.row} - the rule answers ${d.tag} and ${d.reason}`);
   for (const u of counts.unmeasured) console.log(`COULD-NOT-MEASURE: ${u.row} - ${u.reason}`);
-  console.log(`${counts.agree.length} row(s) agree, ${counts.behind.length} behind, ${(counts.feedLag || []).length} feed lag, ${counts.unmeasured.length} not measured - ${askedNote}`);
+  console.log(`${counts.agree.length} row(s) agree (${dead.length} with no file behind them), ${counts.behind.length} behind, ${(counts.feedLag || []).length} feed lag, ${counts.unmeasured.length} not measured - ${askedNote}`);
 }
 process.exit(code);

@@ -996,6 +996,15 @@ const FIRST_OPEN = {
   linux: 'The AppImage arrives without the execute bit. Allow executing it, or run chmod +x; on Ubuntu 24.04 it also needs libfuse2t64.'
 };
 const GENERATOR = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
+/* THE PLATFORM LABELS SIT ABOVE THE SELF-TEST, BECAUSE THE NOTE'S FIXTURE HAS TO REACH THEM. A const read
+   before its declaration throws a ReferenceError rather than answering, so a fixture placed beside the rows it is
+   about could not call the renderer's own label table and would have ended up proving a template instead of the
+   page. It is a plain literal with no dependencies, so where it sits changes nothing else. */
+const OS_LABEL = {
+  windows: 'Windows', linux: 'Linux (AppImage)', 'linux-deb': 'Linux (deb)',
+  mac: 'macOS (Apple silicon)', 'mac-intel': 'macOS (Intel)', android: 'Android', web: 'Web'
+};
+
 if (process.argv.includes('--self-test')) {
   /* The feed's shape does not follow the file's shape. */
   {
@@ -1423,6 +1432,26 @@ if (process.argv.includes('--self-test')) {
     }
     if (products.forge.platforms.windows.behindProduct) {
       failures.push('a product whose rows agree was marked behind');
+    }
+    /* THE NOTE ITSELF, IN THE THREE CASES THAT DECIDE IT. A row that lags the SITE is the case the old note
+       could not say at all - every row of a product lags, so none of them is behind its own product's newest and
+       the page read "newest is 5.162.26" while the site had 5.162.42. */
+    {
+      const siteBehind = behindNoteHtml({ version: '5.162.26', behind: { row: '5.162.26', site: '5.162.42' } });
+      if (!/the site is at <bdi>5\.162\.42<\/bdi>/.test(siteBehind)) {
+        failures.push('a row behind the SITE did not say so with the site\'s version - this is the CORTEX case the note could not express: ' + siteBehind);
+      }
+      const productBehind = behindNoteHtml({ version: '1.0.58', behindProduct: { row: '1.0.58', newest: '1.0.59', newestPlatform: 'windows' } });
+      if (!/newest is <bdi>1\.0\.59<\/bdi> on Windows/.test(productBehind)) {
+        failures.push('a row behind its own product, level with the site, lost the note it had: ' + productBehind);
+      }
+      if (behindNoteHtml({ version: '1.0.59', behindProduct: null }) !== '') {
+        failures.push('a row level with both was noted');
+      }
+      const both = behindNoteHtml({ version: '1.0.58', behind: { row: '1.0.58', site: '1.0.60' }, behindProduct: { row: '1.0.58', newest: '1.0.59', newestPlatform: 'windows' } });
+      if (!/the site is at <bdi>1\.0\.60<\/bdi>/.test(both) || /newest is/.test(both)) {
+        failures.push('a row behind both named the product instead of the site, or named both: ' + both);
+      }
     }
     /* THE THREE CASES MAIN ASKED FOR, on the decision the drop guard now makes about a vanished annotation. */
     const rowsNow = { windows: { version: '1.0.59' }, android: { version: '1.0.59' }, mac: { version: '1.0.58' } };
@@ -2755,10 +2784,6 @@ const UNLISTED = new Set(
 );
 const HIDDEN_NOTE = {
   'cortex-full': 'Reads your notifications, which is why some countries block installing it from a browser. The plain CORTEX installs everywhere.'
-};
-const OS_LABEL = {
-  windows: 'Windows', linux: 'Linux (AppImage)', 'linux-deb': 'Linux (deb)',
-  mac: 'macOS (Apple silicon)', 'mac-intel': 'macOS (Intel)', android: 'Android', web: 'Web'
 };
 const PAGE_PLATFORMS = ['windows', 'linux', 'linux-deb', 'mac', 'mac-intel', 'android', 'web'];
 
@@ -4247,6 +4272,30 @@ function staleLine(s) {
         : reason));
   return `Newest release unverified (${why}). This is the last build we published.`;
 }
+/* WHAT A ROW THAT IS BEHIND SAYS, AND WHICH THING IT IS BEHIND.
+ *
+ * The note used to compare a row only against its own product's newest row. That cannot say the thing a visitor
+ * needs when EVERY row of a product lags the site: the product's newest row is never "behind itself", so no row
+ * on that product carries a note and the page presents an old build as the newest. Measured 2026-12-29 on the
+ * served page: CORTEX read "newest is 5.162.26 on Windows" with no note anywhere while the site was at
+ * 5.162.42, and FORGE read 1.0.59 against a site at 1.0.60 the same way.
+ *
+ * So a row is noted when it is behind EITHER, and the sentence names which: the site's declared version when the
+ * feed carries a behind block for the row (the stronger fact - a newer build exists and the site knows it), and
+ * the product's newest row and its platform otherwise. Both at once says the site, because two version numbers
+ * in one line is noise and the site's is the one that answers "is there something newer than this".
+ */
+function behindNoteHtml(r) {
+  const site = r.behind && r.behind.site ? String(r.behind.site) : '';
+  if (site) {
+    return `<span class="behind" dir="ltr">not the newest build · the site is at <bdi>${esc(site)}</bdi></span>`;
+  }
+  if (r.behindProduct) {
+    return `<span class="behind" dir="ltr">not the newest build · newest is <bdi>${esc(r.behindProduct.newest)}</bdi> on ${esc(OS_LABEL[r.behindProduct.newestPlatform] || r.behindProduct.newestPlatform || 'another platform')}</span>`;
+  }
+  return '';
+}
+
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -4513,9 +4562,7 @@ function productSection(product) {
      * .meta, so this says the one thing neither can: that something newer exists, which version, and where.
      * dir="ltr" for the same reason the meta carries it - the page is served in Arabic too, and a Latin version
      * inside an RTL line reorders without its own direction. */
-    const behindNote = r.behindProduct
-      ? `<span class="behind" dir="ltr">not the newest build · newest is <bdi>${esc(r.behindProduct.newest)}</bdi> on ${esc(OS_LABEL[r.behindProduct.newestPlatform] || r.behindProduct.newestPlatform || 'another platform')}</span>`
-      : '';
+    const behindNote = behindNoteHtml(r);
     /* dir="ltr" on the meta, because the meta is "77.3 MB - 2026-12-12" and the page is also served in
        Arabic with dir="rtl". Bidi reordered that run and the screenshot on 2026-12-12 15:40Z shows the
        card reading "MB 2026-12-12 77.3": the number lands after the date and the line says nothing. The

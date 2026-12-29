@@ -4183,8 +4183,14 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -uo pipefail
+          # THE SAMPLE IS FOR COST, THE FULL WALK IS FOR COVERAGE. One row per product is fifteen questions
+          # instead of three hundred, but a stale /latest on a platform whose sibling was sampled is invisible
+          # to it - so the scheduled run, once a day, asks every row. A dispatch keeps the sample.
+          ROWS="--rows product"
+          [ "${{ github.event_name }}" = "schedule" ] && ROWS="--rows all"
+          echo "row coverage: $ROWS (${{ github.event_name }})"
           ask() {
-            node tools/release/latest-rules-agree.mjs --feed "$SITE/versions.json" --router "$WORKER" | tee /tmp/agree.txt
+            node tools/release/latest-rules-agree.mjs --feed "$SITE/versions.json" --router "$WORKER" $ROWS | tee /tmp/agree.txt
             return "${PIPESTATUS[0]}"
           }
           # The rule itself lives in the script, with its fixture, so this shell cannot drift from it.
