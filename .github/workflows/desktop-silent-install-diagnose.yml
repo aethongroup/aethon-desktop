@@ -143,6 +143,13 @@ jobs:
           if (-not $p.HasExited) {
             try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { }
             Write-Output "COULD-NOT-RUN: the child had not exited when the $($env:WAIT)s window closed at $([int]$sw.Elapsed.TotalSeconds)s, so nothing is claimed about it"
+            # EXIT 3, AND SAY WHAT THE STEP IS ABOUT TO EXIT WITH. Measured on run 52540296705: the sentence printed
+            # and the runner reported "Process completed with exit code 1", so a could-not-run arrived as a plain
+            # failure - the distinction the whole fleet uses to tell "nothing was measured" from "the thing is
+            # broken". $LASTEXITCODE is set and printed here so the next run says which number the step chose and
+            # which number the host recorded, rather than leaving it to be inferred from an annotation.
+            $global:LASTEXITCODE = 3
+            Write-Output "=== exiting 3 (could-not-run), LASTEXITCODE=$LASTEXITCODE"
             exit 3
           }
           Write-Output "=== exited $($p.ExitCode) after $([int]$sw.Elapsed.TotalSeconds)s"
