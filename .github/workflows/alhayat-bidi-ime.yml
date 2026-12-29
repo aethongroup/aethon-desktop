@@ -95,3 +95,10 @@ jobs:
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
+      - name: PLANT for rule one, reverted in the next commit
+        # A bare COULD-NOT-RUN that ends in exit 0. Appended so that the gate-selftests run on this
+        # commit proves rule one fires in CI on the commit that lands such a branch, not only in a
+        # local run. Reverted in the commit after this one.
+        run: |
+          echo "COULD-NOT-RUN: the plant could not measure anything, which is the point"
+          exit 0
