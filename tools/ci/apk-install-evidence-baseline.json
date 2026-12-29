@@ -183,10 +183,6 @@
       "job": "publish"
     },
     {
-      "workflow": "pub-sentrix-android.yml",
-      "job": "publish"
-    },
-    {
       "workflow": "stash-release.yml",
       "job": "publish"
     },

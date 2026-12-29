@@ -326,7 +326,6 @@
   ".github/workflows/prism8.yml": 2,
   ".github/workflows/prism9.yml": 2,
   ".github/workflows/proof-selftests.yml": 1,
-  ".github/workflows/pub-sentrix-android.yml": 2,
   ".github/workflows/redline-android-capture.yml": 3,
   ".github/workflows/redline-android-lang.yml": 3,
   ".github/workflows/redline-android-release.yml": 10,

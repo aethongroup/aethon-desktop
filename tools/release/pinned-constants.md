@@ -51,7 +51,6 @@ The rule: a pinned constant carries a note in the file saying what it is pinned 
 | `.github/workflows/prism-v1016.yml` | 1 | payload bytes | - |
 | `.github/workflows/pub-eon-android.yml` | 1 | payload bytes | $TAG/$f |
 | `.github/workflows/pub-lucid-android.yml` | 1 | payload bytes | $TAG/$f |
-| `.github/workflows/pub-sentrix-android.yml` | 1 | payload bytes | $TAG/$f |
 | `.github/workflows/sentrix-android-222-gate.yml` | 1 | payload bytes | - |
 | `.github/workflows/sentrix-offline-test.yml` | 1 | payload bytes | - |
 | `.github/workflows/styled-lucid-apk140.yml` | 2 | payload bytes | - |

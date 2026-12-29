@@ -73,7 +73,6 @@
   "prism8.yml": "versioned one-shot: the tag it cuts is written into the file, so it records one release that was already made rather than a lane anybody re-runs",
   "prism9.yml": "versioned one-shot: the tag it cuts is written into the file, so it records one release that was already made rather than a lane anybody re-runs",
   "pub-eon-android.yml": "versioned one-shot: the tag it cuts is written into the file, so it records one release that was already made rather than a lane anybody re-runs",
-  "pub-sentrix-android.yml": "versioned one-shot: the tag it cuts is written into the file, so it records one release that was already made rather than a lane anybody re-runs",
   "release-payload.yml": "versioned one-shot: the tag it cuts is written into the file, so it records one release that was already made rather than a lane anybody re-runs",
   "release.yml": "versioned one-shot: the tag it cuts is written into the file, so it records one release that was already made rather than a lane anybody re-runs",
   "release10.yml": "versioned one-shot: the tag it cuts is written into the file, so it records one release that was already made rather than a lane anybody re-runs",

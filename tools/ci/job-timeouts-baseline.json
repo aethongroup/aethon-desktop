@@ -178,7 +178,6 @@
   "prism9.yml::installers",
   "prism9.yml::publish",
   "pub-eon-android.yml::publish",
-  "pub-sentrix-android.yml::publish",
   "publish-sha256.yml::checksum",
   "release.yml::build",
   "release.yml::installers",

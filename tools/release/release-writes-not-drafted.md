@@ -8,6 +8,11 @@ These 121 workflows create or upload release assets without creating the release
 setting cancel-in-progress: true on any of them lets a superseded run die mid-upload, and with the refuse-by-name
 guards now in place a release left behind its assets would refuse its own repair.
 
+One row has left this table since that measurement and it is the only one: pub-sentrix-android.yml, removed on
+2026-12-29 together with the SENTRIX Android line it belonged to (it could still create the tag
+sentrix-android-v1.2.0, and app.sentrix is cut by ident-android.yml now). The count above is the one measured at
+292f97bee and is left as it was rather than adjusted by hand; the table itself is the record of what was read.
+
 Measured on main at 292f97bee with tools/ci/concurrency-audit.py, one row per workflow. The tag column is the expression
 the create names (or "upload only" where the workflow never creates the release); the target is where the assets land;
 the last column is the smallest change that would make the workflow safe to cancel, not a decision about whether it
@@ -102,7 +107,6 @@ Counts by family: omniverse 48, prism 20, sentrix 19, release 7, styled 6, corte
 | prism8.yml | prism | `prism-v1.0.4` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
 | prism9.yml | prism | `prism-v1.0.4` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
 | pub-eon-android.yml | pub | `"$TAG"` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
-| pub-sentrix-android.yml | pub | `"$TAG"` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
 | redline-android-release.yml | redline | `"$TAG"` | no | this repository | create with --draft, upload, then one final `gh release edit --draft=false` |
 | release.yml | release | `v1.8.0` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |
 | release10.yml | release | `v1.8.1` | no | this repository | create with --draft, then one final `gh release edit --draft=false` |

@@ -21,6 +21,13 @@ THE RETIRED TAG PREFIXES, as data. Nothing in this file reads it: no route is bu
 
 */
 
+/* THE SENTRIX ANDROID LINE IS CLOSED, 2026-12-29. ident.android's retired prefix below is the family
+   installs in the wild still ask for, so it keeps being served and its tags are untouched. What is gone is
+   the workflow that could still CUT a new tag in it: pub-sentrix-android.yml, pinned to the 1.2.0 payload,
+   whose tag sentrix-android-v1.2.0 did not exist and would have been created by any dispatch. app.sentrix is
+   cut by ident-android.yml as ident-android-v, and the versionCode scales do not agree - the retired family
+   ended at 2.2.15 with code 23 while IDENT publishes 20000-and-up (2.2.101 is 20301) - so a new tag there
+   would be refused as a downgrade on every phone carrying IDENT and its only route would be uninstall. */
 export const RETIRED_PREFIXES = {
   cortex: { desk: ["omniverse-desktop-v"], mac: ["omniverse-desktop-v"] },
   ident: { desk: ["sentrix-v"], mac: ["sentrix-mac-v"], android: ["sentrix-android-v"] }

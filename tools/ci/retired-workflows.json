@@ -807,17 +807,6 @@
    "sha256": "969cf2acc931b412f03d9937c0f604cee92602103f4618dcd7093de5ffd26811"
   },
   {
-   "path": ".github/workflows/pub-sentrix-android.yml",
-   "family": "pub-sentrix-android",
-   "superseded_by": "ident-android.yml",
-   "triggers": [
-    "workflow_dispatch"
-   ],
-   "last_run": "2026-12-07T04:12:28Z",
-   "conclusion": "failure",
-   "sha256": "95a7da4da1faefb62d8959bb7255c22ee4d3aea6e1ad3ab95da3fea26181a670"
-  },
-  {
    "path": ".github/workflows/release.yml",
    "family": "release",
    "superseded_by": "desktop-release.yml",

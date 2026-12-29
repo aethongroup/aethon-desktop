@@ -112,7 +112,6 @@ prism7.yml::publish
 prism8.yml::publish
 prism9.yml::publish
 pub-eon-android.yml::publish
-pub-sentrix-android.yml::publish
 redline-android-release.yml::release
 redline-desktop-release.yml::release
 release.yml::publish
