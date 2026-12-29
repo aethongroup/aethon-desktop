@@ -16,8 +16,26 @@ compared with the live site byte for byte. The check was present, non-empty, pla
 go red for the thing it names. Removing the default would not have fixed it either: the default was
 not the defect, the silent skip was.
 
+TWO HONEST ROUTES. A check may measure by a second route when the first input is absent - the commit's
+own file list instead of a named ledger, a probe instead of a flag. That is not a skip: it is the same
+question answered a different way, and the fault this rule hunts is not "the wrong route" but "the route
+nobody named". So the rule accepts both, and it requires the guard to say which one it used:
+
+    # absent-input-route: LEDGER - the commit's own file list - proved by "an entry with no file list falls
+    # back to the list route, which still skips a build-id stamp"
+    if [ -z "$LEDGER" ]; then
+      echo "ledger: none named, so the stamp's own record was not read; this decision rests on the
+      commit's file list alone."
+    fi
+
+The declaration names the second route and quotes, verbatim, the self-test case in the same file that
+proves that route measures. A quoted case that is not in the file is not a proof and the guard is
+flagged as before, and so is a declaration whose route is never printed - a route nobody named is the
+defect, and an exception that cannot be checked is an allowlist wearing a comment.
+
 The fleet already has the verdict for a check that could not run: exit 3 with the reason on stderr
-(NOT MEASURED, COULD-NOT-RUN, NOT A PASS). This check requires it at the guard, in either shape:
+(NOT MEASURED, COULD-NOT-RUN, NOT A PASS). Where there is no second route, this check requires it at the
+guard, in either shape:
 
     SITE=${SITE:-}
     if [ -z "$SITE" ]; then
@@ -79,6 +97,12 @@ CHECK = re.compile(r'(\b(?:pass|fail|couldnot)[ \t]+["\']|\bexit[ \t]+[1-9]|\b(?
                    r'(?:^|[ \t])\./\S)')
 # The verdict for a check that did not run. Any of the fleet's reporters counts: exit 3, the three
 # verdict names, and the two helpers that end a run at COULD-NOT-RUN or NOT MEASURED.
+# A guard that measures by a second route says so, and names the case in this file that proves that route.
+ROUTE_DECL = re.compile(r'^[ \t]*#[ \t]*absent-input-route:[ \t]*(.+)$')
+ROUTE_PROOF = re.compile(r'"([^"]{12,})"')
+# The run says which route it took: an echo that names the variable, anywhere in the guard or just above it.
+SAYS_WHICH = re.compile(r'echo\s+.*?\b([A-Za-z_][A-Za-z0-9_]*)')
+
 NOT_A_PASS = re.compile(r'(exit[ \t]+3|NOT A PASS|not_a_pass|NOT MEASURED|unmeasured[ \t]+["\']|'
                         r'COULD-NOT-RUN|couldnot[ \t]+["\'])')
 
@@ -107,6 +131,62 @@ def if_end(lines, start):
     return len(lines) - 1
 
 
+def second_route(lines, i, var, include_body=False):
+    """The declared second route for the guard at line i, when it is declared, printed and proved.
+
+    Returns None when there is no declaration, and the reason string when a declaration exists but does
+    not hold up - so a broken exception is reported as a finding rather than passed over.
+    """
+    start = max(0, i - 14)
+    decl = None
+    for j in range(start, min(len(lines), i + 2)):
+        m = ROUTE_DECL.match(lines[j])
+        if m and re.search(r'\b' + re.escape(var) + r'\b', m.group(1)):
+            decl = (j, m.group(1).strip())
+            break
+    if not decl:
+        return (False, None)
+    j, text = decl
+    # The declaration may carry its proof on the next comment line: a case name long enough to be worth
+    # quoting rarely fits after the route, and a wrapped comment is still one declaration.
+    for k in range(j + 1, min(len(lines), j + 3)):
+        if not lines[k].strip().startswith('#'):
+            break
+        text += ' ' + lines[k].strip().lstrip('#').strip()
+    proof = ROUTE_PROOF.search(text)
+    if not proof:
+        return (True, 'declares a second route with no self-test case quoted, so nothing proves that route measures')
+    case = proof.group(1)
+    # The proof has to be somewhere OTHER than the declaration that quotes it: a case name that appears
+    # only inside the comment naming it proves nothing, which is the allowlist this rule refuses.
+    others = '\n'.join(lines[:j] + lines[j + 1:])
+    if case not in others:
+        return (True, 'quotes a self-test case that is not in this file (%r), so the second route is an allowlist, not a proof' % case[:48])
+    # The route has to be printed BEFORE the guard decides, in the branch that runs when the input is
+    # absent. An echo inside the guard's own body is the other route talking, not the announcement that
+    # this one was taken, and counting it would let a guard pass on a line it never reached.
+    window = lines[j:i + 1]
+    if include_body:
+        # For a guard written `if [ -z "$V" ]`, the announcement IS the branch that runs when the input is
+        # absent, so the body of that guard is exactly where the route is named.
+        window = window + lines[i:if_end(lines, i) + 1]
+    window = '\n'.join(window)
+    said = False
+    for line in window.split('\n'):
+        if 'echo' not in line:
+            continue
+        for name in SAYS_WHICH.findall(line):
+            if name.lower() == var.lower():
+                said = True
+                break
+        if said:
+            break
+    if not said:
+        return (True, 'declares a second route but never prints which one it took, so a reader still cannot '
+                      'tell a measured answer from a skipped one')
+    return (True, None)
+
+
 def skipped_check(lines, i, var):
     """The reason the guard at line i skips a check without saying so, or None."""
     s = lines[i]
@@ -121,6 +201,9 @@ def skipped_check(lines, i, var):
         if absent_runs:
             return None                      # the absent branch is not a check at all
         if CHECK.search(rhs):
+            declared, route = second_route(lines, i, var)
+            if declared:
+                return route
             return ('runs %s only when %s is set, and falls through to the run\'s own exit code when it '
                     'is not' % (rhs.strip()[:40], var))
         return None
@@ -131,6 +214,9 @@ def skipped_check(lines, i, var):
     body = lines[i:end + 1]
     if NOT_A_PASS.search('\n'.join(body)):
         return None
+    declared, route = second_route(lines, i, var, include_body=(guard.group(1) == '-z'))
+    if declared:
+        return route
     hit = None
     for line in body[1:]:
         if line.strip().startswith('#'):
@@ -265,6 +351,35 @@ echo "build finished"
 ACTIVITY=${ACTIVITY:-}
 if [ -n "$ACTIVITY" ]; then adb shell am start -n "$ACTIVITY" >/dev/null 2>&1 || true; fi
 ''', False),
+    ('a guard with a declared second route, printed and proved in this file', '''set -u
+# absent-input-route: LEDGER - the commit's own file list - proved by "an entry with no file list falls back to the list route"
+LEDGER=${LEDGER:-}
+if [ -z "$LEDGER" ]; then
+  echo "ledger: none named, so the stamp's own record was not read; this rests on the commit's file list alone."
+fi
+if [ -n "$LEDGER" ]; then
+  git show "$LEDGER"
+fi
+# self-test case: an entry with no file list falls back to the list route
+''', False),
+    ('the same declaration quoting a case that is not in the file', '''set -u
+# absent-input-route: LEDGER - the commit's own file list - proved by "a case that was never written anywhere"
+LEDGER=${LEDGER:-}
+if [ -z "$LEDGER" ]; then
+  echo "ledger: none named, so this rests on the commit's file list alone."
+fi
+if [ -n "$LEDGER" ]; then
+  git show "$LEDGER"
+fi
+''', True),
+    ('a declared route that is never printed', '''set -u
+# absent-input-route: LEDGER - the commit's own file list - proved by "an entry with no file list falls back to the list route"
+LEDGER=${LEDGER:-}
+if [ -n "$LEDGER" ]; then
+  git show "$LEDGER"
+fi
+# self-test case: an entry with no file list falls back to the list route
+''', True),
     ('a guard around a check in a file that gives the value no default', '''set -u
 if [ -n "$SITE" ]; then
   sh ./web-parity.sh "$SITE"

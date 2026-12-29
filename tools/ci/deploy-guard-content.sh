@@ -75,6 +75,20 @@ decide() { # <repo> <sha>
   echo "files this commit changes:"; printf '%s\n' "$files" | sed 's/^/  /'
   # The stamp's own record, when the caller named one. Asked first because it is the generator's answer rather
   # than a second list kept beside the generator.
+  # absent-input-route: LEDGER - the commit's own file list.
+  # Proved by the self-test case "an entry with no file list falls back to the list route, which still skips a
+  # build-id stamp". Two honest measurements, and the guard says which one it used, so a green from the ledger
+  # and a green from the file list are not the same green by accident.
+  # THE FALLBACK IS NOT SILENT. When no ledger was named, this script still decides - it measures the commit by
+  # its own file list - but nothing said so, and a reader of a green run could not tell a decision the ledger
+  # vouched for from one that was taken without it. tools/ci/lint-absent-input.py flags exactly that shape: an
+  # input that never arrived, and a run that goes green without saying the check that needed it did not run.
+  # This prints the absence rather than failing on it, because the list IS a measurement and a deploy guard that
+  # refused every caller who did not name a ledger would be refusing a legitimate one. If the ledger is meant to
+  # be required, that is a decision for its callers, and it belongs in the same change as their call sites.
+  if [ -z "$LEDGER" ]; then
+    echo "ledger: none named, so the stamp's own record was not read; this decision rests on the commit's file list alone."
+  fi
   if [ -n "$LEDGER" ]; then
     local ledger_json entry hashes
     ledger_json=$(git -C "$repo" show "$sha:$LEDGER" 2>/dev/null) || ledger_json=""
