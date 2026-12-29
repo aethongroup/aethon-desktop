@@ -813,6 +813,14 @@ jobs:
           # by the shared PAT seven minutes before the run that filled it, and the row that said so was printed
           # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
           bash tools/release/provenance-step.sh "$TAG" --preflight --repo "${GITHUB_REPOSITORY}"
+          # THE BODY SAYS WHETHER ANYTHING OPENED THESE BYTES, OR THIS PUBLISH DOES NOT GO OUT. Measured
+          # 2026-12-29: 354 of 437 published android releases say neither, and ident's own newest release is one
+          # of them. One shared step, so the next publish path inherits the rule instead of copying it.
+          if [ -n "${INSTALL_PROOF:-}" ] && [ -f "${INSTALL_PROOF}" ]; then
+            bash tools/release/install-evidence.sh --body apk/notes-store.md --version "$VN" --proof "$INSTALL_PROOF"
+          else
+            bash tools/release/install-evidence.sh --body apk/notes-store.md --version "$VN" --not-measured
+          fi
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "IDENT Android $VN (store build)" --notes-file apk/notes-store.md \
             "$F" "$F.sha256"
           # A draft carries no tag yet: asking for git/ref/tags/$TAG one second after creating the draft is a
@@ -920,6 +928,14 @@ jobs:
             printf 'Web build inside the app: %s\n' "$(sed -n 's/^build=//p' android/sentrix/assets/build.txt)"
             printf 'sha256: %s\n' "$SHA"
           } > apk/notes-full.md
+          # THE BODY SAYS WHETHER ANYTHING OPENED THESE BYTES, OR THIS PUBLISH DOES NOT GO OUT. Measured
+          # 2026-12-29: 354 of 437 published android releases say neither, and ident's own newest release is one
+          # of them. One shared step, so the next publish path inherits the rule instead of copying it.
+          if [ -n "${INSTALL_PROOF:-}" ] && [ -f "${INSTALL_PROOF}" ]; then
+            bash tools/release/install-evidence.sh --body apk/notes-full.md --version "$VN" --proof "$INSTALL_PROOF"
+          else
+            bash tools/release/install-evidence.sh --body apk/notes-full.md --version "$VN" --not-measured
+          fi
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "IDENT Android $VN" --notes-file apk/notes-full.md \
             "$F" "$F.sha256"
           # A draft carries no tag yet: asking for git/ref/tags/$TAG one second after creating the draft is a
