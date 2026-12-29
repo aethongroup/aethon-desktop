@@ -1,8 +1,8 @@
 /* ONE BUILD, ONE NAME - the one comparison, in one place.
  *
  * WHY THIS IS A MODULE. A content id is a hash sliced to a width, and the widths differ per product
- * (tools/release/content-id.json: 12 for alhayat-room, prism, ident, datum-tv, datumhq and eon; 7 for lucid,
- * cortex and forge). Every reader that compares a page's stamp to a worker's cache name has to answer the same
+ * (tools/release/content-id.json: 12 for alhayat-room, prism, ident, datum-tv, datumhq, eon, lucid and
+ * cortex; 7 for forge). Every reader that compares a page's stamp to a worker's cache name has to answer the same
  * question, and until 2026-12-28 each answered it with its own typed width: check-worker-stamp.mjs sliced both
  * sides to eight characters, so eon's page a76bb431204e against its worker eon-va76bb43 read as TWO NAMES FOR
  * ONE BUILD on gate 52224009530, and datum-tv's v29fc16a3ff4f against v29fc16a the same. Both pairs were one

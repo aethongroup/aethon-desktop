@@ -66,7 +66,7 @@ CONTENT_ID_HEX = _declared_content_id_hex()
 
 # THE WIDTH IS THE PRODUCT'S, AND THE RECORD DECIDES IT. content-id.json carries a width per product because
 # a product that has published keeps the width its packages carry, and "hex" is only the default for a product
-# it does not name. This file derived every product at the default, so on 2026-12-29 lucid - recorded at seven -
+# it does not name. This file derived every product at the default, so on 2026-12-29 lucid - recorded at seven then -
 # derived twelve hex while its record said seven, and the check that compares a tree with its record had nothing
 # to compare against. The record is the width the derivation must emit; a product that wants twelve declares
 # twelve. What this file must not do is pick the width itself.

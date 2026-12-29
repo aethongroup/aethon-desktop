@@ -217,7 +217,7 @@ for (const [name, spec] of Object.entries(products)) {
   }
   /* THE RECORDED WIDTH FIRST, BEFORE THE SHAPE. The shape check below judges the derivation against the
      product's recorded width, so on a tree that widened its own id it fires first and reads as "the derivation
-     is broken" - measured on lucid, whose record says seven and whose bytes derive twelve. The finding is not a
+     is broken" - measured on lucid, whose record then said seven and whose bytes derived twelve. The finding is not a
      broken derivation, it is a tree carrying a width the record does not declare, and it has to say so. */
   const recordHex = widthFor(name);
   const widthFromDerivation = widthVerdict({ recorded: recordHex, derived, carried: derived });
