@@ -18,6 +18,15 @@ This script is that step, and it is inert until somebody turns it on:
       read the store, print what it serves beside what the tree builds, dispatch nothing, exit 0.
       The run behaves exactly as it did before this file existed.
 
+  --require-current (what the almahdy-android step passes)
+      the step that carries this file's name claims a state: THE GATE STORE HOLDS THIS TREE'S PAGE.
+      Measured 2026-12-29 on run 52621935864: the store served eb4edb39 and the tree built 7b25b715,
+      the script said so in a sentence, and the step exited 0 - so a green step asserted a state it
+      had just reported false, and the run went on to fail two steps later with the same fact. With
+      this flag a stale store with seeding off is exit 3 and a named reason: this run cannot measure
+      an app against the page it would ship, and seed_gate_store=1 is the way out. The default stays
+      inert, because other callers must not start failing runs they were not asked to change.
+
   --enabled 1
       if the store already serves the tree's version and the tree's page, do nothing and say so;
       otherwise dispatch almahdy-gate-store.yml and wait for the store to serve both.
@@ -68,6 +77,21 @@ def decide(served_version, served_md5, tree_version, tree_md5, enabled):
     if not enabled:
         return 'disabled'
     return 'seed'
+
+
+def verdict(kind, require_current):
+    """The exit code for a decision. Separated from decide() so the mapping is testable without a store.
+
+    'disabled' is 0 for a caller that only asked what the store serves, and 3 for a step whose NAME says
+    the store holds this tree's page - a step may not report that state as established when it is not.
+    """
+    if kind == 'current':
+        return 0
+    if kind == 'disabled':
+        return 3 if require_current else 0
+    if kind == 'could-not-run':
+        return 3
+    return 0
 
 
 def explain(kind, served_version, served_md5, tree_version, tree_md5):
@@ -164,6 +188,8 @@ def main():
     ap.add_argument('--site', required=False)
     ap.add_argument('--enabled', default='0', help='1 seeds; 0 (default) only reports')
     ap.add_argument('--wait-minutes', type=int, default=25)
+    ap.add_argument('--require-current', action='store_true',
+                    help='a stale store with seeding off is exit 3, for a step whose name says the store is current')
     ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args()
     if a.self_test:
@@ -183,10 +209,17 @@ def main():
         served_version, served_md5 = read_store(a.site)
         kind = decide(served_version, served_md5, tree_version, tree_md5, enabled)
         print('gate store: ' + explain(kind, served_version, served_md5, tree_version, tree_md5))
-        if kind in ('current', 'disabled'):
-            return 0
-        if kind == 'could-not-run':
+        code = verdict(kind, a.require_current)
+        if kind == 'disabled' and code == 3:
+            print('COULD-NOT-RUN: the gate store does not hold this tree\'s page and seeding is off '
+                  '(seed_gate_store=0), so this run cannot measure an app against the page it would '
+                  'ship. Nothing was dispatched and nothing was wiped. Re-dispatch with '
+                  'seed_gate_store=1 to seed it from this tree.')
             return 3
+        if kind in ('current', 'disabled'):
+            return code
+        if kind == 'could-not-run':
+            return code
         dispatch(a.site, tree_version, tree_md5)
         deadline = time.time() + a.wait_minutes * 60
         # What the store served when this step decided to seed it: a timeout has to report a reading that
@@ -232,6 +265,24 @@ def self_test():
     ok = True
     for name, sv, sm, tv, tm, en, want in cases:
         got = decide(sv, sm, tv, tm, en)
+        good = got == want
+        ok = ok and good
+        print('%s %s (got %s, wanted %s)' % ('ok  ' if good else 'BAD ', name, got, want))
+
+    # THE MAPPING FROM A DECISION TO AN EXIT CODE, which is where this file lied on 2026-12-29: the
+    # step's name says the store holds this tree's page, and 'disabled' exited 0 while the sentence
+    # above it said the store served a different page.
+    codes = [
+        ('a store that holds this tree\'s page passes, required or not', 'current', True, 0),
+        ('a store that holds this tree\'s page passes when not required', 'current', False, 0),
+        ('a stale store FAILS the step whose name says it is current', 'disabled', True, 3),
+        ('a stale store only reports to a caller that did not require it', 'disabled', False, 0),
+        ('an unreadable store fails either way', 'could-not-run', True, 3),
+        ('an unreadable store fails a caller that did not require it too', 'could-not-run', False, 3),
+        ('a store this run seeded passes', 'seed', True, 0),
+    ]
+    for name, kind, req, want in codes:
+        got = verdict(kind, req)
         good = got == want
         ok = ok and good
         print('%s %s (got %s, wanted %s)' % ('ok  ' if good else 'BAD ', name, got, want))

@@ -373,7 +373,12 @@ jobs:
             exit 0
           fi
           python3 tools/release/gate-store-seed.py --self-test
-          python3 tools/release/gate-store-seed.py --tree almahdy-store-src --site "$GATE" --enabled "${SEED_ENABLED:-0}"
+          # --require-current BECAUSE THIS STEP'S NAME IS A CLAIM. Measured 2026-12-29 on run 52621935864:
+          # the store served page eb4edb39 and the tree built 7b25b715, the script said exactly that in a
+          # sentence, and this step exited 0 - a green step asserting "the gate store holds this tree's
+          # page" while its own output said the opposite, and the run then failed two steps later on the
+          # same fact. A stale store with seeding off is now exit 3 here, with the reason and the way out.
+          python3 tools/release/gate-store-seed.py --tree almahdy-store-src --site "$GATE" --enabled "${SEED_ENABLED:-0}" --require-current
 
       - name: Take the store's mark and the page the app opens
         shell: bash
