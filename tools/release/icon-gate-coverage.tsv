@@ -1,0 +1,42 @@
+# WHICH WORKFLOW PUBLISHES A PRODUCT'S APK, AND WHICH WORKFLOW IS GATED. Two different questions.
+#
+# The icon gate lives in a build workflow, and for four products the release is published by a different
+# workflow that downloads the build's artifact. "The product has a gate" and "the bytes a person downloads
+# were gated" are therefore not the same sentence, and an audit that assumed they were would pass a
+# product whose published APK no gate ever opened. This table is the place the two are written down
+# separately, so a check reads the answer instead of inferring it from a workflow name.
+#
+# Columns, tab-separated:
+#   1 slug          the product's slug
+#   2 publishes     the workflow that creates the release / uploads the APK a person downloads
+#   3 gated         the workflow that carries the launcher-icon step for these bytes
+#   4 how           how the published bytes reach the gate:
+#                     same-run        the publishing step is in the gated workflow itself
+#                     by-run-id       the publishing workflow downloads the artifact of the build run named
+#                                     in its run_id input, so the bytes are the ones that run gated
+#                     served-by-other the product's download row serves another product's artifact
+#   5 artifact      the file the gate reads, as the gated workflow names it
+#   6 state         covered, or gap:<why>
+#   7 measured      the date and the artifact this row was last confirmed against by opening the file
+#
+# Read by tools/release/icon-gate-coverage.py, which fails when a row claims coverage its workflows do not
+# provide. A gap row is counted, not hidden: an unwired product is a fact about coverage, not an absence.
+slug	publishes	gated	how	artifact	state	measured
+alhayat	alhayat-android-publish.yml	alhayat-android-publish.yml	same-run	the APK this job builds and publishes	covered	2026-12-28 published APK, icon gate PASS
+alhayat-room	alhayat-room-android-publish.yml	alhayat-room-android-publish.yml	same-run	the APK this job builds and publishes	covered	2026-12-28 run 52354892239, 10 layers equal
+almahdy	almahdy-android.yml	almahdy-android.yml	same-run	the APK this job builds and publishes	covered	2026-12-28 run 52350342736, 10 layers equal
+cortex	cortex-android-build.yml	cortex-android-build.yml	same-run	the APK this job builds and publishes	covered	2026-12-29 wired, pending its next cut
+datum-tv	datum-tv-android.yml	datum-tv-android.yml	same-run	datum-tv-release.apk, or datum-tv-debug.apk when no release was built	covered	2026-12-29 1.0.9, 2 vector layers equal
+eon	eon-android-build.yml	eon-android-build.yml	same-run	eon-android-src/android/app/build/outputs/apk/release/app-release.apk	covered	2026-12-29 1.12.37, 10 layers equal
+ferry	ferry-android-release.yml	ferry-android-release.yml	same-run	FERRY-<version>.apk	covered	2026-12-29 0.1.27, 10 layers equal
+forge	forge-android.yml	forge-android.yml	same-run	the APK this job builds and publishes	covered	2026-12-29 wired, pending its next cut
+ident	ident-android.yml	ident-android.yml	same-run	apk/IDENT-Android-<vn_store>-store.apk and apk/IDENT-Android-<vn_full>.apk	covered	2026-12-29 run 52443689925, PASS 10/10 on the store APK
+lucid	lucid-android-publish-from-build.yml	lucid-build-android.yml	by-run-id	the APK artifact of the lucid-build-android run named in run_id	covered	2026-12-29 wired, pending its next cut
+maktab	maktab-android.yml	maktab-android.yml	same-run	the APK this job builds and publishes	covered	2026-12-29 wired, pending its next cut
+nur	nur-publish-from-build.yml	nur-android.yml	by-run-id	the APK artifact of the nur-android run named in run_id	covered	2026-12-29 wired, pending its next cut
+orion	orion-android.yml	orion-android.yml	same-run	the APK this job builds and publishes	covered	2026-12-29 wired, pending its next cut
+prism	prism-android-build.yml	prism-android-build.yml	same-run	PRISM-Android-<version>-release.apk	covered	2026-12-29 1.0.158, 5 layers equal
+redline	redline-android-release.yml	redline-android-release.yml	same-run	the release APK the audit step names in $APK	covered	2026-12-29 0.8.60, 2 layers equal
+sentrix	ident-android.yml	ident-android.yml	served-by-other	IDENT-Android-<vn_full>.apk, which the sentrix/android download row serves	gap:the mark is IDENT's artifact and is gated there, but no sentrix-named workflow builds or gates an APK of its own	2026-12-29 feed sentrix/android -> ident-android-v2.2.101, 10 layers equal
+majlis	majlis-rooms-release.yml	majlis-rooms-release.yml	same-run	the APK this job builds and publishes	gap:the workflow has never run, so it is left unwired until it does	never run as of 2026-12-29
+stash	unnamed	unnamed	unknown	unknown	gap:no workflow in this repository both builds and publishes a stash APK; stash-android-emu.yml only installs one	2026-12-29 no publishing workflow found
