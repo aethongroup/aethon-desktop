@@ -206,7 +206,20 @@ var RoomDocument = class {
       if (now > until) {
         return new Response(JSON.stringify({ ok: false, why: "this class has ended; ask your teacher for a new code" }), { status: 410, headers: { "content-type": "application/json" } });
       }
-      if (await roomNameFromCode(code) !== roomName) {
+      /* 2026-12-29: a room's id must not be computable from its name. A page that generates a random 18-hex
+         id sends it as `room`; the room is then that id, and the code becomes a password kept as a digest on
+         first mint rather than the thing the id is derived from. A room created before today sends no `room`
+         and keeps the hash path, so no class in progress loses its document. */
+      const wantRoom = String(body && body.room || "");
+      const generated = /^[0-9a-f]{18}$/.test(wantRoom) && wantRoom === roomName;
+      if (generated) {
+        const digest = await roomNameFromCode("GEN|" + norm);
+        const stored = await this.state.storage.get("mintCodeHash");
+        if (stored && stored !== digest)
+          return new Response(JSON.stringify({ ok: false, why: "that code is not this room's" }), { status: 403, headers: { "content-type": "application/json" } });
+        if (!stored)
+          await this.state.storage.put("mintCodeHash", digest);
+      } else if (await roomNameFromCode(code) !== roomName) {
         return new Response(JSON.stringify({ ok: false, why: "that code is not this room's" }), { status: 403, headers: { "content-type": "application/json" } });
       }
       if (!this.env.JOIN_SECRET)
