@@ -36,9 +36,15 @@ jobs:
         with:
           # The reader and the table it reads are checked out beside the targets file: the report below answers
           # "every surface at 390 and 1440, and which products have no row" from the committed manifest.
+          # build-id.py and products.json are here because a row that names a commit is checked by deriving the
+          # id from that commit's tree with the tool every other derivation in this repo uses - one derivation,
+          # named once, rather than a second implementation inside a workflow.
           sparse-checkout: |
             tools/release/frames-targets.json
             tools/release/frames-table.mjs
+            tools/release/frames-row-build-id.mjs
+            tools/release/build-id.py
+            tools/release/products.json
             frames-manifest.jsonl
           sparse-checkout-cone-mode: false
       - name: Every target is photographed, or named as unmeasured with what it needs
@@ -64,13 +70,27 @@ jobs:
             # here, before the dispatch, and the row is named as unmeasured with both ids rather than silently
             # skipped.
             served="$(curl -fsS --max-time 20 "$(j .url)/version.json" 2>/dev/null | jq -r '.build // empty' 2>/dev/null || true)"
-            want="v$(j .tag | sed 's/.*-v//')"
-            if [ -n "$served" ] && [ "$served" != "$want" ]; then
-              echo "UNMEASURED $label: the deployment serves $served and this target names $want - the row is stale, so no capture was dispatched"
-              named=$((named+1)); continue
-            fi
-            if [ -z "$served" ]; then
-              echo "UNMEASURED $label: the deployment did not say which build it is, so no capture was dispatched"
+            # WHICH BUILD DOES THIS ROW NAME? Asked by the row's own reader, because the answer stopped being "the
+            # tag's suffix" on 2026-12-29: prism-axd served v7ddd5025855b, built from commit 0d79c1660, and no tag
+            # in this file named either. The reader derives the id from the commit's tree when the row names one,
+            # falls back to the tag when it does not, and answers COULD-NOT-RUN (3) when it cannot look at all -
+            # so a row is never silently green because a comparison could not be made.
+            verdict=$(node tools/release/frames-row-build-id.mjs --row "$(printf '%s' "$row" | base64 -d)" --served "$served" 2>&1); vrc=$?
+            case "$verdict" in
+              POINTED*) : ;;
+              UNMEASURED*)
+                echo "$verdict"; named=$((named+1)); continue ;;
+              *)
+                echo "$verdict"
+                echo "::error title=frames clock::$label could not be checked against the build its deployment serves"
+                [ "$r" = "0" ] && r=3
+                named=$((named+1)); continue ;;
+            esac
+            # A ROW THAT POINTS AT A COMMIT STILL NEEDS SOMETHING TO PHOTOGRAPH. The capture takes a release asset
+            # and refuses a tree it was not handed, so a commit-pointed row with no asset is named here rather than
+            # dispatched with three empty inputs. Lifting this is the capture's own change, not the clock's.
+            if [ -z "$(j .asset)" ] || [ -z "$(j .sha256)" ]; then
+              echo "UNMEASURED $label: the row names a build but no release asset to photograph, and the capture takes an asset - the commit-source capture is not wired yet"
               named=$((named+1)); continue
             fi
             gh workflow run served-build-frames.yml --repo "$GITHUB_REPOSITORY" \

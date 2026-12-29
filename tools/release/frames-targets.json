@@ -6,17 +6,23 @@
   "promise that the two can be tied together.",
   "A row with pointed=false is NAMED in every run with what it needs. Do not delete a row to make the list look",
   "finished: a product silently absent from a green table is how 'these pictures are of the shipped build' stayed",
-  "unmeasured while frames were sent."
+  "unmeasured while frames were sent.",
+  "A row may name the COMMIT its deployment was built from, and then `repo` is required: the build id is",
+  "derived from that commit's tree with tools/release/build-id.py and compared to the served build, so a row",
+  "no longer has to depend on somebody having named a tag after the id. The tag comparison is the fallback for",
+  "rows with no commit. A row with neither is unpointed with that reason, and a row that names a commit but no",
+  "repo is refused rather than defaulted to aethon-desktop, because a commit read in the wrong repository",
+  "derives the id of the wrong tree."
  ],
  "targets": [
   {
    "label": "PRISM",
-   "pointed": true,
+   "repo": "aethongroup/aethon-desktop",
+   "commit": "0d79c1660cf50308fda136a91837b8c7bfc5fdc2",
+   "pointed": false,
    "url": "https://prism-axd.pages.dev",
-   "tag": "prism-web-v98cb3ca",
-   "asset": "prism-v98cb3ca-web.zip",
-   "sha256": "cde11c2e301aec46318e5fae935e93c667624dddf38ad5f112f7758f21154b61",
-   "verified": "2026-12-27 15:12: prism-axd.pages.dev/version.json says build v98cb3ca, version 1.0.157, source_commit f0fb21f, and the release prism-web-v98cb3ca (published 2026-12-27T08:33:19Z) carries prism-v98cb3ca-web.zip at that sha256. The row before this named prism-web-vcfbb1ee, verified 2026-12-22, and run 52113324735 spent itself refusing it: the step's own sentence was that the deployment serves v98cb3ca and the release tree is vcfbb1ee."
+   "verified": "2026-12-29 17:54: prism-axd.pages.dev/version.json says build v7ddd5025855b, version 1.0.159, source_commit 0d79c1660, builtAt 2026-12-29T09:08:59Z, and its sw.js carries the same v7ddd5025855b. This row now names that commit, and tools/release/build-id.py prism --from-roots on that tree derives v7ddd5025855b - the served id, from the bytes, with no release involved. The tag and asset this row used to carry - prism-web-v98cb3ca and prism-v98cb3ca-web.zip, sha256 cde11c2e301aec46318e5fae935e93c667624dddf38ad5f112f7758f21154b61 - are removed from the row rather than left beside the commit: they name a build the site does not serve, and a row carrying both invites the capture to photograph one build and label it the other.",
+   "needs": "nothing from the release lane: the row names commit 0d79c1660 in aethongroup/aethon-desktop and the id derived from that tree is the build the site serves. What is still missing is on the capture side - served-build-frames.yml takes a release asset, so a commit-pointed row has nothing to hand it yet, and the clock names that rather than dispatching three empty inputs."
   },
   {
    "label": "LUCID",
