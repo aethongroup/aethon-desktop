@@ -54,9 +54,16 @@ class CDP {
     if (typeof ws.on === 'function') ws.on('message', onMessage);
     else ws.onmessage = (e) => onMessage(e.data);
   }
-  send(method, params = {}) {
+  // sessionId IS A SIBLING OF method AND params, NOT A MEMBER OF params. The first version spread it into
+  // params, so every command went to the BROWSER target rather than the page's session: the browser answered
+  // "no such method for this target", the driver's evaluate came back with an error and no value, and the
+  // refusal said "unreadable / the page could not be read" with no exceptions and no console - because the
+  // session that would have carried them was never spoken to. Run 52593520292.
+  send(method, params = {}, sessionId = undefined) {
     const id = ++this.id;
-    this.ws.send(JSON.stringify({ id, method, params }));
+    const msg = { id, method, params };
+    if (sessionId) msg.sessionId = sessionId;
+    this.ws.send(JSON.stringify(msg));
     // A REQUEST THAT IS NEVER ANSWERED MUST NOT WAIT FOREVER: run 52586243352 sat nine minutes in the step with
     // nothing printed because this promise had no ceiling. Twenty seconds is far above any reply on a local
     // socket, and a timeout here fails with a sentence naming the method instead of leaving the gate to die at
@@ -99,7 +106,7 @@ async function main() {
   const target = await cdp.send('Target.createTarget', { url: 'about:blank' });
   const attached = await cdp.send('Target.attachToTarget', { targetId: target.result.targetId, flatten: true });
   const sessionId = attached.result.sessionId;
-  const call = (method, params) => cdp.send(method, { ...params, sessionId });
+  const call = (method, params) => cdp.send(method, params || {}, sessionId);
 
   await call('Page.enable');
   await call('Runtime.enable').catch(() => {});
@@ -130,7 +137,9 @@ async function main() {
       `JSON.stringify({ url: document.URL, ready: document.readyState, history: history.length,
                         html: document.documentElement ? document.documentElement.outerHTML.length : -1,
                         body: document.body ? document.body.innerHTML.length : -1 })` })
-      .then((r) => r.result?.result?.value || 'unreadable').catch((e) => 'evaluate failed: ' + e.message);
+      .then((r) => (r.error ? 'the browser refused the question: ' + JSON.stringify(r.error)
+                            : (r.result?.result?.value || 'unreadable')))
+      .catch((e) => 'evaluate failed: ' + e.message);
     const seen = await call('Runtime.evaluate', { returnByValue: true, expression: `JSON.stringify({
         ready: document.readyState, title: document.title,
         inputs: document.querySelectorAll('input').length,
