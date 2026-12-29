@@ -44,7 +44,6 @@ verify() { # tag repo asset dir sidecar
   FAILED=0
   # Both tools are read for facts here, so their absence is COULD-NOT-LOOK rather than an empty answer.
   command -v gh >/dev/null 2>&1 || couldnot "gh is not installed, so the release was not read"
-  command -v unzip >/dev/null 2>&1 || couldnot "unzip is not installed, so the APK's build identity was not read"
   command -v jq >/dev/null 2>&1 || couldnot "jq is not installed, so the release JSON was not read"
   [ -n "$tag" ] || couldnot "no tag was given, so no release was read"
   [ -n "$repo" ] || couldnot "no repository was given, so no release was read"
@@ -244,7 +243,14 @@ verify() { # tag repo asset dir sidecar
     [ "$jrc" = 0 ] || couldnot "jq could not read the default identity path in $IDENTITY_JSON (exit $jrc), so nothing was compared"
   fi
   ipath=${ipath:-assets/build-identity.json}
-  ident=$(unzip -p "$dir/$asset" "$ipath" 2>/dev/null) || ident=""
+  # THE PREREQUISITE BELONGS TO THE READ THAT NEEDS IT, NOT TO EVERY RELEASE THIS CHECK SEES. unzip was
+  # required before anything was read, so a WINDOWS desktop leg - Git Bash has no unzip - answered
+  # COULD-NOT-RUN on a release that carries no APK for it to open. Measured 2026-12-29 on
+  # lucid-desktop-v1.10.184: the win leg built the installer, uploaded it, matched its sidecar, and then
+  # stopped here, while the mac and linux legs were green; the publish gate then refused for the missing
+  # identity. It is asked here instead, on the path that actually opens an APK.
+  command -v "${UNZIP_BIN:-unzip}" >/dev/null 2>&1 || couldnot "unzip is not installed, so the APK's build identity was not read"
+  ident=$("${UNZIP_BIN:-unzip}" -p "$dir/$asset" "$ipath" 2>/dev/null) || ident=""
   if [ -z "$ident" ]; then
     if [ "$ideclared" = yes ]; then
       fail "products.json declares this family's identity at $ipath and the asset does not carry it, so the commit it was built from was not measured"
@@ -334,6 +340,20 @@ STUBEOF
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 4 ] || { echo "FAIL a release with no .apk must be NOT APPLICABLE (4), not a guess -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
   grep -q "it carries: REDLINE-Setup-0.8.57.exe, REDLINE-0.8.57-linux.AppImage, REDLINE-0.8.57-linux.deb" /tmp/vre.out || { echo "FAIL the ending names the artifacts the release does carry"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
   grep -q "name one with --asset to have its bytes verified against the tag" /tmp/vre.out || { echo "FAIL the ending asks for the asset rather than choosing one"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
+  # THE PREREQUISITE IS ASKED BY THE READ THAT NEEDS IT. Measured 2026-12-29 on lucid-desktop-v1.10.184: the
+  # windows leg built the installer, uploaded it, matched its sidecar, and then answered COULD-NOT-RUN because
+  # Git Bash has no unzip - on a release that carries no APK for unzip to open - while the mac and linux legs
+  # were green. Two cases: a release with no APK must still be NOT APPLICABLE without unzip, and an APK case
+  # without unzip must still be COULD-NOT-LOOK, because there the tool really is what the read needs.
+  printf '%s' '{"tag_name":"lucid-android-v1.10.2","draft":false,"target_commitish":"main","assets":[{"name":"REDLINE-Setup-0.8.57.exe"},{"name":"REDLINE-0.8.57-linux.AppImage"},{"name":"REDLINE-0.8.57-linux.deb"}]}' > "$FIX/release.json"
+  rc=$( ( PATH="$STUB:$PATH" UNZIP_BIN=unzip-not-here-on-this-runner verify lucid-android-v1.10.2 x/y "" "$(mktemp -d)" >/tmp/vre.out 2>&1 ); echo $? )
+  [ "$rc" = 4 ] || { echo "FAIL a desktop release with no unzip on the runner must be NOT APPLICABLE (4), not a could-not-run -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "not applicable - this release carries no APK" /tmp/vre.out || { echo "FAIL the no-unzip desktop case does not say the check does not apply"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  setup "$C" 1.10.2 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
+  rc=$( ( PATH="$STUB:$PATH" UNZIP_BIN=unzip-not-here-on-this-runner verify lucid-android-v1.10.2 x/y "" "$(mktemp -d)" >/tmp/vre.out 2>&1 ); echo $? )
+  [ "$rc" = 3 ] || { echo "FAIL an APK case with no unzip must be COULD-NOT-LOOK (3) - the tool is what that read needs -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+  grep -q "unzip is not installed, so the APK's build identity was not read" /tmp/vre.out || { echo "FAIL the APK case without unzip does not name the missing tool"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
 
   # And a release carrying nothing this check knows is named as such, not guessed at.
   printf '%s' '{"tag_name":"lucid-android-v1.10.2","draft":false,"assets":[{"name":"notes.txt"}]}' > "$FIX/release.json"
@@ -462,7 +482,7 @@ STUBEOF
 
   rm -rf "$STUB" "$FIX"
   if [ "$failed" -gt 0 ]; then echo "selftest FAILED: $failed case(s)"; exit 1; fi
-  echo "selftest passed: agreeing release passes (plain and annotated tag); a release with no .apk names the artifacts it does carry instead of asking for one it never had; a DRAFT with no tag ref passes on its own target_commitish, refuses when that names another commit, and is COULD-NOT-LOOK when it names a branch - and a published release whose ref cannot be read is still COULD-NOT-LOOK; a sidecar opening with a \"# built on\" header still passes and one with no hash line is COULD-NOT-LOOK; another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK; and a DESKTOP release is measured from the build record the leg wrote beside the installer - agreeing passes, a record naming another commit refuses naming both, and a release with no record is COULD-NOT-LOOK"
+  echo "selftest passed: agreeing release passes (plain and annotated tag); a release with no .apk names the artifacts it does carry instead of asking for one it never had; a DRAFT with no tag ref passes on its own target_commitish, refuses when that names another commit, and is COULD-NOT-LOOK when it names a branch - and a published release whose ref cannot be read is still COULD-NOT-LOOK; a sidecar opening with a \"# built on\" header still passes and one with no hash line is COULD-NOT-LOOK; another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK; and a DESKTOP release is measured from the build record the leg wrote beside the installer - agreeing passes, a record naming another commit refuses naming both, and a release with no record is COULD-NOT-LOOK; a desktop release without unzip on the runner is still NOT APPLICABLE while an APK without unzip is still COULD-NOT-LOOK"
   exit 0
 fi
 
