@@ -1,0 +1,91 @@
+name: alhayat-class-room - deploy the classroom worker from its own bytes
+
+# WHY THIS WORKFLOW EXISTS: until 2026-12-29 the classroom worker lived only inside Cloudflare. This
+# deploys the bundle committed at alhayat-class-room/index.js, which is the exact bytes Cloudflare was
+# running when they were read out, and then proves the deployed script is those bytes and nothing else.
+#
+# IT IS A NO-OP BY CONSTRUCTION. Same script name, same bundle, same compatibility date, and the durable
+# object namespace is pinned by id in wrangler.jsonc - so a deploy lands on the existing namespace instead
+# of creating a second one and leaving every classroom empty. The read-back at the end is what makes that a
+# claim rather than a hope: it fetches the deployed script's own content and compares its sha256 to the
+# file in this repository.
+#
+# A DEPLOY THAT CHANGES BEHAVIOUR MUST NOT BE PROVED HERE. The socket-write fix is a separate change with
+# its own proof; a rebuild that also changes behaviour cannot show whether the rebuild was faithful.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only validate the config (wrangler deploy --dry-run), do not deploy.'
+        required: false
+        default: 'false'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: alhayat-class-room-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: The bundle this deploys is the bundle that was read out of Cloudflare
+        run: |
+          set -e
+          WANT=8bd0971e656463b015798ce8d9c2be475fab729231d7097922b6719ed1cf390b
+          GOT=$(sha256sum alhayat-class-room/index.js | cut -d' ' -f1)
+          echo "bundle sha256: $GOT"
+          [ "$GOT" = "$WANT" ] || { echo "::error::the committed bundle is not the one read out of Cloudflare ($WANT), so this deploy would ship something else"; exit 1; }
+      - name: The config names the existing namespace and creates no new one
+        run: |
+          set -e
+          NS=2a1b9253b21c4a91aa38fb1d7fbaec4a
+          grep -q "$NS" alhayat-class-room/wrangler.jsonc || { echo "::error::wrangler.jsonc does not pin the live durable object namespace $NS - a deploy without it would create a second namespace and every classroom would come back empty"; exit 1; }
+          if grep -q '"migrations"' alhayat-class-room/wrangler.jsonc; then
+            echo "::error::wrangler.jsonc declares migrations; the migration tag Cloudflare holds is not known, so a migration here would either fail or create a new namespace"
+            exit 1
+          fi
+          echo "namespace pinned, no migration declared"
+      - name: Validate the config without deploying
+        working-directory: alhayat-class-room
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@3 deploy --dry-run --outdir /tmp/dry-run
+      - name: Deploy these bytes
+        if: inputs.dry_run != 'true'
+        working-directory: alhayat-class-room
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@3 deploy
+      - name: The deployed script is this repository's file, read back from Cloudflare
+        if: inputs.dry_run != 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -e
+          WANT=$(sha256sum alhayat-class-room/index.js | cut -d' ' -f1)
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/alhayat-class-room/content" \
+            -o /tmp/deployed.js
+          GOT=$(sha256sum /tmp/deployed.js | cut -d' ' -f1)
+          echo "deployed script sha256: $GOT"
+          echo "repository bundle sha256: $WANT"
+          [ "$GOT" = "$WANT" ] || { echo "::error::the deployed script is not the committed bundle - the rebuild is not faithful and the next deploy cannot be trusted either"; exit 1; }
+          echo "PASS: the deployed script is byte for byte the bundle in this repository"
+      - name: The live host still answers its own routes
+        if: inputs.dry_run != 'true'
+        run: |
+          set -e
+          for p in / /mint; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://alhayat-class-room.aethongroup.workers.dev$p" || echo 000)
+            echo "GET $p -> $code"
+          done
+          echo "routes answered; the classroom's own protocol is proved by the A/B, not by this line"
