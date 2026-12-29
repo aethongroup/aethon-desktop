@@ -376,6 +376,14 @@ jobs:
               echo "product check: $gate"
               case "$gate" in
                 tools/i18n-chrome.mjs) node "$root/$gate" check 2>&1 | tee -a /tmp/product-check.txt | tail -30 ;;
+                # THE COVERAGE MODE IS THE ONE THAT GRADES THE SPEND. tools/check-packs.mjs runs two ways: without
+                # a flag it asserts only what a fill must not break (parse, no invented key, no blank), which is
+                # what the preflight needs to be green before the money; with --coverage it asserts what the fill
+                # was supposed to move (every asked key present, the machine marker where provenance says machine)
+                # and it FAILS here rather than printing and exiting 0. Measured 2026-12-29 on ident's tree: 96 of
+                # 96 packs at 90 percent with 43 keys missing, exit 1 - the number this run exists to move, and
+                # now a gate instead of a paragraph.
+                tools/check-packs.mjs) node "$root/$gate" --coverage 2>&1 | tee -a /tmp/product-check.txt | tail -30 ;;
                 *) node "$root/$gate" 2>&1 | tee -a /tmp/product-check.txt | tail -30 ;;
               esac
               status=${PIPESTATUS[0]}
