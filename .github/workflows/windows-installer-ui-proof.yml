@@ -55,6 +55,19 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
+      # A VERDICT NOBODY READS IS NOT A GATE. This job records its word as verdict-<label> and exits 0; the job that
+      # reads verdict-* lives in proof-sweep.yml, which calls this workflow. Dispatched on its own, the verdict is
+      # uploaded into a run with no reader - the same hole that made 52533114000 green over a FAIL this afternoon.
+      # In a called workflow GITHUB_WORKFLOW is the caller's name, so a direct dispatch is the only case where it
+      # equals this file's own name.
+      - name: This gate is only decided inside proof-sweep
+        shell: bash
+        run: |
+          if [ "${GITHUB_WORKFLOW}" = "Windows installer - what a person actually sees" ]; then
+            echo "::error::this gate's verdict is only decided inside proof-sweep; dispatch proof-sweep, not this workflow"
+            exit 3
+          fi
+
       - name: The installer pages were measured before this run photographs anything
         shell: bash
         run: |

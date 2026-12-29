@@ -50,6 +50,19 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 25
     steps:
+      # A VERDICT NOBODY READS IS NOT A GATE. This job records its word in an artifact and exits 0; the job that
+      # reads verdict-* lives in proof-sweep.yml, in the same run. Dispatched on its own, this run uploads a verdict
+      # with no reader - measured 2026-12-29, run 52533117306 uploaded verdict-lucid-win-1.10.184-unblock-win into
+      # a run whose only reader is proof-sweep, which is not in it. In a called workflow GITHUB_WORKFLOW is the
+      # caller's name, so a direct dispatch is the one case where it equals this file's own name.
+      - name: This gate is only decided inside proof-sweep
+        shell: bash
+        run: |
+          if [ "${GITHUB_WORKFLOW}" = "Desktop installer - does Windows install it with no unblock step" ]; then
+            echo "::error::this gate's verdict is only decided inside proof-sweep; dispatch proof-sweep, not this workflow"
+            exit 3
+          fi
+
       - uses: actions/checkout@v4
 
       - name: The door resolver's own cases pass before it builds a URL

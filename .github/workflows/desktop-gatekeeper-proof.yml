@@ -47,6 +47,20 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
+      # A VERDICT NOBODY READS IS NOT A GATE. This job records its word in an artifact and exits 0; the job that
+      # reads verdict-* lives in proof-sweep.yml, in the same run. Dispatched on its own, this run uploads a verdict
+      # with no reader - measured 2026-12-29, run 52533114000 was COMPLETED SUCCESS while its own artifact said
+      # "FAIL: refused on: signature gatekeeper notarization", a green that hides a revoked signature. In a called
+      # workflow GITHUB_WORKFLOW is the caller's name, so a direct dispatch is the one case where it equals this
+      # file's own name.
+      - name: This gate is only decided inside proof-sweep
+        shell: bash
+        run: |
+          if [ "${GITHUB_WORKFLOW}" = "Desktop dmg - does macOS let a person open it" ]; then
+            echo "::error::this gate's verdict is only decided inside proof-sweep; dispatch proof-sweep, not this workflow"
+            exit 3
+          fi
+
       - uses: actions/checkout@v4
 
       - name: The door resolver's own cases pass before it builds a URL
