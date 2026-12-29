@@ -1,0 +1,133 @@
+{
+  "script": "alhayat-class-room",
+  "account_id": "958e5017e0e74e6858938ea978382ae9",
+  "workers_dev": "alhayat-class-room.aethongroup.workers.dev",
+  "retrieved_at": "2026-12-29",
+  "retrieved_via": "Cloudflare API GET /accounts/{id}/workers/scripts/alhayat-class-room (multipart, exact uploaded bytes)",
+  "settings": {
+    "placement": {},
+    "compatibility_date": "2025-09-01",
+    "compatibility_flags": [],
+    "usage_model": "standard",
+    "tags": [],
+    "tail_consumers": [],
+    "logpush": false,
+    "observability": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "redact_query_string": false,
+      "logs": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "persist": true,
+        "invocation_logs": true
+      },
+      "traces": {
+        "enabled": false,
+        "persist": true,
+        "head_sampling_rate": 1
+      }
+    },
+    "annotations": {
+      "workers/triggered_by": "version_upload"
+    },
+    "bindings": [
+      {
+        "name": "JOIN_SECRET",
+        "type": "secret_text"
+      },
+      {
+        "class_name": "RoomDocument",
+        "name": "ROOM",
+        "namespace_id": "2a1b9253b21c4a91aa38fb1d7fbaec4a",
+        "type": "durable_object_namespace"
+      }
+    ]
+  },
+  "durable_object_namespace": {
+    "id": "2a1b9253b21c4a91aa38fb1d7fbaec4a",
+    "name": "alhayat-class-room_RoomDocument",
+    "script": "alhayat-class-room",
+    "class": "RoomDocument",
+    "use_sqlite": true
+  },
+  "workers_dev_subdomain": {
+    "enabled": true,
+    "previews_enabled": true
+  },
+  "latest_deployment": {
+    "id": "42d29f3a-e2a0-4ba1-8686-779ab9605c47",
+    "source": "wrangler",
+    "strategy": "percentage",
+    "author_email": "kotbabdelrhman029@gmail.com",
+    "annotations": {
+      "workers/triggered_by": "deployment"
+    },
+    "versions": [
+      {
+        "version_id": "73c2150d-a39e-49bc-8c74-2982ece82a32",
+        "percentage": 100
+      }
+    ],
+    "created_on": "2026-12-27T05:54:20.403312Z"
+  },
+  "version": {
+    "id": "73c2150d-a39e-49bc-8c74-2982ece82a32",
+    "number": 15,
+    "metadata": {
+      "created_on": "2026-12-27T05:54:20.069181Z",
+      "source": "wrangler",
+      "author_id": "a625db6386201341e20f6160605c7a39",
+      "author_email": "kotbabdelrhman029@gmail.com",
+      "has_preview": false
+    },
+    "named_handlers": [
+      {
+        "name": "RoomDocument",
+        "handlers": [
+          "class"
+        ]
+      },
+      {
+        "name": "gateRequest",
+        "handlers": [
+          "class"
+        ]
+      },
+      {
+        "name": "isWriteRoute",
+        "handlers": [
+          "class"
+        ]
+      },
+      {
+        "name": "makeJoinToken",
+        "handlers": [
+          "class"
+        ]
+      },
+      {
+        "name": "readJoinToken",
+        "handlers": [
+          "class"
+        ]
+      },
+      {
+        "name": "roomKey",
+        "handlers": [
+          "class"
+        ]
+      }
+    ],
+    "etag": "3b1226566f33277cacaa0b5b431f7635d0067687174cfed7ad647b24ccedd9ae"
+  },
+  "script_source": {
+    "entrypoint": "index.js",
+    "format": "modules (ESM, single module)",
+    "bytes": 17207,
+    "sha256": "8bd0971e656463b015798ce8d9c2be475fab729231d7097922b6719ed1cf390b",
+    "last_modified": "2026-12-27T05:54:20.069181Z",
+    "has_sourcemap_in_upload": false,
+    "note": "bundle ends with //# sourceMappingURL=index.js.map but no .map file is part of the upload; module comments show the pre-bundle files were src/token.js, src/room.js, src/index.js"
+  }
+}

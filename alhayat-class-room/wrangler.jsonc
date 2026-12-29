@@ -1,0 +1,36 @@
+// alhayat-class-room, reproduced from the live deployment.
+//
+// WHAT THIS IS, AND WHAT IT IS NOT. Cloudflare holds the BUNDLE that is running - one ES module, 17207
+// bytes, sha256 8bd0971e656463b015798ce8d9c2be475fab729231d7097922b6719ed1cf390b, an esbuild output of
+// src/token.js, src/room.js and src/index.js, uploaded by wrangler on 2026-12-27 as version 15. The source
+// map is referenced by the bundle but was never uploaded, so this repository holds the bundle and
+// redeploys it byte for byte. It is enough to rebuild and to fix; it is NOT the authored sources, and
+// nobody should read index.js as hand-written code.
+//
+// THE NAMESPACE IS PINNED, AND THAT IS THE POINT OF THE unsafe BLOCK. The live ROOM binding points at
+// durable object namespace 2a1b9253b21c4a91aa38fb1d7fbaec4a (name alhayat-class-room_RoomDocument, class
+// RoomDocument, SQLite-backed), and every room's state lives in it. A deploy that declares a fresh
+// migration would create a NEW namespace and every classroom would come back empty - the deploy would look
+// green and the data would be gone. The migration tag wrangler used originally is not exposed by the API
+// (the upload came from wrangler, whose state file we do not have), so it is not guessed here: the existing
+// namespace is named by id instead, which needs no tag.
+{
+  "name": "alhayat-class-room",
+  "main": "index.js",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": [],
+  "workers_dev": true,
+  "preview_urls": true,
+  "observability": { "enabled": true },
+  "unsafe": {
+    "bindings": [
+      {
+        "type": "durable_object_namespace",
+        "name": "ROOM",
+        "class_name": "RoomDocument",
+        "script_name": "alhayat-class-room",
+        "namespace_id": "2a1b9253b21c4a91aa38fb1d7fbaec4a"
+      }
+    ]
+  }
+}

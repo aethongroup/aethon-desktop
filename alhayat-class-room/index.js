@@ -1,0 +1,420 @@
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+
+// src/token.js
+var encoder = new TextEncoder();
+function b64url(bytes) {
+  return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+__name(b64url, "b64url");
+function unb64url(s) {
+  const pad = s.length % 4 ? "=".repeat(4 - s.length % 4) : "";
+  return Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + pad), (c) => c.charCodeAt(0));
+}
+__name(unb64url, "unb64url");
+async function hmac(secret, text) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return b64url(await crypto.subtle.sign("HMAC", key, encoder.encode(text)));
+}
+__name(hmac, "hmac");
+function roomKey(room) {
+  const clean = String(room || "").toLowerCase().replace(/[^a-z0-9._-]/g, "").replace(/\.{2,}/g, ".").replace(/^\.+|\.+$/g, "").slice(0, 64);
+  return clean || "lobby";
+}
+__name(roomKey, "roomKey");
+async function makeJoinToken(secret, room, ttlMs = 12 * 60 * 60 * 1e3) {
+  const key = roomKey(room);
+  const exp = Date.now() + ttlMs;
+  const sig = await hmac(secret, key + "." + exp);
+  return b64url(encoder.encode(key)) + "." + exp + "." + sig;
+}
+__name(makeJoinToken, "makeJoinToken");
+async function readJoinToken(secret, token) {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 3)
+    return { ok: false, why: "malformed" };
+  const [roomB64, expStr, sig] = parts;
+  const room = new TextDecoder().decode(unb64url(roomB64));
+  const exp = Number(expStr) || 0;
+  const want = await hmac(secret, room + "." + exp);
+  if (want !== sig)
+    return { ok: false, why: "bad signature" };
+  if (Date.now() > exp)
+    return { ok: false, why: "expired" };
+  return { ok: true, room };
+}
+__name(readJoinToken, "readJoinToken");
+async function roomNameFromCode(code) {
+  const norm = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const d = await crypto.subtle.digest("SHA-256", encoder.encode("BENCH2|" + norm));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 18);
+}
+__name(roomNameFromCode, "roomNameFromCode");
+
+// src/room.js
+var SAVE_DEBOUNCE_MS = 5e3;
+var MAX_SOCKETS_PER_ROOM = 120;
+var SaveClock = class {
+  constructor(write, now = () => Date.now(), interval = SAVE_DEBOUNCE_MS) {
+    this.write = write;
+    this.now = now;
+    this.interval = interval;
+    this.dirty = false;
+    this.writes = 0;
+    this.lastWriteAt = 0;
+    this.due = 0;
+  }
+  mark() {
+    this.dirty = true;
+    if (!this.due)
+      this.due = this.now() + this.interval;
+    return this.due;
+  }
+  async flush() {
+    this.due = 0;
+    if (!this.dirty)
+      return 0;
+    this.dirty = false;
+    await this.write();
+    this.writes += 1;
+    this.lastWriteAt = this.now();
+    return this.writes;
+  }
+};
+__name(SaveClock, "SaveClock");
+var RoomDocument = class {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    this.clock = new SaveClock(() => this.save());
+    this.doc = null;
+    this.sockets = 0;
+  }
+  async load() {
+    if (this.doc !== null)
+      return this.doc;
+    const row = await this.state.storage.get("doc");
+    this.doc = row ? { ...row, stored: true } : { payload: "", topic: "", rev: 0, at: 0, stored: false };
+    return this.doc;
+  }
+  async save() {
+    if (this.doc)
+      await this.state.storage.put("doc", this.doc);
+  }
+  /* A client sends {type:'doc', rev, json}. The newest revision wins and an older one is dropped, which
+     is the same rule the broker gave us for free by being a single ordered stream. */
+  async accept(msg) {
+    const doc = await this.load();
+    if (msg.type === "doc") {
+      const rev = Number(msg.rev) || 0;
+      if (rev <= doc.rev)
+        return { ok: false, why: "stale", rev: doc.rev };
+      doc.payload = String(msg.payload || "");
+      doc.topic = String(msg.topic || "");
+      doc.rev = rev;
+      doc.at = Date.now();
+      doc.stored = true;
+      await this.state.storage.put("doc", doc);
+      const due = this.clock.mark();
+      await this.state.storage.setAlarm(due);
+      this.broadcast({ type: "doc", rev: doc.rev, topic: doc.topic, payload: doc.payload }, msg.from);
+      return { ok: true, rev: doc.rev };
+    }
+    if (msg.type === "hello") {
+      return { ok: true, doc: { rev: doc.rev, topic: doc.topic, payload: doc.payload } };
+    }
+    if (msg.type === "msg") {
+      const topic = String(msg.topic || "");
+      const payload = String(msg.payload || "");
+      const isDoc = /\/doc$/.test(topic);
+      if (isDoc) {
+        doc.payload = payload;
+        doc.topic = topic;
+        doc.rev += 1;
+        doc.at = Date.now();
+        doc.stored = true;
+        await this.state.storage.put("doc", doc);
+        await this.state.storage.setAlarm(this.clock.mark());
+      }
+      this.broadcast({ type: "msg", topic, payload }, msg.from);
+      return { ok: true, relayed: true, stored: isDoc };
+    }
+    return { ok: false, why: "unknown type" };
+  }
+  broadcast(payload, exceptId) {
+    const text = JSON.stringify(payload);
+    for (const ws of this.state.getWebSockets()) {
+      if (exceptId && ws.deserializeAttachment()?.id === exceptId)
+        continue;
+      try {
+        ws.send(text);
+      } catch (_) {
+      }
+    }
+  }
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname.endsWith("/doc")) {
+      const doc = await this.load();
+      if (request.method === "GET") {
+        return new Response(JSON.stringify({ rev: doc.rev, topic: doc.topic, payload: doc.payload, at: doc.at, empty: doc.stored !== true }), {
+          headers: { "content-type": "application/json", "cache-control": "no-store" }
+        });
+      }
+      const until = await this.state.storage.get("classUntil");
+      if (until && Date.now() > until) {
+        return new Response(JSON.stringify({ ok: false, why: "this class has ended; ask your teacher for a new code" }), { status: 410, headers: { "content-type": "application/json" } });
+      }
+      const body = await request.json();
+      const out = await this.accept({ ...body, type: "doc" });
+      return new Response(JSON.stringify(out), { status: out.ok ? 200 : 409, headers: { "content-type": "application/json" } });
+    }
+    if (url.pathname.endsWith("/mint")) {
+      const roomName = url.pathname.split("/")[2] || "";
+      const windowMs = 10 * 60 * 1e3;
+      const limit = 12;
+      const now = Date.now();
+      const seen = await this.state.storage.get("mint") || { n: 0, at: 0 };
+      const fresh = now - seen.at > windowMs ? { n: 0, at: now } : seen;
+      if (fresh.n >= limit) {
+        return new Response(JSON.stringify({ ok: false, why: "too many attempts for this room; wait a few minutes" }), { status: 429, headers: { "content-type": "application/json" } });
+      }
+      fresh.n += 1;
+      await this.state.storage.put("mint", fresh);
+      const body = await request.json().catch(() => null);
+      const code = String(body && body.code || "");
+      const norm = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (!norm)
+        return new Response(JSON.stringify({ ok: false, why: "no code" }), { status: 400, headers: { "content-type": "application/json" } });
+      if (norm.length < 8)
+        return new Response(JSON.stringify({ ok: false, why: "a class code is at least 8 characters" }), { status: 400, headers: { "content-type": "application/json" } });
+      const LIVES = { day: 1, week: 7, term: 120 };
+      const asked = String(body && body.life || "term").toLowerCase();
+      const days = LIVES[asked] || LIVES.term;
+      const CLASS_MS = days * 24 * 60 * 60 * 1e3;
+      const until = await this.state.storage.get("classUntil") || now + CLASS_MS;
+      if (!await this.state.storage.get("classUntil"))
+        await this.state.storage.put("classUntil", until);
+      if (now > until) {
+        return new Response(JSON.stringify({ ok: false, why: "this class has ended; ask your teacher for a new code" }), { status: 410, headers: { "content-type": "application/json" } });
+      }
+      if (await roomNameFromCode(code) !== roomName) {
+        return new Response(JSON.stringify({ ok: false, why: "that code is not this room's" }), { status: 403, headers: { "content-type": "application/json" } });
+      }
+      if (!this.env.JOIN_SECRET)
+        return new Response(JSON.stringify({ ok: false, why: "this server has no secret" }), { status: 503, headers: { "content-type": "application/json" } });
+      const token = await makeJoinToken(this.env.JOIN_SECRET, roomName, Math.max(60 * 1e3, until - now));
+      return new Response(JSON.stringify({ ok: true, token, room: roomName }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    }
+    if (url.pathname.endsWith("/end")) {
+      const roomName = url.pathname.split("/")[2] || "";
+      const body = await request.json().catch(() => null);
+      const code = String(body && body.code || "");
+      if (!code || await roomNameFromCode(code) !== roomName) {
+        return new Response(JSON.stringify({ ok: false, why: "that code is not this room's" }), { status: 403, headers: { "content-type": "application/json" } });
+      }
+      await this.state.storage.put("classUntil", Date.now() - 1);
+      return new Response(JSON.stringify({ ok: true, ended: true }), { headers: { "content-type": "application/json" } });
+    }
+    if (url.pathname.endsWith("/import")) {
+      const doc = await this.load();
+      const done = await this.state.storage.get("migrated");
+      if (done || doc.rev > 0) {
+        return new Response(
+          JSON.stringify({ imported: false, why: done ? "already migrated" : "the room already has a document", rev: doc.rev }),
+          { headers: { "content-type": "application/json" } }
+        );
+      }
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body.payload !== "string") {
+        return new Response(JSON.stringify({ imported: false, why: "no document in the body" }), { status: 400, headers: { "content-type": "application/json" } });
+      }
+      doc.payload = String(body.payload || "");
+      doc.rev = 1;
+      doc.at = Date.now();
+      await this.state.storage.put("doc", doc);
+      await this.state.storage.put("migrated", Date.now());
+      return new Response(
+        JSON.stringify({ imported: true, rev: doc.rev, deleteRetained: true }),
+        { headers: { "content-type": "application/json" } }
+      );
+    }
+    if (url.pathname.endsWith("/ws")) {
+      if (request.headers.get("Upgrade") !== "websocket") {
+        return new Response("this endpoint is a websocket", { status: 426 });
+      }
+      if (this.state.getWebSockets().length >= MAX_SOCKETS_PER_ROOM) {
+        return new Response("the room is full", { status: 503 });
+      }
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      this.state.acceptWebSocket(server);
+      server.serializeAttachment({ id: crypto.randomUUID(), auth: request.headers.get("x-room-auth") === "ok" });
+      const doc = await this.load();
+      try {
+        if (doc.payload)
+          server.send(JSON.stringify({ type: "msg", topic: doc.topic, payload: doc.payload }));
+      } catch (_) {
+      }
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    return new Response("not here", { status: 404 });
+  }
+  async webSocketMessage(ws, text) {
+    let msg;
+    try {
+      msg = JSON.parse(text);
+    } catch (_) {
+      return;
+    }
+    const att = ws.deserializeAttachment() || {};
+    const id = att.id;
+    if (msg.type === "auth") {
+      const got = await readJoinToken(this.env.JOIN_SECRET || "", String(msg.token || ""));
+      ws.serializeAttachment({ ...att, auth: got.ok === true });
+      try {
+        ws.send(JSON.stringify(got.ok ? { type: "auth", ok: true } : { type: "auth", ok: false, why: got.why }));
+      } catch (_) {
+      }
+      return;
+    }
+    if (msg.type === "doc") {
+      const until = await this.state.storage.get("classUntil");
+      if (until && Date.now() > until) {
+        try {
+          ws.send(JSON.stringify({ ok: false, why: "this class has ended; ask your teacher for a new code" }));
+        } catch (_) {
+        }
+        return;
+      }
+    }
+    if (msg.type === "doc" && att.auth !== true) {
+      try {
+        console.log(JSON.stringify({ at: (/* @__PURE__ */ new Date()).toISOString(), route: "ws", method: "WS", room: "this", authed: false, allowed: false, why: "a write needs a room token" }));
+      } catch (_) {
+      }
+      try {
+        ws.send(JSON.stringify({ ok: false, why: "a write needs a room token" }));
+      } catch (_) {
+      }
+      return;
+    }
+    const out = await this.accept({ ...msg, from: id });
+    if (msg.type === "hello" && out.ok && out.doc.payload) {
+      try {
+        ws.send(JSON.stringify({ type: "msg", topic: out.doc.topic, payload: out.doc.payload }));
+      } catch (_) {
+      }
+    }
+  }
+  async webSocketClose(ws) {
+    try {
+      ws.close();
+    } catch (_) {
+    }
+  }
+  async alarm() {
+    await this.clock.flush();
+  }
+};
+__name(RoomDocument, "RoomDocument");
+
+// src/index.js
+function isWriteRoute(method, path) {
+  const p = String(path || "");
+  const verb = String(method || "GET").toUpperCase();
+  if (/\/doc$/.test(p))
+    return verb === "PUT" || verb === "POST" || verb === "PATCH";
+  if (/\/import$/.test(p))
+    return verb === "POST";
+  return false;
+}
+__name(isWriteRoute, "isWriteRoute");
+async function gateRequest({ secret, method, path, token }) {
+  const write = isWriteRoute(method, path);
+  if (!secret)
+    return { allow: false, write, status: 503, why: "no server secret: refusing everything" };
+  if (!write) {
+    if (!token)
+      return { allow: true, write: false, authed: false, why: "read" };
+    const got2 = await readJoinToken(secret, token);
+    return { allow: true, write: false, authed: got2.ok === true, why: got2.ok ? "read with a token" : "read with a token that is not good: " + got2.why };
+  }
+  if (!token)
+    return { allow: false, write: true, status: 403, why: "a write needs a room token" };
+  const got = await readJoinToken(secret, token);
+  if (!got.ok)
+    return { allow: false, write: true, status: 403, why: "the room token is not good: " + got.why };
+  return { allow: true, write: true, authed: true, why: "token" };
+}
+__name(gateRequest, "gateRequest");
+function note(env, line) {
+  try {
+    if (env && env.ROOM_LOG && typeof env.ROOM_LOG.log === "function")
+      env.ROOM_LOG.log(line);
+  } catch (_) {
+  }
+  try {
+    console.log(line);
+  } catch (_) {
+  }
+}
+__name(note, "note");
+var CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, PUT, POST, OPTIONS",
+  "access-control-allow-headers": "content-type, x-room-token, x-room-auth",
+  "access-control-max-age": "600"
+};
+var src_default = {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const secret = env.JOIN_SECRET || "";
+    if (request.method === "OPTIONS")
+      return new Response(null, { status: 204, headers: CORS });
+    const join = path.match(/^\/join\/(.+)$/);
+    if (join) {
+      const got = await readJoinToken(secret, decodeURIComponent(join[1]));
+      if (!got.ok) {
+        return new Response(`this link cannot open a room: ${got.why}`, { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } });
+      }
+      const back = new URL("/", url);
+      back.hash = "room=" + encodeURIComponent(got.room) + "&t=" + encodeURIComponent(decodeURIComponent(join[1]));
+      return Response.redirect(back.toString(), 302);
+    }
+    const m = path.match(/^\/r\/([^/]+)(\/.*)?$/);
+    if (!m)
+      return new Response("not here", { status: 404 });
+    const room = roomKey(decodeURIComponent(m[1]));
+    const token = url.searchParams.get("token") || request.headers.get("x-room-token") || "";
+    const verdict = await gateRequest({ secret, method: request.method, path, token });
+    if (!verdict.authed) {
+      note(env, JSON.stringify({ at: (/* @__PURE__ */ new Date()).toISOString(), route: path, method: request.method, room, authed: false, allowed: verdict.allow, why: verdict.why }));
+    }
+    if (!verdict.allow) {
+      return new Response("this room refuses that: " + verdict.why, { status: verdict.status, headers: { "content-type": "text/plain; charset=utf-8" } });
+    }
+    const id = env.ROOM.idFromName(room);
+    const stub = env.ROOM.get(id);
+    const forward = new Request(new URL("/r/" + room + (m[2] || "/ws"), url), request);
+    forward.headers.set("x-room-auth", verdict.authed ? "ok" : "none");
+    const out = await stub.fetch(forward);
+    if (out.status === 101)
+      return out;
+    const headers = new Headers(out.headers);
+    for (const [k, v] of Object.entries(CORS))
+      headers.set(k, v);
+    return new Response(out.body, { status: out.status, headers });
+  }
+};
+export {
+  RoomDocument,
+  src_default as default,
+  gateRequest,
+  isWriteRoute,
+  makeJoinToken,
+  readJoinToken,
+  roomKey
+};
+//# sourceMappingURL=index.js.map
