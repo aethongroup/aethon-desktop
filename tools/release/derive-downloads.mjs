@@ -597,15 +597,19 @@ function annotateAgainstSite(platforms, site, measuredAt = null) {
   for (const os of Object.keys(platforms)) {
     const row = platforms[os];
     if (!row || !row.version) continue;
-    if (siteBuild) {
+    const cmp = compareVersions(row.version, site.declared);
+    /* Only a row that WOULD have been called behind needs the build answer. A row level with the site
+       carries nothing, which is the rule the feed already keeps for every other comparison - measured
+       2026-12-29 on the first generation after this landed: eon/web was level at 1.12.38 and picked up a
+       sameBuildAsSite field it did not need, because its tag names the site's build like every web tag does. */
+    if (typeof cmp === 'number' && cmp < 0) {
       const names = [row.tag, row.file, row.url].filter(Boolean).map(String);
-      if (names.some((n) => n.includes(siteBuild))) {
+      if (siteBuild && names.some((n) => n.includes(siteBuild))) {
         row.sameBuildAsSite = { build: siteBuild, rowVersion: row.version, siteVersion: site.declared, readFrom,
           ...(site.deployedAt ? { deployedAt: site.deployedAt } : {}), ...(measuredAt ? { measuredAt } : {}) };
         continue;
       }
     }
-    const cmp = compareVersions(row.version, site.declared);
     if (cmp === 'unparsed') {
       row.notComparable = { row: row.version, site: site.declared, readFrom,
         why: 'the two numbers are not both x.y.z, so they were not compared',
@@ -1029,6 +1033,13 @@ if (process.argv.includes('--self-test')) {
     annotateAgainstSite(otherBuildRow, { declared: '1.0.159', build: 'v9667d51dc97b',
       versionSource: 'https://prism-axd.pages.dev/version.json' });
     if (!otherBuildRow.web.behind) failures.push('a row naming a different build from the site was not marked behind: ' + JSON.stringify(otherBuildRow.web));
+    /* AND A ROW THAT AGREES BY VERSION CARRIES NEITHER FIELD, even though its tag names the site's build. */
+    const levelRow = { web: { state: 'build', version: '1.0.159', tag: 'prism-web-v9667d51dc97b' } };
+    annotateAgainstSite(levelRow, { declared: '1.0.159', build: 'v9667d51dc97b',
+      versionSource: 'https://prism-axd.pages.dev/version.json' });
+    if (levelRow.web.behind || levelRow.web.sameBuildAsSite) {
+      failures.push('a row level with the site carried a comparison it does not need: ' + JSON.stringify(levelRow.web));
+    }
   }
   /* WHICH DOCUMENTS COUNT AS A WEB BUILD DOCUMENT, because the second path is only tried when the first is not
      one. A pointer document is not a web build document, a build id is not a version, and a plain x.y.z is. */
