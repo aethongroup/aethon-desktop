@@ -71,56 +71,50 @@ jobs:
         env:
           DATUM_DL_BASE: ${{ vars.DL_WORKER_HOST }}
         run: python3 .github/scripts/datum-dl-check.py --self-test
-      - name: The release list is readable before it is read
-        # The release list is public metadata on a public repository, so this reads it with the workflow's own
-        # token and falls back to no token at all. Until 2026-12-17 it used a personal secret, GH_DL_TOKEN, and
-        # that secret was refused with 401 from 2026-12-16 onward: the daily alarm answered COULD-NOT-RUN for two
-        # days, which is a polite way of not checking the routes at all. Nothing this step reads needs an
-        # account. Measured 2026-12-17: the same list answers 200 with no Authorization header.
+      - name: The release API answers before a row looks a tag up by name
+        # The releases are public metadata on a public repository, so this reads them with the workflow's own
+        # token. Until 2026-12-17 it used a personal secret, GH_DL_TOKEN, and that secret was refused with 401
+        # from 2026-12-16 onward: the daily alarm answered COULD-NOT-RUN for two days, which is a polite way of
+        # not checking the routes at all. Nothing this step reads needs an account. A refusal with the token is
+        # its own answer now, named with the status, and the anonymous read is kept only where there is no
+        # token at all, said out loud.
+        #
+        # It used to read the release LIST and refuse when a page of 100 came back full, because the comparison
+        # derived what each product ships from the whole corpus. Measured 2026-12-29: the repository holds 2222
+        # releases, so that page was always full and this job exited 3 without grading a single route from
+        # 2026-12-27 on. Nothing enumerates the corpus now - each row's release is looked up by the tag the
+        # route names, and what a product offers comes from its own /version document - so the one thing worth
+        # proving before forty lookups is that the API answers this job at all. One release settles that, and
+        # one release cannot come back full.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          read_list() {
+          read_one() {
             local args=(-H "Accept: application/vnd.github+json")
             [ -n "$1" ] && args+=(-H "Authorization: Bearer $1")
-            curl -sS -o /tmp/releases.json -w '%{http_code}' "${args[@]}" \
-              "https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100" || echo 000
+            curl -sS -o /tmp/one-release.json -w '%{http_code}' "${args[@]}" \
+              "https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=1" || echo 000
           }
-          # NO SILENT FALLBACK TO THE ANONYMOUS READ. Measured 2026-12-29 on run 52465687240: this step went
-          # red with exit 3 and nobody could say whether the workflow's own token had been refused or the
-          # read had merely been throttled, because the code demoted a refused token to an unauthenticated
-          # read and then reported whichever answer came back last. Two different failures wore one sentence,
-          # and a route defect and a rate limit became indistinguishable. A refusal with the token is now its
-          # own answer, named with the status, and the anonymous read is kept only where there is no token at
-          # all - said out loud, because a shared runner's IP quota is not a measurement of the fleet.
-          CODE=$(read_list "$GH_TOKEN")
+          CODE=$(read_one "$GH_TOKEN")
           if [ -n "$GH_TOKEN" ]; then
             if [ "$CODE" != "200" ]; then
-              echo "COULD-NOT-RUN: the release list read with the workflow's own token returned HTTP $CODE - a refused or throttled token is a fact about the reader, and no route was compared against a list that was not read."
-              echo "::error title=COULD NOT MEASURE - the release list::the workflow's own token returned HTTP $CODE reading the release list; nothing was compared against it"
+              echo "COULD-NOT-RUN: the release API read with the workflow's own token returned HTTP $CODE - a refused or throttled token is a fact about the reader, and no row was looked up against it."
+              echo "::error title=COULD NOT MEASURE - the release API::the workflow's own token returned HTTP $CODE reading a release; nothing was looked up"
               exit 3
             fi
             HOW="the workflow's own token"
           else
-            CODE=$(read_list "")
+            CODE=$(read_one "")
             HOW="no token at all, because this job had none"
             if [ "$CODE" != "200" ]; then
-              echo "COULD-NOT-RUN: the release list read returned HTTP $CODE with $HOW - the list could not be read, so no route was compared against it."
-              echo "::error title=COULD NOT MEASURE - the release list::no token was available and the anonymous read returned HTTP $CODE"
+              echo "COULD-NOT-RUN: the release API read returned HTTP $CODE with $HOW - no row was looked up against it."
+              echo "::error title=COULD NOT MEASURE - the release API::no token was available and the anonymous read returned HTTP $CODE"
               exit 3
             fi
           fi
-          # A FULL PAGE IS A FLOOR, SAID OUT LOUD. This read used to ask for five releases and print the
-          # number as if it were the list; the route comparison below then covered five releases and read as
-          # the whole history. It now asks for the API's maximum and says so when the page came back full,
-          # because a window that is silently five is the same defect as a loop that silently stops.
-          NREL=$(python3 -c 'import json;print(len(json.load(open("/tmp/releases.json"))))')
-          echo "release list readable with $HOW: HTTP 200, $NREL releases"
-          if [ "$NREL" -ge 100 ]; then
-            echo "COULD-NOT-RUN: the release list answered a full page of 100, so it is longer than this read can see and the oldest releases are not compared. Raise the page count or page through the list before trusting the route comparison below."
-            exit 3
-          fi
+          NREL=$(python3 -c 'import json;print(len(json.load(open("/tmp/one-release.json"))))')
+          echo "release API answers with $HOW: HTTP 200, $NREL release(s) in the read - every row's tag can now be looked up by name"
       - name: Probe every download route
         env:
           # The script refuses to guess the host it probes, and this workflow never told it: run

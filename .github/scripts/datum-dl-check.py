@@ -29,75 +29,21 @@ TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
 PRODUCTS = ["prism", "forge", "cortex", "lucid", "eon", "sentrix", "almahdy"]
 PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android", "web"]
 
-# What each product ships is derived from the releases themselves: if any release of a product
-# carries an asset for a platform, that platform ships and its route must resolve. Deriving it
-# means the expectation cannot go stale, and a product that starts shipping something new is
-# expected from its first tag.
+# What each product offers comes from the route's own product document, /version/<product>, which names
+# its platforms. Until 2026-12-29 this was derived from the release corpus instead: every release, paged,
+# matched against asset-name patterns, with two hand corrections (lucid's un-architectured Intel dmg, and
+# cortex's OMNIVERSE-era and payload zips read as web builds). Measured that day, the repository held
+# 2222 releases, so the listing asked for one page of 100, came back full on every run, and the workflow's
+# preflight refused on a full page: this job exited 3 without grading a single route from 2026-12-27 on.
+# A window that is silently one page is the same defect as a loop that silently stops, and a gate that is
+# red every run for a reason unrelated to what it grades is how a workflow-level colour stops meaning
+# anything.
 #
-# One override, because derivation cannot see it: LUCID names its Intel dmg LUCID-<version>.dmg
-# with no architecture token, so the Intel mac route exists without an asset name to prove it.
-OVERRIDES = {"lucid": ["mac-intel"]}
-
-# And one exclusion, because derivation sees history rather than the current product: OMNIVERSE-era
-# releases carry Linux and Mac builds under omniverse-* tags, but CORTEX ships Windows and Android
-# and its worker mapping deliberately has no Linux or Mac route. If CORTEX ships Linux again, delete
-# this line rather than widening it.
-#
-# `web` is in that list for a different reason, and it is the same shape as the comparison this lane
-# fixed an hour earlier: an inference from a name that does not carry the distinction. CORTEX has six
-# releases named cortex-payload-v<id>-web.zip, and ASSET_TESTS reads any .zip as a web build. Those are
-# the payloads the desktop and APK wrappers pack, not a web package a person downloads - CORTEX's web
-# version is the live site itself, which the desktop package mirrors at build time. The route says so
-# in its own words ("cortex has no web build ... There is no separate web package to download, on
-# purpose"), and a name pattern cannot tell a payload from a product. The route stays: it is the only
-# place that states the fact, and a generic 404 would say less.
-EXCLUDE = {"cortex": ["linux", "linux-deb", "mac", "mac-intel", "web"]}
-
-ASSET_TESTS = {
-    "windows": r"(Setup|x64).*\.exe$",
-    "linux": r"\.AppImage$",
-    "linux-deb": r"\.deb$",
-    "mac": r"\.dmg$",
-    "mac-intel": r"(x64|intel).*\.dmg$",
-    "android": r"\.apk$",
-    "web": r"\.zip$",
-}
-
-
-def all_releases():
-    """Every release, paged with a cap so a huge feed cannot run away."""
-    out = []
-    for page in range(1, 9):
-        url = "https://api.github.com/repos/%s/releases?per_page=100&page=%d" % (REPO, page)
-        with fetch(url, "application/vnd.github+json") as r:
-            batch = json.load(r)
-        out.extend(batch)
-        if len(batch) < 100:
-            break
-    return out
-
-
-def shipped_platforms(releases):
-    ships = {}
-    for rel in releases:
-        tag = (rel.get("tag_name") or "").lower()
-        product = None
-        for p in PRODUCTS:
-            if tag.startswith(p + "-"):
-                product = p
-        if product is None and tag.startswith("omniverse-"):
-            product = "cortex"
-        if not product:
-            continue
-        names = [a.get("name") or "" for a in rel.get("assets", [])]
-        for platform, pattern in ASSET_TESTS.items():
-            if any(re.search(pattern, n, re.I) for n in names):
-                ships.setdefault(product, set()).add(platform)
-    for product, extra in OVERRIDES.items():
-        ships.setdefault(product, set()).update(extra)
-    for product, gone in EXCLUDE.items():
-        ships.get(product, set()).difference_update(gone)
-    return ships
+# The product document answers the same question in one request per product, from the source that is
+# actually graded, and it cannot go stale: it is the route's own statement of what it offers. What it
+# gives up is an independent view of what ships - a platform that ships and that neither the download
+# sheet, the feed, nor the product document names is not visible here. That comparison belongs to the
+# three-ways job, which compares the sheet, the feed and the release for every row the feed names.
 
 
 UA = "datum-dl-check/1.0"
@@ -401,6 +347,34 @@ def version(product, platform):
         return None, "error %s" % e
 
 
+def offered_platforms(product):
+    """The platforms the route's own product document names, or (None, why) if it could not be read."""
+    url = "%s/version/%s%s" % (BASE, product, BUST)
+    try:
+        with fetch(url, "application/json") as r:
+            doc = json.load(r)
+    except Exception as e:  # noqa: BLE001 - an unreadable product document is a could-not-measure
+        return None, "error %s" % e
+    plats = doc.get("platforms")
+    if not isinstance(plats, dict) or not plats:
+        return None, "the document names no platforms"
+    return set(plats.keys()), None
+
+
+def platform_verdict(offered, why):
+    """What one row is, given whether its product document names the platform and what the route said.
+
+    A platform the product document names whose route answers no release is the defect this check exists
+    for. A platform it does not name is n/a, and the route's own words are carried when it has any: a bare
+    "n/a" from a route that states no reason is a fact, not a disagreement, and the row says so instead of
+    passing as if something had been proved.
+    """
+    said = why.split(": ", 1)[1].strip() if why and ": " in why else ""
+    if offered:
+        return "FAIL", "the product document names this platform and the platform route has no release"
+    return "n/a", said or "the product document does not name this platform and the route states no reason"
+
+
 def digest_in(checksum_url, asset):
     """The sha256 the checksum file gives for this exact artifact, or the digest the answer carries.
 
@@ -440,14 +414,51 @@ def digest_in(checksum_url, asset):
     return None, "checksum file has no line for %s (%d lines)" % (asset, len(entries))
 
 
-def github_digest(tag, asset_name):
-    """The digest GitHub holds for the artifact the route serves."""
+READER = "reader: "
+NOTFOUND = "notfound: "
+
+
+def github_release(tag):
+    """The release GitHub holds under this tag, looked up by the tag the route named.
+
+    By tag, never by listing the corpus: the corpus is 2222 releases, and the listing this replaces asked
+    for one page of them, which is a floor that reads as the whole and a cap that goes red when it fills.
+    A row that names a tag can be answered with one request, so there is no page to outgrow.
+
+    The two kinds of failure are kept apart, because they are different facts. A refused or throttled
+    token is a fact about the reader: it is returned as READER, and the row is recorded as could-not-measure
+    rather than as a disagreement about a product. A tag GitHub does not hold is a defect in the route that
+    names it, and it is returned as NOTFOUND.
+    """
     url = "https://api.github.com/repos/%s/releases/tags/%s" % (REPO, urllib.parse.quote(tag))
     try:
         with fetch(url, "application/vnd.github+json") as r:
-            rel = json.load(r)
-    except Exception as e:  # noqa: BLE001
-        return None, "release lookup failed: %s" % e
+            return json.load(r), None
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")
+        if e.code == 404:
+            return None, NOTFOUND + "GitHub has no release tagged %s" % tag
+        if e.code in (401, 403, 429) or e.code >= 500:
+            return None, READER + "the lookup for tag %s returned HTTP %s - a refused or throttled token is a fact about the reader" % (tag, e.code)
+        return None, READER + "the lookup for tag %s returned HTTP %s %s" % (tag, e.code, body[:120])
+    except Exception as e:  # noqa: BLE001 - any transport failure is the reader's, not the product's
+        return None, READER + "the lookup for tag %s failed: %s" % (tag, e)
+
+
+def tag_verdict(why):
+    """What a failed tag lookup is: a fact about the reader, a missing release, or a gap in the release."""
+    if why.startswith(READER):
+        return "could not measure", why[len(READER):]
+    if why.startswith(NOTFOUND):
+        return "FAIL", why[len(NOTFOUND):]
+    return "warn", why
+
+
+def github_digest(tag, asset_name):
+    """The digest GitHub holds for the artifact the route serves."""
+    rel, why = github_release(tag)
+    if why:
+        return None, why
     for a in rel.get("assets", []):
         if a.get("name") == asset_name:
             d = a.get("digest") or ""
@@ -483,37 +494,36 @@ def main():
     rows = []
     range_checked = set()  # one row per product gets the range test, so the requests stay bounded
     failures = []
+    unmeasured = []  # rows this run could not look at, kept apart from the ones it found wrong
     checked = []  # routes that carry a release and a checksum, for the byte check
 
     failures.extend(host_gate())
 
-    try:
-        ships = shipped_platforms(all_releases())
-    except Exception as e:  # noqa: BLE001 - without the list nothing can be judged
-        # A refused or missing credential is not a product failure. Run 48731264498 reported "HTTP Error 403:
-        # Forbidden" here and exited 1, which reads downstream as a broken download when nothing about a
-        # download was measured. Exit 3 says the check could not run, and names the reason.
-        text = str(e)
-        code = getattr(e, "code", None)
-        if code in (401, 403) or "403" in text or "401" in text:
-            print("COULD-NOT-RUN: the release list read was refused (%s)." % text)
-            print("  The list lives in a private repo and this workflow's own GITHUB_TOKEN cannot see it;")
-            print("  nothing about a download route was measured, so this is not a red on any product.")
-            return 3
-        print("could not read the release list to derive what each product ships: %s" % e)
-        return 1
-    print("derived platforms per product: " + ", ".join("%s=%s" % (p, "/".join(sorted(ships.get(p, [])))) for p in PRODUCTS))
+    # What each product offers, one request per product, from the route's own document. No corpus listing:
+    # see the note above offered_platforms.
+    offered = {}
+    for product in PRODUCTS:
+        plats, why = offered_platforms(product)
+        if why:
+            print("COULD-NOT-RUN: the product document for %s could not be read (%s)." % (product, why))
+            unmeasured.append("%s: the product document could not be read (%s)" % (product, why))
+            continue
+        offered[product] = plats
+    print("offered platforms per product, from each product's own document: " + ", ".join(
+        "%s=%s" % (p, "/".join(sorted(offered[p])) if p in offered else "COULD-NOT-RUN") for p in PRODUCTS))
 
     for product in PRODUCTS:
+        plats = offered.get(product)
         for platform in PLATFORMS:
             info, why = version(product, platform)
             if why and why.startswith("n/a"):
-                if platform in ships.get(product, set()):
-                    rows.append((product, platform, "FAIL", "this product ships this platform but the route has no release"))
-                    failures.append("%s/%s: the route answers no release or no asset, but %s does ship %s" % (product, platform, product, platform))
-                else:
-                    said = why.split(": ", 1)[1] if ": " in why else ""
-                    rows.append((product, platform, "n/a", said or "no build for this platform"))
+                if plats is None:
+                    rows.append((product, platform, "could not measure", "the product document could not be read, so whether this platform is offered is unknown"))
+                    continue
+                state, detail = platform_verdict(platform in plats, why)
+                rows.append((product, platform, state, detail))
+                if state == "FAIL":
+                    failures.append("%s/%s: %s" % (product, platform, detail))
                 continue
             if why:
                 rows.append((product, platform, "FAIL", why))
@@ -572,7 +582,12 @@ def main():
 
             gh, why = github_digest(tag, asset)
             if why:
-                rows.append((product, platform, "warn", why))
+                state, detail = tag_verdict(why)
+                rows.append((product, platform, state, detail))
+                if state == "FAIL":
+                    failures.append("%s/%s: %s" % (product, platform, detail))
+                elif state == "could not measure":
+                    unmeasured.append("%s/%s: %s" % (product, platform, detail))
             elif gh != served:
                 rows.append((product, platform, "FAIL", "served %s, GitHub holds %s" % (served[:12], gh[:12])))
                 failures.append("%s/%s: checksum disagrees with GitHub for %s" % (product, platform, asset))
@@ -613,9 +628,9 @@ def main():
                     byte_row = (product, platform, "FAIL", "bytes do not match the checksum")
 
     width = max(len(p) for p in PRODUCTS) + 2
-    print("%-*s %-10s %-5s %s" % (width, "product", "platform", "state", "detail"))
+    print("%-*s %-10s %-17s %s" % (width, "product", "platform", "state", "detail"))
     for product, platform, state, detail in rows:
-        print("%-*s %-10s %-5s %s" % (width, product, platform, state, detail))
+        print("%-*s %-10s %-17s %s" % (width, product, platform, state, detail))
     if byte_row:
         print("\nbyte check: %s/%s %s - %s" % (byte_row[0], byte_row[1], byte_row[2], byte_row[3]))
     for note in cross_host_notes():
@@ -624,13 +639,25 @@ def main():
     n_ok = sum(1 for r in rows if r[2] == "ok")
     n_na = sum(1 for r in rows if r[2] == "n/a")
     n_warn = sum(1 for r in rows if r[2] == "warn")
-    print("\n%d routes ok, %d n/a, %d unverified, %d failing" % (n_ok, n_na, n_warn, len(failures)))
+    n_could = sum(1 for r in rows if r[2] == "could not measure")
+    print("\n%d routes ok, %d n/a, %d unverified, %d could not be measured, %d failing" % (n_ok, n_na, n_warn, n_could, len(failures)))
 
+    if unmeasured:
+        # A row this run could not look at is not a disagreement, and it is not a pass either: it is said
+        # apart, named, and the run does not claim a verdict over it. Measured 2026-12-29: the old path
+        # turned a refused token into a route warning and let the run read as if it had measured the row.
+        print("\nCOULD NOT MEASURE:")
+        for u in unmeasured:
+            print("  - " + u)
     if failures:
         print("\nFAILING ROUTES:")
         for f in failures:
             print("  - " + f)
         return 1
+    if unmeasured:
+        print("\nCOULD-NOT-RUN: %d row(s) could not be measured, so this run does not call the routes green." % len(unmeasured))
+        print("::error title=COULD NOT MEASURE - the download routes::%d row(s) could not be measured; the rest were graded" % len(unmeasured))
+        return 3
     return 0
 
 
@@ -681,6 +708,35 @@ def self_test():
         print(("ok   " if ok else "FAIL ") + label + (" -> " + (why or "allowed") if why else " -> allowed"))
         if not ok:
             bad += 1
+    # The row verdicts, and the two kinds of tag-lookup failure kept apart: a reader that was refused is
+    # not a product that disagrees, and a tag GitHub does not hold is not a missing measurement.
+    verdicts = [
+        ("D1 a platform the product document names, with no release on its route",
+         platform_verdict(True, "n/a"),
+         ("FAIL", "the product document names this platform and the platform route has no release")),
+        ("D2 a platform the product document does not name",
+         platform_verdict(False, "n/a: android_only"),
+         ("n/a", "android_only")),
+        ("D3 a silent n/a for a platform nobody names says that no reason was given",
+         platform_verdict(False, "n/a"),
+         ("n/a", "the product document does not name this platform and the route states no reason")),
+        ("D4 a refused tag lookup is a fact about the reader, not a disagreement",
+         tag_verdict(READER + "the lookup for tag prism-desktop-v1.0.159 returned HTTP 429"),
+         ("could not measure", "the lookup for tag prism-desktop-v1.0.159 returned HTTP 429")),
+        ("D5 a tag GitHub does not hold is a defect in the route that names it",
+         tag_verdict(NOTFOUND + "GitHub has no release tagged prism-desktop-v9"),
+         ("FAIL", "GitHub has no release tagged prism-desktop-v9")),
+        ("D6 a release that holds no digest for the file stays a warning",
+         tag_verdict("GitHub holds no digest for PRISM-Setup.exe"),
+         ("warn", "GitHub holds no digest for PRISM-Setup.exe")),
+    ]
+    for label, got, want in verdicts:
+        ok = got == want
+        print(("ok   " if ok else "FAIL ") + label + " -> " + "%s: %s" % got)
+        if not ok:
+            bad += 1
+    cases = cases + verdicts
+
     EXPECTED_HOST = saved
     print("%d case(s), %d wrong" % (len(cases), bad))
     return 1 if bad else 0
