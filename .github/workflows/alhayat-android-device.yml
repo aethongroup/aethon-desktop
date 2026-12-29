@@ -62,6 +62,11 @@ on:
         description: 'How long the app gets to settle before each screenshot - required, because a default here would be a number nobody chose'
         required: true
         type: string
+      mic_gate:
+        description: 'Also ask the microphone question: first launch must reach the app with no permission dialog, then the first record press must raise it (1 or 0). It runs last, because it clears the package for a genuine first launch.'
+        required: false
+        default: '0'
+        type: string
       copy_check:
         description: 'Also prove the copy control on the phone: tap it on lesson e1 and read the clipboard back (1 or 0)'
         required: false
@@ -207,6 +212,7 @@ jobs:
           EXPECT_VNAME: ${{ inputs.expect_vname }}
           SETTLE_SECONDS: ${{ inputs.settle_seconds }}
           COPY_CHECK: ${{ inputs.copy_check }}
+          MIC_GATE: ${{ inputs.mic_gate }}
           # The scope this pass declares for itself. A row may only be reported N/A for a scope named here;
           # this pass runs one emulator, so a second physical device is out of scope and says so.
           SCOPE: single-device

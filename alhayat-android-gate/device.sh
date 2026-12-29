@@ -710,6 +710,19 @@ if [ "${COPY_CHECK:-0}" = "1" ]; then
   esac
 fi
 
+# THE MICROPHONE QUESTION, when the dispatch asks for it. It runs LAST because it clears the package to get a
+# genuine first launch, which would wipe the state the six checks above set up. A run that asks for it and
+# cannot measure it counts as unmeasured, not as a pass.
+if [ "${MIC_GATE:-0}" = "1" ]; then
+  echo "=== microphone: does the app ask at first launch, or when someone records?"
+  APK="$APK" EV="${EV:-ev}" bash tools/device/alhayat_mic_gate.sh
+  _rc=$?
+  case "$_rc" in
+    0) PASSED=$((PASSED+1)) ;;
+    3) UNMEASURED=$((UNMEASURED+1)); echo "the microphone check could not be measured (exit 3)" ;;
+    *) FAILS=$((FAILS+1)); echo "the microphone check failed (exit $_rc)" ;;
+  esac
+fi
 echo "=== summary: $PASSED passed, $FAILS failed, $UNMEASURED could not run, $NA out of scope"
 [ "$UNMEASURED" -gt 0 ] && echo "This run is NOT a pass: $UNMEASURED check(s) never measured."
 [ "$FAILS" -gt 0 ] && echo "This run is NOT a pass: $FAILS check(s) failed."
