@@ -222,7 +222,11 @@ export function parityReport(releases, products = PRODUCTS, only = null) {
       problems.push({
         product,
         versions,
-        platforms: have.filter(([plat]) => plat !== 'web').map(([plat, v]) => `${plat} ${v.v} (${v.tag})`).join(', ')
+        platforms: have.filter(([plat]) => plat !== 'web').map(([plat, v]) => `${plat} ${v.v} (${v.tag})`).join(', '),
+        /* THE ROW'S OWN MOMENT, so a caller can ask whether a declared reason covers it: an entry explains
+           only a row published at or before its `since`. Without it the classification below could only ask
+           "is there an entry for this platform", which is how a stale entry hides a new gap. */
+        rows: have.filter(([plat]) => plat !== 'web').map(([plat, v]) => ({ platform: plat, version: v.v, tag: v.tag, at: v.at || null }))
       });
     }
   }
@@ -1076,9 +1080,54 @@ if (!isMain) {
     if (floor) console.log(`android versionCode floor: ${floor} (tools/published-versioncode.txt) - the next Android cut needs a versionName whose derived code clears it; check-versioncode.py enforces both halves.`);
     const renames = renameRows;
     for (const f of renames) console.log('RENAME: ' + f);
+    /* UNEXPLAINED DRIFT FAILS; EXPLAINED DRIFT IS A NUMBER.
+     *
+     * This used to exit 1 whenever any product carried more than one version, so the exit code meant "the
+     * fleet has drift" - a condition we have decided to live with while the mac rows and a few phone lanes
+     * are behind. A gate that is red for a condition nobody is going to fix today is a gate nobody reads,
+     * and after a week of red nobody can tell the day it went red for something new.
+     *
+     * So a row is explained when its platform is a declared separate series for that product, or when
+     * parity-held-reasons.json carries an entry for it and the row published at or before that entry's
+     * `since`. Everything else is unexplained and fails. The exit code now means "something is wrong that
+     * nobody has explained", and the count of explained rows is the number to watch fall as the entries are
+     * retired one by one. */
+    const classify = (p) => {
+      const series = SERIES_DECL[p.product] || new Set();
+      const held = (r) => {
+        const decl = declFor(HELD_DECL, p.product, r.platform);
+        return decl && (!decl.since || !r.at || r.at <= decl.since) ? `held by ${decl.key}` : null;
+      };
+      /* THE SERIES EXPLAINS THE SPLIT, NOT ONLY ITS OWN ROWS. A product that declares a platform apart is
+         compared on what is left: nur's phone package is cut on its own lane, so desk 1.0.16 and mac 1.0.16
+         agreeing is the whole of the comparison and the android row being ahead is the declared series, not
+         a second gap. Marking only the series row explained left its siblings looking unexplained, which is
+         the same mistake in the other direction. So the compared rows decide: if they all name one version,
+         the split is the series and nothing is unexplained; if they disagree, the rows that carry no reason
+         are the ones nobody has explained. */
+      const compared = (p.rows || []).filter((r) => !series.has(r.platform));
+      const agree = new Set(compared.map((r) => r.version)).size <= 1;
+      return (p.rows || []).map((r) => {
+        if (series.has(r.platform)) return { ...r, how: 'declared separate series' };
+        const why = held(r);
+        if (why) return { ...r, how: why };
+        if (agree) return { ...r, how: 'the compared rows agree; the split is the declared series' };
+        return { ...r, how: null };
+      });
+    };
+    const classified = report.problems.map((p) => ({ ...p, rows: classify(p) }));
+    const unexplained = classified.filter((p) => p.rows.some((r) => !r.how));
+    for (const p of classified) {
+      console.log(`version-parity: ${p.product} carries ${p.versions.length} versions: ${p.versions.join(', ')}`);
+      for (const r of p.rows) {
+        console.log(`  ${r.how ? 'explained  ' : 'UNEXPLAINED'}: ${r.platform} ${r.version} (${r.tag}${r.at ? ', ' + r.at : ''})${r.how ? ' - ' + r.how : ''}`);
+      }
+    }
+    const explainedCount = classified.reduce((n, p) => n + p.rows.filter((r) => r.how).length, 0);
     if (!report.count && !renames.length) console.log(`version-parity: every product carries one version across its platforms, and every renamed platform cuts under its current prefix - read from ${REL.length} release(s), so a pass here is about ${REL.length} and not about nothing`);
+    else if (!unexplained.length) console.log(`version-parity: ${explainedCount} row(s) of drift across ${classified.length} product(s), every one of them explained - by a declared separate series or by an entry in parity-held-reasons.json that covers the row it explains. Nothing here is unexplained, so this is a number to watch fall, not a failure.`);
     else {
-      for (const p of report.problems) console.log(`version-parity: ${p.product} carries ${p.versions.length} versions: ${p.versions.join(', ')}`);
+      console.log(`version-parity: ${unexplained.length} product(s) carry drift NOBODY HAS EXPLAINED - ${unexplained.map((p) => p.product).join(', ')}. Add a measured entry to parity-held-reasons.json, declare the series in products.json, or fix the lane.`);
       process.exitCode = 1;
     }
   }
