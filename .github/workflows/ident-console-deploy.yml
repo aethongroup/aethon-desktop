@@ -355,7 +355,29 @@ jobs:
           git config user.name 'Instinct CI'; git config user.email 'ci@datum.local'
           git add ident-console/provenance.json
           git commit -q -m "ident console: the record names the bytes deploy run ${{ github.run_id }} put live"
-          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done
+          # THE PUSH EITHER LANDS OR THIS RUN GOES RED SAYING IT DID NOT. The loop here used to be
+          # `for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done`
+          # with no failure branch, so three failed pushes ended in silence. Measured 2026-12-29 in deploy
+          # 52467969276: the step printed "RECORDED ... (6495703 bytes) - the repo now says what production
+          # runs", no commit landed, and the record on main still named 6495511 while production served
+          # 6495703. The only reason anyone knew was a later step measuring origin and printing NOT MEASURED.
+          # A repository that cannot say what it runs is the whole provenance thread in one line, so this now
+          # reads back from ORIGIN (not the local branch), and fails plainly rather than retrying forever.
+          recorded=0
+          for i in 1 2 3; do
+            git pull --rebase -q origin main || { echo "attempt $i: pull --rebase origin main failed"; sleep 5; continue; }
+            git push -q origin HEAD:main || { echo "attempt $i: push HEAD:main failed"; sleep 5; continue; }
+            git fetch -q origin main || { echo "attempt $i: fetch origin main failed, so the record could not be read back"; sleep 5; continue; }
+            rec=$(git show origin/main:ident-console/provenance.json 2>/dev/null | python3 -c "import json,sys;d=json.load(sys.stdin)['worker'];print(d['bytes'],d['sha256'])" 2>/dev/null) || rec='(unreadable)'
+            if [ "$rec" = "$bytes $sha" ]; then recorded=1; break; fi
+            echo "attempt $i: origin/main says [$rec], this run deployed [$bytes $sha]"
+            sleep 5
+          done
+          if [ "$recorded" != "1" ]; then
+            echo "FAIL: after three attempts origin/main does not name the bytes this run deployed ($bytes / $sha), so the repository cannot say what production runs. The deploy itself succeeded; the record did not land. Nothing retries further, and no later step may treat this deploy as recorded."
+            exit 1
+          fi
+          echo "PASS: origin/main names the bytes this run deployed ($bytes / $sha)"
 
       - name: The page starts in a browser, or the build comes off
         shell: bash
