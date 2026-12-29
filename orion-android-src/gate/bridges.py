@@ -317,7 +317,7 @@ JS = {
             "out.gridClientH=grid.clientHeight;out.gridScrollH=grid.scrollHeight;"
             "out.scrollTopAtTop=Math.round(grid.scrollTop);"
             "function inside(r){return r.top>=clip.top-1&&r.bottom<=clip.bottom+1;}"
-            "function scan(tag){var part=[],clipd=[],cov=[],fold=[],foldTop=[],foldBottom=[];"
+            "function scan(tag){var part=[],clipd=[],cov=[],covlab=[],fold=[],foldTop=[],foldBottom=[];"
             "for(var i=0;i<tiles.length;i++){var e=tiles[i],r=e.getBoundingClientRect();"
             "if(!inside(r)){var lbl=nm(e)+' '+Math.round(r.top)+'..'+Math.round(r.bottom);fold.push(lbl);"
             # Which edge the tile ran past. A tile that straddles the box's bottom edge at scroll top,
@@ -335,7 +335,21 @@ JS = {
             "if(br.top<r.top-1||br.bottom>r.bottom+1||br.left<r.left-1||br.right>r.right+1){"
             "part.push(nm(e)+' '+bits[b].tagName.toLowerCase()+' '+Math.round(br.top)+'..'+Math.round(br.bottom)+'x'+Math.round(br.left)+'..'+Math.round(br.right)+' outside its own tile '+Math.round(r.top)+'..'+Math.round(r.bottom)+'x'+Math.round(r.left)+'..'+Math.round(r.right));}}"
             "var sp=e.querySelector('span');"
-            "if(sp){var sr=sp.getBoundingClientRect();"
+            "if(sp){var sr0=sp.getBoundingClientRect();"
+            # A COVERED LABEL IS NOT A COVERED TILE. The check below asks elementFromPoint at the TILE's
+            # centre, so a card that sits over a label but not over the middle of its tile passes every
+            # rule this judge has - and then a contrast row reading that label's box gets zero change
+            # between the lit and the bare frame, which reads as "the label was not painted". Measured
+            # 2026-12-29 at 844x390/dark: the shell placed "Terminal" at 226,114 inside a grid of 66..168
+            # and no painted frame carried it; the tile-centre check cannot tell a cover from a draw that
+            # did not happen, so the label's own box is asked separately.
+            "if(sr0.height>=1){var lx=Math.round(sr0.left+sr0.width/2),ly=Math.round(sr0.top+sr0.height/2);"
+            "var lh=document.elementFromPoint(lx,ly);"
+            "if(!lh||!(lh===sp||sp.contains(lh)||lh===e||e.contains(lh))){"
+            "var lcn=(lh&&(lh.className&&lh.className.baseVal!==undefined?lh.className.baseVal:lh.className))||'';"
+            "covlab.push(nm(e)+' label under '+((lh&&(lh.id||lcn||lh.tagName))||'nothing')"
+            "+' at '+lx+','+ly+' of box '+Math.round(sr0.left)+'..'+Math.round(sr0.right)+'x'+Math.round(sr0.top)+'..'+Math.round(sr0.bottom));}}"
+            "var sr=sp.getBoundingClientRect();"
             "if(sr.height<1){clipd.push(nm(e)+' label has no height at all');}"
             "else if(sr.top<r.top-1||sr.bottom>r.bottom+1||sr.left<r.left-1||sr.right>r.right+1){"
             "clipd.push(nm(e)+' label '+Math.round(sr.top)+'..'+Math.round(sr.bottom)+'x'+Math.round(sr.left)+'..'+Math.round(sr.right)+' outside its own tile '+Math.round(r.top)+'..'+Math.round(r.bottom)+'x'+Math.round(r.left)+'..'+Math.round(r.right));}}"
@@ -352,6 +366,7 @@ JS = {
             "out[tag+'_iconOut']=part.slice(0,8);out[tag+'_iconOutN']=part.length;"
             "out[tag+'_labelsClipped']=clipd.slice(0,8);out[tag+'_labelsClippedN']=clipd.length;"
             "out[tag+'_covered']=cov.slice(0,8);out[tag+'_coveredN']=cov.length;"
+            "out[tag+'_labelCovered']=covlab.slice(0,8);out[tag+'_labelCoveredN']=covlab.length;"
             "out[tag+'_fold']=fold.slice(0,8);out[tag+'_foldN']=fold.length;"
             "out[tag+'_foldTop']=foldTop.slice(0,8);out[tag+'_foldTopN']=foldTop.length;"
             "out[tag+'_foldBottom']=foldBottom.slice(0,8);out[tag+'_foldBottomN']=foldBottom.length;"

@@ -195,6 +195,9 @@ else:
         bad.append('%d label(s) clipped: %s %s'
                    % (clipped, '; '.join(d.get('top_labelsClipped') or []),
                       '; '.join(d.get('bottom_labelsClipped') or [])))
+    if d.get('top_labelCoveredN'):
+        bad.append('%d label(s) are covered by something else while their tile is not: %s'
+                   % (d['top_labelCoveredN'], '; '.join(d.get('top_labelCovered') or [])))
     if d.get('top_coveredN'):
         bad.append('%d tile(s) under a card: %s'
                    % (d['top_coveredN'], '; '.join(d.get('top_covered') or [])))
@@ -286,6 +289,9 @@ else:
         bad.append('%d tile(s) sit below the grid box with the grid scrolled to its end, so the scroll '
                    'cannot reach them: %s'
                    % (d['bottom_foldBottomN'], '; '.join(d.get('bottom_foldBottom') or [])))
+    if d.get('bottom_labelCoveredN'):
+        notes.append('%d label(s) are covered by something else at the bottom scroll position: %s'
+                     % (d['bottom_labelCoveredN'], '; '.join(d.get('bottom_labelCovered') or [])))
     if d.get('bottom_coveredN'):
         notes.append('%d tile(s) sit under the desktop toolbar when scrolled to the very '
                      'bottom, which is a scroll position, not the resting screen: %s'
