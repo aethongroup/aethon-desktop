@@ -346,7 +346,11 @@ var RoomDocument = class {
        whole end-guard exists to prevent. Whoever sent it is now told why it did not go. */
     if (!out.ok) {
       try {
-        ws.send(JSON.stringify({ ok: false, why: out.why || "refused" }));
+        /* 2026-12-29: the frame is NAMED. It used to be a bare {ok:false,why} with no type, and the classroom
+           page's socket reader handles exactly two shapes - type "msg" and type "doc" - so the sentence was
+           discarded in the transport before any app code saw it. A client can handle a named frame by shape;
+           an unnamed one it can only guess at. Nothing else about the refusal changes. */
+        ws.send(JSON.stringify({ type: "refusal", ok: false, why: out.why || "refused" }));
       } catch (_) {
       }
     }
