@@ -479,6 +479,7 @@ jobs:
           echo "BUILT_SHA=$SHA" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: source-commit-${{ github.job }}
           path: ${{ runner.temp }}/source-commit/${{ github.job }}.txt
           if-no-files-found: error
@@ -860,6 +861,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: deb-sandbox-proof
           # EVERYTHING THE PROOF WROTE, not the two patterns that were here. `*.log` does not match
           # app-first.log.rescue - the file the GPU rescue writes when the first launch's GPU process died -
@@ -974,6 +976,7 @@ jobs:
           cp *.AppImage *.deb "$PN-$VERSION-linux.sha256" "$PN-$VERSION.build-identity-linux.json" "$GITHUB_WORKSPACE/staged/"
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: release-linux
           path: ${{ github.workspace }}/staged/*
           if-no-files-found: error
@@ -992,6 +995,7 @@ jobs:
           echo "this leg's package records: ${FETCHED_FROM:-nothing}"
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: source-origin-${{ github.job }}
           path: ${{ runner.temp }}/source-origin/${{ github.job }}.txt
           if-no-files-found: error
@@ -1073,6 +1077,7 @@ jobs:
           echo "BUILT_SHA=$SHA" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: source-commit-${{ github.job }}
           path: ${{ runner.temp }}/source-commit/${{ github.job }}.txt
           if-no-files-found: error
@@ -1507,6 +1512,7 @@ jobs:
         if: inputs.capture_frames == 'true' && hashFiles('frame/window.png') != ''
         continue-on-error: true
         with:
+          retention-days: 7
           name: window-frame-${{ github.job }}
           path: frame/window.png
           if-no-files-found: warn
@@ -1664,6 +1670,7 @@ jobs:
           cp *.exe latest.yml "$PN-$VERSION-windows.sha256" "$PN-$VERSION-windows.build.txt" "$PN-$VERSION.build-identity-windows.json" "$GITHUB_WORKSPACE/staged/"
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: release-windows
           path: ${{ github.workspace }}/staged/*
           if-no-files-found: error
@@ -1682,6 +1689,7 @@ jobs:
           echo "this leg's package records: ${FETCHED_FROM:-nothing}"
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: source-origin-${{ github.job }}
           path: ${{ runner.temp }}/source-origin/${{ github.job }}.txt
           if-no-files-found: error
@@ -1763,6 +1771,7 @@ jobs:
           echo "BUILT_SHA=$SHA" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: source-commit-${{ github.job }}
           path: ${{ runner.temp }}/source-commit/${{ github.job }}.txt
           if-no-files-found: error
@@ -2133,6 +2142,7 @@ jobs:
           cp *.dmg "$PN-$VERSION-mac.sha256" "$PN-$VERSION.build-identity-mac.json" "$GITHUB_WORKSPACE/staged/"
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: release-mac
           path: ${{ github.workspace }}/staged/*
           if-no-files-found: error
@@ -2151,6 +2161,7 @@ jobs:
           echo "this leg's package records: ${FETCHED_FROM:-nothing}"
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: source-origin-${{ github.job }}
           path: ${{ runner.temp }}/source-origin/${{ github.job }}.txt
           if-no-files-found: error

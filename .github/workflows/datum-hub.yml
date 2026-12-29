@@ -266,6 +266,7 @@ jobs:
             || { echo "FAIL: the Linux package carries no ui/version.json." >&2; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: linux
           path: |
             datum-hub/dist/*.AppImage
@@ -344,6 +345,7 @@ jobs:
             || { echo "FAIL: the Windows package carries no ui/version.json." >&2; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: windows
           path: datum-hub/dist/*.exe
           if-no-files-found: error
@@ -540,6 +542,7 @@ jobs:
           SOURCE_COMMIT: ${{ needs.version.outputs.datum_hub_sha }}
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: android
           path: datum-hub/dist/*.apk
           if-no-files-found: error

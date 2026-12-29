@@ -277,6 +277,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: silent-shape-${{ matrix.shape }}
           path: silent-${{ matrix.shape }}.json
           if-no-files-found: warn

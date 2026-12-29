@@ -32,6 +32,12 @@ jobs:
         run: bash tools/ci/test-compare-mirror.sh
       - name: The FORGE host verdict's ten cases, including the two could-not-measure ones
         run: bash tools/tests/forge-host-verdict-cases.sh
+      - name: Every artifact has a retention, so none sits on the platform default
+        shell: bash
+        # A convention that lives only in a sweep creeps back: the sweep fixed today's 66 and the next workflow somebody writes
+        # would be 67. 500 upload-artifact steps, 434 carrying retention-days and 66 not - and a step without it keeps its
+        # artifact for 90 days in a public repository, which for some of those 66 means photographs of unreleased products.
+        run: node tools/ci/check-artifact-retention.mjs
       - name: A verdict step that cannot say which step it reports is refused
         # Rule three of tools/ci/could-not-run-exits.py, wired on its own while the other two
         # are still being cleared (exit-zero=55, no-exit=181 on 2026-12-29). It is wired at ZERO

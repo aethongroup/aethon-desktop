@@ -90,6 +90,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: alhayat-update-answer-frames
           path: ev/
           if-no-files-found: warn

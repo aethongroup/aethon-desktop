@@ -456,6 +456,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: datum-tv-screen
           # The proof travels with the picture: a run that refuses at the publish step is read from these
           # files, and the proof's own evidence directory carries the window dumps its verdicts came from.

@@ -148,5 +148,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: lucid-second-launch
           path: ${{ runner.temp }}/proof/*

@@ -54,6 +54,7 @@ jobs:
       - name: Keep it
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: majlis-rooms-deployed
           path: out/
           if-no-files-found: error

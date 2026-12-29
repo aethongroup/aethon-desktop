@@ -242,6 +242,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: prism-deploy-out
           path: /tmp/prism-deploy-out.txt
           if-no-files-found: warn

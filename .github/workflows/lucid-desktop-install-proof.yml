@@ -136,6 +136,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: lucid-windows-install-proof
           path: C:\proof\*
   linux:
@@ -208,5 +209,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: lucid-linux-install-proof
           path: /tmp/proof/*

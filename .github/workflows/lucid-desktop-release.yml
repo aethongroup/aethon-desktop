@@ -630,6 +630,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: lucid-feed-note
           path: /tmp/feed-note.txt
           if-no-files-found: ignore

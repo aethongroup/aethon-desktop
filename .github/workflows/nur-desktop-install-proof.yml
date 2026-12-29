@@ -111,6 +111,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: nur-windows-install-proof
           path: C:\proof\*
   linux:
@@ -184,5 +185,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          retention-days: 7
           name: nur-linux-install-proof
           path: /tmp/proof/*

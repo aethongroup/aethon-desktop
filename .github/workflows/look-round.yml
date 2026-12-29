@@ -52,6 +52,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: look-round-log
           path: .look-round-*.log
           # THE GLOB MATCHED AND THE UPLOAD STILL FOUND NOTHING. Run 51946725434 wrote
