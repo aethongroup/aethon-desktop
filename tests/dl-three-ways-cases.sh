@@ -54,6 +54,17 @@ grep -q "route: version" "$tmp/out" && echo "ok    and the route's own value is 
 rm -f "$tmp/feed.json"; page 'x'; releases "$REL_OK"; routes "$ROUTE_OK"
 check "an unreadable feed is COULD-NOT-RUN (3)" 3 "$(run)"
 
+# 8. A RELEASE READ THAT FAILED IS NOT A DISAGREEMENT. Measured 2026-12-29 on run 52465687240: the release
+#    reads answered 403 (the quota, not the routes) and this script reported 71 disagreements that were all
+#    "release: unreadable". A row nothing could read was not graded, and counting it as a disagreement made a
+#    rate limit and a route defect wear the same sentence.
+feed "$ROW"; page 'nothing here'
+releases '{"forge-android-v1.0.53":{"__error":"https://api.github.com/repos/o/r/releases/tags/forge-android-v1.0.53 answered HTTP 403"}}'
+routes "$ROUTE_OK"
+check "a release read that failed is could-not-measure, not a disagreement" 3 "$(run)"
+grep -q "UNREADABLE forge/android (not a disagreement" "$tmp/out" && echo "ok    and it is counted apart from the disagreements" || { echo "FAIL  and it is counted apart from the disagreements"; fails=$((fails+1)); }
+grep -q "0 disagree, 1 unreadable" "$tmp/out" && echo "ok    and the summary keeps the two counts apart" || { echo "FAIL  and the summary keeps the two counts apart"; fails=$((fails+1)); }
+
 echo
 [ "$fails" -eq 0 ] && { echo "every case behaved as its name says"; exit 0; }
 echo "$fails case(s) did not"; exit 1

@@ -78,17 +78,29 @@ jobs:
             curl -sS -o /tmp/releases.json -w '%{http_code}' "${args[@]}" \
               "https://api.github.com/repos/aethongroup/aethon-desktop/releases?per_page=100" || echo 000
           }
+          # NO SILENT FALLBACK TO THE ANONYMOUS READ. Measured 2026-12-29 on run 52465687240: this step went
+          # red with exit 3 and nobody could say whether the workflow's own token had been refused or the
+          # read had merely been throttled, because the code demoted a refused token to an unauthenticated
+          # read and then reported whichever answer came back last. Two different failures wore one sentence,
+          # and a route defect and a rate limit became indistinguishable. A refusal with the token is now its
+          # own answer, named with the status, and the anonymous read is kept only where there is no token at
+          # all - said out loud, because a shared runner's IP quota is not a measurement of the fleet.
           CODE=$(read_list "$GH_TOKEN")
-          HOW="the workflow's own token"
-          [ -n "$GH_TOKEN" ] || HOW="no token, because the workflow had none"
-          if [ "$CODE" = "401" ] || [ "$CODE" = "403" ]; then
-            echo "note: the workflow token was refused ($CODE) on a public read, so the list is being read with no token at all"
+          if [ -n "$GH_TOKEN" ]; then
+            if [ "$CODE" != "200" ]; then
+              echo "COULD-NOT-RUN: the release list read with the workflow's own token returned HTTP $CODE - a refused or throttled token is a fact about the reader, and no route was compared against a list that was not read."
+              echo "::error title=COULD NOT MEASURE - the release list::the workflow's own token returned HTTP $CODE reading the release list; nothing was compared against it"
+              exit 3
+            fi
+            HOW="the workflow's own token"
+          else
             CODE=$(read_list "")
-            HOW="no token"
-          fi
-          if [ "$CODE" != "200" ]; then
-            echo "COULD-NOT-RUN: the release list read returned HTTP $CODE with $HOW - the list could not be read, so no route was compared against it."
-            exit 3
+            HOW="no token at all, because this job had none"
+            if [ "$CODE" != "200" ]; then
+              echo "COULD-NOT-RUN: the release list read returned HTTP $CODE with $HOW - the list could not be read, so no route was compared against it."
+              echo "::error title=COULD NOT MEASURE - the release list::no token was available and the anonymous read returned HTTP $CODE"
+              exit 3
+            fi
           fi
           # A FULL PAGE IS A FLOOR, SAID OUT LOUD. This read used to ask for five releases and print the
           # number as if it were the list; the route comparison below then covered five releases and read as

@@ -100,7 +100,8 @@ async function main() {
   }
   if (!rows.length) { console.error('COULD-NOT-RUN: the feed carries no product/platform rows, so there was nothing to compare.'); process.exit(3); }
 
-  const problems = []; const agreed = []; const notOffered = [];
+  const problems = [];
+  const unreadableRows = []; const agreed = []; const notOffered = [];
   for (const { key, product, os, row } of rows) {
     const says = {};
     const retired = row.state === 'retired' || row.retired === true;
@@ -181,14 +182,25 @@ async function main() {
       }
     }
     const bad = Object.entries(says).filter(([, v]) => v !== 'ok' && v !== 'ok (offline)' && v !== 'not offered on the sheet');
-    if (bad.length) problems.push({ key, says });
+    /* A ROW NOTHING COULD READ IS NOT A ROW THAT DISAGREES. Measured 2026-12-29 on run 52465687240: the
+       release reads answered 403 (the quota, not the routes) and this script reported 71 disagreements that
+       were all "release: unreadable (… answered HTTP 403)". A disagreement is a fact about the fleet; an
+       unreadable source is a fact about the reader, and mixing them made a rate limit and a route defect
+       wear the same sentence. Unreadable rows are counted apart and the run ends in could-not-measure. */
+    if (bad.length) {
+      const onlyUnreadable = bad.every(([, v]) => String(v).startsWith('unreadable ('));
+      if (onlyUnreadable) unreadableRows.push({ key, says });
+      else problems.push({ key, says });
+    }
     else if (says.sheet === 'not offered on the sheet') notOffered.push(key);
     else agreed.push(key);
   }
 
   const summary = {
     checked: rows.length, agreed: agreed.length, not_offered_on_the_sheet: notOffered.length, disagreed: problems.length,
+    unreadable: unreadableRows.length,
     unexplained: problems.map((p) => ({ row: p.key, disagrees: p.says })),
+    unmeasured: unreadableRows.map((p) => ({ row: p.key, could_not_read: p.says })),
   };
   if (JSON_OUT) { console.log(JSON.stringify(summary, null, 1)); }
   else {
@@ -196,8 +208,13 @@ async function main() {
       console.log(`DISAGREE ${p.key}`);
       for (const [source, what] of Object.entries(p.says)) if (what !== 'ok' && what !== 'ok (offline)') console.log(`   ${source}: ${what}`);
     }
-    console.log(`\n${summary.checked} row(s) checked: ${summary.agreed} agree across sheet, feed, route and release, ${summary.not_offered_on_the_sheet} not offered on the sheet (feed and release compared), ${summary.disagreed} disagree`);
+    for (const p of unreadableRows) {
+      console.log(`UNREADABLE ${p.key} (not a disagreement - this row was not measured)`);
+      for (const [source, what] of Object.entries(p.says)) if (String(what).startsWith('unreadable (')) console.log(`   ${source}: ${what}`);
+    }
+    console.log(`\n${summary.checked} row(s) checked: ${summary.agreed} agree across sheet, feed, route and release, ${summary.not_offered_on_the_sheet} not offered on the sheet (feed and release compared), ${summary.disagreed} disagree, ${summary.unreadable} unreadable`);
+    if (unreadableRows.length) console.log(`COULD-NOT-RUN: ${unreadableRows.length} row(s) could not be read from at least one source, so they were not graded. That is a fact about the reader, not about the fleet.`);
   }
-  process.exit(problems.length ? 1 : 0);
+  process.exit(problems.length ? 1 : (unreadableRows.length ? 3 : 0));
 }
 main().catch((e) => { console.error(`COULD-NOT-RUN: ${e.message}`); process.exit(3); });
