@@ -793,10 +793,18 @@ jobs:
         shell: bash
         run: |
           set +e
-          apk="$GITHUB_WORKSPACE"/lucid-android-src/android/app/build/outputs/apk/release/app-release.apk
-          if [ ! -f "$apk" ]; then
-            echo "COULD-NOT-RUN: $apk is not in this checkout, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=No built APK for this product::the icon in $apk was not measured"
+          # THE PATH IS THE ONE THIS LANE ACTUALLY WRITES. Measured 2026-12-29 on run 52484127721: the APK
+          # was built (artifact lucid-android-1.10.184-release, 7.52 MB) and this step looked for it under
+          # lucid-android-src/android/app/build/outputs/apk/release/app-release.apk, which tools/android/
+          # build-apk.sh never writes - it copies the signed APK to $GITHUB_WORKSPACE/LUCID-<version>-<suffix>.apk
+          # (line 109) and every other step in this file reads it from there. So the gate could not look, the
+          # lane refused to publish, and a good build was lost to a glob. The product's own artifact or
+          # nothing still holds: LUCID-*.apk is the one build-apk.sh produced in this run, and an empty glob
+          # is still a COULD-NOT-RUN.
+          apk=$(ls "$GITHUB_WORKSPACE"/LUCID-*.apk 2>/dev/null | head -1 || true)
+          if [ -z "$apk" ] || [ ! -f "$apk" ]; then
+            echo "COULD-NOT-RUN: no LUCID-*.apk in $GITHUB_WORKSPACE, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=No built APK for this product::no LUCID-*.apk was found in the workspace, so the icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           tree="$GITHUB_WORKSPACE/lucid-android-src/android"
