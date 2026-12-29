@@ -122,8 +122,13 @@ async function main() {
                   e.params.exceptionDetails.text || '').slice(0, 4);
     const consoleLines = cdp.events.filter((e) => e.method === 'Runtime.consoleAPICalled')
       .map((e) => (e.params.args || []).map((a) => a.value).filter((v) => v !== undefined).join(' ')).filter(Boolean).slice(-6);
+    // WHERE THE BROWSER ACTUALLY IS, not where we asked it to go. "Nothing readable" is a transport or
+    // navigation answer until this field proves otherwise: about:blank means the navigation never committed,
+    // the loopback URL with an empty body means it committed and drew nothing, another URL means we measured a
+    // different page. readyState separates "never finished loading" from "finished and drew nothing".
     const size = await call('Runtime.evaluate', { returnByValue: true, expression:
-      `JSON.stringify({ html: document.documentElement ? document.documentElement.outerHTML.length : -1,
+      `JSON.stringify({ url: document.URL, ready: document.readyState, history: history.length,
+                        html: document.documentElement ? document.documentElement.outerHTML.length : -1,
                         body: document.body ? document.body.innerHTML.length : -1 })` })
       .then((r) => r.result?.result?.value || 'unreadable').catch((e) => 'evaluate failed: ' + e.message);
     const seen = await call('Runtime.evaluate', { returnByValue: true, expression: `JSON.stringify({
