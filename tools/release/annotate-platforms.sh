@@ -110,6 +110,30 @@ else:
 open('/tmp/body.md', 'w', encoding='utf-8').write(body + '\n')
 PY
 
+# THE INSTALL SENTENCE IS WRITTEN HERE, WHERE THE BODY IS FINAL - not on the create path. Measured 2026-12-29:
+# LUCID 1.10.184 was re-published over a release that already existed, the create branch was skipped, and its
+# body carried no install sentence at all while EON 1.12.38, a fresh cut, carried it. So the sentence's presence
+# depended on whether the release happened to exist, which is a property of the run rather than of the artifact.
+# This step runs after the body exists in both cases, so it is the one place that covers both. An .apk asset is
+# the condition: a release with no APK installs nothing, and the rule is about bytes a person installs.
+if python3 -c 'import json,sys; sys.exit(0 if any(a.get("name","").endswith(".apk") for a in json.load(open("/tmp/rel.json")).get("assets",[])) else 1)'; then
+  VER=$(python3 - "$tag" <<'PYV'
+import re, sys
+m = re.search(r'-v(\d+(?:\.\d+)*)$', sys.argv[1])
+print(m.group(1) if m else '')
+PYV
+)
+  if [ -z "$VER" ]; then
+    echo "FAIL: $tag carries an .apk but its tag names no version, so the install sentence cannot say what was measured"
+    exit 1
+  fi
+  if [ -n "${INSTALL_PROOF:-}" ] && [ -f "${INSTALL_PROOF}" ]; then
+    bash "$HERE/install-evidence.sh" --body /tmp/body.md --version "$VER" --proof "$INSTALL_PROOF" || exit 1
+  else
+    bash "$HERE/install-evidence.sh" --body /tmp/body.md --version "$VER" --not-measured || exit 1
+  fi
+fi
+
 if [ "$dry" = yes ]; then
   echo "--- the block $tag would carry (dry run, nothing written) ---"
   cat /tmp/block.md

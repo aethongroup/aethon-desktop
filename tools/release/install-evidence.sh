@@ -49,6 +49,12 @@ run() {
     echo "FAIL: neither --proof nor --not-measured was given, so this publish would go out saying nothing about whether anything opened these bytes. That silence is the defect this step exists to end: give the proof the device step wrote, or say plainly that nothing was measured."
     exit 1
   fi
+  # IDEMPOTENT, BECAUSE TWO PLACES NOW WRITE IT. The create path and the annotate-platforms step both call this,
+  # and a body that says it twice reads as a template that ran twice. A sentence already there is left alone.
+  if grep -qF "$SENTENCE" "$body" 2>/dev/null; then
+    echo "install evidence: the body already says it was not measured; nothing added"
+    return 0
+  fi
   if [ "$notmeasured" = "1" ]; then
     printf '\n%s\n' "$SENTENCE" >> "$body"
     echo "install evidence: the body now says it was not measured"
@@ -147,13 +153,18 @@ self_test() {
   # 9c. a proof that names no digest is refused when --apk is given
   f="$d/b9c"; printf 'body\n' > "$f"
   "$0" --body "$f" --version 1.0.0 --proof "$d/p3.json" --apk "$d/apk9a" >/dev/null 2>&1; ok "$?" 1 'a proof naming no digest is refused when the bytes are named'
+  # 8b. run twice, the sentence appears once: the create path and the annotate step both call this
+  f="$d/b8b"; printf 'body\n' > "$f"
+  "$0" --body "$f" --version 1.0.0 --not-measured >/dev/null 2>&1
+  "$0" --body "$f" --version 1.0.0 --not-measured >/dev/null 2>&1
+  ok "$(grep -cF 'Not measured: no device or emulator ran these bytes' "$f")" 1 'a second call adds nothing: the sentence appears once'
   # 9. the existing body is kept, never rewritten
   f="$d/b9"; printf 'line one\nline two\n' > "$f"
   "$0" --body "$f" --version 1.0.0 --not-measured >/dev/null 2>&1
   head -2 "$f" | grep -q 'line one' && head -2 "$f" | grep -q 'line two'; ok "$?" 0 'what the publish already said is kept'
   rm -rf "$d"
   if [ "$bad" -ne 0 ]; then echo "FAIL self-test: $bad case(s)"; return 1; fi
-  echo "self-test: all sixteen cases behaved - neither refused, not-measured accepted and worded, both refused, a good proof named in the body, another version refused, no device refused, a missing proof refused with its own sentence, a missing body an invocation error, a proof whose digest is the published file accepted, another build of the same version refused, a proof naming no digest refused, and the existing body kept"
+  echo "self-test: all seventeen cases behaved - neither refused, not-measured accepted and worded, both refused, a good proof named in the body, another version refused, no device refused, a missing proof refused with its own sentence, a missing body an invocation error, a proof whose digest is the published file accepted, another build of the same version refused, a proof naming no digest refused, and the existing body kept"
 }
 
 if [ "${1:-}" = "--self-test" ]; then self_test; exit $?; fi
