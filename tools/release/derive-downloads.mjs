@@ -1719,6 +1719,54 @@ if (process.argv.includes('--self-test')) {
     const out = await disagreementOutcome(down.disagreements[0], row, null, async () => false);
     if (out.code !== 'feed_asset_unreachable') failures.push(`withhold: a file that does not answer HEAD was classified ${out.code}, expected feed_asset_unreachable`);
   }
+  // ONE PAUSE FOR THE WHOLE PASS, NOT ONE PER ROW. Measured 2026-12-29 on run 52415244703: the generate
+  // step took 29m39s and 81 of its 82 route lines had each waited 20 seconds - 27 minutes of serial
+  // sleeping to learn that the router had caught up. The pause is now paid once, for every row that
+  // disagreed, and a row that stays behind is still classified exactly as before.
+  {
+    const mk = (product, os) => `/latest/${product}/${os} https://x/download/${product}-${os}-v1.12.17/A.apk 302`;
+    const lines = [mk('eon', 'android'), mk('eon', 'windows'), mk('eon', 'linux'), mk('eon', 'mac')];
+    // Each route's own file, so "caught up" means the row's target and not another row's.
+    const targets = new Map(lines.map((line) => {
+      const parsed = /^(\/latest\/\S+) (\S+) 302$/.exec(line);
+      return [parsed[1], parsed[2]];
+    }));
+    const behindOf = (route) => String(targets.get(route)).replace('v1.12.17', 'v1.12.16');
+    const aheadOf = (route) => targets.get(route);
+    const sleeps = [];
+    const sleep = async (ms) => { sleeps.push(ms); };
+    const seen = new Map();
+    let asks = 0;
+    const asker = async (_base, route) => {
+      asks++;
+      const n = (seen.get(route) || 0) + 1; seen.set(route, n);
+      return { status: 302, location: n === 1 ? behindOf(route) : aheadOf(route) };
+    };
+    const batched = await deriveEdgeRules(lines, 'https://example.invalid', asker, { retryMs: 1500, sleep });
+    if (sleeps.length !== 1) failures.push(`route retry: ${lines.length} rows that disagreed paid ${sleeps.length} pause(s), expected one`);
+    else if (sleeps[0] !== 1500) failures.push(`route retry: the single pause was ${JSON.stringify(sleeps)}, expected 1500 ms`);
+    if (asks !== lines.length * 2) failures.push(`route retry: ${lines.length} rows were asked ${asks} time(s), expected two reads each`);
+    if (batched.disagreements.length !== 0) failures.push('route retry: rows that caught up on the batched re-read still produced a disagreement');
+    if (batched.caughtUp.length !== lines.length) failures.push(`route retry: ${batched.caughtUp.length} of ${lines.length} caught-up rows were recorded`);
+    if (batched.rules.length !== lines.length) failures.push(`route retry: the batched pass wrote ${batched.rules.length} rule(s) for ${lines.length} served rows`);
+    // One row stays behind: still one pause, and the disagreement is that row and only that row.
+    const sleeps2 = [];
+    const sleep2 = async (ms) => { sleeps2.push(ms); };
+    const seen2 = new Map();
+    const asker2 = async (_base, route) => {
+      const n = (seen2.get(route) || 0) + 1; seen2.set(route, n);
+      const behind = route.endsWith('/mac');
+      return { status: 302, location: n === 1 || behind ? behindOf(route) : aheadOf(route) };
+    };
+    const mixed = await deriveEdgeRules(lines, 'https://example.invalid', asker2, {
+      retryMs: 1500, sleep: sleep2, witnessAsk: async () => ({ stamp: null, stale: false })
+    });
+    if (sleeps2.length !== 1) failures.push(`route retry: a mixed pass paid ${sleeps2.length} pause(s), expected one`);
+    if (mixed.disagreements.length !== 1 || mixed.disagreements[0].route !== '/latest/eon/mac') {
+      failures.push('route retry: the row that stayed behind is not the one disagreement: ' + JSON.stringify(mixed.disagreements.map((d) => d.route)));
+    }
+    if (mixed.rules.length !== 3) failures.push(`route retry: the mixed pass wrote ${mixed.rules.length} rule(s), expected 3`);
+  }
   // The one case that still stops the run: every route disagreeing at once.
   {
     const one = await deriveEdgeRules([ruleLine], 'https://example.invalid', answers.behind);
@@ -7270,12 +7318,24 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
       || /\/gh\/[^/]+\/[^/]+\/([^/]+)\/(.+)$/.exec(String(u || ''));
     return m ? decodeURIComponent(m[1]) + '/' + m[2].split('/').map(decodeURIComponent).join('/') : String(u || '');
   };
+  /* ONE PAUSE FOR THE WHOLE GENERATION, NOT ONE PER ROW. Measured 2026-12-29 on run 52415244703: the
+     generate step took 29m39s and its 82 "ROUTE CAUGHT UP" lines carried 81 pauses of 20 seconds each -
+     27 of those 29 minutes - because the router answers the previous tag on the first read and catches
+     up within seconds, and every row waited out its own FEED_ROUTE_RETRY_MS to learn that. The rows do
+     not depend on each other, so the wait is one fact about the whole pass rather than one fact per
+     row: read every row once, keep the ones that disagreed, wait once, then re-read only those. The
+     row set, the rules and the disagreements are the same; what changes is that the pause is paid once.
+     A row whose second read still disagrees is classified exactly as before, in the same order. */
+  const deferred = [];
+  const ruleSlots = [];
   for (const line of latestLines) {
     const m = /^\/latest\/([^/]+)\/([^ ]+) +(\S+) 302$/.exec(line);
     if (!m) throw new Error(`a /latest rule is not in the shape this reads: ${line}`);
     const [, product, shapeOs, feedTarget] = m;
     const route = `/latest/${product}/${shapeOs}`;
     asked.push(route);
+    const slot = ruleSlots.length;
+    ruleSlots.push(null);
     const { status, location } = await ask(base, route);
     if (![301, 302, 307, 308].includes(status) || !location) {
       // The Worker has not published this route yet. One product's route being behind is that row's
@@ -7293,53 +7353,15 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
     /* Compare the two by what they name, not by how they spell it. The router answers a relative
        `/gh/<owner>/<repo>/<tag>/<file>` now - a person's link through our own host - while the release
        list resolves an absolute github.com asset URL. Those are the same build, and comparing the
-       strings made all 95 routes disagree at once on 2026-08-... no: on 2026-12-12 at 05:42, which
-       the refusal read as "the router is down or was never deployed" and stopped the whole generation.
-       Both shapes carry a tag and a file, and that is what has to match. */
+       strings made all 95 routes disagree at once on 2026-12-12 at 05:42, which the refusal read as
+       "the router is down or was never deployed" and stopped the whole generation. Both shapes carry a
+       tag and a file, and that is what has to match. */
     const namesSame = sameTarget(location) === sameTarget(feedTarget);
     if (!namesSame) {
-      /* One re-read before this is called a disagreement. A router that has caught up is a row that
-         was never in doubt; a router that has not is a disagreement that now says so in its own words.
-         The witness is only asked after the re-read, because a witness written before the row is a
-         generation interval and there is no point classifying an answer that may already be gone. */
-      if (RETRY_MS > 0) {
-        await pause(RETRY_MS);
-        const again = await ask(base, route);
-        if (again && [301, 302, 307, 308].includes(again.status) && again.location
-            && sameTarget(again.location) === sameTarget(feedTarget)) {
-          console.error(`ROUTE CAUGHT UP: ${product}/${shapeOs} - the router answered ${location} for ${route} and ${again.location} after ${Math.round(RETRY_MS / 1000)}s, which is what the release list resolves. Served; no disagreement was recorded.`);
-          caughtUp.push({ product, os: shapeOs, route, was: location, now: again.location, after_ms: RETRY_MS });
-          rules.push(`${route} ${feedTarget} 302`);
-          continue;
-        }
-      }
-      const witness = await witnessReport(base, route, getWitness);
-      const stamp = witness.stamp;
-      const row = rowFor(product, shapeOs);
-      const published = Date.parse((row && row.published) || 0);
-      const staleWitness = stamp !== null && Number.isFinite(published) && stamp < published;
-      // A witness that says it could not read its own upstream cannot have known about the release,
-      // whatever its clock says. That is the 12:02:55Z case: fresh by clock, stale by content, and the
-      // body said so in its own words.
-      const selfStale = witness.stale === true;
-      const lag = staleWitness || selfStale;
-      disagreements.push({
-        product, os: shapeOs, route, worker: location, feed: feedTarget,
-        code: lag ? 'witness_stale' : 'layers_disagree',
-        witness_generated: stamp !== null ? new Date(stamp).toISOString() : null,
-        witness_stale_reason: witness.stale_reason || null,
-        feed_published: Number.isFinite(published) ? new Date(published).toISOString() : null,
-        reason: staleWitness
-          ? `The router answers ${location} for ${route}, written ${new Date(stamp).toISOString()}, before the release list resolved ${feedTarget} at ${new Date(published).toISOString()}. `
-            + 'A witness older than the row cannot have known about it, so this is a generation interval and not a disagreement.'
-          : selfStale
-            ? `The router answers ${location} for ${route} and says it could not read its own upstream just now ("${witness.stale_reason}"), so it was serving its last complete answer. `
-              + `A witness that reports itself stale cannot have known about ${feedTarget}, so this is a generation interval and not a disagreement.`
-            : `The router answers ${location} for ${route} and the release list resolves ${feedTarget}. One of the two layers is behind.`
-              + (RETRY_MS > 0
-                ? ` The route was read again after ${Math.round(RETRY_MS / 1000)}s and still answered ${location}, so this is the router lagging the release rather than a slow first read.`
-                : ' The route was not re-read (FEED_ROUTE_RETRY_MS is 0).')
-      });
+      /* One re-read before this is called a disagreement, and the re-read happens once for every row
+         that needs it rather than once per row. A router that has caught up is a row that was never in
+         doubt; a router that has not is a disagreement that says so in its own words. */
+      deferred.push({ kind: 'latest', product, shapeOs, route, feedTarget, location, slot });
       continue;
     }
     /* The document's own row, not the feed's independent resolution, and this line is where the two
@@ -7364,12 +7386,12 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
         code: 'document_behind_rule_from_document',
         reason: `The document row for this route is ${docTarget} and the release list resolves ${feedTarget}. The rule is written from the document, so /latest and /version answer the same build; the newer release is served once a generation carries it.`
       });
-      rules.push(`${route} ${docRow.url} 302`);
+      ruleSlots[slot] = `${route} ${docRow.url} 302`;
       continue;
     }
     // The feed's own target, not the worker's answer: the Pages door is absolute, and a relative
-    // Location copied into it would leave the published rule with no host.
-    rules.push(`${route} ${feedTarget} 302`);
+    // Location copied into the published rule would leave it with no host.
+    ruleSlots[slot] = `${route} ${feedTarget} 302`;
   }
   /* Every build row whose route no line covered, asked directly. This is the comparison the splat took
      away, restored where it belongs rather than bolted on in the printer. */
@@ -7393,38 +7415,87 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
       continue;
     }
     if (sameTarget(location) === sameTarget(r.url)) continue;
-    if (RETRY_MS > 0) {
-      await pause(RETRY_MS);
-      const again = await ask(base, route);
-      if (again && [301, 302, 307, 308].includes(again.status) && again.location
-          && sameTarget(again.location) === sameTarget(r.url)) {
-        console.error(`ROUTE CAUGHT UP: ${r.product}/${r.os} - the router answered ${location} for ${route} and ${again.location} after ${Math.round(RETRY_MS / 1000)}s, which is the row's own file. Served; no disagreement was recorded.`);
-        caughtUp.push({ product: r.product, os: r.os, route, was: location, now: again.location, after_ms: RETRY_MS });
+    deferred.push({ kind: 'row', r, route, location, useSite, workerLocation });
+  }
+  if (deferred.length) {
+    // One pause, for every row that disagreed, however many there are.
+    if (RETRY_MS > 0) await pause(RETRY_MS);
+    for (const d of deferred) {
+      const want = d.kind === 'latest' ? d.feedTarget : d.r.url;
+      let again = null;
+      if (RETRY_MS > 0) again = await ask(base, d.route);
+      const caughtUpOnSecondRead = Boolean(RETRY_MS > 0 && again
+        && [301, 302, 307, 308].includes(again.status) && again.location
+        && sameTarget(again.location) === sameTarget(want));
+      if (caughtUpOnSecondRead) {
+        if (d.kind === 'latest') {
+          console.error(`ROUTE CAUGHT UP: ${d.product}/${d.shapeOs} - the router answered ${d.location} for ${d.route} and ${again.location} after ${Math.round(RETRY_MS / 1000)}s, which is what the release list resolves. Served; no disagreement was recorded.`);
+          caughtUp.push({ product: d.product, os: d.shapeOs, route: d.route, was: d.location, now: again.location, after_ms: RETRY_MS });
+          ruleSlots[d.slot] = `${d.route} ${d.feedTarget} 302`;
+        } else {
+          console.error(`ROUTE CAUGHT UP: ${d.r.product}/${d.r.os} - the router answered ${d.location} for ${d.route} and ${again.location} after ${Math.round(RETRY_MS / 1000)}s, which is the row's own file. Served; no disagreement was recorded.`);
+          caughtUp.push({ product: d.r.product, os: d.r.os, route: d.route, was: d.location, now: again.location, after_ms: RETRY_MS });
+        }
         continue;
       }
+      if (d.kind === 'latest') {
+        const { product, shapeOs, route, feedTarget, location } = d;
+        /* The witness is only asked after the re-read, because a witness written before the row is a
+           generation interval and there is no point classifying an answer that may already be gone. */
+        const witness = await witnessReport(base, route, getWitness);
+        const stamp = witness.stamp;
+        const row = rowFor(product, shapeOs);
+        const published = Date.parse((row && row.published) || 0);
+        const staleWitness = stamp !== null && Number.isFinite(published) && stamp < published;
+        // A witness that says it could not read its own upstream cannot have known about the release,
+        // whatever its clock says. That is the 12:02:55Z case: fresh by clock, stale by content, and
+        // the body said so in its own words.
+        const selfStale = witness.stale === true;
+        const lag = staleWitness || selfStale;
+        disagreements.push({
+          product, os: shapeOs, route, worker: location, feed: feedTarget,
+          code: lag ? 'witness_stale' : 'layers_disagree',
+          witness_generated: stamp !== null ? new Date(stamp).toISOString() : null,
+          witness_stale_reason: witness.stale_reason || null,
+          feed_published: Number.isFinite(published) ? new Date(published).toISOString() : null,
+          reason: staleWitness
+            ? `The router answers ${location} for ${route}, written ${new Date(stamp).toISOString()}, before the release list resolved ${feedTarget} at ${new Date(published).toISOString()}. `
+              + 'A witness older than the row cannot have known about it, so this is a generation interval and not a disagreement.'
+            : selfStale
+              ? `The router answers ${location} for ${route} and says it could not read its own upstream just now ("${witness.stale_reason}"), so it was serving its last complete answer. `
+                + `A witness that reports itself stale cannot have known about ${feedTarget}, so this is a generation interval and not a disagreement.`
+              : `The router answers ${location} for ${route} and the release list resolves ${feedTarget}. One of the two layers is behind.`
+                + (RETRY_MS > 0
+                  ? ` The route was read again after ${Math.round(RETRY_MS / 1000)}s and still answered ${location}, so this is the router lagging the release rather than a slow first read.`
+                  : ' The route was not re-read (FEED_ROUTE_RETRY_MS is 0).')
+        });
+        continue;
+      }
+      const { r, route, location, useSite, workerLocation } = d;
+      const routerTag = tagOfUrl(location);
+      const order = routeTagOrder(routerTag, r.tag);
+      if (order === 'router-newer') {
+        /* The router is AHEAD of the row: a release published after this generation's document was
+           written, and the Worker's own second opinion walked to it. That is the feed lagging by less
+           than a generation, not a route that needs fixing, and withholding or noting the row for it
+           would take a download away because the router knew something newer. */
+        ahead.push({ product: r.product, os: r.os, route, worker_tag: routerTag, row_tag: r.tag, answered_by: useSite ? 'site' : 'worker', worker: workerLocation });
+        continue;
+      }
+      disagreements.push({
+        product: r.product, os: r.os, route, worker: location, feed: r.url, code: 'layers_disagree', source: 'row',
+        answered_by: useSite ? 'site' : 'worker', worker_location: workerLocation,
+        router_tag: routerTag, row_tag: r.tag, order,
+        reason: `The router answers ${routerTag} for ${route} and the row this generation carries names ${r.tag}. `
+          + (useSite
+            ? `Asked on the site, which is the path the page links to; the Worker answers ${workerLocation || 'nothing'} for the same route. `
+            : `Asked on the Worker, because the site did not answer with a file for this route. `)
+          + `The served tree's /latest family is one splat onto /dl, so no /latest line in the feed asked it. `
+          + (RETRY_MS > 0 ? `The route was read again after ${Math.round(RETRY_MS / 1000)}s and still answered ${location}.` : 'The route was not re-read (FEED_ROUTE_RETRY_MS is 0).')
+      });
     }
-    const routerTag = tagOfUrl(location);
-    const order = routeTagOrder(routerTag, r.tag);
-    if (order === 'router-newer') {
-      /* The router is AHEAD of the row: a release published after this generation's document was
-         written, and the Worker's own second opinion walked to it. That is the feed lagging by less
-         than a generation, not a route that needs fixing, and withholding or noting the row for it
-         would take a download away because the router knew something newer. */
-      ahead.push({ product: r.product, os: r.os, route, worker_tag: routerTag, row_tag: r.tag, answered_by: useSite ? 'site' : 'worker', worker: workerLocation });
-      continue;
-    }
-    disagreements.push({
-      product: r.product, os: r.os, route, worker: location, feed: r.url, code: 'layers_disagree', source: 'row',
-      answered_by: useSite ? 'site' : 'worker', worker_location: workerLocation,
-      router_tag: routerTag, row_tag: r.tag, order,
-      reason: `The router answers ${routerTag} for ${route} and the row this generation carries names ${r.tag}. `
-        + (useSite
-          ? `Asked on the site, which is the path the page links to; the Worker answers ${workerLocation || 'nothing'} for the same route. `
-          : `Asked on the Worker, because the site did not answer with a file for this route. `)
-        + `The served tree's /latest family is one splat onto /dl, so no /latest line in the feed asked it. `
-        + (RETRY_MS > 0 ? `The route was read again after ${Math.round(RETRY_MS / 1000)}s and still answered ${location}.` : 'The route was not re-read (FEED_ROUTE_RETRY_MS is 0).')
-    });
   }
+  for (const written of ruleSlots) if (written !== null) rules.push(written);
   return { rules, disagreements, caughtUp, asked, ahead };
 }
 
