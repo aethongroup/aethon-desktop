@@ -326,3 +326,21 @@ script does, which is the case that made the two ages look like one number).
 Assert the absence of the wrong sentence as well as the presence of the right one. "8104s of 5400s
 never appears" is the assertion that would have caught this; "240s of 5400s appears" would not, and
 the wrong sentence is what misled three readers in one night.
+
+## An exit code you inverted reports the opposite with total confidence (2026-12-29)
+
+The STASH lane inverted `git diff --quiet`, which exits 0 when there is NO difference. Its check then
+printed "differs" beside the files that had landed and nothing beside the two that had not. The
+conclusion was right and the reasoning that produced it was backwards, and nothing in the output
+looked wrong: a list of file names with a word beside some of them reads as a report either way.
+
+What caught it was a second, independent reading of the same fact printed directly beneath it - the
+stat line - and then a hash of main's blobs rather than a re-run of the same loop. Re-running a
+backwards check confirms the backwards answer.
+
+So: every gate in this fleet reads an exit code somewhere, and "quiet means no difference" is exactly
+the convention that is obvious right up until it is inverted. When a check's answer matters, put a
+second reading of the same fact next to the first, by a different route - a stat, a hash, a count
+taken from the other end - so the two can contradict each other. The failure mode this belongs to is
+not "the check cannot say no"; it is "the check says no when the answer is yes", which no amount of
+confidence in the output can distinguish from being right.
