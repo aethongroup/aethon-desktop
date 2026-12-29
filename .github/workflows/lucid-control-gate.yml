@@ -257,11 +257,29 @@ jobs:
           # (gate-common/gate-rules.md 2), it just stops being a red that reads like a broken build.
           # A COMPLETE SENTENCE, NOT THE VERDICT'S FIRST LINE: that line wraps mid-clause ("...and is not"),
           # and a title cut in half is the same unreadable red in a shorter box.
-          case "$rc" in
-            0) echo "::notice title=GATE: PASS - a verdict exists::The run summary below carries what it covers and what it does not." ;;
-            *) echo "::error title=NOT MEASURED - nothing was verified and nothing was published::This red is about the measurement, not about the build. The step above names what could not be measured; step 10 stays skipped because GATE_STATE is not pass." ;;
+          # THE TITLE FOLLOWS THE GATE'S OWN STATE, NOT THIS SCRIPT'S EXIT CODE. My first version branched on
+          # $rc, which is verdict-summary's exit: 0 whenever it managed to print a verdict, including the
+          # verdict "COULD-NOT-RUN (exit 3)". So run 52500069498 - where the gate measured nothing at all -
+          # carried the annotation title "GATE: PASS - a verdict exists". That is a could-not-measure reading
+          # as a pass in the one line a person reads, which is the exact failure this step exists to prevent.
+          # GATE_STATE is the gate's own word (pass / fail / not_measured), written by drive-control-gate.sh.
+          case "${GATE_STATE:-missing}" in
+            pass) echo "::notice title=GATE: PASS - the gate measured, and every check it ran passed::The run summary below carries what it covers and what it does not." ;;
+            fail) echo "::error title=GATE: FAILED - the gate measured, and a check did not pass::The step above names the check that failed." ;;
+            not_measured) echo "::error title=NOT MEASURED - the drive could not measure, so nothing was verified and nothing was published::This is not a verdict on the build. The step above names what could not be measured, and step 10 stays skipped because GATE_STATE is not pass." ;;
+            *) echo "::error title=NO VERDICT - the gate wrote no state, so nothing was verified and nothing was published::GATE_STATE is '${GATE_STATE:-missing}'. Nothing may be published on the strength of this run." ;;
           esac
-          exit $rc
+          # THE COLOUR FOLLOWS THE MEASUREMENT. drive-control-gate.sh exits 0 on a persistent 3 by design, so
+          # until now a run in which nothing was measured was a GREEN run - the shape run 52500069498 had:
+          # success, publish skipped, and an annotation saying "Green here means not measured". A red that
+          # reads wrong gets investigated; a green that means "not measured" gets shipped. So: pass keeps the
+          # wrapper's exit, a measured failure stays a failure, and everything else - no state, not measured,
+          # an exit code nobody recognised - leaves this step at 3.
+          case "${GATE_STATE:-missing}" in
+            pass) exit $rc ;;
+            fail) exit 1 ;;
+            *) exit 3 ;;
+          esac
 
       # The build workflow leaves its release as a draft so nothing can reach the download link before
       # this gate has run. Passing this gate is what makes it the file a person downloads - and only
