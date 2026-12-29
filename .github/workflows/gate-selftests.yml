@@ -48,13 +48,28 @@ jobs:
         run: node tools/ci/check-artifact-retention.mjs
       - name: A verdict step that cannot say which step it reports is refused
         # Rule three of tools/ci/could-not-run-exits.py, wired on its own while the other two
-        # are still being cleared (exit-zero=55, no-exit=181 on 2026-12-29). It is wired at ZERO
+        # were still being cleared (exit-zero=55, no-exit=181 on 2026-12-29). It is wired at ZERO
         # findings, and its plant is in the record: a verdict step with a COULD-NOT-RUN, `exit 3`
         # and no source step was appended to alhayat-bidi-ime.yml, the rule named it, the file was
         # reverted. A rule wired at one finding needs a baseline entry or a false green; neither
         # is worth the green. The self-test runs first so a broken rule cannot pass by finding
         # nothing: rule three reported unnamed=0 for a day because it could not fire at all.
+        #
+        # RULE ONE IS WIRED HERE TOO, ON THE SAME PUSH. exit-zero reached 0 across 622 workflow
+        # files on 2026-12-29 after the launcher-icon sweep and seventeen conversions, and a count
+        # that only somebody's memory keeps at zero is not a gate: a workflow that prints
+        # COULD-NOT-RUN and then exits 0 would land on main and nobody would see it until the next
+        # hand-run of the full check. So the same push that adds one now reds here, one push late at
+        # worst. --triage comes with it, because the count alone cannot say what kind of fault it
+        # is: gap means the file never calls tools/release/gate-exit.sh, bypass means it calls it
+        # and threw the exit away, and those are fixed differently.
+        #
+        # THE PLANT FOR RULE ONE IS IN THE RECORD: a bare `echo "COULD-NOT-RUN: ..." ; exit 0` was
+        # appended to alhayat-bidi-ime.yml in the same commit that wired this, the run on that
+        # commit went red naming it, and the file was reverted in the next commit, whose run went
+        # green. A rule that reports zero has not been seen to fire until it has.
         run: |
           set -euo pipefail
           python3 tools/ci/could-not-run-exits.py --self-test
           python3 tools/ci/could-not-run-exits.py --only unnamed
+          python3 tools/ci/could-not-run-exits.py --only exit-zero --triage
