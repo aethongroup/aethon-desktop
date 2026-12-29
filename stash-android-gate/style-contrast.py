@@ -73,13 +73,59 @@ def ratio(fg, bg):
     return worst
 
 
+def style_constants(theme_path):
+    """The named colours Theme.java refers to as Style.NAME, read from the Style.java beside it.
+
+    WHY THIS IS HERE. Measured 2026-12-29, run 52556079644: the probe read NO text pair out of the theme - every one
+    "not in the theme" - because Theme.java's defaults are `tok("text", Style.NIGHT_TEXT, 0xFF0F1113)`, and this reader
+    only accepted a literal `0x........` as the dark value. So the theme moved to named constants in Style.java and the
+    reader kept its old assumption, which is the same shape as every other blind reader in this fleet: it did not fail,
+    it silently measured nothing and said the look was unjudgeable. A constant that cannot be resolved is named in the
+    error rather than dropped, because a token silently missing is a pair silently unmeasured.
+    """
+    import os
+    src_path = os.path.join(os.path.dirname(os.path.abspath(theme_path)), 'Style.java')
+    if not os.path.exists(src_path):
+        return {}, src_path
+    src = open(src_path, encoding='utf-8').read()
+    consts = {m.group(1): int(m.group(2), 16)
+              for m in re.finditer(r'([A-Z][A-Z0-9_]*)\s*=\s*(0x[0-9A-Fa-f]{8})', src)}
+    return consts, src_path
+
+
 def theme_defaults(path):
-    """The token defaults, read out of Theme.java: tok("name", dark) and tok("name", dark, light)."""
+    """The token defaults, read out of Theme.java: tok("name", dark[, light]).
+
+    The dark value is either a literal or a Style.NAME constant, and the light value the same - Theme.java uses both
+    forms, and a reader that accepts only one of them reads half a theme without saying so.
+    """
     src = open(path, encoding="utf-8").read()
+    consts, consts_path = style_constants(path)
+    value = r'(0x[0-9A-Fa-f]{8}|Style\.[A-Z][A-Z0-9_]*)'
     out = {}
-    for m in re.finditer(r'tok\("([A-Za-z0-9_]+)"\s*,\s*(0x[0-9A-Fa-f]{8})(?:\s*,\s*(0x[0-9A-Fa-f]{8}))?\s*\)', src):
-        name, dark, light = m.group(1), int(m.group(2), 16), m.group(3)
-        out[name] = (dark, int(light, 16) if light else None)
+    unresolved = []
+    for m in re.finditer(r'tok\("([A-Za-z0-9_]+)"\s*,\s*' + value + r'(?:\s*,\s*' + value + r')?\s*\)', src):
+        name, dark, light = m.group(1), m.group(2), m.group(3)
+
+        def num(v):
+            if v is None:
+                return None
+            if v.startswith('0x'):
+                return int(v, 16)
+            const = v.split('.', 1)[1]
+            if const in consts:
+                return consts[const]
+            unresolved.append('%s (%s not in %s)' % (v, const, consts_path))
+            return None
+
+        d = num(dark)
+        l = num(light)
+        if d is None:
+            continue
+        out[name] = (d, l)
+    if unresolved:
+        print('NOTE: these token defaults name a constant this reader could not find, so those tokens were not read: '
+              + ', '.join(sorted(set(unresolved))), file=sys.stderr)
     return out
 
 
