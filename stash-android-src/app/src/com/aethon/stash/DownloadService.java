@@ -212,7 +212,14 @@ public class DownloadService extends Service {
                 // four different fixes. The size the source promised and the size on disk are evidence the
                 // engine's own words do not carry, so they are read here, where both are known.
                 long got = 0;
-                try { if (t.path != null && t.path.length() > 0) got = new File(t.path).length(); } catch (Throwable x) { }
+                try {
+                    if (t.path != null && t.path.length() > 0) got = new File(t.path).length();
+                } catch (Throwable x) {
+                    // Named rather than swallowed: the size on disk is half the evidence the diagnosis is
+                    // made of, so a failure to read it means the diagnosis is weaker than it looks - and a
+                    // person reading "the file did not arrive" deserves to know the app could not count it.
+                    Diag.w("could not measure the file on disk for " + t.id + ", so the diagnosis has only the source's size", x);
+                }
                 t.diag = Diagnosis.kind(rawWhy, t.total, got, NetPolicy.up(this));
                 Log.d("STASH", "task failed: " + t.id + " diag=" + Diagnosis.code(t.diag) + " promised=" + t.total + " got=" + got);
                 // What the queue shows is the person's sentence when the engine's failure is one of the two

@@ -118,13 +118,13 @@ jobs:
         shell: bash
         run: |
           set -e
-          python3 stash-android-src/tools/release-checks.py
-          python3 stash-android-src/tests/release-checks-selftest.py
-          python3 stash-android-src/tests/verify-aar-selftest.py
-          # Every empty catch has to be accounted for. A swallow that hides a write, a delete or an
-          # install is the difference between a person being told what went wrong and being told nothing.
-          python3 stash-android-src/tools/catch-audit.py
-          python3 stash-android-src/tests/catch-audit-selftest.py
+          # THE LIST LIVES IN premises.sh, NOT HERE. On 2026-12-29 this step and the lane's own build ran
+          # different sets - the lane ran two of these five, reported green, and this job failed the push on
+          # two empty catches. A step that repeats the list is a second copy of it, and the two drift. The
+          # script also runs the i18n parity record, which nothing in this repository ran before: a debt
+          # record nothing reads can go stale while every gate stays green, and its expiry dates would fire
+          # on a number nobody re-measured.
+          bash stash-android-src/premises.sh
       - name: The engine jars, by coordinate, so the set is written down
         shell: bash
         run: |

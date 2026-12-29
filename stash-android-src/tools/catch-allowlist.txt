@@ -64,3 +64,4 @@ com/aethon/stash/Updater.java | { public void run() { try { dlg.dismiss(); } | d
 com/aethon/stash/Updater.java | t(Activity a, String s) { try { Toast.makeText(a, s, Toast.LENGTH_LONG).show(); } | a toast that cannot be shown is not worth failing an update over
 com/aethon/stash/Updater.java | if (ours && fs[i].lastModified() < cutoff) fs[i].delete(); } } | deleting our own stale update files; one in use stays until the next pass
 com/aethon/stash/Verify.java | return null; } finally { try { if (in != null) in.close(); } | closing a stream after the hash was read
+com/aethon/stash/BuildInfo.java | return null; } finally { try { if (in != null) in.close(); } | closing the APK's own asset stream after its bytes have been read: a close that fails changes no answer this method gives, and the document has already been read or refused

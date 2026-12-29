@@ -97,6 +97,17 @@ SRC_ROOT=$(cd "$HERE/.." && pwd)
 python3 "$HERE/tools/build-inputs.py" check --out "$OUT" --src "$SRC_ROOT" --app "$APP" --aar "$AAR" ${KS:+--ks "$KS"} \
   || die "the build refused its inputs (see the REFUSED line above): nothing was deleted, nothing was compiled"
 
+# THE PREMISES RUN BEFORE ANYTHING IS COMPILED, and they are the same list the workflow runs because both
+# call premises.sh. Until 2026-12-29 they lived only in the workflow: this lane built five times, ran its
+# unit tests, reported green, and CI then failed the push on two empty catch blocks. A build that does not
+# check the tree's premises is a build whose "green" is a claim about a subset.
+stage "premises"
+if [ "${PREMISES:-1}" = "1" ]; then
+  bash "$HERE/premises.sh" || die "a premise failed - the checks are named above, and nothing was compiled"
+else
+  echo "=== premises SKIPPED (PREMISES=0) - this build proves nothing about the tree it came from"
+fi
+
 stage "clean"
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/gen"
 # The marker is what lets the next build know this directory is one a build made, and so one it may delete.
