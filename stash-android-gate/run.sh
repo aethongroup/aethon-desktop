@@ -706,7 +706,15 @@ certof() { # $1 = apk path -> SHA-256 certificate digest, or nothing when it can
 devicever() { adb shell dumpsys package "$PKG" 2>/dev/null | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -1 | tr -d '\r'; }
 devicename() { adb shell dumpsys package "$PKG" 2>/dev/null | sed -n 's/.*versionName=\([^ ]*\).*/\1/p' | head -1 | tr -d '\r'; }
 
-if [ -z "$PUB" ] || [ ! -f "$PUB" ]; then
+# A GATE BUILD CANNOT EXERCISE THE UPDATE PATH, AND SAYING SO IS THE MEASUREMENT. Measured 2026-12-29, run 52565184697:
+# the gate build is versionCode 1 on purpose (CI signs it with the shipping key, so a higher code would let a
+# debuggable build install over somebody's release as an "update"), and the device refused it with
+# INSTALL_FAILED_VERSION_DOWNGRADE - "Update version code 1 is older than current 4". That refusal is correct and it
+# is not a fact about the app, so the row is NOT MEASURED with its reason rather than a red that reads like a broken
+# update. The update path gets its own build later; until then this row must not pretend it was asked.
+if [ "${STASH_GATE_BUILD:-0}" = "1" ]; then
+  unmeasured "the update path was not asked: this APK is a gate build (versionCode 1, built for this gate), and a build that cannot install as an upgrade by construction cannot exercise an update. Nothing here says an update fails - it says this build cannot ask the question."
+elif [ -z "$PUB" ] || [ ! -f "$PUB" ]; then
   # A published APK that is not there is the environment not giving this run the thing to compare
   # against: a question it could not ask, not a fact about our APK. Everything the device itself
   # reports below is still PASS or FAIL.
