@@ -242,6 +242,27 @@ if (process.argv.includes('--allow-dropped-fields') && !DROPPED_OK) {
    router deploy came to roll itself back over a flag. --publishes-nothing is the throwaway declaration, and it
    is the only thing that licenses a drop nobody named. */
 const PUBLISHES_NOTHING = process.argv.includes('--publishes-nothing');
+/* A REHEARSAL OF A WRITER IS NOT A PROBE. Measured 2026-12-29: a dry run of the writer's inputs was made
+   with --publishes-nothing --no-check-links - the probe's own command - and it exited 0 while the writer
+   generation on the same commit refused on two dropped fields. The probe's allowance is what made it green:
+   "dropped fields, allowed because this generation publishes nothing". A green that cannot fail is the same
+   shape as the gates this lane spent the night repairing, so a caller that means "this is what the writer
+   would do" says so with --rehearse-writer, and the dropped-field allowance is off for that run. It must be
+   paired with --publishes-nothing, because a rehearsal writes nothing either. */
+const REHEARSE_WRITER = process.argv.includes('--rehearse-writer');
+if (REHEARSE_WRITER && !PUBLISHES_NOTHING) {
+  console.error('FAIL: --rehearse-writer rehearses a writer generation, so it must be paired with --publishes-nothing; without it this run would publish.');
+  process.exit(2);
+}
+if (REHEARSE_WRITER && NO_CHECK_LINKS) {
+  /* THE PHASE THAT DECIDES THESE FIELDS IS THE ONE --no-check-links SKIPS. Measured 2026-12-29: a probe
+     generation with --no-check-links produced no sameBuildAsSite, siteCompare, behind or aheadOfSite at all,
+     so a rehearsal of the writer run with that flag refuses on every comparison field the live feed carries -
+     a refusal about the instrument, not about the rows. A rehearsal reads the rows it would write, or it is
+     not a rehearsal. */
+  console.error('FAIL: --rehearse-writer cannot run with --no-check-links: the site comparison that decides sameBuildAsSite, siteCompare, behind and aheadOfSite is skipped by that flag, so this run would refuse on fields the probe cannot produce rather than on the rows. A rehearsal reads the rows it would write - drop --no-check-links.');
+  process.exit(2);
+}
 if (NO_CHECK_LINKS && !PUBLISHES_NOTHING && !process.argv.includes('--allow-dropped-fields')) {
   console.error('FAIL: --no-check-links is only for a generation that publishes nothing, and that caller must say so with --publishes-nothing. This generation could be served, so it has to read and hash every row it names.');
   process.exit(2);
@@ -321,6 +342,7 @@ function rowsNotReadWithin(all, at, maxAgeMs) {
   return out;
 }
 console.log(`link check: ${CHECK_LINKS ? 'on - every row that names a file is fetched and the bytes hashed' : 'OFF - this generation publishes nothing (--no-check-links with --allow-dropped-fields)'}`);
+if (REHEARSE_WRITER) console.log('rehearsal: --rehearse-writer, so a dropped field the live feed carries refuses this run exactly as it would refuse a writer generation');
 import { carryDisagreement, carriedIsUnmeasured, notMeasuredClears, classifyCarriedLong, carryComparison, staleComparisons, COMPARISON_FIELDS, carriedNote } from './carry-verdict.mjs';
 const ASSETS_OUT = arg('assets', null) ? resolve(String(arg('assets', null))) : null;
 /* THIS COMMAND'S OUTPUT WILL BE PUBLISHED. A flag on the command line is the only thing that distinguishes a
@@ -6069,8 +6091,9 @@ if (droppedFields.length) {
   const shown = droppedFields.slice(0, 12).join(', ') + (droppedFields.length > 12 ? ` and ${droppedFields.length - 12} more` : '');
   /* A ROW THAT COULD NOT BE MEASURED IS NEVER A DROPPED FIELD. It is carried with its stamp (the branch that
      writes carriedComparisons above), so what reaches here is a field the generation decided not to write. */
-  if (PUBLISHES_NOTHING) {
+  if (PUBLISHES_NOTHING && !REHEARSE_WRITER) {
     console.log(`dropped fields, allowed because this generation publishes nothing (--publishes-nothing): ${droppedFields.length} (${shown})`);
+    console.log('      A writer generation with these rows would refuse: this allowance is the probe\'s, not the writer\'s. Add --rehearse-writer to a rehearsal that must fail the way the writer does.');
   } else {
   const unnamed = DROPPED_OK ? droppedFields.filter((f) => !DROPPED_FLAG.has(f)) : droppedFields;
   if (!DROPPED_OK || unnamed.length) {
