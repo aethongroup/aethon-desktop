@@ -174,15 +174,39 @@ jobs:
             echo "no record line in $SHIP_REPO names run $RUN, so this falls back to the run's head commit $SHA"
           fi
           rc=0
-          # No --project here on purpose: the Pages project name comes from tools/ci/surfaces.json inside the
-          # script. Passing "$SURFACE" asked the API for a project called prism-axd, alhayat-789, orion-2t5 or
-          # nur-bpc - none of which exist - so the recorder answered "Project not found" and every surface whose
-          # project differs from its name went unrecorded (measured 2026-12-16 on prism-axd).
-          node tools/ci/record-deployment.mjs --surface "$SURFACE" --from-host \
-            --commit "$SHA" --run-id "$RUN" --workflow "$(basename "${{ github.event.workflow_run.path || '' }}")" \
-            --run-conclusion "$CONC" --failed-step "$STEP" \
-            --run-started "$RUN_STARTED" --run-finished "$RUN_FINISHED" \
-            || rc=$?
+          # WHICH WITNESS. The deployment list is the first, and it is the right reader for a Pages project. A
+          # Worker has no such list: measured 2026-12-30 on dispatch 52627610560, alhayat-room was asked for a
+          # Pages deployment, refused with a sentence about a list it does not have, and the 1.5.338 line stayed
+          # unwritten while the host was serving that build. So the surface's row in tools/ci/surfaces.json picks
+          # the reader, and for a Worker it is the host's own version document - the same claim, read from a place
+          # a cancelled run cannot reach. The condition does not weaken: the document must NAME this run's commit.
+          # A document naming a different commit is a refusal, and its sentence says which commit the host names
+          # and which the run carried, exactly as the deployment-list refusal does.
+          IFS=$'\t' read -r KIND DOC <<< "$(python3 -c 'import json,sys; d=json.load(open("tools/ci/surfaces.json")); r=next((s for s in d["surfaces"] if s["surface"]==sys.argv[1]),{}); print(r.get("kind",""), r.get("doc",""), sep="\t")' "$SURFACE")"
+          echo "surface $SURFACE is kind '${KIND:-pages}', its document is ${DOC:-none}"
+          WF_FILE="$(basename "${{ github.event.workflow_run.path || '' }}")"
+          if [ "$KIND" = "worker" ]; then
+            if [ -z "$DOC" ]; then
+              echo "COULD-NOT-RUN: $SURFACE is a Worker and tools/ci/surfaces.json names no document for it, so which deployment the host serves cannot be read and nothing was recorded"
+              echo "rc=3" >> "$GITHUB_OUTPUT"
+              exit 3
+            fi
+            node tools/ci/record-deployment.mjs --surface "$SURFACE" --from-worker-doc "$DOC" \
+              --commit "$SHA" --run-id "$RUN" --workflow "$WF_FILE" \
+              --run-conclusion "$CONC" --failed-step "$STEP" \
+              --run-started "$RUN_STARTED" --run-finished "$RUN_FINISHED" \
+              || rc=$?
+          else
+            # No --project here on purpose: the Pages project name comes from tools/ci/surfaces.json inside the
+            # script. Passing "$SURFACE" asked the API for a project called prism-axd, alhayat-789, orion-2t5 or
+            # nur-bpc - none of which exist - so the recorder answered "Project not found" and every surface whose
+            # project differs from its name went unrecorded (measured 2026-12-16 on prism-axd).
+            node tools/ci/record-deployment.mjs --surface "$SURFACE" --from-host \
+              --commit "$SHA" --run-id "$RUN" --workflow "$WF_FILE" \
+              --run-conclusion "$CONC" --failed-step "$STEP" \
+              --run-started "$RUN_STARTED" --run-finished "$RUN_FINISHED" \
+              || rc=$?
+          fi
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           exit "$rc"
         id: rec

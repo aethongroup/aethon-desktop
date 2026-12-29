@@ -155,6 +155,15 @@ let deploymentId = deployment;
 let deploymentCommit = commit;
 RESULT.deployment_id = deploymentId || null;
 RESULT.commit = deploymentCommit || null;
+if (FROM_HOST && ROW.kind === 'worker') {
+  /* A WORKER HAS NO PAGES DEPLOYMENT LIST, AND ASKING FOR ONE GETS AN ANSWER ABOUT SOMETHING ELSE. Measured
+     2026-12-30 on dispatch 52627610560: alhayat-room is a Worker, the listener asked the Pages API for project
+     `alhayat-room`, got a deployment that was not this run's, and refused with a sentence about a list that
+     surface does not have - while the host was serving the build this run deployed. The reader is named here
+     instead, so the next caller gets the sentence that tells it which witness to use. */
+  say(`COULD-NOT-RUN: ${surface} is a Worker, and a Worker has no Pages deployment list, so the deployment list cannot witness it. Pass --from-worker-doc ${ROW.doc || '<the document the Worker serves>'} instead: the record needs the commit that document names, which must be this run's commit.`);
+  process.exit(3);
+}
 if (FROM_HOST) {
   if (!cfToken || !account) {
     say('COULD-NOT-RUN: --from-host needs CF_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, and this run holds neither');

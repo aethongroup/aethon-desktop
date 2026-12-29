@@ -80,3 +80,11 @@ jobs:
 
       - name: record-deployment.mjs - the refusals, the one-line append, and --json on every exit path
         run: bash tools/ci/record-deployment.test.sh
+
+      - name: A Worker is witnessed by its own document, not by a deployment list it does not have
+        # Measured 2026-12-30 on surface-record dispatch 52627610560: alhayat-room is a Worker, the listener asked
+        # for a Pages deployment and refused with a sentence about a list that surface has none of, and the
+        # 1.5.338 line stayed unwritten. This runs the recorder against a local document server: a document that
+        # names the run's commit writes a line, one that names another commit is refused with both commits, and
+        # the listener step is read out of the workflow to prove it passes --from-worker-doc for a Worker.
+        run: bash tools/ci/surface-record-worker-witness.test.sh
