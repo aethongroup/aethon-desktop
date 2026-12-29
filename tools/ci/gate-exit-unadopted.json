@@ -43,9 +43,6 @@
   "proof-sweep.yml": [
    "Every recorded installer direction measures on the shipped kit"
   ],
-  "surface-record.yml": [
-   "Record it, from the host's own answer"
-  ],
   "workflow-hygiene.yml": [
    "No check can be skipped by an input that never arrived"
   ]
