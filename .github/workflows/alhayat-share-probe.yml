@@ -194,7 +194,7 @@ jobs:
               # own silence timeout eventually decides, and nobody learns why. So the driver gets a hard ceiling,
               # and hitting it is a could-not-run with a sentence rather than a FAIL about the page.
               timeout 300 node tools/android/page-signin.mjs --url http://127.0.0.1:8731/ \
-                --name "${{ inputs.account_name }}" --pin "${{ inputs.account_pin }}" --timeout 45 || BROWSER_RC=$?
+                --name "${{ inputs.account_name }}" --pin "${{ inputs.account_pin }}" --timeout 120 || BROWSER_RC=$?
               case "$BROWSER_RC" in
                 0) echo "PAGE MEASURED IN A BROWSER ENGINE: the shipped page signed in and stored a session. The app's WebView that draws this page is still unmeasured." ;;
                 3) LOOPBACK_UNMEASURED="${LOOPBACK_UNMEASURED:-the shipped page could not be driven in a browser engine, so the form itself was not exercised}" ;;

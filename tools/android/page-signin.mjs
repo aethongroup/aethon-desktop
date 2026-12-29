@@ -105,7 +105,18 @@ async function main() {
     if (v.startsWith('complete') && v.endsWith('true|true')) { ready = true; break; }
     await new Promise((r2) => setTimeout(r2, 500));
   }
-  if (!ready) couldNotRun('the shipped page did not reach a state with #nameIn and #pinIn in it within ' + TIMEOUT / 1000 + 's');
+  if (!ready) {
+    // A REFUSAL MUST CARRY WHAT IT SAW. Run 52590092387 reached the page and then said only that the form was not
+    // there in 45s - which cannot distinguish a slow boot from a page that draws a different screen first. So the
+    // sentence carries the state, the title, the number of inputs and the first words of the body.
+    const seen = await call('Runtime.evaluate', { returnByValue: true, expression: `JSON.stringify({
+        ready: document.readyState, title: document.title,
+        inputs: document.querySelectorAll('input').length,
+        ids: [...document.querySelectorAll('[id]')].slice(0, 12).map(e => e.id).join(','),
+        text: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 220) })` });
+    couldNotRun('the shipped page did not reach a state with #nameIn and #pinIn in it within ' + TIMEOUT / 1000 +
+      's. What it showed: ' + (seen.result?.result?.value || 'nothing readable'));
+  }
 
   const type = (sel, text) => call('Runtime.evaluate', { returnByValue: true, expression: `(function(){
       const el = document.querySelector(${JSON.stringify(sel)});
