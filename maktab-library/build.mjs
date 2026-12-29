@@ -118,6 +118,25 @@ writeFileSync(join(dist, 'build.json'), JSON.stringify({
   assembled_by: 'maktab-library/build.mjs',
 }, null, 2) + '\n');
 
+// THE IDENTITY DOCUMENT THE SITE ANSWERS AT /version.json, WRITTEN BY THE THING THAT BUILT THE PAGE. Measured
+// 2026-12-29: the first dashboard deploy of this document served the page and 404'd /version.json, because this
+// pipeline wrote build.json and nothing else - the other writer in the fleet (the maktab-library repository's
+// library/build.js) describes ITS page, not this one. The file had to be derived by hand to keep a live site with
+// an identity, and a derived file is a file somebody has to derive again. So the pipeline emits it.
+//
+// Every value here is measured from the document this run wrote, or derived by the rule build.json states: no
+// field is typed. The shape is the one the live site already served - product, build, buildDigest, version,
+// bytes, sha256, builtAt - so a reader that parsed the old file parses this one.
+writeFileSync(join(dist, 'version.json'), JSON.stringify({
+  product: 'maktab-library',
+  build: stamped.id,
+  buildDigest: stamped.id,
+  version: stamped.id,
+  bytes: finalDoc.length,
+  sha256: outSha,
+  builtAt: new Date().toISOString(),
+}, null, 1) + '\n');
+
 console.log(`BUILT bytes=${finalDoc.length} sha256=${outSha} build=${stamped.id}`);
 console.log(`  source ${source.length} bytes ${sourceSha}`);
 console.log(`  app block ${appWas.length} -> ${layer.length} bytes, replaced inside block 2 only`);
