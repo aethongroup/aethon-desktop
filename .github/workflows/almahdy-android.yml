@@ -2095,6 +2095,14 @@ jobs:
         # missing record is an inability to measure - because a job that went red for "no screenshot" was reporting
         # the absence of evidence as if it were evidence of a fault. This step also stays honest in the other
         # direction: it cannot pass a run whose rows refused, and it says so with the row's own sentence above it.
+        # OVERTURNED 2026-12-29, and the argument above is kept rather than deleted because it is the only place in
+        # this tree that argued for the three-to-zero shape in writing. What it got wrong: "an inability to measure
+        # does not fail it" turned a run that measured nothing into a green one, which is the defect this fleet spent
+        # that day removing - a run reading as no measurement while eight PASS rows sat in its log. A refusal still
+        # fails it, and an inability to measure is now exit 3 carrying its own COULD-NOT-RUN sentence: red and
+        # honest, never green. BOTH branches that could not measure are converted - the missing record and the row
+        # that answered 3 - because a step that says COULD-NOT-RUN and exits 0 is the same lie whichever branch it
+        # sits on.
         if: always()
         run: |
           V=ev-airplane/verdict.txt
@@ -2104,9 +2112,9 @@ jobs:
             echo "no screenshot was captured, so there is nothing to look at: the record below says why"
           fi
           if [ ! -f "$V" ]; then
-            echo "COULD-NOT-RUN: the rows left no verdict record, so nothing here says whether the app works with no signal"
+            echo "COULD-NOT-RUN: the rows left no verdict record, so nothing here says whether the app works with no signal - and a job that measured nothing is not a pass"
             echo "::warning title=COULD-NOT-RUN::no airplane verdict record"
-            exit 0
+            exit 3
           fi
           echo "--- what the rows recorded ---"
           cat "$V"
@@ -2115,8 +2123,9 @@ jobs:
             exit 1
           fi
           if grep -q 'rc=3' "$V"; then
-            echo "::warning title=COULD-NOT-RUN::a row could not be measured, so this job is not failed by an inability to measure"
-            exit 0
+            echo "COULD-NOT-RUN: a row could not be measured, so this job is not green - the rows above say which row it was and what it could not see"
+            echo "::warning title=COULD-NOT-RUN::a row could not be measured"
+            exit 3
           fi
           echo "PASS: both airplane rows measured the app and neither refused it"
 
