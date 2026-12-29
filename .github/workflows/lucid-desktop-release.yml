@@ -413,7 +413,11 @@ jobs:
         # means "published fine, waited too long" teaches everyone to ignore red. So the wait is bounded to
         # ten minutes, and running out of it is STILL GENERATING - a stated pending that does not fail this
         # job and hands the verdict to the step that reads the document.
-        timeout-minutes: 15
+        # 20, not 15, after 2026-12-29: the step now watches up to 180s for the writer the release's own mark
+        # causes, up to 180s more for a writer it dispatched itself, and then waits 600s for it to finish -
+        # 16 minutes of stated waiting, so a 15-minute ceiling would cancel the step in the middle of its own
+        # wait and end the run with no verdict at all. Still below this job's 50.
+        timeout-minutes: 20
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           TAG: ${{ inputs.tag }}
@@ -421,19 +425,52 @@ jobs:
         run: |
           set -uo pipefail
           WF=downloads-page.yml
-          # The release event asks for a generation by itself, and when it does that run is the one to wait on.
-          # A dispatch is the fallback for the case where no run was created - and the reason it is a fallback
-          # and not the first move: two generations for one publish is two deploys of the same document.
-          RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --event release --limit 5 \
-                  --json databaseId,createdAt,status -q '.[0].databaseId // empty' 2>/dev/null || true)
-          if [ -z "$RUN" ]; then
-            echo "no generation was created by the release event, so this job asks for one"
-            gh workflow run "$WF" --repo "$GITHUB_REPOSITORY" --ref main \
+          # A CALLER THAT ASKS FOR A GENERATION MUST USE THE DOOR THAT GENERATES. Measured 2026-12-29:
+          # lucid-desktop-v1.10.184 published at 02:04:47Z, this step dispatched downloads-page.yml twice with
+          # no inputs (runs 52430380750 and 52430752855), and that workflow's own mark job refused both by
+          # name - "It marked the feed dirty and returned. writer=1 is the generation path; mark_only=true is
+          # how a caller asks for the mark alone", VERDICT: REFUSED-NO-GENERATION, exit 3. This job then
+          # answered "NOT SERVED: after 3 generations", so the red was decided by this step's choice of door
+          # and not by the feed. writer=1 is the door that generates and it is the only one used below.
+          #
+          # THE RELEASE EVENT IS AN ARRIVAL, NOT A GENERATION. Under the one-writer design a release event
+          # marks the feed dirty and returns; feed-due.yml reads that mark and dispatches the writer (measured
+          # 2026-12-29: mark at 02:06:01, writer run 52430499429 at 02:06:54). So waiting on the release
+          # event's own run is waiting on a run that cannot generate. This step watches for the writer the
+          # release's mark causes, and dispatches a writer of its own only when none appears inside the grace.
+          GRACE=180
+          # A GENERATION SAYS SO IN ITS OWN TITLE. downloads-page.yml's run-name carries "writer, generates"
+          # for the door that generates and "arrival, marks only" for the one that does not, so the title is
+          # the workflow's own statement about the run rather than a guess about its inputs.
+          generating_run() { # $1 = earliest createdAt, inclusive
+            gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --limit 40 \
+              --json databaseId,displayTitle,createdAt \
+              -q '.[] | select((.displayTitle // "") | test("generates")) | "\(.databaseId) \(.createdAt)"' 2>/dev/null \
+              | awk -v since="$1" '$2 >= since {print $1; exit}'
+          }
+          wait_for_generating_run() { # $1 = earliest createdAt; sets RUN
+            waited=0
+            while [ "$waited" -lt "$GRACE" ]; do
+              RUN=$(generating_run "$1")
+              [ -n "$RUN" ] && return 0
+              sleep 10
+              waited=$((waited+10))
+            done
+            return 1
+          }
+          RUN=""
+          SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          if wait_for_generating_run "$SINCE"; then
+            echo "the release's own mark produced generation run $RUN; waiting on that one rather than asking for a second"
+          else
+            echo "no generation appeared within ${GRACE}s of this release going public, so this job asks for one (writer=1)"
+            SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            gh workflow run "$WF" --repo "$GITHUB_REPOSITORY" --ref main -f writer=1 \
               || { echo "NOT SERVED: no generation exists for $TAG and this job could not ask for one. The release is public; the routes are not measured."; exit 1; }
-            sleep 10
-            RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --limit 1 --json databaseId -q '.[0].databaseId // empty')
+            wait_for_generating_run "$SINCE" \
+              || { echo "NOT SERVED: this job asked for a generation (writer=1) and no generating run appeared within ${GRACE}s, so whether $TAG is in the document is not measured."; exit 1; }
+            echo "asked for generation run $RUN (writer=1)"
           fi
-          [ -n "$RUN" ] || { echo "NOT SERVED: no generation of the download document could be identified, so whether $TAG is in it is not measured."; exit 1; }
           echo "waiting for generation run $RUN to finish before anything claims a route serves $TAG"
           deadline=$(( $(date +%s) + 600 ))
           while :; do
@@ -460,7 +497,8 @@ jobs:
           # not suppressed. So a generation that ends cancelled or failed is asked for again, a stated number
           # of times, and when the attempts run out this still stops loudly. When the retry path is taken the
           # release body says so in plain words, because a retry that only shows in a log hides the
-          # concurrency problem it is papering over.
+          # concurrency problem it is papering over. The retry asks through the same door (writer=1) and waits
+          # on the run that door creates, never on whatever run happens to be newest in the workflow's list.
           ATTEMPTS=3
           N=1
           LASTBAD=""
@@ -482,11 +520,11 @@ jobs:
             fi
             N=$((N+1))
             echo "generation run $RUN finished '${S#completed }' - asking for another generation (attempt $N of $ATTEMPTS)"
-            gh workflow run "$WF" --repo "$GITHUB_REPOSITORY" --ref main \
+            SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            gh workflow run "$WF" --repo "$GITHUB_REPOSITORY" --ref main -f writer=1 \
               || { echo "NOT SERVED: attempt $N could not be dispatched, so whether $TAG is in the document is not measured."; printf '%s\n' "The download document's generation was lost and attempt $N could not be dispatched." > /tmp/feed-note.txt; exit 1; }
-            sleep 15
-            RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --limit 1 --json databaseId -q '.[0].databaseId // empty')
-            [ -n "$RUN" ] || { echo "NOT SERVED: attempt $N produced no identifiable generation run."; printf '%s\n' "The download document's generation was lost and attempt $N produced no run." > /tmp/feed-note.txt; exit 1; }
+            wait_for_generating_run "$SINCE" \
+              || { echo "NOT SERVED: attempt $N asked for a generation (writer=1) and no generating run appeared within ${GRACE}s."; printf '%s\n' "The download document's generation was lost and attempt $N produced no run." > /tmp/feed-note.txt; exit 1; }
             echo "waiting for generation run $RUN (attempt $N of $ATTEMPTS)"
             deadline=$(( $(date +%s) + 600 ))
             while :; do
