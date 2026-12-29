@@ -32,6 +32,11 @@ tools/ci/child-failure-baseline.json -text
 tools/release/guard-release-assets.mjs -text
 tools/release/served-files.mjs -text
 tools/release/products.json -text
+# keystore-check.yml pins this file's certificate sha256s, so it is hash-guarded. Measured 2026-12-29:
+# hygiene 52621989013 red at "UNGUARDED tools/release/signing-identities.json", because 5770850626 added
+# the pin and not this line - the same shape as setup-kit-shipped.json above, which is why this one is
+# written down beside it rather than added quietly.
+tools/release/signing-identities.json -text
 redline-android-gate/signer-sha256.txt -text
 sentrix-engine/deployed/worker.mjs -text
 tools/release/frame-provenance.mjs -text
