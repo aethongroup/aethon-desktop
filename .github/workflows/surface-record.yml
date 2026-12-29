@@ -35,6 +35,24 @@ on:
       - CORTEX site deploy
       - Download page and update feeds
       - Al-Hayat pointer and site deploy
+      # AND THE ROOM'S OWN WEB DEPLOY. Measured 2026-12-30: run 52626223981 deployed alhayat-room 1.5.338,
+      # was cancelled by its own concurrency before its "Commit the line" step ran, and no line was written -
+      # because the clock job records only the surfaces this repository CANNOT hear, and this one was in
+      # neither list. The host is the witness that cannot be cancelled: this listener wakes on completion,
+      # cancelled runs included, and records the line only when the host's newest deployment carries the run's
+      # commit. tools/ci/surface-listener-covers-deploys.mjs is the check that keeps this list complete.
+      - Al-Hayat room web deploy
+      # THE OTHER SIX, MEASURED BY THE CHECK BELOW ON 2026-12-30: forge, the Al-Hayat Pages site, the Al-Mahdy
+      # store, the DATUM hub, REDLINE and IDENT web all deploy from this repository and none of them was in this
+      # list either - each depended on its own "Commit the line" step, which a cancellation after the deploy
+      # lands skips. The listener writes a line only when the host's newest deployment carries the run's commit,
+      # so it cannot invent a record; it only makes the record survive the step it used to depend on.
+      - FORGE site deploy
+      - Al-Hayat site deploy (gated tree, Pages)
+      - Al-Mahdy site deploy
+      - DATUM hub
+      - REDLINE site deploy
+      - IDENT web deploy - the static tree is the web app, and the web app is the tree
     types: [completed]
   # A clock, for the surfaces this repository's listener can never hear: a workflow_run listener only sees its
   # own repository's workflows, and datumhq, aethongroup and datum-legal are deployed from aethongroup/site-datum

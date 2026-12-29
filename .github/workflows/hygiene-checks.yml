@@ -212,6 +212,28 @@ jobs:
   # 5770850626^ --head 5770850626 reds naming tools/release/signing-identities.json and the pinning line, and
   # --base 987cc28fa^ --head 987cc28fa passes because it adds no pin. Fetch depth 0 because the base has to be
   # in the checkout; when it is not, the check exits 3 and says so rather than reporting coverage it did not have.
+  # A SURFACE WHOSE RECORD DEPENDS ON A STEP A CANCEL CAN SKIP IS A DEPLOYMENT NOBODY CAN TRACE LATER. Measured
+  # 2026-12-30: run 52626223981 deployed alhayat-room 1.5.338, its own concurrency cancelled it after the Worker
+  # was deployed and before "Commit the line", and no record line was written - because the clock job records
+  # only the surfaces this repository cannot hear, and this one was in neither list.
+  surface-listener-covers-deploys:
+    name: Every surface this repository deploys is heard by the record listener
+    concurrency:
+      group: surface-listener-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The check refuses when it should
+        shell: bash
+        run: node tools/ci/surface-listener-covers-deploys.mjs --self-test
+      - name: Every surface this repository deploys is heard, or records itself
+        shell: bash
+        run: node tools/ci/surface-listener-covers-deploys.mjs
+
   pin-and-guard-in-one-commit:
     name: A sha256 pin and its -text guard land in the same commit
     concurrency:
@@ -1704,7 +1726,7 @@ jobs:
     # hash-guarded-binary, dialog-gate and desk-copy - so a red in any of them was reported to nobody; the run
     # on 2026-12-26 23:24Z failed in expression-cap and this job never ran. tools/ci/check-reporter-needs.mjs
     # now runs in the touched job above, so the next job added without being listed here is a red in this file.
-    needs: [expression-cap, rule-fixtures, hash-guarded-binary, pin-and-guard-in-one-commit, dialog-gate, gate-rules-a, gate-rules-b, gate-rules-c, gate-rules-d, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints, version-literal-defaults]
+    needs: [expression-cap, rule-fixtures, hash-guarded-binary, surface-listener-covers-deploys, pin-and-guard-in-one-commit, dialog-gate, gate-rules-a, gate-rules-b, gate-rules-c, gate-rules-d, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints, version-literal-defaults]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
@@ -1723,7 +1745,7 @@ jobs:
     # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
     # says the run measured nothing instead of listing failures it did not have.
     if: cancelled()
-    needs: [expression-cap, rule-fixtures, hash-guarded-binary, pin-and-guard-in-one-commit, dialog-gate, gate-rules-a, gate-rules-b, gate-rules-c, gate-rules-d, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints, version-literal-defaults]
+    needs: [expression-cap, rule-fixtures, hash-guarded-binary, surface-listener-covers-deploys, pin-and-guard-in-one-commit, dialog-gate, gate-rules-a, gate-rules-b, gate-rules-c, gate-rules-d, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints, version-literal-defaults]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
