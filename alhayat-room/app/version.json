@@ -1,10 +1,10 @@
 {
-  "version": "1.5.336",
-  "webVersion": "1.5.336",
-  "date": "2026-12-28",
+  "version": "1.5.337",
+  "webVersion": "1.5.337",
+  "date": "2026-12-29",
   "notes": {
-    "ar": "اختصارات الكيبورد بقت تشتغل على الكيبورد العربي: البرنامج كان بيقرا الحرف اللي بيطلع من الزرار، فـ Ctrl+Z على كيبورد عربي كان بيوصل \"Ctrl+ئ\" ومفيش اختصار كان بيشتغل. دلوقتي بيقرا مكان الزرار نفسه، فالاختصارات شغالة على أي لغة كيبورد. واختصار التحديث بقى شغال كمان.",
-    "en": "Keyboard shortcuts now work on an Arabic keyboard: the program read the letter the key produces, so Ctrl+Z on an Arabic layout arrived as \"Ctrl+ئ\" and no shortcut fired. It now reads the key's position, so the shortcuts work under any keyboard language - and the update shortcut works too."
+    "ar": "شريط التنقل اللي تحت رجع زي ما كان: عناصره بقت مسطحة على الشريط تاني زي الأول، بدل ما تكون مربعات بارزة بظل. مفيش أي حاجة تانية في البرنامج اتغيرت.",
+    "en": "The bottom bar is back the way it was: its items sit flat on the bar again, instead of raised tiles with a shadow. Nothing else in the program changed."
   },
   "id_def": 4
 }

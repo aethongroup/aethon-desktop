@@ -1834,7 +1834,7 @@ html[data-theme] [class].ah-tile.new:active:not(:disabled){
        -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 10px 30px rgba(0,0,0,.28);
        justify-content:space-around;gap:0;padding:0 6px}
   .nav button{flex-direction:column;gap:3px;font-size:9.5px;padding:6px 12px;border-radius:14px;background:transparent}
-  .nav button.on{background:var(--accent-soft);color:var(--accent);box-shadow:var(--btn-lift)}
+  .nav button.on{background:var(--accent-soft);color:var(--accent);box-shadow:none}
   .nav button svg{width:19px;height:19px}
   /* the light theme's pill rules are the phone's and apply here unchanged, except the hairline the light theme drops */
   html[data-theme="light"] .nav{border-top:1px solid var(--line);box-shadow:0 10px 26px rgba(150,163,184,.35)}
@@ -2400,13 +2400,14 @@ html[data-theme="light"] .ws-keys,html[data-theme="light"] .lang-pick,html[data-
 .seg{border-radius:var(--r-btn) !important}
 .seg button{border-radius:calc(var(--r-btn) - 3px) !important}
 /* the bar's items are items, not buttons: no border, no lift, and the active one is the pill inside the capsule */
-/* THE BAR'S ITEMS LIFT NOW, AND THE !IMPORTANT THAT KEPT THEM FLAT IS WHERE IT WAS WRITTEN. Appending a rule at the
-   end of this file was not enough: this line carries !important, so it beat the append and the bar stayed flat in the
-   frame while the code marks beside it lifted - the same fix written in two places, which is how a change looks applied
-   and is not. The segments (.seg) stay flat: they are tabs inside a card, not the bar he named. */
-.nav button{border:0 !important;box-shadow:var(--btn-lift) !important}
-html[data-theme="light"] .nav button{box-shadow:var(--btn-lift-light) !important}
-.seg button{border:0 !important;box-shadow:none !important}
+/* AND THAT IS WHERE THEY STAY, BECAUSE HE NEVER ASKED FOR THEM TO LIFT. 1.5.328 and 1.5.329 gave the bar's items
+   --btn-lift on 28 December; on 29 December he said the bar's shape had been changed without his asking and to put it
+   back - «انا مقلتلكش تغير شكل الشريط اللي تحت في برنامج الحياة رجعه زي القديم». The rule that keeps the bar flat is
+   written here and carries !important, so the revert belongs here and nowhere else: the code screen's four marks keep
+   the depth 1.5.328 gave them, and no other declaration in this file moves. Measured on the reverted tree at 390x844
+   and 1280x800, in both themes: the bar's rect, each item's rect and the 52px active pill are identical to 1.5.336 -
+   the only computed difference is box-shadow. */
+.nav button,.seg button{border:0 !important;box-shadow:none !important}
 .nav button:active,.seg button:active{transform:none}
 
 /* ---------- the reference list, under the subject's lessons ----------
@@ -3592,12 +3593,13 @@ html[data-theme="dark"] [class][class].ah-btn.ghost{
   .ws.onc .ws-files{display:none}
 }
 
-/* ---------- THE TEN HE NAMED, LIFTED LIKE EVERY OTHER BUTTON ----------
+/* ---------- THE CODE SCREEN'S FOUR MARKS, LIFTED LIKE EVERY OTHER BUTTON ----------
    «والازرار كلها lift زي بعض ما عدا زر التشغيل يكون زجاجي» (23 Dec), repeated on 24 Dec: «كل الازرار البرنامج لفت
-   زي بعض». Measured on the served page 2026-12-28: the bottom bar's seven items and the code screen's four marks were
-   the only button families reading box-shadow:none, while every other control carries :root's --btn-lift. Same shape,
-   same position, same size here - the depth is the only thing added, and the day theme gets its own pair so the lift
-   is visible on white the way the button rule already is. */
+   زي بعض». Measured on the served page 2026-12-28: these four marks and the bottom bar's seven items were the only
+   button families reading box-shadow:none, while every other control carries :root's --btn-lift. The bar's seven are
+   out of this rule again from 1.5.337 - on 29 December he said the bar had been changed without his asking and asked
+   for the old shape back - and the marks keep the depth, which is the part of that measurement nobody has asked to
+   undo. */
 .ws-sym{box-shadow:var(--btn-lift)}
 html[data-theme="light"] .ws-sym{box-shadow:var(--btn-lift-light)}
 
