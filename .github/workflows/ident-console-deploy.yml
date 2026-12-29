@@ -238,11 +238,21 @@ jobs:
           print('served:  %d bytes, %s' % (sb, ss))
           print('this run:%d bytes, %s' % (b, s))
           if (d.get('bytes'), d.get('sha256')) != (sb, ss):
-              print('FAIL: the provenance record does not describe what production serves. record %s / %s, served %d / %s. '
-                    'Nothing is deployed on a record that disagrees with the provider: either the record is stale, or '
-                    'something deployed outside this workflow, and neither can be told apart from here.'
-                    % (d.get('bytes'), d.get('sha256'), sb, ss))
-              raise SystemExit(3)
+              msg = ('the provenance record does not describe what production serves. record %s / %s, served %d / %s. '
+                     'Nothing is deployed on a record that disagrees with the provider: the record is stale, or something '
+                     'deployed outside this workflow, and either way the repair is the record, not the bundle.'
+                     % (d.get('bytes'), d.get('sha256'), sb, ss))
+              print('FAIL: ' + msg)
+              # AN ANNOTATION, AND THE FINDING'S OWN EXIT CODE. Measured 2026-12-29 on run 52470144614 (#233): this step
+              # wrote the sentence above to the log and exited 3, so the run page carried nothing but "Process
+              # completed with exit code 3" - the fourth red that day whose owner could only be found by someone
+              # holding the log, which is the habit this file is supposed to have ended.
+              # The code was wrong as well as the silence: 3 is the contract's "the reader could not look", and this
+              # reader looked and found the record and production disagreeing. Those two have different owners - the
+              # record lane re-derives a stale record, and nobody repairs a reader that answered - so the step ends on
+              # the finding and says which one it is.
+              print('::error title=the record and production disagree about the console bundle::' + msg.replace('%', '%25'))
+              raise SystemExit(1)
           print('the record describes production; this run would replace it with %d / %s' % (b,s))
           PY
 
