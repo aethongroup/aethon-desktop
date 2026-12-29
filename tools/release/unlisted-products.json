@@ -9,7 +9,7 @@
   {
    "product": "orion",
    "since": "2026-12-17",
-   "reason": "off this page on the user's word (2026-12-17, \u00ab\u0634\u064a\u0644 \u0627\u0648\u0631\u064a\u0648\u0646\u00bb): its route is kept so the links he has already sent keep working, but the download page no longer lists ORION."
+   "reason": "the SUPERSEDED name of the same product, which he renamed to ORBIT on 2026-12-17 18:40 and restated on 2026-12-18. Its route is kept so the links he has already sent keep working, and the page lists ORBIT rather than ORION. The binaries stay ORION-named (ORION-0.6.42-x64.exe, ORION-Android-0.6.37-release.apk): he asked for the product's NAME to change, not its files, and renaming an artifact breaks every existing link and every sha256 the feed carries. Do not delete this key - a name people and pages already hold is marked superseded, not removed."
   },
   {
    "product": "hub",
@@ -29,7 +29,7 @@
   {
    "product": "orbit",
    "since": "2026-12-22",
-   "reason": "ORBIT is ORION under its previous name; /version/orbit redirects to orion and the page lists it once."
+   "reason": "ORBIT is the product's CURRENT name: he renamed ORION to ORBIT in the app chat on 2026-12-17 18:40 (\"احنا هنسميه النظام اوربت بدل اوريون\") and restated it on 2026-12-18. The entry that stood here said the opposite - \"ORBIT is ORION under its previous name\" - which was inverted. It also said \"the page lists it once\", and that claim is about another file, so it names what was read: BOTH keys are in this file (orbit since 2026-12-22, orion since 2026-12-17) and this is the file the page generator, the in-workflow version-document gate and the page-version check all read instead of keeping their own copy - so with both listed here, neither name is on the page. The old sentence explained a duplicate that a reader could not see, and it explained it confidently enough that nobody looked. The key stays in the feed because /version/orbit and /dl/orbit/... must keep resolving, and the product is not offered as a download until he says it is available: that state is deliberate, so a reader who notices the missing row should not read it as a bug."
   },
   {
    "product": "orion-sim",
