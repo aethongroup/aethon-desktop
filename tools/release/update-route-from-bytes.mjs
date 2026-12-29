@@ -317,12 +317,17 @@ async function run(o) {
     for (const f of read.files) if (f.text.indexOf(url) >= 0) return f.path;
     return '';
   };
-  /* THE APP'S OWN ROUTE FIRST. The route an updater asks is built from its base host, its product segment and its
-     os - the reconstruction below is that constant, read out of the bytes. A whole URL in the package is evidence
-     of a route only when the app has no base to build one from (an APK whose dex names the full path), so it is
-     asserted only when nothing was reconstructed. When neither exists the caller gets "NOT READ", which is the
-     honest answer rather than a pass. */
-  const assertSet = c.all.length && c.segs && c.segs.length ? c.all.filter((u) => !c.whole.includes(u)).concat(c.whole.filter((u) => c.all.includes(u))) : (c.whole.length ? c.whole : c.all);
+  /* A WHOLE ROUTE IS WHAT THE APP ASKS; A HOST IS A GUESS ABOUT WHAT IT MIGHT ASK. When the bytes carry the
+     full route (an APK whose dex names the path), that route is the assertion, and the /version/<product>/<os>
+     probes built on the other hosts the package names are reported and not asserted - the same judgement the
+     header states, and the one the host-only branch has always made. Measured 2026-12-29 in run 52443689925:
+     IDENT's APK names https://datum-dl.pages.dev/version/ident/android in classes.dex, which answered 2.2.101,
+     and the check also asked its page host ident-web.pages.dev (which answers its HTML page to anything) and
+     its API host sentrix.aethongroup.workers.dev (404), then failed the publish for both - a red on two routes
+     no install asks, which is how a real red gets taught to be ignored. When no whole route exists the built
+     probes are the only evidence there is, and there the assertion is the host-only one: at least one answers.
+     When neither exists the caller gets "NOT READ", which is the honest answer rather than a pass. */
+  const assertSet = c.whole.length ? c.whole : c.all;
   const infoSet = c.whole.length ? c.all.filter((u) => !c.whole.includes(u)) : [];
   const perPage = Number(o.perPage || 100);
   const pages = Number(o.pages || 8);
@@ -393,7 +398,7 @@ async function run(o) {
   }
   console.log(hostOnly
     ? 'PASS: ' + ok.length + ' of the ' + results.length + ' hosts the artifact names answers with a version and a file (' + ok.map((r) => r.url).join(', ') + '). The rest are reported above and not asserted.'
-    : 'PASS: every route the artifact names answers with a version and a file (' + ok.length + ' asserted).');
+    : 'PASS: every whole route the artifact names answers with a version and a file (' + ok.length + ' asserted' + (info.length ? ', ' + info.length + ' host probe(s) reported and not asserted because the bytes name the route itself' : '') + ').');
   return { code: 0, results, info };
 }
 
@@ -445,11 +450,27 @@ async function selfTest() {
   const r2 = await run({ artifact: live, product: 'ident', os: 'android', json: false });
   if (r2.code !== 0) fails.push('a planted live route did not pass (exit ' + r2.code + ')');
 
+  /* A whole route that answers, beside a host that does not. This is run 52443689925's shape: the APK names
+     its feed route in full and also names its page host and its API host, neither of which is an update host.
+     The route is asserted; the two host probes are printed and not asserted. Without this case the file could
+     go back to failing products that are fine and no fixture would notice. */
+  const liveWithDeadHosts = make('live-dead-hosts.apk',
+    'https://datum-dl.pages.dev/version/ident/android https://ident-web.pages.dev https://sentrix.aethongroup.workers.dev');
+  const r3 = await run({ artifact: liveWithDeadHosts, product: 'sentrix', os: 'android', json: false });
+  if (r3.code !== 0) fails.push('a live whole route beside two hosts that answer nothing else did not pass (exit ' + r3.code + '); the host probes must be reported, not asserted, when the bytes name the route');
+  if (r3.results && r3.results.some((r) => !r.url.includes('/version/ident/android'))) fails.push('a host probe was asserted even though the bytes name the whole route');
+
+  /* A host-only artifact whose hosts answer nothing. No whole route in the bytes, so the built probes are
+     the only evidence, and none of them answering has to fail the run. */
+  const hostsOnly = make('hosts-only.apk', "https://ident-web.pages.dev '/version/' + product");
+  const r4 = await run({ artifact: hostsOnly, product: 'ident', os: 'android', json: false });
+  if (r4.code !== 1) fails.push('a host-only artifact whose hosts answer no version and no file did not fail the run (exit ' + r4.code + ')');
+
   if (fails.length) {
     for (const f of fails) console.error('self-test FAIL: ' + f);
     return 1;
   }
-  console.log('self-test: a dead route planted in an APK fixture fails the run and is named, a live one passes, and an artifact that names nothing exits 2 rather than passing.');
+  console.log('self-test: a dead route planted in an APK fixture fails the run and is named, a live one passes, a live route beside hosts that answer nothing else passes with those hosts reported and not asserted, a host-only artifact whose hosts answer nothing fails, and an artifact that names nothing exits 2 rather than passing.');
   return 0;
 }
 
