@@ -115,6 +115,22 @@ jobs:
             [ -n "$ACT" ] || { echo "COULD-NOT-RUN: no launchable activity for com.alhayat.room"; exit 3; }
             adb shell am start -n "$ACT"
             sleep 8
+            # WHICH ROOM ADDRESS THE APP ACTUALLY HAS, MEASURED ON THE DEVICE. The page posts its sign-in to
+            # ${ROOM}/account, and ROOM is decided in app.js from location.protocol: over http - which is how the
+            # app loads its own page from 127.0.0.1:8731 - it is http://127.0.0.1:8100 unless NATIVE.room or a
+            # stored ah.room says otherwise. Nothing in the Android source listens on 8100. So this prints what
+            # the device has rather than what the source suggests: the listening sockets, the page's own boot
+            # line about the session it found, and the shell's port line. Read-only, and it changes no verdict.
+            echo "=== listening sockets on the device:"
+            adb shell ss -ltn 2>/dev/null | head -20 || echo "note: ss answered nothing on this image"
+            for p in 8100 8731; do
+              if adb shell ss -ltn 2>/dev/null | grep -q ":$p"; then echo "port $p: LISTENING on the device"
+              else echo "port $p: nothing listening on the device"; fi
+            done
+            echo "=== the page's own session line (app.js prints it at boot):"
+            adb logcat -d 2>/dev/null | grep -i "native-session" | tail -5 || echo "note: no native-session line yet"
+            echo "=== the shell's own port and session lines:"
+            adb logcat -d 2>/dev/null | grep -E "AlHayatPort|AlHayatRoomSession" | tail -5 || true
             ensure_app() {
               F=$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1)
               case "$F" in
