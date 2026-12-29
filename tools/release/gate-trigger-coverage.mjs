@@ -89,7 +89,11 @@ const dirsRead = (body, tree) => {
   return hits.sort((a, b) => b.split('/').length - a.split('/').length)[0];
 };
 
+/* Workflows that cannot have a gap in a trigger they do not have. Module scope, so the summary can name them. */
+const NO_PUSH_TRIGGER = [];
+
 export function analyse(root) {
+NO_PUSH_TRIGGER.length = 0;   // one run, one answer: the self-test calls analyse() several times
 const trees = treesOf(root);
 const dir = path.join(root, '.github/workflows');
 const rows = [];
@@ -100,6 +104,18 @@ for (const f of fs.readdirSync(dir).sort()) {
   const body = fs.readFileSync(path.join(dir, f), 'utf8');
   const m = body.match(/^on:\s*([\s\S]*?)^(?:[a-z]+:|jobs:)/m);
   if (!m) continue;
+  /* A WORKFLOW WITH NO PUSH TRIGGER CANNOT HAVE A GAP IN ITS PUSH PATHS. Measured 2026-12-29: desktop-release.yml
+   * is workflow_dispatch + workflow_call only - it is CALLED with a product input, never triggered by a path -
+   * and the list extraction below still found items in its inputs block, so the tool reported "opens prism ...
+   * and no path covers it" as a gap that no path line could ever fix.
+   *
+   * THE INDENTATION IS THE PART THAT BIT: the on-block regex eats the leading whitespace of the FIRST key
+   * (`on:\s*`), so the first key in the captured block sits at column 0 while every later key keeps its two
+   * spaces. A guard written as /^\s{2}push:/ matched neither shape, and the tool's own four self-tests refused
+   * it - which is what those fixtures are for. This one accepts both.
+   *
+   * It is placed AFTER the workflow is known to open something, so the line it prints names only workflows that
+   * would otherwise have been rows - naming all 537 workflows with no push trigger would be noise in a summary. */
   const pushBlock = m[1].split(/^\s{2}pull_request:/m)[0];
   /* Quoted and unquoted list items both count. The first version of this read only quoted ones, so
    * vendored-copies.yml - whose paths are unquoted - looked like a workflow with one path and produced two
@@ -118,6 +134,7 @@ for (const f of fs.readdirSync(dir).sort()) {
     rootClaims.push(file);
   }
   if (!claims.length && !rootClaims.length) continue;
+  if (!/^ {0,2}push:/m.test(m[1])) { NO_PUSH_TRIGGER.push(f); continue; }
   rows.push([f, paths.length, claims.map(([n, d]) => `${n}(${d})`)
     .concat(rootClaims.map((file) => `${file} (root file)`)).join(', ')]);
   for (const [n, d] of claims) {
@@ -176,6 +193,7 @@ for (const [f, n, c] of rows) console.log(pad(f, 42) + pad(n, 7) + c);
 console.log('');
 console.log(`workflows with a paths filter that open a product directory: ${rows.length}`);
 console.log(`gaps: ${gaps.length}`);
+if (NO_PUSH_TRIGGER.length) console.log(`not push-triggered, so no path can cover anything (${NO_PUSH_TRIGGER.length}): ${NO_PUSH_TRIGGER.join(', ')}`);
 for (const [f, n, d, kind] of gaps) {
   if (kind === 'root-file') console.log(`  ${pad(f, 40)} reads ${d} and no path covers it`);
   else console.log(`  ${pad(f, 40)} opens ${pad(n, 12)} (${d}) and no path covers it`);
