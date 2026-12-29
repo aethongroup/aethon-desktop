@@ -159,4 +159,10 @@ jobs:
           # eleven days old. The committed file is gone and the deploy writes build.json from the tree it
           # uploads, so one writer cannot disagree with itself - and this is the check that says so, at the end
           # where it can stop a deploy rather than in a note somebody remembers to run.
-          node tools/release/build-doc.mjs --verify "$ALIAS"
+          # TWO URLS, BECAUSE THEY ARE TWO DIFFERENT THINGS. $DEPLOY_URL is the deployment this run made -
+          # the thing that must be right - and $ALIAS is what a person opens, a reference that keeps serving
+          # the previous deployment for a moment after the upload. Measured 2026-12-30 on run 52625849646: a
+          # correct publish was failed here by a single read of the alias that got the PREVIOUS deployment's
+          # pair, build.json 1.0.5 with no commit beside version.json 1.0.9. The check now reads until the
+          # pair agrees or the window closes, prints every read, and prints the URL it read.
+          node tools/release/build-doc.mjs --verify "$DEPLOY_URL" --verify "$ALIAS" --settle-seconds 120

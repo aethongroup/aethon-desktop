@@ -15,7 +15,10 @@
  *
  * usage:
  *   node tools/release/build-doc.mjs --tree datum-tv/web        write <tree>/build.json from <tree>/version.json
- *   node tools/release/build-doc.mjs --verify https://datum-tv.pages.dev
+ *   node tools/release/build-doc.mjs --verify <url> [--verify <url>...] [--settle-seconds 90]
+ *       reads both documents at each URL until they agree or the deadline passes, printing every read and
+ *       the URL it read. Pass the deployment URL the deploy made AND the alias: the deployment is what the
+ *       run produced, the alias is a moving reference that must not condemn a publish on one read.
  *   node tools/release/build-doc.mjs --selftest
  *
  * --verify is the read-back: it fetches both documents from a live site and fails when they disagree about the
@@ -60,10 +63,8 @@ function fetchJson(url) {
   catch (e) { couldNotMeasure(`${url} could not be read (${String(e.stderr || e.message).trim().split('\n')[0]}), so the two documents were not compared`); }
 }
 
-function verify(site) {
-  const base = String(site).replace(/\/$/, '');
-  const b = fetchJson(`${base}/build.json`);
-  const v = fetchJson(`${base}/version.json`);
+/* THE COMPARISON, AS A FUNCTION, SO A FIXTURE CAN DRIVE IT WITHOUT A NETWORK. */
+function compare(b, v) {
   const bc = String(b.commit || ''), vc = String(v.source_commit || v.commit || '');
   const rows = [];
   const cmp = (field, a, c) => { if (String(a) !== String(c)) rows.push(`${field}: build.json says ${JSON.stringify(a)}, version.json says ${JSON.stringify(c)}`); };
@@ -71,8 +72,44 @@ function verify(site) {
   cmp('version', b.version, v.version);
   cmp('build', b.build, v.build);
   if (!/^[0-9a-f]{40}$/.test(bc)) rows.push(`commit: build.json names ${JSON.stringify(b.commit ?? null)}, which is not a 40-hex commit`);
-  if (rows.length) fail(`${base} serves two build documents that disagree:\n  ${rows.join('\n  ')}`);
-  say(`ok   ${base}: build.json and version.json agree - commit ${bc.slice(0, 12)}, version ${b.version}, build ${b.build}`);
+  return { rows, bc, version: b.version, build: b.build };
+}
+
+/* A CHECK THAT READS A MOVING REFERENCE ONCE CANNOT TELL A WRONG PUBLISH FROM A SLOW ONE.
+ *
+ * Measured 2026-12-30 on run 52625849646: the deploy published datum-tv 1.0.10 / vcab6e7afd7e2 correctly,
+ * and this function read the alias once, 0.4s after the upload, and got the PREVIOUS deployment's pair -
+ * build.json 1.0.5 with no commit beside version.json 1.0.9 / v29fc16a3ff4f - and failed the run on it.
+ * Minutes later the alias served the consistent pair. That is the second time this lane went red on
+ * propagation rather than on content, and both times the content was right.
+ *
+ * So: every URL is read until the pair agrees or the deadline passes, every read is printed, and the URL is
+ * printed in every sentence - including the failure. The deployment URL is the thing the run actually made
+ * and is the one that must be right; the alias is a moving reference, and it is checked too because it is
+ * what a person opens, but it no longer decides anything on a single read.
+ */
+function verify(site, settleSeconds) {
+  const base = String(site).replace(/\/$/, '');
+  const started = Date.now();
+  const deadline = started + settleSeconds * 1000;
+  let attempt = 0;
+  let last = null;
+  for (;;) {
+    attempt += 1;
+    const b = fetchJson(`${base}/build.json`);
+    const v = fetchJson(`${base}/version.json`);
+    const r = compare(b, v);
+    if (!r.rows.length) {
+      const took = Math.round((Date.now() - started) / 1000);
+      say(`SETTLED after ${took}s and ${attempt} read(s) at ${base}: build.json and version.json agree - commit ${r.bc.slice(0, 12)}, version ${r.version}, build ${r.build}`);
+      return true;
+    }
+    last = r;
+    if (Date.now() >= deadline) break;
+    say(`read ${attempt} at ${base}: the two documents disagree (${r.rows.length} field(s)) - waiting 10s for the reference to move`);
+    try { execFileSync('sleep', ['10']); } catch (e) { /* no sleep on this box: the deadline still bounds the loop */ }
+  }
+  fail(`${base} serves two build documents that disagree after ${attempt} read(s) over ${Math.round(settleSeconds)}s:\n  ${last.rows.join('\n  ')}`);
 }
 
 function writeTree(dir) {
@@ -98,13 +135,32 @@ function selftest() {
   want(project({ version: '1', commit: sha }, '') .commit === sha, 'the "commit" spelling is accepted too');
   const threw = (() => { try { project({ version: '1', source_commit: 'abc' }, ''); return false; } catch { return true; } })();
   want(threw, 'a version.json with no full commit is refused rather than projected');
+  /* THE PAIR THAT FAILED A CORRECT PUBLISH ON 2026-12-30, as a case: the previous deployment's documents,
+     read off the alias before it moved. build.json 1.0.5 with no commit beside version.json 1.0.9. */
+  const stale = compare({ version: '1.0.5', build: undefined, commit: '' },
+                        { version: '1.0.9', build: 'v29fc16a3ff4f', source_commit: '64e9640705d2aac19ab113d79c0794cb1e8d45a4' });
+  want(stale.rows.length >= 3, 'the previous deployment\'s pair is caught: commit, version and build all disagree');
+  const good = compare({ version: '1.0.10', build: 'vcab6e7afd7e2', commit: sha },
+                       { version: '1.0.10', build: 'vcab6e7afd7e2', source_commit: sha });
+  want(good.rows.length === 0, 'an agreeing pair produces no finding, so a settled deploy passes');
+  const nobuild = compare({ version: '1.0.10', commit: sha }, { version: '1.0.10', build: 'vcab6e7afd7e2', source_commit: sha });
+  want(nobuild.rows.some((r) => r.startsWith('build:')), 'a build.json with no build id is still a disagreement');
   if (fails.length) { console.log(`self-test FAILED: ${fails.length} case(s)`); return 1; }
   console.log('self-test passed');
   return 0;
 }
 
 if (args.selftest) process.exit(selftest());
-if (args.verify) { verify(args.verify); process.exit(0); }
+const sites = [];
+for (let i = 2; i < process.argv.length; i++) {
+  if (process.argv[i] === '--verify' && process.argv[i + 1]) sites.push(process.argv[++i]);
+}
+if (sites.length) {
+  const settle = Number(args['settle-seconds'] || 90);
+  let bad = 0;
+  for (const site of sites) { try { verify(site, settle); } catch (e) { bad += 1; } }
+  process.exit(bad ? 1 : 0);
+}
 if (args.tree) { writeTree(args.tree); process.exit(0); }
 console.error('usage: build-doc.mjs --tree <dir> | --verify <site> | --selftest');
 process.exit(2);
