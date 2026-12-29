@@ -365,3 +365,25 @@ The check is one command before landing and one after committing:
 
 Put the second command's output in the commit message when the mode is meant to stay. It costs one line
 and it lets the next reader compare rather than trust.
+
+## The annotation is the only artifact readable without a token (2026-12-29)
+
+Three lanes hit this in one night without comparing notes, which is what makes it a rule rather than an
+accident.
+
+1. A gate-vs-base job annotated "the step failed" where the step itself had said exactly which row and
+   why. The annotation was a paraphrase of the wrapper, not the evidence.
+2. The android-emu composite action annotated the runner's "process failed with exit code 3" where the
+   script had exited 3 on a named branch with a sentence naming the branch.
+3. STASH's step 13 died after twelve minutes and the reason existed only in a job log that nobody
+   without admin can open - so from outside, the run was simply red.
+
+The rule underneath: an annotation that reports the wrapper's sentence instead of the step's evidence is
+a check that cannot say what it saw. And the annotation is the ONLY artifact a reader without a token
+gets - the log is behind auth, the artifact needs a download, the annotation is on the page. So whatever
+a probe knows when it gives up has to be in the annotation, or it is not known to the person who will
+read this tomorrow.
+
+A could-not-measure that annotates generically is worse than one that annotates nothing, because it
+looks like information. When a step gives up, its annotation carries the sentence it printed, the row it
+was on, and the number it got - not "see the log".
