@@ -4,21 +4,29 @@ The concurrency rule (tools/ci/concurrency-rule.md) allows a run-scoped publish 
 condition: the release is created as a draft and published only at the end, so a cancelled run leaves a draft nobody
 can fetch and no later run has to repair it.
 
-These 121 workflows create or upload release assets without creating the release as a draft. They are NOT a flip list:
-setting cancel-in-progress: true on any of them lets a superseded run die mid-upload, and with the refuse-by-name
-guards now in place a release left behind its assets would refuse its own repair.
+These workflows create or upload release assets without creating the release as a draft. The table is the record and
+it holds 119 rows today, every one of them marked drafts=no; that number is counted from the table, not from a tool.
+They are NOT a flip list: setting cancel-in-progress: true on any of them lets a superseded run die mid-upload, and
+with the refuse-by-name guards now in place a release left behind its assets would refuse its own repair.
 
-One row has left this table since that measurement and it is the only one: pub-sentrix-android.yml, removed on
-2026-12-29 together with the SENTRIX Android line it belonged to (it could still create the tag
-sentrix-android-v1.2.0, and app.sentrix is cut by ident-android.yml now). The count above is the one measured at
-292f97bee and is left as it was rather than adjusted by hand; the table itself is the record of what was read.
+THE 121 THAT STOOD HERE WAS A FAMILY TALLY, AND THE INSTRUMENT IT NAMED CANNOT PRODUCE IT. The sentence read
+"These 121 workflows ... measured with tools/ci/concurrency-audit.py"; re-run on this tree, that audit prints
+"615 workflow(s): 286 follow the rule, 329 do not". It counts workflows against concurrency-rule.md and has never
+counted drafts (`git log -S'draft' -- tools/ci/concurrency-audit.py` is empty). The 121 was the sum of the per-family
+counts below, and that sum has drifted because two rows left the table: one styled-* row before this change, and
+pub-sentrix-android.yml on 2026-12-29 with the SENTRIX Android line it belonged to (it could still create the tag
+sentrix-android-v1.2.0; app.sentrix is cut by ident-android.yml now). The per-family counts below are recounted from
+the table in this change, so the page adds up to its own table. A hand-counted total still drifts by construction, so
+the table carries the count; a tool should own it eventually, and the one to write reads each workflow's release step
+for a --draft.
 
-Measured on main at 292f97bee with tools/ci/concurrency-audit.py, one row per workflow. The tag column is the expression
-the create names (or "upload only" where the workflow never creates the release); the target is where the assets land;
-the last column is the smallest change that would make the workflow safe to cancel, not a decision about whether it
-should be public at all.
+Read from the workflow files at 292f97bee, one row per workflow, by reading each workflow's own release step - not by
+tools/ci/concurrency-audit.py, which measures the concurrency rule rather than drafting (see above). The tag column is
+the expression the create names (or "upload only" where the workflow never creates the release); the target is where
+the assets land; the last column is the smallest change that would make the workflow safe to cancel, not a decision
+about whether it should be public at all.
 
-Counts by family: omniverse 48, prism 20, sentrix 19, release 7, styled 6, cortex 5, ident 3, nur 2, pub 2, almahdy 1, android 1, desktop 1, eon 1, ferry 1, msix 1, redline 1, retired 1, stash 1.
+Counts by family, recounted from the table on 2026-12-29 (119 rows, and the counts add to 119): omniverse 48, prism 20, sentrix 19, release 7, cortex 5, styled 5, ident 3, nur 2, almahdy 1, android 1, desktop 1, eon 1, ferry 1, msix 1, pub 1, redline 1, retired 1, stash 1.
 
 | workflow | family | tag expression | drafts | assets land in | smallest change |
 |---|---|---|---|---|---|
