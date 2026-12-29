@@ -363,6 +363,15 @@ jobs:
             echo
             echo "Built from this repository by .github/workflows/stash-build.yml, run ${{ inputs.build_run_id }}."
           } > "$NOTES"
+          # WHETHER ANYTHING EVER OPENED THESE BYTES, OR THIS PUBLISH DOES NOT GO OUT. Measured 2026-12-29: 354
+          # of 437 published android releases say neither, and STASH publishes today. Its emulator frames do not
+          # exist yet, so it takes the not-measured branch, in the same words every other path uses - honest
+          # rather than silent. One shared step, so this file does not carry its own copy of the rule.
+          if [ -n "${INSTALL_PROOF:-}" ] && [ -f "${INSTALL_PROOF}" ]; then
+            bash tools/release/install-evidence.sh --body "$NOTES" --version "$VNAME" --proof "$INSTALL_PROOF"
+          else
+            bash tools/release/install-evidence.sh --body "$NOTES" --version "$VNAME" --not-measured
+          fi
           cat "$NOTES"
           ASSETS=("$APK_PATH")
           if [ -n "${UNIVERSAL_PATH:-}" ]; then ASSETS+=("$UNIVERSAL_PATH"); fi
