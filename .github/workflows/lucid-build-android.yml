@@ -819,14 +819,14 @@ jobs:
           apk=$(ls "$GITHUB_WORKSPACE"/LUCID-*.apk 2>/dev/null | head -1 || true)
           if [ -z "$apk" ] || [ ! -f "$apk" ]; then
             echo "COULD-NOT-RUN: no LUCID-*.apk in $GITHUB_WORKSPACE, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=No built APK for this product::no LUCID-*.apk was found in the workspace, so the icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
+            echo "::error title=No built APK for this product::no LUCID-*.apk was found in the workspace, so the icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 3
           fi
           tree="$GITHUB_WORKSPACE/lucid-android-src/android"
           if [ ! -d "$tree" ]; then
             echo "COULD-NOT-RUN: lucid-android-src/android is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=lucid-android-src/android is not in this checkout::the icon in $apk has no source to be compared to"
-            exit 0
+            echo "::error title=lucid-android-src/android is not in this checkout::the icon in $apk has no source to be compared to"
+            exit 3
           fi
                     # THE INSTRUMENT IS PROVED BEFORE IT IS TRUSTED. maktab-android.yml does this and the ten did not.
           python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --self-test
@@ -848,7 +848,7 @@ jobs:
           case "$ICON_RC" in
             0) echo "PASS: the launcher icon in $apk is the mark in $tree" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             1) echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
-            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ; exit 3 ;;
           esac
 
       - name: Prove the splash gate itself before it judges a build

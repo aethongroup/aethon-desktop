@@ -517,14 +517,14 @@ jobs:
           apk="$GITHUB_WORKSPACE"/orion-android-src/app/build/outputs/apk/release/app-release.apk
           if [ ! -f "$apk" ]; then
             echo "COULD-NOT-RUN: $apk is not in this checkout, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=No built APK for this product::the icon in $apk was not measured"
-            exit 0
+            echo "::error title=No built APK for this product::the icon in $apk was not measured"
+            exit 3
           fi
           tree="$GITHUB_WORKSPACE/orion-android-src"
           if [ ! -d "$tree" ]; then
             echo "COULD-NOT-RUN: orion-android-src is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=orion-android-src is not in this checkout::the icon in $apk has no source to be compared to"
-            exit 0
+            echo "::error title=orion-android-src is not in this checkout::the icon in $apk has no source to be compared to"
+            exit 3
           fi
                     # THE INSTRUMENT IS PROVED BEFORE IT IS TRUSTED. maktab-android.yml does this and the ten did not.
           python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --self-test
@@ -546,7 +546,7 @@ jobs:
           case "$ICON_RC" in
             0) echo "PASS: the launcher icon in $apk is the mark in $tree" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             1) echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
-            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ; exit 3 ;;
           esac
 
       - name: Prove the launcher icon judge, then judge the icon

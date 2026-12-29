@@ -315,14 +315,14 @@ jobs:
           [ -s "$apk" ] || apk=$(ls redline/android/app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
           if [ ! -s "$apk" ]; then
             echo "COULD-NOT-RUN: no release APK is in this checkout, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=No built APK for this product::the icon was not measured"
-            exit 0
+            echo "::error title=No built APK for this product::the icon was not measured"
+            exit 3
           fi
           tree="$GITHUB_WORKSPACE/redline/android"
           if [ ! -d "$tree" ]; then
             echo "COULD-NOT-RUN: redline/android is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=redline/android is not in this checkout::the icon in $apk has no source to be compared to"
-            exit 0
+            echo "::error title=redline/android is not in this checkout::the icon in $apk has no source to be compared to"
+            exit 3
           fi
           python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --self-test
           ICON_OUT="$RUNNER_TEMP/icon-report.txt"
@@ -337,7 +337,7 @@ jobs:
           case "$ICON_RC" in
             0) echo "PASS: the launcher icon in $apk is the mark in $tree" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             1) echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
-            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ; exit 3 ;;
           esac
 
       - name: Install the APK this job is about to publish, and read its version back

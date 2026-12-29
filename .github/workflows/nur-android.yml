@@ -610,21 +610,21 @@ jobs:
             n=$(ls "$GITHUB_WORKSPACE"/Nour-Android-*.apk 2>/dev/null | wc -l | tr -d ' ')
             if [ "$n" != "1" ]; then
               echo "COULD-NOT-RUN: $n file(s) match "$GITHUB_WORKSPACE"/Nour-Android-*.apk at the workspace root, and this step needs exactly one, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
-              echo "::warning title=No single built APK for this product::the icon was not measured"
-              exit 0
+              echo "::error title=No single built APK for this product::the icon was not measured"
+              exit 3
             fi
             apk=$(ls "$GITHUB_WORKSPACE"/Nour-Android-*.apk | head -1)
           fi
           if [ ! -f "$apk" ]; then
             echo "COULD-NOT-RUN: $apk is not in this checkout, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=No built APK for this product::the icon in $apk was not measured"
-            exit 0
+            echo "::error title=No built APK for this product::the icon in $apk was not measured"
+            exit 3
           fi
           tree="$GITHUB_WORKSPACE/nur-android-src"
           if [ ! -d "$tree" ]; then
             echo "COULD-NOT-RUN: nur-android-src is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=nur-android-src is not in this checkout::the icon in $apk has no source to be compared to"
-            exit 0
+            echo "::error title=nur-android-src is not in this checkout::the icon in $apk has no source to be compared to"
+            exit 3
           fi
                     # THE INSTRUMENT IS PROVED BEFORE IT IS TRUSTED. maktab-android.yml does this and the ten did not.
           python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --self-test
@@ -646,7 +646,7 @@ jobs:
           case "$ICON_RC" in
             0) echo "PASS: the launcher icon in $apk is the mark in $tree" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             1) echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
-            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ; exit 3 ;;
           esac
 
       - name: "Read the APK back: version, signature, bundle size"

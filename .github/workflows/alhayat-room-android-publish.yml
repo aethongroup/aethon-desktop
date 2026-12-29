@@ -365,17 +365,31 @@ jobs:
         shell: bash
         run: |
           set +e
+          # NOT APPLICABLE IS A CODE, NOT A SENTENCE. This job can be dispatched with feed_only, which skips
+          # build, sign and publish because the release already exists and only the feed is missing - so there
+          # is no APK here and there was never going to be one. That is the contract's 4: nothing to look at,
+          # and the run's own input is the declaration of why. It stays green, and it names the input.
+          #
+          # ON EVERY OTHER PATH A MISSING APK IS A 3 AND STOPS THE JOB. Until 2026-12-29 both arms ended in
+          # exit 0, so a run that was asked to build a cut and produced nothing to measure reported the same
+          # colour as a run whose icon was the product's mark. The distinction is the contract's, not this
+          # file's: tools/release/gate-exit.sh is the one translator, and it says 3 is not a pass.
+          if [ "${{ inputs.feed_only }}" = "true" ]; then
+            echo "NOT APPLICABLE: this run is feed_only - the release is already published and only the feed was written - so no APK was built here and the icon inside one was not measured. Nothing is wrong and nothing is claimed."
+            echo "::notice title=NOT APPLICABLE - the launcher icon::feed_only was set, so this run built no APK and the icon inside one was not measured"
+            exit 0
+          fi
           apk="$GITHUB_WORKSPACE"/alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
           if [ ! -f "$apk" ]; then
             echo "COULD-NOT-RUN: $apk is not in this checkout, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=No built APK for this product::the icon in $apk was not measured"
-            exit 0
+            echo "::error title=No built APK for this product::the icon in $apk was not measured"
+            exit 3
           fi
           tree="$GITHUB_WORKSPACE/alhayat-room-android-src"
           if [ ! -d "$tree" ]; then
             echo "COULD-NOT-RUN: alhayat-room-android-src is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::warning title=alhayat-room-android-src is not in this checkout::the icon in $apk has no source to be compared to"
-            exit 0
+            echo "::error title=alhayat-room-android-src is not in this checkout::the icon in $apk has no source to be compared to"
+            exit 3
           fi
                     # THE INSTRUMENT IS PROVED BEFORE IT IS TRUSTED. maktab-android.yml does this and the ten did not.
           python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --self-test
@@ -397,7 +411,7 @@ jobs:
           case "$ICON_RC" in
             0) echo "PASS: the launcher icon in $apk is the mark in $tree" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             1) echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
-            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ; exit 3 ;;
           esac
 
       - name: The number this build carries is above the one already on a phone
