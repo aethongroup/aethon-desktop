@@ -1435,7 +1435,15 @@ jobs:
         # RUNS EVEN WHEN THE PUBLISH DID NOT. The line this step writes is the record of what built these bytes,
         # and a publish job that fails before it leaves a release nobody can trace - measured 2026-12-19 on
         # nur-android-v1.0.14, whose body carries no provenance line because the step lived behind a gate that refused.
-        if: always()
+        #
+        # BUT NOT WHEN THIS RUN WAS ASKED TO PUBLISH NOTHING. Measured 2026-12-29 on run 52485947100: a
+        # build-only dispatch (publish=false, the mode this workflow documents as "build and keep it as an
+        # artifact only") skipped every publish step and then went red HERE at exit 3, because there was no
+        # release to read back. A gate that turns red on a correct run is a defect in the gate - the icon step
+        # had just passed on the real APK and the run still ended red. With publish=false there is nothing to
+        # read, so the step is not applicable rather than failed; a publish=true run that dies earlier still
+        # reaches it, which is what always() is for.
+        if: always() && inputs.publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
