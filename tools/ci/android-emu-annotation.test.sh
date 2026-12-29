@@ -1,34 +1,28 @@
 #!/usr/bin/env bash
-# A GATE THAT CANNOT MEASURE MUST ANNOTATE THE SENTENCE IT EXITED WITH.
+# A GATE THAT CANNOT MEASURE MUST ANNOTATE THE GATE'S OWN ROW, NOT THE WRAPPER'S SUMMARY.
 #
-# Measured 2026-12-29, run 52588725585: the share gate exited 3 after printing "still on the entry screen after
+# Measured 2026-12-29 twice. Run 52588725585: the share gate exited 3 after printing "still on the entry screen after
 # typing ... either the sign-in did not take (a wrong account or PIN), or the entry screen did not submit", and the
-# annotation a reader saw was the runner's "The process '/usr/bin/sh' failed with exit code 3". The branch was named
-# in the log and nowhere a person looks.
+# annotation a reader saw was the runner's "The process '/usr/bin/sh' failed with exit code 3". Then run 52593520292,
+# after the annotation landed: run-gate.sh prints its own summary after the gate's rows, so the annotation read
+# "gate ran 316s with no ceiling declared, and answered 3" - a measurement, but not the row that says what could not
+# be measured. The row now travels in the file the action names, and this fixture holds that in place.
 #
-# This fixture extracts each gate line from the action itself - not a copy of it - points GITHUB_ACTION_PATH at a
-# stub run-gate.sh, and asserts the ::error:: carries the last row that stub printed. Both copies are tested, because
-# the same behaviour written twice is how a fix lands in one place only.
-#
-# IT RUNS EACH LINE UNDER /usr/bin/sh, because that is what runs it in production: these lines are the emulator
-# runner's `script` input, one line at a time, not a run: step with a declared shell. A bashism in one of them fails
-# here rather than in a green run that never measured anything.
+# Every case extracts each gate line from the action itself - not a copy of it - and runs it under `sh -c`, because
+# that is what runs it in production: these lines are the emulator runner's `script` input, one line at a time, not a
+# `run:` step with a declared shell.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 ACTION="$ROOT/.github/actions/android-emu/action.yml"
+RUNNER="$ROOT/.github/actions/android-emu/run-gate.sh"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 fails=0
 ok()  { echo "PASS: $*"; }
 bad() { echo "FAIL: $*"; fails=$((fails+1)); }
 
 mkdir -p "$TMP/action"
-cat > "$TMP/action/run-gate.sh" <<'EOF'
-#!/bin/sh
-# replaced per case
-EOF
-chmod +x "$TMP/action/run-gate.sh"
 
-# $1 = which copy (1 or 2). Writes $TMP/line$1.sh, the action's own gate line with the GitHub expressions resolved.
+# $1 = which copy (1 or 2). Writes $TMP/line$1.sh: the action's own gate line, expressions resolved.
 extract() {
   python3 - "$ACTION" "$1" <<'PY' > "$TMP/line$1.sh"
 import sys
@@ -42,11 +36,14 @@ print(line.replace('${{ inputs.gate-timeout-minutes }}', '5').replace('${{ input
 PY
 }
 
-run_line() {  # $1 = copy number, $2 = rc the stub runner exits, $3 = the row the stub prints
+# $1 copy, $2 rc, $3 the gate's row, $4 "write" or "skip" - whether the stub wrapper writes GATE_LAST_ROW_FILE.
+run_line() {
   cat > "$TMP/action/run-gate.sh" <<EOF
 #!/bin/sh
 echo "=== gate row one"
 echo "$3"
+if [ "$4" = "write" ] && [ -n "\${GATE_LAST_ROW_FILE:-}" ]; then echo "$3" > "\$GATE_LAST_ROW_FILE"; fi
+echo "gate ran 316s with no ceiling declared, and answered $2"
 exit $2
 EOF
   chmod +x "$TMP/action/run-gate.sh"
@@ -55,6 +52,8 @@ echo stub" GITHUB_STEP_SUMMARY="$TMP/summary$1.md" sh -c "$(cat "$TMP/line$1.sh"
 }
 
 ROW='COULD-NOT-RUN: still on the entry screen after typing - an editable box is still on it. Nothing after this point was measured'
+SUMMARY='gate ran 316s with no ceiling declared, and answered 3'
+
 for n in 1 2; do
   extract "$n"
   if [ ! -s "$TMP/line$n.sh" ]; then bad "copy $n of the gate block was not found in the action"; continue; fi
@@ -63,11 +62,13 @@ for n in 1 2; do
   else
     ok "copy $n holds no bashism"
   fi
-  out=$(run_line "$n" 3 "$ROW")
+  out=$(run_line "$n" 3 "$ROW" write)
   case "$out" in
-    *"::error title=gate exit 3 - COULD NOT MEASURE::COULD-NOT-RUN: still on the entry screen after typing"*)
-      ok "copy $n annotates the gate's own last row on exit 3";;
-    *) bad "copy $n did not put the gate's row in the annotation; last lines were: $(printf '%s' "$out" | tail -2 | tr '\n' '|')";;
+    *"::error title=gate exit 3 - COULD NOT MEASURE::$ROW"*)
+      ok "copy $n annotates the gate's own row although the wrapper printed after it";;
+    *"::error title=gate exit 3 - COULD NOT MEASURE::$SUMMARY"*)
+      bad "copy $n: the annotation carried the wrapper's summary";;
+    *) bad "copy $n did not annotate the gate's row; last lines: $(printf '%s' "$out" | tail -2 | tr '\n' '|')";;
   esac
   case "$out" in
     *"::warning title=gate exit 3"*) ok "copy $n keeps the warning for the step summary";;
@@ -75,33 +76,52 @@ for n in 1 2; do
   esac
 done
 
-# The gate's own code must reach the step: 4 is not applicable, and 1 must stay 1 rather than becoming a 3.
-out=$(run_line 1 4 "=== the panel is not in this build")
+# The fallback is deliberate and is asserted rather than left to chance: a wrapper that does not write the file still
+# gets the tail of the stream, which is better than an empty annotation.
+out=$(run_line 1 3 "$ROW" skip)
+case "$out" in
+  *"::error title=gate exit 3 - COULD NOT MEASURE::$SUMMARY"*)
+    ok "a wrapper that writes no file falls back to the tail, and that is what it gets";;
+  *) bad "the fallback did not read the tail: $(printf '%s' "$out" | tail -2 | tr '\n' '|')";;
+esac
+
+out=$(run_line 1 4 "=== the panel is not in this build" write)
 case "$out" in
   *"::error title=gate exit 4 - NOT APPLICABLE::"*) ok "exit 4 annotates as NOT APPLICABLE";;
-  *) bad "exit 4 did not annotate as NOT APPLICABLE: $(printf '%s' "$out" | tail -2 | tr '\n' '|')";;
+  *) bad "exit 4 did not annotate as NOT APPLICABLE";;
 esac
-out=$(run_line 1 1 "=== a row says the app is wrong")
+out=$(run_line 1 1 "=== a row says the app is wrong" write)
 case "$out" in
   *"::error"*|*"::warning"*) bad "a plain failure (exit 1) produced an annotation";;
   *) ok "a plain failure produces no annotation";;
 esac
-
-# A gate that exits 0 must stay silent.
-out=$(run_line 1 0 "=== gate row two")
+out=$(run_line 1 0 "=== gate row two" write)
 case "$out" in
-  *"::error"*|*"::warning"*) bad "a passing gate produced an annotation: $(printf '%s' "$out" | tail -1)";;
+  *"::error"*|*"::warning"*) bad "a passing gate produced an annotation";;
   *) ok "a passing gate produces no annotation";;
 esac
-
-# The timeout branch must name itself rather than annotate the last row it managed: 124 becomes 3 and the sentence
-# says the gate was stopped, so a reader is not told the gate's last row was its verdict.
-out=$(run_line 1 124 "=== gate row one")
+out=$(run_line 1 124 "=== gate row one" write)
 case "$out" in
   *"::error title=gate exit 3 - COULD NOT MEASURE::the gate did not finish within 5 minutes and was stopped"*)
     ok "a stopped gate annotates that it was stopped, not its last row";;
-  *) bad "the timeout branch did not annotate its own sentence: $(printf '%s' "$out" | tail -2 | tr '\n' '|')";;
+  *) bad "the timeout branch did not annotate its own sentence";;
+esac
+
+# And the wrapper itself: the real run-gate.sh must write the gate's last row into the file the caller names.
+cat > "$TMP/gate.sh" <<'EOF'
+#!/bin/sh
+echo "=== gate row one"
+echo "COULD-NOT-RUN: the panel never appeared, so nothing about the layout was measured"
+exit 3
+EOF
+: > "$TMP/last-row.txt"
+( cd "$TMP" && GATE_LAST_ROW_FILE="$TMP/last-row.txt" sh "$RUNNER" "$TMP/gate.sh" 0 0 > "$TMP/runner.log" 2>&1 )
+rc=$?
+got=$(cat "$TMP/last-row.txt" 2>/dev/null)
+case "$rc:$got" in
+  3:*"COULD-NOT-RUN: the panel never appeared"*) ok "run-gate.sh writes the gate's last row into GATE_LAST_ROW_FILE and still returns 3";;
+  *) bad "run-gate.sh did not write the gate's last row (rc=$rc, file=[$got])";;
 esac
 
 if [ "$fails" -gt 0 ]; then echo "FAIL: $fails case(s) did not hold"; exit 1; fi
-echo "fixture passed: both copies annotate the gate's own row on 3, name 4 and a stopped gate as themselves, say nothing on 0 or 1, and hold no bashism"
+echo "fixture passed: the annotation carries the gate's own row even when the wrapper prints after it, the tail is only a fallback, and run-gate.sh writes the file"

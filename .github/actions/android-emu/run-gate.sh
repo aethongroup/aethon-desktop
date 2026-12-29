@@ -25,6 +25,16 @@ run_gate() {
   bash -o pipefail -c 'sh "$1" 2>&1 | tee -a "$2"' _ "$GATE_SH" "$ROWS"
 }
 
+# THE GATE'S LAST ROW, IN A FILE. A caller that annotates a run needs the gate's own last row, and a wrapper that
+# prints after the gate wins the tail of the stream - measured 2026-12-29, run 52593520292, where the annotation
+# carried this script's own "gate ran 316s with no ceiling declared, and answered 3" instead of the row that said
+# what could not be measured. So the row travels in a file the caller names, and nothing printed later can shadow it.
+last_row() {
+  if [ -n "${GATE_LAST_ROW_FILE:-}" ]; then
+    grep -v '^[[:space:]]*$' "$ROWS" 2>/dev/null | tail -1 > "$GATE_LAST_ROW_FILE"
+  fi
+}
+
 if [ "$CEIL_MIN" != "0" ]; then
   timeout --signal=TERM --kill-after=90 "${CEIL_MIN}m" bash -o pipefail -c 'sh "$1" 2>&1 | tee -a "$2"' _ "$GATE_SH" "$ROWS" &
 else
@@ -56,10 +66,12 @@ wait "$PIPE" || rc=$?
 kill "$WATCH" 2>/dev/null || true
 
 if [ -s "$FLAG" ]; then
+  last_row
   exit 3
 fi
 if [ "$rc" = "124" ] || [ "$rc" = "137" ]; then
   echo "COULD-NOT-RUN: the gate did not finish within ${CEIL_MIN} minutes and was stopped. The rows it printed above are what it measured; the row after the last one printed is the one that could not measure, and this is the instrument running out of time rather than a verdict on the app."
+  last_row
   exit 124
 fi
 
@@ -72,10 +84,12 @@ if [ "$CEIL_MIN" != "0" ]; then
   CEIL_S=$(( CEIL_MIN * 60 ))
   if [ "$ELAPSED" -gt "$CEIL_S" ] && [ "$rc" != "0" ] && [ "$rc" != "3" ] && [ "$rc" != "4" ] && [ "$rc" != "79" ]; then
     echo "COULD-NOT-RUN: the gate answered ${rc} after ${ELAPSED}s against its own ${CEIL_MIN}-minute (${CEIL_S}s) ceiling, so it was out of time when it answered. Its rows above are what it saw, and its own verdict is in them - but a run past its ceiling cannot attribute a failure, so this is could-not-measure rather than a red. Raise the ceiling or make the gate finish inside it; do not read this as the app failing."
+    last_row
     exit 124
   fi
   echo "gate ran ${ELAPSED}s against its ${CEIL_MIN}-minute (${CEIL_S}s) ceiling, and answered ${rc}"
 else
   echo "gate ran ${ELAPSED}s with no ceiling declared, and answered ${rc}"
 fi
+last_row
 exit "$rc"
