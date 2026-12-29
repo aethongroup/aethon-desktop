@@ -6088,6 +6088,11 @@ new MutationObserver(paintFwd).observe(document.documentElement,{attributes:true
    line was left behind pointing at it. Measured 2026-12-29: one click on the header menu raised that error and
    aria-expanded stayed "false". The leftover goes; the menu opens. */
 const set=o=>{
+  /* Two rows in this menu were painted as a bare glyph - the theme toggle and About - because an icon painter
+     runs after the loop that wrote their words and clears the text. Their neighbours all read as words, so a
+     person had two unlabelled purple squares between Permissions and the language picker, and a screen reader
+     got only their title. Repainting from the dictionary on every open is what puts the words back. */
+  if(o)pop.querySelectorAll("button[data-i]").forEach(b=>{const t=T(b.dataset.i);if(t)b.textContent=t;});
   pop.classList.toggle("open",o);mb.setAttribute("aria-expanded",String(o));};
 mb.onclick=e=>{e.stopPropagation();set(!pop.classList.contains("open"));};
 document.addEventListener("click",e=>{if(!pop.contains(e.target)&&e.target!==mb)set(false);});
