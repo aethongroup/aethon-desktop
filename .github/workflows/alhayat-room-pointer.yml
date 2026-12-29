@@ -106,14 +106,24 @@ jobs:
         # flight. Nothing was cached and nobody had failed to write the file: the served document was simply one
         # release behind for the length of a deploy, and nothing in the release said so. So the release now waits
         # for the readback and fails naming what the host actually says, field by field.
+        #
+        # ONE RETRY, AND IT IS PRINTED. Measured 2026-12-29 on 1.5.337: the six-minute window ran out because the
+        # deploy that would have published this pointer was cancelled by the next push, and the site was not
+        # redeployed for nine minutes. The window is shorter than a push burst, so a single quiet re-dispatch and
+        # one more read is the answer to that, and the run says which of the two reads answered. There is no third
+        # attempt: if the second window also runs out, the run fails and says the host did not take the pointer.
+        # The window itself is not extended as well - two answers to one question is how a check stops meaning
+        # anything.
         env:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -uo pipefail
           HOST=https://alhayat-room.aethongroup.workers.dev
           VERSION=${TAG#alhayat-room-android-v}
           VC=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); if([a,b,c].some(n=>!Number.isFinite(n))) process.exit(1); process.stdout.write(String(a*10000+b*100+c));' "$VERSION")
           echo "waiting for $HOST/apk.json to name $VERSION / $VC"
+          poll() {
           node -e '
             const [host, want, vc] = process.argv.slice(1);
             (async () => {
@@ -141,3 +151,15 @@ jobs:
               process.exit(1);
             })();
           ' "$HOST" "$VERSION" "$VC"
+          }
+          if poll; then exit 0; fi
+          echo "the first readback window ran out with the host naming an older pointer than this release. The deploy that carries the pointer was dispatched above; dispatching it once more and reading again. This is the one retry, and it is the whole retry: there is no third attempt."
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-web-deploy.yml/dispatches" \
+            -f ref=main -f "inputs[reason]=pointer: retry for $VERSION after the first readback window ran out" >/dev/null \
+            || { echo "FAIL: the re-dispatch itself was refused, so the host was never asked a second time"; exit 1; }
+          if poll; then
+            echo "PASS on the SECOND read: the host took $VERSION / $VC after the re-dispatch. The first window was covered by this retry, not by a longer window."
+            exit 0
+          fi
+          echo "FAIL: the host did not take the pointer after a re-dispatch and two readback windows. The release is published and the pointer commit is on main; the document a phone downloads still names an older build."
+          exit 1

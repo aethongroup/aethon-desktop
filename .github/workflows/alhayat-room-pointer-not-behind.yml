@@ -75,3 +75,38 @@ jobs:
           echo "  Either the deploy that moved the page never dispatched a cut, or the cut is failing where its failure"
           echo "  reads as infrastructure rather than as a phone that is behind. Both are this check's business."
           exit 1
+
+      - name: The pointer main carries, against the pointer the host serves
+        # THE HOST-TO-HOST CHECK ABOVE CANNOT SEE A STALL, BY CONSTRUCTION. It compares the document the host
+        # serves as the page with the document the host serves as the pointer. When a deploy is cancelled, both of
+        # those stay old together and it has nothing to compare; and when only the page has moved it passes on the
+        # named cut-in-flight lag, which is exactly the state a stuck pointer sits in.
+        #
+        # Measured 2026-12-29, twice: 1.5.337 was written into the pointer at 22:13:26Z and the host served
+        # 1.5.336 until 22:22:49Z; 1.5.339 was written at 23:21Z and the host served 1.5.338 until a deploy was
+        # dispatched by hand at 23:24:43Z. In both, the host-to-host check had nothing to say.
+        #
+        # So this compares the pointer COMMITTED ON MAIN with the pointer the host serves. It is the comparison
+        # that can see a commit whose deploy never ran. Both comparisons stay: they catch different faults.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE: https://alhayat-room.aethongroup.workers.dev
+        run: |
+          set -uo pipefail
+          want=$(curl -fsS -m 20 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
+                  "https://api.github.com/repos/$REPO/contents/alhayat-room/app/apk.json?ref=main" | jq -r '.versionName // empty')
+          [ -n "$want" ] || { echo "FAIL: the pointer on main did not say which version it names, so nothing was compared"; exit 1; }
+          served=$(curl -fsS -m 20 "$BASE/apk.json" | jq -r '.versionName // empty')
+          [ -n "$served" ] || { echo "FAIL: the pointer the host serves did not say which version it names, so nothing was compared"; exit 1; }
+          echo "main carries $want / the host serves $served"
+          if [ "$want" = "$served" ]; then echo "OK: the host serves the pointer main carries ($want)"; exit 0; fi
+          hi=$(printf '%s\n%s\n' "$want" "$served" | sort -V | tail -1)
+          if [ "$hi" = "$served" ]; then
+            echo "FAIL: the host serves a NEWER pointer ($served) than main carries ($want), so main was rewritten under a published pointer. No lane should do that."
+            exit 1
+          fi
+          echo "FAIL: main carries $want and the host still serves $served."
+          echo "  The pointer commit landed and the deploy that would have published it did not run: that is the shape"
+          echo "  of 1.5.337 and 1.5.339 tonight. A phone is not being offered the update the site says exists."
+          exit 1

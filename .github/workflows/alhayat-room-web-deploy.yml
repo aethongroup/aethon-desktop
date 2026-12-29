@@ -53,14 +53,29 @@ permissions:
   actions: write
 
 concurrency:
-  # CANCELLING THE OLDER DEPLOY IS THE POINT, ON ONE BRANCH. Measured 2026-12-25: run 51845968296 had already
-  # deployed the Worker and recorded the deployment, then sat inside "Commit the line" for thirteen minutes with
-  # cancel-in-progress false, and every later deploy of this product queued behind it. The site stayed on 1.5.235
-  # while the 1.5.237 deploy waited, and the only way out was a person deciding to cancel a running job - a queue
-  # with no drain. A newer commit's deploy replaces the whole Worker, so there is no half state an older run is
-  # protecting; the group is scoped to the branch so a deploy of one branch never cancels another's.
+  # A DEPLOY QUEUES; IT DOES NOT GET CANCELLED. This was cancel-in-progress: true until 2026-12-30, and that
+  # setting is the root of the only failure class this workflow has produced twice. A BUILD may be cancelled
+  # because a newer build supersedes it - nothing was ever published. A DEPLOY may not: cancelling it means the
+  # document it was going to publish never appears anywhere, and the release it named stays undownloadable.
+  #
+  # Measured 2026-12-29, twice:
+  #   1.5.337 - pointer commit 473b5c4 wrote the pointer at 22:13:26Z; its dispatch (52625158194) and its push
+  #   deploy (52625162767) were both cancelled inside two seconds by the next push, and the host served 1.5.336
+  #   until an unrelated deploy ran at 22:22:49Z. The pointer workflow's readback failed, correctly, naming the
+  #   fields the host still served.
+  #   1.5.339 - the same shape at 23:21:44Z; the host's apk.json said 1.5.338 while the page said 1.5.339 until
+  #   the deploy was dispatched by hand at 23:24:43Z.
+  #
+  # The counter-measurement that made this cancel-in-progress in the first place, kept because it is still true:
+  # on 2026-12-25 run 51845968296 sat inside "Commit the line" for thirteen minutes with cancel-in-progress
+  # false, every later deploy queued behind it, the site stayed on 1.5.235 while the 1.5.237 deploy waited, and a
+  # person had to cancel it by hand. That is a queue with no drain. THE DRAIN IS THE JOB CEILING, not the
+  # cancellation: the deploy job below carries timeout-minutes: 15, so a wedged deploy dies on its own and the
+  # queue moves. Queue plus a ceiling has neither fault; cancel has one and no ceiling has the other.
+  #
+  # The group stays scoped to the branch so a deploy of one branch never waits behind another's.
   group: alhayat-room-web-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   # DID THE PAYLOAD MOVE? One question, answered by a script that is itself checked (tools/ci/payload-changed.sh,
@@ -240,7 +255,12 @@ jobs:
       # below has nothing to read. It is an outcome, not a failure: the deploy job stays green and says why.
       superseded: ${{ steps.lineage.outputs.superseded }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # THE CEILING IS WHAT DRAINS THE QUEUE. cancel-in-progress is false at the top of this file, so a deploy that
+    # wedges would hold every later deploy behind it - measured 2026-12-25 on run 51845968296, wedged thirteen
+    # minutes inside "Commit the line" while the site stayed on 1.5.235. Ten minutes is above a normal deploy (two
+    # to four minutes measured tonight) and well under that thirteen: if this job has not published in ten minutes
+    # something is wrong, and dying loudly is better than holding the site on an older build.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
