@@ -41,6 +41,10 @@ on:
         description: 'answer the permission-dialog question and nothing else: which of the three cases it is - a press that lands nowhere, an app that re-asks, or a button id that is not the one being pressed. Ends the run after the verdict.'
         type: boolean
         default: false
+      mic_gate:
+        description: 'Also ask the microphone question with tools/device/alhayat_mic_gate.sh: first launch must reach the app with no permission dialog, then the first record press must raise it. Runs after the probe block and ends the run with its verdict.'
+        type: boolean
+        default: false
       pregrant:
         description: 'grant the camera, the microphone, the media reads and the storage appop before the launch, so the behaviour pass measures the app instead of the permission dialog. A dialog that appears anyway is a finding.'
         type: boolean
@@ -135,6 +139,7 @@ jobs:
             export BH_FILE_BOX='${{ inputs.file_box }}'
             export BH_DIR_BOX='${{ inputs.dir_box }}'
             export BH_DIALOG_PROBE='${{ inputs.dialog_probe }}'
+            export BH_MIC_GATE='${{ inputs.mic_gate }}'
             export BH_PREGRANT='${{ inputs.pregrant }}'
             bash "$GITHUB_WORKSPACE/tools/android/alhayat-room-behaviours-drive.sh"
           logcat-declared: none

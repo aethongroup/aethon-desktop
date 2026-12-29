@@ -11,6 +11,10 @@ set -e
 # grants the runtime permissions and appops before the launch so the behaviour pass never sees a dialog.
 : "${BH_DIALOG_PROBE:=false}"
 : "${BH_PREGRANT:=false}"
+# BH_MIC_GATE=true asks the microphone question in the same instrument that reads screens here: first launch
+# must reach the app with no permission dialog, then the first record press must raise it. It runs after the
+# probe block, because the probe answers a different question and ends the run.
+: "${BH_MIC_GATE:=false}"
 mkdir -p ev
 say() { echo "$*" | tee -a ev/REPORT.txt; }
 shot() { adb exec-out screencap -p > "ev/$1.png"; say "picture: ev/$1.png"; }
@@ -266,6 +270,18 @@ if [ "${BH_DIALOG_PROBE}" = "true" ]; then
     # on the wording. COULD-NOT-RUN stays for the cases where the probe genuinely could not look, and those
     # exit before this block (no package, no launch, no dump).
     *) say "PROBE: PASS first launch reached the app with NO permission dialog - the app does not ask for the microphone before there is anything to press. The other half of the question, that the first record press raises the prompt, is not measured by this probe"; exit 0 ;;
+  esac
+fi
+# THE MICROPHONE QUESTION, WHEN THE DISPATCH ASKS FOR IT. The gate resolves the activity itself and refuses to
+# read a screen it cannot name, so a dump of the launcher is COULD-NOT-RUN rather than "no dialog".
+if [ "${BH_MIC_GATE}" = "true" ]; then
+  say "MIC: the microphone question - first launch, then the first record press"
+  MIC_RC=0
+  PKG="$PKG" EV=ev bash "$GITHUB_WORKSPACE/tools/device/alhayat_mic_gate.sh" || MIC_RC=$?
+  case "$MIC_RC" in
+    0) say "MIC: PASS - see the frames and the dialog title above"; exit 0 ;;
+    3) say "MIC: COULD-NOT-RUN - the gate named what it could not read above"; exit 3 ;;
+    *) say "MIC: FAIL - see the frame and the title above"; exit 1 ;;
   esac
 fi
 # THE ENTRY DUMP IS TAKEN FROM THE APP'S OWN WINDOW. Run 51973788627 measured the entry screen from a dump of
