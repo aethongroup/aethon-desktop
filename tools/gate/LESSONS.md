@@ -387,3 +387,26 @@ read this tomorrow.
 A could-not-measure that annotates generically is worse than one that annotates nothing, because it
 looks like information. When a step gives up, its annotation carries the sentence it printed, the row it
 was on, and the number it got - not "see the log".
+
+## Transport and addressing are two different faults, and a library only fixes the first
+
+2026-12-29, the browser driver in tools/android/page-signin.mjs, four faults in one evening:
+1. the devtools address was rebuilt shorter than Chrome printed it - a 404;
+2. `this.ws.write` on the ws module, which sends and does not write;
+3. websocket messages framed by hand and then sent through the library, which frames again - every
+   request went out as bytes inside a message that was already framed, and Chrome answered none;
+4. `sessionId` spread inside `params` instead of sitting beside `method`, so every command went to the
+   browser target instead of the page's session - and the driver reported "unreadable", with no
+   exceptions and NO CONSOLE, which was the tell: the page's own boot line never arrived because the
+   session that would have carried it was never spoken to.
+
+THE FIRST THREE ARE TRANSPORT. The third is why the rule "let the library do the transport" was
+written, and swapping to the library fixed them. THE FOURTH IS ADDRESSING - which target a command is
+sent to - and it survived the swap, because a websocket library frames and delivers messages; it does
+not know what a devtools session is. So "use a library" is the right answer to transport faults and
+no answer at all to addressing ones, and a lane that fixes three transport faults and concludes the
+driver is sound will meet the fourth on its own.
+
+The instrument rule from the same night, again: a refusal must carry what it saw. Each of these four
+was found by making the driver print more (URL, readyState, history, document sizes, exceptions,
+console) and then reading the print - not by reading the code.
