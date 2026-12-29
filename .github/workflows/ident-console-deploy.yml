@@ -568,6 +568,12 @@ jobs:
 
       - name: The record on main and the deployed bytes agree
         shell: bash
+        env:
+          # Read production with the same reader the drift gate and the record lane use, so the finding at the
+          # end of this step can say which of the two things it is. Without the token the read is a named
+          # could-not-run and the step says so with exit 3 instead of guessing.
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
         run: |
           set -euo pipefail
           # The record holds the BUNDLE Cloudflare serves, and step 6 measured this run's bundle. Comparing the
@@ -590,7 +596,30 @@ jobs:
             fi
             echo "attempt $i: record says [$rec], deployed is [$bytes $sha]"; sleep 15
           done
-          echo "NOT MEASURED: after 5 minutes provenance.json on main still does not name the bytes this run deployed ($bytes / $sha). The deploy itself succeeded and this run dispatched the record write - read console-provenance-record.yml's own outcome for the dispatch before calling the record failed."
+          # THE ENDING IS A FINDING, NOT A COULD-NOT-RUN, AND IT SAYS WHICH OF TWO THINGS IT IS. A record that
+          # disagrees with production has an owner, and until now it took a log reader to work out which one:
+          # NOT MEASURED with exit 3 reads as "this step could not look", when the step had looked and found
+          # the record wrong (2026-12-29, deploy 52467969276). The two endings are different people's work:
+          #   RECORD STALE  production serves this run's bundle and the record does not name it - the record
+          #                 lane's, and nothing here rolls production back to match a stale record;
+          #   SERVED MOVED  production serves something neither this run deployed nor the record names -
+          #                 somebody else deployed after this run, and they own it.
+          # Only when production cannot be read at all is this a could-not-run, and it says so with exit 3.
+          node tools/release/console-drift.mjs --write /tmp/live-now.mjs > /tmp/live-now.txt 2>&1 || true
+          live_bytes=''; live_sha=''
+          if [ -s /tmp/live-now.mjs ]; then
+            live_bytes=$(stat -c%s /tmp/live-now.mjs)
+            live_sha=$(sha256sum /tmp/live-now.mjs | cut -d' ' -f1)
+          fi
+          if [ -n "$live_bytes" ] && [ "$live_bytes" = "$bytes" ] && [ "$live_sha" = "$sha" ]; then
+            echo "::error::RECORD STALE: production serves $live_bytes / $live_sha, which is the bundle this run deployed, and provenance.json on main still names [$rec]. The record is behind production. The record lane owns this; nothing in this run rolls production back to match the record."
+            exit 1
+          fi
+          if [ -n "$live_bytes" ]; then
+            echo "::error::SERVED MOVED: production serves $live_bytes / $live_sha, which is neither this run's bundle ($bytes / $sha) nor what the record on main names ([$rec]). Something deployed after this run did; that is who owns this."
+            exit 1
+          fi
+          echo "COULD-NOT-RUN: after 5 minutes provenance.json on main still does not name the bytes this run deployed ($bytes / $sha), and production could not be read back (see /tmp/live-now.txt), so whether the record is stale or the served bundle moved cannot be told apart from here."
           exit 3
 
       - name: Keep what was deployed
