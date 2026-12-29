@@ -163,3 +163,21 @@ label is refused by its own guard and the release reaches nobody. ident web run 
 case - the tree derived v19d78a8 while the site served v6d8de90, both labelled 2.2.61, and the guard
 refused before deploying. That one was loud because a guard read the label. Where no guard reads it, the
 same cut ships nothing and says nothing, which is why the label is gated at the cut, not at the install.
+
+## On windows-2022 a pwsh step's exit code is not the carrier
+
+`exit 3` inside a `shell: pwsh` step does not reach the annotation. Measured twice on 2026-12-29, on
+desktop-silent-install-diagnose.yml: runs 52540296705 and 52540936467 both printed
+`=== exiting 3 (could-not-run), LASTEXITCODE=3` and the runner recorded `Process completed with exit code 1`.
+
+So on that platform the could-not-run distinction does not exist unless something writes it down. Every Windows gate
+that exits 3 expecting to be told apart from a failure is being read as a plain failure - and, in the other
+direction, a gate that exits 1 for could-not-run is indistinguishable from a real red.
+
+The fix is the shape the motw gate already has, and the reason its distinction works: the pwsh wrapper reads
+`$LASTEXITCODE` itself and writes `ev/verdict.txt` and the run summary, so the verdict is a file a reader can open
+rather than a number the runner may replace. A gate that only exits 3 is a gate whose could-not-run is invisible on
+Windows.
+
+The same family as the wiring entry above: a signal that never reaches the thing that decides. A step that prints
+its verdict and a step that exits with it are different steps, and only the first survives the platform.
