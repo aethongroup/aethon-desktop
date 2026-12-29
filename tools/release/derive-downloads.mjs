@@ -1452,6 +1452,17 @@ if (process.argv.includes('--self-test')) {
       if (!/the site is at <bdi>1\.0\.60<\/bdi>/.test(both) || /newest is/.test(both)) {
         failures.push('a row behind both named the product instead of the site, or named both: ' + both);
       }
+      /* THE DECLARED CAUSE REACHES THE READER, which it did not on 2026-12-29: the document carried the sentence and
+         the page dropped it. Both directions: a row with a cause renders it, and a row with only the plain fallback
+         why does not - otherwise every behind row grows a paragraph and the note stops being read. */
+      const caused = behindNoteHtml({ version: '1.0.155', behind: { row: '1.0.155', site: '1.0.159' }, behindProduct: { row: '1.0.155', newest: '1.0.159', newestPlatform: 'windows', why: 'this build was not made: no hosted macOS runner was available for the cut', cause: { code: 'no_runner', measured: '2026-12-27', review_by: '2026-12-31' } } });
+      if (!/no hosted macOS runner was available for the cut/.test(caused)) {
+        failures.push('a row with a DECLARED cause did not carry the sentence on the page, so the named gap lost its name: ' + caused);
+      }
+      const plainWhy = behindNoteHtml({ version: '1.0.58', behindProduct: { row: '1.0.58', newest: '1.0.59', newestPlatform: 'windows', why: 'this platform was not built for the newest published release of this product, so the row serves the newest build that platform has' } });
+      if (/this platform was not built/.test(plainWhy)) {
+        failures.push('the plain fallback sentence was appended, which turns every behind note into a paragraph: ' + plainWhy);
+      }
     }
     /* THE THREE CASES MAIN ASKED FOR, on the decision the drop guard now makes about a vanished annotation. */
     const rowsNow = { windows: { version: '1.0.59' }, android: { version: '1.0.59' }, mac: { version: '1.0.58' } };
@@ -4285,13 +4296,21 @@ function staleLine(s) {
  * the product's newest row and its platform otherwise. Both at once says the site, because two version numbers
  * in one line is noise and the site's is the one that answers "is there something newer than this".
  */
+/* A DECLARED CAUSE IS THE POINT OF THE CAUSE, SO THE NOTE CARRIES IT. Measured 2026-12-29: the document said, for
+   prism/mac, why = "this build was not made: no hosted macOS runner was available for the cut" with
+   cause.code no_runner, and the page said only "not the newest build · newest is 1.0.159 on Windows". The data was
+   right and the reader could not see it, which is the same outcome as the data being wrong - and the named-gap rule
+   exists so a person does not go hunting a broken mac build that was never going to exist. Only a DECLARED cause is
+   appended: the plain fallback sentence is on every behind row and would turn the note into a paragraph. */
 function behindNoteHtml(r) {
   const site = r.behind && r.behind.site ? String(r.behind.site) : '';
+  const cause = r.behindProduct && r.behindProduct.cause && r.behindProduct.why
+    ? `<span class="why" dir="ltr">${esc(String(r.behindProduct.why))}</span>` : '';
   if (site) {
-    return `<span class="behind" dir="ltr">not the newest build · the site is at <bdi>${esc(site)}</bdi></span>`;
+    return `<span class="behind" dir="ltr">not the newest build · the site is at <bdi>${esc(site)}</bdi></span>${cause}`;
   }
   if (r.behindProduct) {
-    return `<span class="behind" dir="ltr">not the newest build · newest is <bdi>${esc(r.behindProduct.newest)}</bdi> on ${esc(OS_LABEL[r.behindProduct.newestPlatform] || r.behindProduct.newestPlatform || 'another platform')}</span>`;
+    return `<span class="behind" dir="ltr">not the newest build · newest is <bdi>${esc(r.behindProduct.newest)}</bdi> on ${esc(OS_LABEL[r.behindProduct.newestPlatform] || r.behindProduct.newestPlatform || 'another platform')}</span>${cause}`;
   }
   return '';
 }
