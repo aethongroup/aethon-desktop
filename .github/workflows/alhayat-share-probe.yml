@@ -189,11 +189,16 @@ jobs:
             if command -v google-chrome >/dev/null 2>&1 || [ -n "${CHROME_BIN:-}" ]; then
               npm i --no-save ws >/tmp/npm-ws.log 2>&1 || echo "note: could not install ws (the driver falls back to a global WebSocket)"
               BROWSER_RC=0
-              node tools/android/page-signin.mjs --url http://127.0.0.1:8731/ \
+              # A BROWSER THAT HANGS MUST NOT HOLD THE GATE. Run 52586243352 sat in this step for nine minutes
+              # with no line printed, which is the same failure shape as a step that dies silently: the gate's
+              # own silence timeout eventually decides, and nobody learns why. So the driver gets a hard ceiling,
+              # and hitting it is a could-not-run with a sentence rather than a FAIL about the page.
+              timeout 300 node tools/android/page-signin.mjs --url http://127.0.0.1:8731/ \
                 --name "${{ inputs.account_name }}" --pin "${{ inputs.account_pin }}" --timeout 45 || BROWSER_RC=$?
               case "$BROWSER_RC" in
                 0) echo "PAGE MEASURED IN A BROWSER ENGINE: the shipped page signed in and stored a session. The app's WebView that draws this page is still unmeasured." ;;
                 3) LOOPBACK_UNMEASURED="${LOOPBACK_UNMEASURED:-the shipped page could not be driven in a browser engine, so the form itself was not exercised}" ;;
+                124) LOOPBACK_UNMEASURED="${LOOPBACK_UNMEASURED:-the browser driver did not finish within 300s, so the page was not measured}" ;;
                 *) echo "FAIL: the shipped page was driven in a browser, typed into and submitted, and it did not sign in - see the line above" ; exit 1 ;;
               esac
             else
