@@ -243,11 +243,24 @@ jobs:
           # with the same 'missing' fallback and both of them turned a gate that never ran into a
           # FAILED verdict on LUCID. An absent exit code is now its own branch there and exits 3.
           rc=0
+          verdict=$(bash gate-common/verdict-summary.sh control "$GATE_EXIT" "${{ inputs.api_level }}" "$GATE_STOP") || rc=$?
           {
-            bash gate-common/verdict-summary.sh control "$GATE_EXIT" "${{ inputs.api_level }}" "$GATE_STOP" || rc=$?
+            printf '%s\n' "$verdict"
             echo
             echo "Not covered by this run: any real phone, any OEM's Settings layout, the Android 13 'Allow restricted settings' screen (the gate sets that app-op directly, then verifies the service is bound before each check rather than trusting the setting), and any task other than turning Wi-Fi on."
           } >> "$GITHUB_STEP_SUMMARY"
+          # THE ONE LINE THE FLEET READS, AND IT HAS TO VARY WITH THE OUTCOME. A step name is static, so a step
+          # renamed "NOT MEASURED" would print that sentence on every green run too, which is a label that lies
+          # half the time - the same defect as a summary that names a cause it never measured. The annotation
+          # title is the line the run page shows without opening anything, and it is written from the verdict
+          # this run actually reached. The exit code is unchanged on purpose: a could-not-measure stays red
+          # (gate-common/gate-rules.md 2), it just stops being a red that reads like a broken build.
+          # A COMPLETE SENTENCE, NOT THE VERDICT'S FIRST LINE: that line wraps mid-clause ("...and is not"),
+          # and a title cut in half is the same unreadable red in a shorter box.
+          case "$rc" in
+            0) echo "::notice title=GATE: PASS - a verdict exists::The run summary below carries what it covers and what it does not." ;;
+            *) echo "::error title=NOT MEASURED - nothing was verified and nothing was published::This red is about the measurement, not about the build. The step above names what could not be measured; step 10 stays skipped because GATE_STATE is not pass." ;;
+          esac
           exit $rc
 
       # The build workflow leaves its release as a draft so nothing can reach the download link before
