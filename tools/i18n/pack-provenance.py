@@ -13,6 +13,16 @@ directory and never asked what the other four did. Before adding files to a shar
 it. It is the same fault as a checker that reads a different source from the one the product writes, with the
 sign flipped: right about the file, wrong about the directory.
 
+A RECORD THAT CAUGHT SOMETHING, WHICH IS WHY THE REST OF THEM SHOULD STAY. On 2026-12-29 the STASH packs
+directory was refused by this tool: "ar (record describes sha eb37418701dc, pack is d7bef63b6dd7)". The
+record was written on 25 December and was exactly true then - 128 keys, 6609 bytes, that digest - and the
+pack had moved under it when two commits added eleven Arabic keys and re-stamped nothing. So the writer was
+right both times and the pack was the thing that changed. That is the case a sidecar exists for, and it is
+the first time one of these has caught a real mismatch rather than agreeing with itself. The lesson that
+outlived the fix is not "re-stamp" but "ask every time": a record nobody reads is paperwork, and this one
+only worked because a fixture on main ran --check over a tree that a lane had edited without it. STASH's
+build now runs the same read before it compiles, for that reason.
+
 WHY. On 2026-12-22 the four-number table (listed / machine / reviewed / complete) could be filled for two
 of eight products. SENTRIX writes a _meta block into each pack; ORBIT keeps a per-locale provenance file.
 The other five record nothing, so for them "machine-written" and "reviewed by a person" are not zero -

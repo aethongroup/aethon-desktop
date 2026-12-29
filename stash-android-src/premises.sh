@@ -72,6 +72,18 @@ else
   miss "every premise that needs python3" "python3"
 fi
 
+# EVERY PACK'S PROVENANCE RECORD HAS TO DESCRIBE THE PACK THAT IS THERE. This is the check that caught the
+# Arabic pack on 2026-12-29: eleven keys were added to ar.properties in two commits and its record still
+# described the 128-key pack from 25 December, so the record was refused rather than summed. It belongs
+# here for the same reason everything else on this list does - a check nobody runs before sending is a
+# check that reports on a tree the sender never looked at.
+if need_python; then
+  run "every pack's provenance record describes its own bytes (pack-provenance)" \
+    bash -c 'cd "$1" && python3 tools/i18n/pack-provenance.py --root . --packs stash-android-src/app/assets/locales --en en.properties --check' _ "$ROOT"
+else
+  miss "every pack's provenance record describes its own bytes (pack-provenance)" "python3"
+fi
+
 # The i18n parity record is a gate, not a note: it counts every string each pack is missing and refuses a
 # key that is short in more packs than the record declares, or a debt whose date has passed. Until
 # 2026-12-29 nothing in this repository ran it - the record could go stale while every other gate stayed
