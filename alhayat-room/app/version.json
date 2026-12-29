@@ -1,10 +1,10 @@
 {
-  "version": "1.5.337",
-  "webVersion": "1.5.337",
-  "date": "2026-12-29",
+  "version": "1.5.338",
+  "webVersion": "1.5.338",
+  "date": "2026-12-30",
   "notes": {
-    "ar": "شريط التنقل اللي تحت رجع زي ما كان: عناصره بقت مسطحة على الشريط تاني زي الأول، بدل ما تكون مربعات بارزة بظل. مفيش أي حاجة تانية في البرنامج اتغيرت.",
-    "en": "The bottom bar is back the way it was: its items sit flat on the bar again, instead of raised tiles with a shadow. Nothing else in the program changed."
+    "ar": "شريط التنقل اللي تحت في نسخة الكمبيوتر بقى أضيق وفي نص الشاشة، مش مالي العرض كله زي ما طلبت. على الموبايل مفيش أي تغيير، ومفيش أي حاجة تانية في الشريط اتغيرت: نفس الطول ونفس الشكل ونفس الألوان ونفس الكلمات.",
+    "en": "The bottom bar on the computer is narrower and centred instead of filling the width, as you asked. Nothing changes on a phone, and nothing else about the bar changed: the same height, the same shape, the same colours, the same words."
   },
   "id_def": 4
 }

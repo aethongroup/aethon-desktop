@@ -115,9 +115,18 @@
   .app{padding-inline-start:0 !important}
   #credit{padding-inline-start:calc(12px + var(--sa-l)) !important}
   .nav{
+    /* THE BAR ON A COMPUTER IS NOT FULL-BLEED. His words, 2026-12-29: «قصر عرض الشريط على الكمبيوتر زي ما انا
+       اختارت قبل كدا» - shorten the bar's width on the computer, as I chose before - and the choice he means is
+       his own from 25 December: «الشريط اللي تحت في نسخة الكمبيوتر ميكونش مالي الشاشة يكون زي الموبايل»
+       (the bottom bar on the computer must not fill the screen, it should be like the phone's), «مياخدش العرض
+       كله» (it must not take the whole width), «قصر العرض اكتر» (narrower still).
+       So the bar is centred and narrower than the window: one width, one place, and everything about the bar
+       itself - height, radius, shadow, fill, the labels - is exactly as it was. Phone widths never see this
+       rule; it lives inside the min-width:1080px block that already owns the desktop bar. */
     position:absolute !important;
-    inset:auto calc(12px + var(--sa-l)) calc(12px + var(--sa-b)) calc(12px + var(--sa-r)) !important;
-    width:auto !important; height:64px !important; max-width:none !important; margin:0 !important;
+    left:0 !important; right:0 !important; bottom:calc(12px + var(--sa-b)) !important;
+    margin-inline:auto !important;
+    width:min(560px, calc(100% - 48px)) !important; max-width:560px !important; height:64px !important;
     padding:0 0 6px !important; display:flex !important; flex-direction:row !important;
     align-items:center !important; justify-content:space-around !important; gap:0 !important;
     border:1px solid var(--line) !important; border-radius:16px !important;
