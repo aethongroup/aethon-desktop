@@ -159,8 +159,12 @@ jobs:
           grep -q "المهدي" almahdy-desk-src/main.js || { echo "FAIL: the shell does not name the store"; exit 1; }
           grep -q "https://almahdy-store.pages.dev/" almahdy-desk-src/main.js || { echo "FAIL: the shell does not point at the live store"; exit 1; }
           (cd almahdy-desk-src && npm install --no-audit --no-fund 2>&1 | tail -3)
+          # A 25.x builder's NSIS template reads the per-user Programs path with a fixed 16 KB System::Call and
+          # faults at System.dll+0x1581 on a first install (electron-builder #9769, fixed in 26.12.0). The guard
+          # refuses that template by name before anything is built, and the install step below is a first install.
+          bash gate-common/nsis-template-guard.sh almahdy-desk-src/node_modules/app-builder-lib/templates/nsis/multiUser.nsh
           for a in 1 2 3; do
-            ( (cd almahdy-desk-src && npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never) ) && break
+            ( (cd almahdy-desk-src && npx --yes electron-builder@26.18.0 --win nsis --x64 --publish never) ) && break
             echo "retry $a"
             sleep 15
           done
