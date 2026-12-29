@@ -4533,6 +4533,35 @@ jobs:
             *) echo "::error::deploy-log-reason.sh exited $rc on $log, so the reason was not read; the tail above is the evidence" ;;
           esac
 
+          # A VERDICT THAT POINTS AT LINES ABOVE IT CARRIES NO EVIDENCE. Measured 2026-12-29, run
+          # 52512062575: the site deploy exited red with "DEPLOY FAILED: the site names a version the
+          # feed does not offer, or misses one it does - the lines above name which". The annotation
+          # kept the first line, this step printed a 25-line tail, and the job log needs admin rights
+          # that a reader of this repository does not have, so the refusal named nothing anyone could
+          # act on. The gate's own lines now go to the run's step summary, one per line, and the first
+          # three go into the annotation. The source is the deploy log this step already holds - no
+          # second copy of the rule and no guessed pattern for which of those lines is the difference,
+          # because the verdict itself says the lines above it name it.
+          verdict_at=$(grep -nE '^(DEPLOY FAILED|REFUSED|STOP|FEED NEWEST FAILED|VERDICT:)' "$log" 2>/dev/null | tail -1 | cut -d: -f1)
+          if [ -n "${verdict_at:-}" ]; then
+            from=$(( verdict_at > 40 ? verdict_at - 40 : 1 ))
+            named=$(sed -n "${from},${verdict_at}p" "$log" | grep -v '^[[:space:]]*$' | head -40 || true)
+            # The verdict line is not evidence of what the verdict compared. A block that holds nothing
+            # but the verdict itself is the same empty refusal, and it says so instead of passing.
+            named_evidence=$(printf '%s\n' "${named:-}" | grep -cvE '^(DEPLOY FAILED|REFUSED|STOP|FEED NEWEST FAILED|VERDICT:)' || true)
+            if [ "${named_evidence:-0}" -gt 0 ]; then
+              { echo; echo "### What the site gate saw"; echo; echo '```'; printf '%s\n' "$named"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+              first3=$(printf '%s\n' "$named" | head -3 | tr '\n' ' ')
+              echo "::error::site gate, the lines above its verdict: ${first3}"
+            else
+              { echo; echo "### What the site gate saw"; echo; echo "COULD-NOT-NAME: the deploy log carries a verdict line and no non-blank lines above it, so what the gate compared is not in the log this step holds. The log is kept as this job's artifact."; } >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning::site gate: the deploy log carries a verdict and no lines above it, so the run does not name what it compared - the artifact holds the log."
+            fi
+          else
+            { echo; echo "### What the site gate saw"; echo; echo "COULD-NOT-NAME: no verdict line in $(basename "$log"), so this step cannot name what the gate compared. The log is kept as this job's artifact."; } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::site gate: $(basename "$log") carries no verdict line, so the refusal named nothing and this step could not recover it."
+          fi
+
           # THE DOOR AHEAD OF THE HUB IS A STATE, NOT AN ACCIDENT. The deploy publishes datum-dl (the door)
           # before the checks that gate the hub's own upload, so a run that fails after step 12 leaves the
           # door one generation ahead of https://datumhq.pages.dev. Measured 2026-12-17 on run 50053863963:
