@@ -210,6 +210,13 @@ var RoomDocument = class {
          id sends it as `room`; the room is then that id, and the code becomes a password kept as a digest on
          first mint rather than the thing the id is derived from. A room created before today sends no `room`
          and keeps the hash path, so no class in progress loses its document. */
+      /* 2026-12-29: the shipped page carries the shared server's own code, so anyone holding the app can mint a
+         token for the shared classroom and read and write it. Measured on production: mint with that code
+         answered 200 with a token and a read with the token answered 200. The code is published in the app, so
+         it is not a code; mint refuses it here until the page stops carrying it. A class that already holds a
+         token keeps working - this refuses new mints, not existing ones. */
+      if (norm === "ALHAYATSERVERV2")
+        return new Response(JSON.stringify({ ok: false, why: "this code is published inside the app, so it is not a code: a class needs a code that is not in the app" }), { status: 403, headers: { "content-type": "application/json" } });
       const wantRoom = String(body && body.room || "");
       const generated = /^[0-9a-f]{18}$/.test(wantRoom) && wantRoom === roomName;
       if (generated) {
