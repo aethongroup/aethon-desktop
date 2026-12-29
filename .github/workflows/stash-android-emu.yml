@@ -323,22 +323,29 @@ jobs:
           # || RC=$? rather than a bare call: the runner's bash runs with -e, so a check that is supposed to
           # exit 1 would kill the step before it printed the reason - which is exactly what run 49031957140
           # did, with no output at all.
+          # THREE ANSWERS, NOT TWO. Measured 2026-12-29, run 52555344708: the bad probe came back exit 2 and this
+          # step printed "the contrast check did not reject a set whose text and window are the same near-black" -
+          # which was FALSE. Exit 2 from style-contrast.py is COULD-NOT-MEASURE ("no text pair could be read out of
+          # the theme"), so the check never judged the look at all; the fixture read "could not look" as "did not
+          # reject", and a reader was told the rule had failed when the rule had not run. A fixture that asserts a
+          # refusal accepts only the refusal code, and says could-not-measure in its own words.
           RC=0
           python3 stash-android-gate/style-contrast.py "$THEME" stash-android-gate/tests/probe-bad.json > /tmp/bad.txt 2>&1 || RC=$?
           cat /tmp/bad.txt
-          if [ "$RC" -ne 1 ]; then
-            echo "FAIL: the contrast check did not reject a set whose text and window are the same near-black (exit $RC, wanted 1)"
-            exit 1
-          fi
-          echo "PASS: the unreadable set was rejected, with the pair and the two colours named"
+          case "$RC" in
+            1) echo "PASS: the unreadable set was rejected, with the pair and the two colours named" ;;
+            0) echo "FAIL: the contrast check accepted a set whose text and window are the same near-black - it looked and did not reject"; exit 1 ;;
+            2|3) echo "COULD-NOT-RUN: the contrast check could not judge the unreadable probe (exit $RC, its own line above says why), so whether it rejects an unreadable look is UNMEASURED - that is not a failure of the rule and not a pass"; exit 3 ;;
+            *) echo "COULD-NOT-RUN: the contrast check exited $RC on the unreadable probe, which this step does not know how to read, so nothing is claimed about the rule"; exit 3 ;;
+          esac
           RC=0
           python3 stash-android-gate/style-contrast.py "$THEME" stash-android-gate/styles/probe.json > /tmp/good.txt 2>&1 || RC=$?
           cat /tmp/good.txt
-          if [ "$RC" -ne 0 ]; then
-            echo "FAIL: the contrast check rejected the readable probe set (exit $RC, wanted 0)"
-            exit 1
-          fi
-          echo "PASS: the readable set passes, so the check is not simply saying no"
+          case "$RC" in
+            0) echo "PASS: the readable set passes, so the check is not simply saying no" ;;
+            1) echo "FAIL: the contrast check rejected the readable probe set - a check that refuses a readable look is a check that will refuse real looks"; exit 1 ;;
+            *) echo "COULD-NOT-RUN: the contrast check exited $RC on the readable probe (its own line above says why), so whether it accepts a readable look is UNMEASURED"; exit 3 ;;
+          esac
 
       - name: Stop here when an earlier row could not measure
         # AN INABILITY TO MEASURE MUST NOT BECOME A RED THREE STEPS LATER. When the APK could not be fetched or
