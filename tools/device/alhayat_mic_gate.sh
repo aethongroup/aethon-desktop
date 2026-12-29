@@ -26,7 +26,10 @@ set -uo pipefail
 # (com.alhayat.room, settled from run 52008532412's own log on 2026-12-29), while the classroom app is
 # com.datum.alhayat. A gate hard-wired to one of them measures the wrong app on the day it matters.
 PKG="${PKG:-com.datum.alhayat}"
-ACT="${ACT:-$PKG/.MainActivity}"
+# The activity is resolved from the package at run time, the way the room's own drive does it, rather than
+# assumed: com.alhayat.room's launcher is not .MainActivity, and a gate that starts the wrong component
+# measures nothing while looking like it measured the app. ACT can still be forced by the caller.
+ACT="${ACT:-}"
 APK="${APK:-}"
 EV="${EV:-ev}"
 SELFTEST=0
@@ -130,6 +133,8 @@ echo "installed $PKG version ${V:-unread} from $(basename "$APK")"
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 
+[ -n "$ACT" ] || ACT=$(adb shell cmd package resolve-activity --brief "$PKG" 2>/dev/null | tail -1 | tr -d '\r')
+[ -n "$ACT" ] || { echo "COULD-NOT-RUN: no launchable activity resolved for $PKG, so first launch was not seen"; exit 3; }
 adb shell am start -W -n "$ACT" >/dev/null 2>&1 || { echo "FAIL: the app would not start, so first launch was not seen"; exit 1; }
 sleep 6
 adb exec-out screencap -p > "$EV/mic-1-first-launch.png"
