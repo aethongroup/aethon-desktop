@@ -13,15 +13,22 @@ ok() { echo "  ok   - $1"; pass=$((pass+1)); }
 no() { echo "  FAIL - $1"; fail=$((fail+1)); }
 
 log="$work/run.log"
+# THE SHAPE IS GITHUB'S OWN, COPIED FROM RUN 52638242646: a group header, the echoed command, "shell: ...", an
+# endgroup - and then the OUTPUT of that command outside the group. A reader that clears the command at the
+# endgroup attributes every real red line to nothing, which is the defect case 2 proves.
 cat > "$log" <<'LOG'
+2026-12-30T23:36:09.000Z COULD-NOT-RUN: a line with no group above it
 2026-12-30T23:36:10.000Z ##[group]Run python3 tools/ci/lint-gate-exit-unadopted.py --self-test
+2026-12-30T23:36:10.010Z python3 tools/ci/lint-gate-exit-unadopted.py --self-test
+2026-12-30T23:36:10.020Z shell: /usr/bin/bash -e {0}
+2026-12-30T23:36:10.030Z ##[endgroup]
 2026-12-30T23:36:10.100Z FAIL: a.yml | the trapped step: bypasses gate-exit.sh and is not on the list - the record does not describe the tree
 2026-12-30T23:36:10.200Z SELF-TEST PASS: a listed step that still bypasses passes
-2026-12-30T23:36:10.300Z ##[endgroup]
 2026-12-30T23:36:11.000Z ##[group]Run python3 tools/ci/lint-real-thing.py
+2026-12-30T23:36:11.010Z python3 tools/ci/lint-real-thing.py
+2026-12-30T23:36:11.020Z shell: /usr/bin/bash -e {0}
+2026-12-30T23:36:11.030Z ##[endgroup]
 2026-12-30T23:36:11.100Z FAIL: docs/real.md | a real finding a reader must act on
-2026-12-30T23:36:11.200Z ##[endgroup]
-2026-12-30T23:36:12.000Z COULD-NOT-RUN: a line with no group above it
 LOG
 
 echo "1. a self-test's expected refusal is labelled, not reported as a finding"
@@ -57,7 +64,23 @@ out=$(bash "$here/red-lines-with-provenance.sh" "$work/there-is-no-log" 2>&1); r
 case "$out" in *COULD-NOT-RUN*) ;; *) rc=99 ;; esac
 [ "$rc" = 3 ] && ok "exit 3 with a named reason" || no "exit $rc, output: $out"
 
-echo "6. the receipt uses this, not a naked grep of the log"
+echo "6. output that follows an endgroup is still attributed to the command above it"
+out=$(bash "$here/red-lines-with-provenance.sh" "$log" --name docs/real.md)
+case "$out" in
+  *"provenance unmeasured"*) no "a line after an endgroup lost its command: $out" ;;
+  *"lint-real-thing.py"*) ok "the command survives the endgroup, which is where the output actually is" ;;
+  *) no "the line after an endgroup was not attributed: $out" ;;
+esac
+
+echo "7. a planted tree is never listed as a file in this repository"
+out=$(bash "$here/red-lines-with-provenance.sh" "$log" --names)
+case "$out" in
+  *a.yml*) no "a.yml, a self-test plant, was listed as a file: $out" ;;
+  *docs/real.md*) ok "only the real file is named: $(printf '%s' "$out" | tr '\n' ' ')" ;;
+  *) no "the real file was not named: $out" ;;
+esac
+
+echo "8. the receipt uses this, not a naked grep of the log"
 wf="$here/../../.github/workflows/gate-red-reaches-a-person.yml"
 if grep -q 'tools/ci/red-lines-with-provenance.sh' "$wf" \
    && ! grep -q "grep -aF \"\$f\" /tmp/failed.log" "$wf"; then

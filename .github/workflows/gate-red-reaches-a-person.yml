@@ -228,6 +228,34 @@ jobs:
               : > /tmp/verdict.txt
             fi
           fi
+          # THE RECEIPT QUOTES LINES FROM A LOG, SO THE LOG IS FETCHED HERE. Until 2026-12-30 no step in this
+          # workflow wrote /tmp/failed.log or /tmp/files.txt - the comment above counts 154 receipts promising
+          # rows they could not have read - and a receipt that quotes lines it cannot have read is worse than no
+          # receipt. Both are written here now: every failing job's log through the jobs API, with its
+          # ##[group]Run headers kept, because those headers are what tools/ci/red-lines-with-provenance.sh
+          # attributes a line to; and the files those red lines name.
+          : > /tmp/failed.log
+          : > /tmp/files.txt
+          if [ -z "${JOBS_JSON:-}" ]; then
+            JOBS_JSON=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" 2>/dev/null || printf '{"jobs":[]}')
+          fi
+          JOB_IDS=$(printf '%s' "$JOBS_JSON" | jq -r '.jobs[]? | select(.conclusion == "failure") | .id' 2>/dev/null || true)
+          LOGS_UNREAD=0
+          for JID in $JOB_IDS; do
+            if ! curl -sSL --max-time 120 -H "Authorization: Bearer $GH_TOKEN" \
+                   -H "Accept: application/vnd.github+json" \
+                   "https://api.github.com/repos/$REPO/actions/jobs/$JID/logs" >> /tmp/failed.log 2>/dev/null; then
+              LOGS_UNREAD=$((LOGS_UNREAD + 1))
+            fi
+          done
+          [ "$LOGS_UNREAD" = 0 ] || echo "- COULD-NOT-RUN: $LOGS_UNREAD failing job log(s) could not be fetched, so the lines quoted below come from the logs that could be read and the rest were not measured." >> /tmp/failed.log
+          # The files the red lines name, read by the same script that quotes them, so the list and the quoted
+          # line can never disagree. A name planted by a --self-test is not in this repository and is not
+          # listed: measured 2026-12-30 on run 52638242646, a plain grep over the same log put a.yml and
+          # paths-only.yml in this list, and both are fake trees two checks plant to prove they refuse.
+          NAMES_OUT=$(bash tools/ci/red-lines-with-provenance.sh /tmp/failed.log --names || true)
+          printf '%s\n' "$NAMES_OUT" | grep -v '^- COULD-NOT-RUN' | sort -u | head -40 > /tmp/files.txt || true
+          printf '%s\n' "$NAMES_OUT" | grep '^- COULD-NOT-RUN' > /tmp/files-unplaced.txt || true
           if [ ! -s /tmp/verdict.txt ] && [ ! -s /tmp/files.txt ]; then
             printf 'COULD-NOT-READ: the job and step list for this run could not be read, and nothing else named a file, so this receipt cannot say which check refused. The red is real; what it was is in the run log. This line is the alarm, not a blank.\n' > /tmp/verdict.txt
             ROWS_SOURCE="a fallback: the job and step list could not be read"
@@ -264,6 +292,11 @@ jobs:
                 echo
                 FILED=$((FILED + 1))
               done < /tmp/files.txt
+            fi
+            if [ -s /tmp/files-unplaced.txt ]; then
+              echo
+              cat /tmp/files-unplaced.txt
+              echo
             fi
             if [ -s /tmp/verdict.txt ]; then
               echo "## What the failing steps said"
