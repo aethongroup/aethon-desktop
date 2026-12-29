@@ -49,9 +49,18 @@ for f in $need; do [ -s "$D/$f" ] || { echo "STOP: $f missing or empty in $D"; e
 # means the tree was assembled by hand or built for a different label - and a worker pointing at
 # another build's cache never deletes the one a returning browser already has.
 B=$(sed -e 's/.*"b": *"//' -e 's/".*//' "$D/version.json")
+# THE GUARD ASKS FOR THE PAGE, NOT ONLY FOR THE LABEL. Until 2026-12-29 this compared the worker's cache name
+# to "mahdy-$B" - the label - and that comparison was the defect it was written to catch: a label moves only
+# when the version does, so two deploys under 1.0.50 produced a byte-identical worker, the browser had nothing
+# to install, and the old cache stayed. The name now carries the page's own hash, so this asks for that hash:
+# it still refuses a worker named after a different build, and now also refuses one named after a different
+# page than the page in $D. Measured before landing, on the tree at 03f1a9e built into /tmp/dist: the old line
+# stopped with cache 'mahdy-almahdy-1.0.50-7b25b715ea33' against 'mahdy-almahdy-1.0.50' - exit 7, before any
+# upload - and the line below passes on the same tree, because that page hashes to 7b25b715ea33.
 SWC=$(sed -n "s/.*const C='\([^']*\)'.*/\1/p" "$D/sw.js" | head -1)
-[ "$SWC" = "mahdy-$B" ] || { echo "STOP: sw.js names cache '$SWC' but this build is mahdy-$B, so a returning browser would keep the previous build"; exit 7; }
-echo "sw cache guard ok: $SWC"
+PHP=$(md5sum < "$D/index.html" | cut -d' ' -f1 | cut -c1-12)
+[ "$SWC" = "mahdy-$B-$PHP" ] || { echo "STOP: sw.js names cache '$SWC' but this build is mahdy-$B and its page hashes to $PHP, so a returning browser would keep the previous build"; exit 7; }
+echo "sw cache guard ok: $SWC (page $PHP)"
 [ -s "$D/tess/ara.traineddata" ] || { echo "STOP: tess missing"; exit 1; }
 # الهوية: الشجرة دي لازم تكون عدّت على buildstamp.py، وإلا اللي بيتنشر علامة مش بناء.
 # النسخة اللي فاتت نشرت main مرة من غير أي id، فالحية بقيت بلا هوية ومحدش يقدر يقارنها
