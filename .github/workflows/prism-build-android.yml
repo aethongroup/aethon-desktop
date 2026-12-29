@@ -765,6 +765,18 @@ jobs:
           else
             NOTES=$(printf '%s\n\nPackaged web build: not read from the artifact, so nothing in this release says which build it carries and it cannot be compared with the site it was cut from.' "$NOTES")
           fi
+          # WHETHER ANYTHING EVER OPENED THESE BYTES, OR THIS PUBLISH DOES NOT GO OUT. Measured 2026-12-29: 354
+          # of 437 published android releases say neither, and prism 1.0.159 - the newest download on the site -
+          # is one of them. The notes are built as a variable here and handed to BOTH the re-draft and the create,
+          # so the sentence goes into a file and the variable is re-read from it: one place, both sites.
+          NOTES_FILE=$(mktemp)
+          printf '%s\n' "$NOTES" > "$NOTES_FILE"
+          if [ -n "${INSTALL_PROOF:-}" ] && [ -f "${INSTALL_PROOF}" ]; then
+            bash tools/release/install-evidence.sh --body "$NOTES_FILE" --version "${{ inputs.version }}" --proof "$INSTALL_PROOF"
+          else
+            bash tools/release/install-evidence.sh --body "$NOTES_FILE" --version "${{ inputs.version }}" --not-measured
+          fi
+          NOTES=$(cat "$NOTES_FILE")
           # A re-run re-drafts the tag first, so the file at the public URL is never an older attempt's.
           if gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} >/dev/null 2>&1; then
             PUBLIC=$(gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} --json isDraft --jq .isDraft)
