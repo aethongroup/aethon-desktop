@@ -16,6 +16,7 @@ on:
       - 'almahdy-store-src/**'
       - 'tools/ci/almahdy-vendor-check.mjs'
       - '.github/workflows/almahdy-vendor-freshness.yml'
+      - 'tools/ci/almahdy-release-exists.mjs'
   schedule:
     # Once a day, because the source moves without touching this repository: a push-only check would only
     # ever catch a copy that was already updated.

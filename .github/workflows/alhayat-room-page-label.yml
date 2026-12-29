@@ -11,6 +11,8 @@ on:
     paths:
       - 'alhayat-room/app/app.js'
       - 'alhayat-room/app/version.json'
+      - 'tools/ci/page-bytes-need-a-label.mjs'
+      - '.github/workflows/alhayat-room-page-label.yml'
 
 permissions:
   contents: read

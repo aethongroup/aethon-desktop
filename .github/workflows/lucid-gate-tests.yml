@@ -46,6 +46,11 @@ on:
       - 'tools/ci/stub-gh.sh'
       - 'tools/release/publish-gate.sh'
       - '.github/workflows/lucid-gate-tests.yml'
+      - 'tools/ci/feed-base-check.sh'
+      - 'tools/ci/publish-platforms-selftest.sh'
+      - 'tools/ci/publish-platforms-legs-selftest.sh'
+      - 'tools/ci/require-gate-store-run-selftest.sh'
+      - 'tools/ci/setup-clone.sh'
 
 
 permissions:

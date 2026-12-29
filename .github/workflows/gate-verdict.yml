@@ -25,6 +25,7 @@ on:
     paths:
       - 'tools/gate/**'
       - '.github/workflows/gate-verdict.yml'
+      - 'tools/ci/emu-script-shape-test.sh'
   pull_request:
     # The same paths as the push trigger. This is a check a lane needs before merging, so it runs
     # on the pull request rather than on every push to every branch. Read-only: nothing here
@@ -32,6 +33,7 @@ on:
     paths:
       - 'tools/gate/**'
       - '.github/workflows/gate-verdict.yml'
+      - 'tools/ci/emu-script-shape-test.sh'
   workflow_dispatch:
 
 permissions:

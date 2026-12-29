@@ -23,6 +23,7 @@ on:
       - 'sentrix-desk-src/updater.js'
       - 'tools/ci/check-installer-spawns.mjs'
       - '.github/workflows/installer-spawns.yml'
+      - 'tools/ci/check-pack-lists.mjs'
   workflow_dispatch:
 permissions:
   contents: read

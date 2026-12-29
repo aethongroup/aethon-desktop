@@ -31,6 +31,8 @@ on:
     paths:
       - 'tools/release/datum-hub.pin'
       - '.github/workflows/hub-pin-drift.yml'
+      - 'tools/ci/hub-pin-gap.sh'
+      - 'tools/tests/hub-pin-gap-cases.sh'
   workflow_dispatch:
 
 permissions:

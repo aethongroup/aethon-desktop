@@ -29,6 +29,7 @@ on:
       - 'tools/release/look-pins.json'
       - 'tools/ci/look-pins.mjs'
       - '.github/workflows/look-pins.yml'
+      - 'tools/ci/gate-vs-base.py'
 
 permissions:
   contents: read
