@@ -487,7 +487,11 @@ jobs:
 
         run: |
           set -uo pipefail
-          out=$(bash tools/release/icon-tree-clean.sh eon-android-src/android/app/src/main/res 2>&1); rc=$?
+          # THE CAPTURE HAS TO RUN ON FAILURE, OR THE GATE CANNOT SPEAK. Under `set -e` the form
+            # `out=$(cmd); rc=$?` never reaches the capture when cmd fails: the step dies on the
+            # substitution, and whatever guard reads $rc below never says why. Measured by
+            # tools/ci/lint-workflow-shell.py on 2026-12-30, in four products at once.
+            rc=0; out=$(bash tools/release/icon-tree-clean.sh eon-android-src/android/app/src/main/res 2>&1) || rc=$?
           printf '%s\n' "$out"
           case "$rc" in
             0) echo "PASS: the build did not change the icons this commit carries" ;;

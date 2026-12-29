@@ -457,6 +457,27 @@ def self_test():
             1) echo "CROSS-CHECK RED"; exit 1 ;;
           esac
 """, 0)
+    # THE SAME-LINE FORM IS ITS OWN SHAPE, and it is the one that reached four products at once: a capture
+    # written after the substitution on one line reads as if it runs, and under errexit it never does. Measured
+    # 2026-12-30 in eon-android-build.yml, ident-android.yml, lucid-build-android.yml and orion-android.yml.
+    case('a capture on the same line as the substitution is refused', head + """      - name: The generator produced the icons this commit carries
+        run: |
+          set -e
+          out=$(bash tools/release/icon-tree-clean.sh eon-android-src/android/app/src/main/res 2>&1); rc=$?
+          case \"$rc\" in
+            0) echo equal ;;
+            *) echo \"$out\"; exit 1 ;;
+          esac
+""", 1)
+    case('the same line with rc=0 and || is allowed', head + """      - name: fixed
+        run: |
+          set -e
+          rc=0; out=$(bash tools/release/icon-tree-clean.sh eon-android-src/android/app/src/main/res 2>&1) || rc=$?
+          case \"$rc\" in
+            0) echo equal ;;
+            *) echo \"$out\"; exit 1 ;;
+          esac
+""", 0)
     case('a capture after a multi-line command is refused', head + """      - name: the vars comparison
         run: |
           set -uo pipefail
