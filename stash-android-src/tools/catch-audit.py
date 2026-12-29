@@ -21,7 +21,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, os.pardir, "app", "src")
 ALLOW = os.path.join(HERE, "catch-allowlist.txt")
 
-EMPTY = re.compile(r"catch\s*\(\s*(?:Throwable|Exception)\s+\w+\s*\)\s*\{\s*\}")
+# The kinds an empty catch may be. A CLOSED SET on purpose: an entry whose kind is free text is an entry nobody
+# had to classify, and an allowlist nobody has to classify is a place to hide things.
+KINDS = {"cleanup", "platform", "fallback", "diag"}
+
+# ANY EXCEPTION TYPE, not just the two generic ones. Measured 2026-12-29: the old pattern found 55 empty
+# catches and missed two - both `catch (InterruptedException e) { }`, in Updater.java:239 and Engine.java:92 -
+# because the type was not Throwable or Exception. The two it could not see were the two that matter most: a
+# swallowed interrupt leaves a retry loop that cannot be cancelled. A scan whose population is narrower than
+# the question it answers is the expensive kind of honest.
+EMPTY = re.compile(r"catch\s*\(\s*[\w.$]+(?:\s*<[^>]*>)?\s+\w+\s*\)\s*\{\s*\}")
 
 
 def norm(text):
@@ -73,9 +82,13 @@ def read_allow(path=None):
             # The guarded code can itself contain a pipe (a || b), so the file is the first field
             # and the reason is the last: everything between them is the key.
             parts = line.split(" | ")
-            if len(parts) < 3:
-                raise SystemExit("FAIL: catch-allowlist.txt line is not 'file | statement | reason': %r" % line)
-            entries.append((parts[0].strip(), " | ".join(parts[1:-1]).strip(), parts[-1].strip()))
+            if len(parts) < 4:
+                raise SystemExit("FAIL: catch-allowlist.txt line is not 'file | statement | kind | reason': %r" % line)
+            kind = parts[-2].strip()
+            if kind not in KINDS:
+                raise SystemExit("FAIL: catch-allowlist.txt entry has kind %r, which is not one of %s: %r"
+                                 % (kind, ", ".join(sorted(KINDS)), line))
+            entries.append((parts[0].strip(), " | ".join(parts[1:-2]).strip(), kind, parts[-1].strip()))
     return entries
 
 
@@ -88,7 +101,7 @@ def main(argv=None):
 
     found = sites(args.src)
     allow = read_allow(args.allow)
-    allowed = {(f, s) for f, s, _ in allow}
+    allowed = {(f, s) for f, s, _k, _r in allow}
 
     if args.list:
         for rel, line, stmt in found:
@@ -106,6 +119,9 @@ def main(argv=None):
             unexplained.append((rel, line, stmt))
 
     stale = [e for e in allowed if e not in used]
+    counts = {}
+    for _f, _s, k, _r in allow:
+        counts[k] = counts.get(k, 0) + 1
 
     for rel, line, stmt in unexplained:
         print("FAIL: unexplained empty catch %s:%d" % (rel, line))
@@ -116,7 +132,8 @@ def main(argv=None):
 
     if unexplained or stale:
         return 1
-    print("catch audit: %d empty catch blocks, all accounted for" % len(found))
+    print("catch audit: %d empty catch blocks, all accounted for (%s)"
+          % (len(found), ", ".join("%s %d" % (k, counts[k]) for k in sorted(counts))))
     return 0
 
 

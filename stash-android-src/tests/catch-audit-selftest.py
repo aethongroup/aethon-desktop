@@ -93,7 +93,7 @@ def main():
     check("audit-lists-the-site-with-its-key", len(pairs) == 1 and pairs[0][0].endswith("Foo.java"), str(pairs))
     with open(allow, "w", encoding="utf-8") as fh:
         fh.write("# a test list\n")
-        fh.write("%s | %s | this write cannot fail in the test\n" % pairs[0])
+        fh.write("%s | %s | fallback | this write cannot fail in the test\n" % pairs[0])
     code, out = run(root, allow)
     check("audit-accepts-a-site-with-a-reason", code == 0 and "all accounted for" in out, out.strip())
     shutil.rmtree(root, ignore_errors=True)
@@ -102,7 +102,7 @@ def main():
     root = tree({"app/src/com/aethon/stash/Bar.java": LOGGED})
     allow = os.path.join(root, "catch-allowlist.txt")
     with open(allow, "w", encoding="utf-8") as fh:
-        fh.write("app/src/com/aethon/stash/Bar.java | try { write(s); } | listed before the log was added\n")
+        fh.write("app/src/com/aethon/stash/Bar.java | try { write(s); } | fallback | listed before the log was added\n")
     # (an entry for a catch that now logs, so nothing matches it)
     code, out = run(root, allow)
     check("audit-reports-a-stale-entry", code == 1 and "stale allowlist entry" in out, out.strip())
@@ -121,7 +121,40 @@ def main():
     allow = os.path.join(root, "catch-allowlist.txt")
     open(allow, "w", encoding="utf-8").write("this line has no separators\n")
     code, out = run(root, allow)
-    check("audit-refuses-a-broken-allowlist-line", code != 0 and "is not 'file | statement | reason'" in out, out.strip())
+    check("audit-refuses-a-broken-allowlist-line", code != 0 and "is not 'file | statement | kind | reason'" in out, out.strip())
+    shutil.rmtree(root, ignore_errors=True)
+
+
+    # F: THE KIND IS A CLOSED SET. An entry whose kind nobody decided is refused, because a free-text field
+    # is how an allowlist becomes a place to hide things.
+    root = tree({"app/src/com/aethon/stash/Foo.java": SILENT})
+    allow = os.path.join(root, "catch-allowlist.txt")
+    pairs = listing(root)
+    with open(allow, "w", encoding="utf-8") as fh:
+        fh.write("%s | %s | whatever-seems-right | a reason that classifies nothing\n" % pairs[0])
+    code, out = run(root, allow)
+    check("audit-refuses-an-unknown-kind", code != 0 and "which is not one of" in out, out.strip())
+    with open(allow, "w", encoding="utf-8") as fh:
+        fh.write("%s | %s | a reason with no kind at all\n" % pairs[0])
+    code, out = run(root, allow)
+    check("audit-refuses-an-entry-with-no-kind", code != 0 and "is not 'file | statement | kind | reason'" in out, out.strip())
+    shutil.rmtree(root, ignore_errors=True)
+
+    # G: A TYPED SWALLOW IS A SWALLOW. Measured 2026-12-29: the old pattern only saw `Throwable` and
+    # `Exception`, so the two `catch (InterruptedException e) { }` sites in the app were invisible to it -
+    # the two whose failure is a retry loop that can no longer be cancelled.
+    root = tree({"app/src/com/aethon/stash/Baz.java": """package com.aethon.stash;
+
+public final class Baz {
+    static void waitABit() {
+        try { Thread.sleep(600); } catch (InterruptedException e) { }
+    }
+}
+"""})
+    allow = os.path.join(root, "catch-allowlist.txt")
+    open(allow, "w", encoding="utf-8").write("# nothing listed\n")
+    code, out = run(root, allow)
+    check("audit-finds-a-typed-empty-catch", code == 1 and "unexplained empty catch" in out, out.strip())
     shutil.rmtree(root, ignore_errors=True)
 
     print("RESULT pass=%d fail=%d" % (passes, fails))

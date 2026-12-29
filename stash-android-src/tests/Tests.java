@@ -115,9 +115,41 @@ public class Tests {
         L10n.useCategoriesForTest(null);
     }
 
+
+    /* THE TWO FAILURES THE UPDATER HAD, AND THEY ARE DIFFERENT DEFECTS.
+       One: a download that fails told the person "the update failed" and nothing about why, with the reason in
+       a log line they will never read - so the sentence they see names its cause.
+       Two: the wait between attempts swallowed an InterruptedException, which leaves a retry loop that keeps
+       going and that nothing downstream can cancel. That one is asserted on its own, because a test that only
+       checked the message would pass on a patch that still cannot be cancelled. */
+    static void updaterTests() {
+        String named = Updater.withReason("Update failed", new java.io.IOException("no space left"));
+        ok("update-failure-names-its-cause", named.contains("no space left"), "got [" + named + "]");
+        ok("update-failure-is-not-just-the-generic-sentence", !named.equals("Update failed"), "got [" + named + "]");
+        String classOnly = Updater.withReason("Update failed", new IllegalStateException());
+        ok("update-failure-names-its-class-when-there-is-no-message", classOnly.contains("IllegalStateException"), "got [" + classOnly + "]");
+        eq("update-failure-with-no-cause", Updater.withReason("Update failed", null), "Update failed");
+
+        final boolean[] returned = new boolean[1];
+        final boolean[] flagSet = new boolean[1];
+        Thread th = new Thread(new Runnable() {
+            public void run() {
+                Thread.currentThread().interrupt();
+                returned[0] = Updater.waitBeforeRetry(5000);
+                flagSet[0] = Thread.currentThread().isInterrupted();
+            }
+        });
+        th.start();
+        try { th.join(10000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        ok("an-interrupted-wait-stops-the-retry", !returned[0], "waitBeforeRetry returned true after an interrupt, so the loop would retry");
+        ok("an-interrupted-wait-restores-the-flag", flagSet[0], "the interrupt flag was cleared by the wait, so nothing downstream can cancel");
+        ok("a-clean-wait-returns-true", Updater.waitBeforeRetry(1), "a wait that was not interrupted returned false");
+    }
+
     public static void main(String[] a) throws Exception {
         pluralTests();
         refusalTests();
+        updaterTests();
         // 1. file names
         // The two failures that are about the site, not the app: the person must read a sentence in their
         // own language rather than the engine's English, and the sentences live in the locale files.
