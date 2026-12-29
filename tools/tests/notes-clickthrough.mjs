@@ -1,3 +1,12 @@
+// Click-through for محادثة مع نفسك: sign in on the fixture room, open the notes, save, reload, search, and - with
+// crypto.subtle removed - read the plain-storage warning off the page.
+//
+//   node tools/tests/fixture-room.mjs --port 8124 &     # or let this start it
+//   node tools/tests/notes-clickthrough.mjs [plain]
+//
+// The first version of this harness stored ah.room as a raw string while the app stores JSON, so the app read null and
+// painted its sign-in screen - the same "written by one side, read by another" shape that costs a day. Values go in the
+// way the app writes them.
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 const PORT=9345;
@@ -12,7 +21,7 @@ const tab=JSON.parse(await get('/json/new?'+encodeURIComponent('about:blank'),'P
 const ws=new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r=>ws.onopen=r);
 let id=0; const send=(m,p)=>new Promise(res=>{const mid=++id;const h=ev=>{const o=JSON.parse(ev.data);if(o.id===mid){ws.removeEventListener('message',h);res(o.result);}};ws.addEventListener('message',h);ws.send(JSON.stringify({id:mid,method:m,params:p}));});
 await send('Page.enable',{}); await send('Runtime.enable',{});
-await send('Page.addScriptToEvaluateOnNewDocument',{source:`try{localStorage.setItem('ah.room','http://127.0.0.1:8124')}catch(e){}
+await send('Page.addScriptToEvaluateOnNewDocument',{source:`try{localStorage.setItem('ah.room',JSON.stringify('http://127.0.0.1:8124'))}catch(e){}
 ${PLAIN?"try{Object.defineProperty(crypto,'subtle',{value:undefined,configurable:true})}catch(e){}":""}`});
 await send('Emulation.setDeviceMetricsOverride',{width:420,height:900,deviceScaleFactor:2,mobile:true});
 const ev=async(e)=>(await send('Runtime.evaluate',{expression:e,returnByValue:true,awaitPromise:true})).result.value;

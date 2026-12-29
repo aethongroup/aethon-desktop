@@ -40,6 +40,7 @@ const server = http.createServer(async (req, res) => {
 
   if (p === '/account' && req.method === 'POST') {
     const m = await body(req);
+    if (process.env.FIXTURE_LOG) console.log('account body: ' + JSON.stringify(m).replace(/"pin":"[^"]*"/, '"pin":"***"'));
     const name = String(m.name || '').trim().slice(0, 40);
     const pin = String(m.pin || '').trim();
     if (name.length < 2 || !/^[0-9]{4,8}$/.test(pin)) return json(res, 400, { ok: false, error: 'bad_input' });
