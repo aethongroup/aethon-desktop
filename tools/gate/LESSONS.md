@@ -258,3 +258,30 @@ that survived, and that is only valid if the surviving head CONTAINS the change.
 Quote the head and check the change is an ancestor of it: `git merge-base
 --is-ancestor <change> <head>`. A run id is not evidence of a change unless the
 change is in it - the same rule as everything else here, one layer up.
+
+## A packaged page must not fall back to a development host - and the sweep found none, which is the result
+
+2026-12-29: after the room app's sign-in could not be driven for two days, the reading from
+source was that its page posts to http://127.0.0.1:8100, a port nothing in the app listens on,
+because ROOM is computed from location.protocol and a packaged page loads over http. The
+sweep across every product's page bundle named exactly one candidate: this one.
+
+IT WAS WRONG, and the reason is the rule: THE PACKAGED PAGE IS NOT THE SOURCE PAGE. The room
+app's build runs bundle-page.py, which calls tools/release/room_base.py - the module written
+on 2026-12-22 for this exact defect in the desktop package - and that module rewrites every
+`const ROOM` carrying the fallback and injects `<script>window.AH_ROOM_BASE="https://...">`.
+Running the same bundler with the same arguments shows the declaration reads
+`const ROOM = (window.AH_ROOM_BASE || (... "http://127.0.0.1:8100" ...))`: the dead branch is
+still text, and the injected base wins. The device agreed - nothing listening on 8100 - but
+that is consistent with the page never asking.
+
+So: THE SWEEP'S ANSWER IS ZERO PRODUCTS. Recorded as a result, not as an absence of one. The
+class is real and the module that prevents it is real; neither product currently ships it.
+The latent branch stays in the room page behind the injected base, and app.js:1172's comment
+("the local port stays reachable by hand") is what would invite someone to remove the base -
+hardening, one day, and the branch should be REMOVED rather than re-commented: a comment that
+explains why a dangerous branch is safe is weaker than not having the branch.
+
+The general form: before claiming what a package does, RUN THE BUILDER and read the artifact
+it produces. Reading the source page and inferring the package is the same mistake as reading
+a function and inferring its output.
