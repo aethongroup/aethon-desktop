@@ -2,28 +2,46 @@
 """Which scripts the tree actually calls, for the record's `runs` bucket to be measured against.
 
 WHY THIS EXISTS. tools/ci/selftest-suites.json declares a script in `runs` when the record says the
-runner executes it. That is a declaration, and tonight's whole lesson is that a declaration outranks
-live state until somebody measures it: the record said 367 scripts run while 272 scripts in the tree
-were in no bucket at all. This finds the call sites, so a script the record declares can be compared
-with the tree that is supposed to call it - and the answer goes into a NAMED bucket the check prints,
-not into silence.
+runner executes it. That is a declaration, and tonight's lesson is that a declaration outranks live
+state until somebody measures it: the record said 367 scripts run while 272 scripts in the tree were in
+no bucket at all. This finds the call sites, so a declaration can be compared with the tree that is
+supposed to call it. The answer goes into a NAMED bucket the record prints on every run - a number
+somebody can read, not a gate. Nothing here reds anything, and nothing here deletes a declaration.
 
-THE RULE, and it is deliberately mechanical:
-  - an invocation line is a line in a workflow, shell script, python, node file or package.json that is
-    not a comment and not a doc line;
-  - a path is called when it appears in one of those lines, or its file name does, or it matches a glob
-    that appears in one of them (`for t in tools/release/datum-dl-worker/*.test.mjs` is a call site for
-    every file that glob matches - a tool that missed that would call four called tests uncalled);
-  - the record itself and documentation files are not call sites: a name in a sentence is not a call.
-What this cannot see, said here rather than discovered later: a script invoked through a variable, a
-path built at run time, or a call in another repository. Those read as not called, which is why the
-bucket is PRINTED and counted rather than used to delete a declaration.
+THREE TRAPS, AND ALL THREE WERE REAL WHILE THIS WAS BEING WRITTEN. They are the same family and a reader
+should meet them before the code:
+
+  1. A WORKFLOW `paths:` FILTER LOOKS EXACTLY LIKE A GLOB. `on: push: paths: ['tools/release/*.mjs']`
+     names every node script in that directory and runs none of them. Read as text, it was a call site
+     for all of them and turned 7 uncalled declarations into 0. So workflows are PARSED and only their
+     `run:` bodies are read.
+  2. AN ENUMERATION IS NOT A CALL. tools/ci/lint-fixture-coverage.py has
+     `for pat in ('tools/**/*.sh', 'tools/**/*.py', 'tools/**/*.mjs', ...)` - a tuple of patterns being
+     listed, not executed. Counted as a call site it swallowed every script under tools (0 -> 20 the
+     other way). So a glob counts only when the same line also names an interpreter, and a line that
+     iterates a tuple (`in (`) is not a call.
+  3. A COMMAND QUOTED INSIDE A STRING IS NOT A CALL. tools/ci/lint-referenced-paths-exist.py carries
+     '          bash tools/release/*.sh\\n' as an EXAMPLE of a line to look at. A line whose first
+     character is a quote is a string, and `git ls-files 'tools/release/*.mjs'` is plumbing that lists
+     files rather than running them - neither is a call site.
+
+  4. A CALL HANDED TO ANOTHER WORKFLOW AS A `script:` INPUT IS A CALL. `with: script: bash
+     tools/release/cortex-open-proof.sh` runs that script; reading only `run:` bodies called it nothing,
+     and four of the twenty names in the first bucket were called exactly that way. So `script:` inputs
+     count, at the job and at the step.
+
+THE BLIND SPOTS, and they are why the number is A FLOOR AND NOT A FACT: a path built at run time, a
+call through a variable (`bash "$tool"`), and a call from another repository are all invisible here. So
+"20 declared but not called" means "20 that nothing in this tree visibly calls", not "20 that nothing
+calls". Read it as the floor of the drift, never as the whole of it, and never as a reason to delete a
+declaration.
 
 Usage:
   python3 tools/ci/selftest-suites-calls.py --paths tools/a.sh tools/b.py   # what each one's call site is
   python3 tools/ci/selftest-suites-calls.py --record                        # the record's runs, bucketed
+  python3 tools/ci/selftest-suites-calls.py --record --json                 # the same, for a writer
   python3 tools/ci/selftest-suites-calls.py --self-test
-Exit: 0 always unless the tree cannot be read (3). This tool reports; the check decides.
+Exit: 0 always unless the tree cannot be read (3). This tool reports; nothing decides on it.
 """
 import argparse
 import fnmatch
@@ -58,11 +76,30 @@ def _workflow_run_lines(path):
     except Exception:
         return []
     out = []
+
+    def take(d):
+        # A STEP'S `run:` BODY, AND ANY `script:` INPUT. The fourth costume of the same trap, found by
+        # reading the bucket by hand on 2026-12-29: `with: script: bash tools/release/cortex-open-proof.sh`
+        # hands a script to a reusable workflow that runs it. Reading only `run:` bodies called that
+        # nothing - four of the twenty "not called" names were called exactly this way (alhayat-open-proof,
+        # cortex-open-proof, in-app-update-step, redline-publish-install). A `script:` input is a call.
+        if not isinstance(d, dict):
+            return
+        body = d.get('run')
+        if isinstance(body, str):
+            out.extend(body.splitlines())
+        for key in ('script',):
+            val = d.get(key)
+            if isinstance(val, str):
+                out.extend(val.splitlines())
+            with_ = d.get('with')
+            if isinstance(with_, dict) and isinstance(with_.get(key), str):
+                out.extend(with_[key].splitlines())
+
     for job in ((doc or {}).get('jobs') or {}).values():
+        take(job)
         for step in (job or {}).get('steps') or []:
-            body = (step or {}).get('run')
-            if isinstance(body, str):
-                out.extend(body.splitlines())
+            take(step)
     return out
 
 
@@ -168,22 +205,38 @@ def self_test():
         os.makedirs(os.path.join(root, 'tools', 'release', 'dl'), exist_ok=True)
         os.makedirs(os.path.join(root, '.github', 'workflows'), exist_ok=True)
         for rel in ('tools/a.sh', 'tools/quiet.sh', 'tools/release/dl/one.test.mjs',
-                    'tools/release/dl/two.test.mjs'):
+                    'tools/release/dl/two.test.mjs', 'tools/b.sh', 'tools/release/dl/three.test.mjs',
+                    'tools/filtered.mjs', 'tools/quoted.sh'):
             with open(os.path.join(root, rel), 'w', encoding='utf-8') as fh:
                 fh.write('#!/usr/bin/env bash\necho "--self-test"\n')
         with open(os.path.join(root, '.github', 'workflows', 'w.yml'), 'w', encoding='utf-8') as fh:
-            fh.write('jobs:\n  x:\n    steps:\n      - run: |\n'
+            # THE FOUR TRAPS IN ONE FIXTURE, so a regression in any of them fails here: a paths: filter
+            # that names tools/filtered.mjs and runs nothing, a script handed over as a `script:` input,
+            # a glob in a loop that really does run every match, and a name that only appears in a comment.
+            fh.write('on:\n  push:\n    paths:\n      - \'tools/filtered.mjs\'\n'
+                     'jobs:\n  x:\n    steps:\n      - run: |\n'
                      '          bash tools/a.sh --self-test\n'
                      '          for t in tools/release/dl/*.test.mjs; do node "$t"; done\n'
-                     '          # see tools/quiet.sh for the reason this is not run\n')
-        yes, no = bucket(['tools/a.sh', 'tools/quiet.sh', 'tools/release/dl/one.test.mjs',
-                          'tools/release/dl/two.test.mjs'], root)
+                     '          # see tools/quiet.sh for the reason this is not run\n'
+                     '      - uses: ./.github/actions/thing\n'
+                     '        with:\n'
+                     '          script: bash tools/b.sh --self-test\n')
+        # a shell command quoted inside a python string is an example, not a call
+        with open(os.path.join(root, 'tools', 'lint.py'), 'w', encoding='utf-8') as fh:
+            fh.write('EXAMPLES = [\n    \'          bash tools/quoted.sh\\n\',\n]\n')
+        declared = ['tools/a.sh', 'tools/quiet.sh', 'tools/release/dl/one.test.mjs',
+                    'tools/release/dl/two.test.mjs', 'tools/b.sh', 'tools/release/dl/three.test.mjs',
+                    'tools/filtered.mjs', 'tools/quoted.sh']
+        yes, no = bucket(declared, root)
         got = {p for p, _ in yes}
-        want = {'tools/a.sh', 'tools/release/dl/one.test.mjs', 'tools/release/dl/two.test.mjs'}
+        # three.test.mjs is CALLED: the glob in the loop matches it, and a glob in a loop really does run
+        # every match. That is the difference between a glob that is a call and a paths: filter that is not.
+        want = {'tools/a.sh', 'tools/release/dl/one.test.mjs', 'tools/release/dl/two.test.mjs',
+                'tools/release/dl/three.test.mjs', 'tools/b.sh'}
         if got != want:
             bad += 1
             print('  WRONG called set: wanted %r, got %r' % (sorted(want), sorted(got)))
-        if [p for p, _ in no] != ['tools/quiet.sh']:
+        if sorted(p for p, _ in no) != ['tools/filtered.mjs', 'tools/quiet.sh', 'tools/quoted.sh']:
             bad += 1
             print('  WRONG not-called set: %r' % ([p for p, _ in no],))
     finally:
@@ -191,8 +244,9 @@ def self_test():
     if bad:
         print('FAIL: %d case(s) above' % bad, file=sys.stderr)
         return 1
-    print('PASS: a script a workflow runs is called, every file a glob in a loop matches is called, a '
-          'script named only in a comment is not called, and neither is one nothing names')
+    print('PASS: a script a workflow runs or hands over as a script: input is called, every file a glob '
+          'in a loop matches is called, and a name that is only a paths: filter, a comment or a quoted '
+          'example is not called')
     return 0
 
 
@@ -200,6 +254,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--paths', nargs='*')
     ap.add_argument('--record', action='store_true')
+    ap.add_argument('--json', action='store_true')
     ap.add_argument('--self-test', action='store_true')
     args = ap.parse_args()
     if args.self_test:
@@ -216,6 +271,9 @@ def main():
     else:
         ap.error('pass --record, --paths, or --self-test')
     yes, no = bucket(paths)
+    if args.json:
+        print(json.dumps({'called': [p for p, _ in yes], 'not_called': [p for p, _ in no]}, indent=2))
+        return 0
     print('called: %d, not called: %d' % (len(yes), len(no)))
     for p, how in no:
         print('  declared but nothing calls it: %s' % p)

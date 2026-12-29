@@ -264,6 +264,18 @@ def verdict(found, record, timeout, runner=run_suite):
                     0 if actual_nocase is None else len(actual_nocase)))
     lines.append('  ran %d of %d: %d passed, %d failed, %d could not run'
                  % (len(runs), len(found), len(runs) - len(failed) - len(couldnot), len(failed), len(couldnot)))
+    # DECLARED BUT NOT CALLED: PRINTED, NEVER A PROBLEM. The record declares a script in runs; the tree is
+    # supposed to call it. Where nothing visible calls it, that is a finding a person reads, not a red: the
+    # finder cannot see a path built at run time, a call through a variable or a call from another
+    # repository, so the number is the floor of the drift and the record's own note says so in words.
+    dnc = record.get('declared_not_called')
+    if isinstance(dnc, list):
+        lines.append('  declared but not called: %d of the %d declared scripts have no call site this tree can see'
+                     % (len(dnc), len(runs)))
+        if dnc:
+            lines.append('    %s' % ', '.join(dnc))
+        if record.get('declared_not_called_note'):
+            lines.append('    %s' % record['declared_not_called_note'])
     for path, said in failed:
         lines.append('  FAIL %s: %s' % (path, said))
     for path, said in couldnot:

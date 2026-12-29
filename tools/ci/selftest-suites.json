@@ -754,5 +754,24 @@
     "tools/release/update-route-from-bytes.mjs": "Does the update route that the shipped bytes name actually answer?",
     "tools/release/workflow-shell-syntax.mjs": "On 2026-12-13 a deploy failed with \"syntax error: unexpected end of file from `if' command on line 9\" - the",
     "tools/release/write-build-identity.sh": "Write a build-identity file FROM THE ARTEFACT THAT WAS PACKAGED, never from the workflow's own variables."
-  }
+  },
+  "declared_not_called": [
+    "tools/ci/host-config-chain.sh",
+    "tools/release/assert-asset-url.sh",
+    "tools/release/check-a11y-names.mjs",
+    "tools/release/cleanup-created-release.sh",
+    "tools/release/derive-downloads-carry.test.mjs",
+    "tools/release/desk-all-three-check.sh",
+    "tools/release/duplicate-names-fold.test.mjs",
+    "tools/release/feed-bytes-verify.py",
+    "tools/release/fleet-sweep.mjs",
+    "tools/release/gate/helper-order-report.sh",
+    "tools/release/i18n-pool-refusal.test.mjs",
+    "tools/release/i18n_pack_diff.mjs",
+    "tools/release/ident-web-browser-test.mjs",
+    "tools/release/prove-route-from-feed.mjs",
+    "tools/release/release-list.test.mjs",
+    "tools/release/router-parity.mjs"
+  ],
+  "declared_not_called_note": "16 of the 367 scripts this record declares in runs have no call site this tree can see. That is a FLOOR and not a fact: a path built at run time, a call through a variable and a call from another repository are invisible to the finder. Nothing is removed from runs on the strength of it, and nothing reds on it."
 }

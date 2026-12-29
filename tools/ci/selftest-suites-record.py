@@ -42,6 +42,17 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 RECORD = os.path.join(ROOT, 'tools', 'ci', 'selftest-suites.json')
 
 
+def load_calls():
+    """The call-site finder, loaded by path for the same reason discover() is: one implementation."""
+    path = os.path.join(HERE, 'selftest-suites-calls.py')
+    spec = importlib.util.spec_from_file_location('selftest_suites_calls', path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    if not hasattr(mod, 'bucket'):
+        raise SystemExit('COULD-NOT-RUN: %s has no bucket(), so the call sites cannot be found' % path)
+    return mod.bucket
+
+
 def load_discover():
     """One discovery, not two: the reader's own discover(), loaded from its file.
 
@@ -57,7 +68,11 @@ def load_discover():
     return mod.discover
 
 
-def derive(record, found):
+def root_of(record_path):
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(record_path))))
+
+
+def derive(record, found, calls=None, root=ROOT):
     """(new record, what moved). The record's declared words survive; only membership moves."""
     found = list(found)
     in_tree = set(found)
@@ -73,6 +88,17 @@ def derive(record, found):
     if 'unread_skip' in record:
         out['unread_skip'] = unread_skip
     out['unread_named'] = sorted(set(named) | set(new))
+    # DECLARED BUT NOT CALLED: a number a reader can act on, printed on every run, and nothing that
+    # reds. The finder states its own blind spots - a path built at run time, a call through a variable,
+    # a call in another repository - so this is the FLOOR of the drift and the note says so in words.
+    if calls is not None:
+        _yes, not_called = calls(runs, root)
+        out['declared_not_called'] = sorted(p for p, _ in not_called)
+        out['declared_not_called_note'] = (
+            '%d of the %d scripts this record declares in runs have no call site this tree can see. '
+            'That is a FLOOR and not a fact: a path built at run time, a call through a variable and a '
+            'call from another repository are invisible to the finder. Nothing is removed from runs on '
+            'the strength of it, and nothing reds on it.' % (len(not_called), len(runs)))
     moved = {
         'added': new,
         'dropped': sorted((set(record.get('runs') or []) | set((record.get('skip') or {}))
@@ -99,7 +125,7 @@ def say(moved, path):
     print('%s: %s' % (path, '; '.join(bits)))
 
 
-def run(root, record_path, write):
+def run(root, record_path, write, calls=None):
     discover = load_discover()
     try:
         with open(record_path, encoding='utf-8') as fh:
@@ -112,7 +138,8 @@ def run(root, record_path, write):
         print('COULD-NOT-RUN: discovery found no script under %s/tools, so a record written now would name '
               'nothing' % root, file=sys.stderr)
         return 3
-    out, moved = derive(record, found)
+    out, moved = derive(record, found, calls=calls if calls is not None else load_calls(),
+                        root=root_of(record_path))
     before, after = render(record), render(out)
     if before == after:
         print('the record already describes this tree: %d script(s) discovered, nothing moved' % len(found))
@@ -131,6 +158,13 @@ def self_test():
     """Both directions on a tree built for the purpose: one added, one removed, one unchanged."""
     scratch = tempfile.mkdtemp()
     bad = 0
+    # A STUB FINDER, NOT THE REAL ONE. The call-site finder has its own self-test and walks a real tree;
+    # what THIS test is about is that whatever the finder says lands in the record as a named bucket with
+    # its caveat. Handing it a stub keeps the case about the wiring, and keeps this test from taking a
+    # minute to say "the bucket is wired".
+    def stub_calls(runs, root):
+        return ([(p, 'stub') for p in runs if p != 'tools/keep.sh'],
+                [(p, 'stub') for p in runs if p == 'tools/keep.sh'])
     try:
         tools = os.path.join(scratch, 'tools')
         os.makedirs(tools, exist_ok=True)
@@ -148,7 +182,7 @@ def self_test():
 
         # A SCRIPT IS REMOVED: it leaves its bucket, the prose survives, nothing is added.
         os.remove(gone)
-        rc = run(scratch, record, True)
+        rc = run(scratch, record, True, calls=stub_calls)
         after = json.load(open(record, encoding='utf-8'))
         if rc != 0 or after['runs'] != ['tools/keep.sh']:
             bad += 1
@@ -162,7 +196,7 @@ def self_test():
         added = os.path.join(tools, 'added.sh')
         with open(added, 'w', encoding='utf-8') as fh:
             fh.write('#!/usr/bin/env bash\necho "--self-test"\n')
-        rc = run(scratch, record, True)
+        rc = run(scratch, record, True, calls=stub_calls)
         after = json.load(open(record, encoding='utf-8'))
         if rc != 0 or after['unread_named'] != ['tools/added.sh']:
             bad += 1
@@ -171,9 +205,18 @@ def self_test():
             bad += 1
             print('  WRONG an added script moved runs: %r' % (after.get('runs'),))
 
+        # THE BUCKET IS NAMED AND ITS CAVEAT TRAVELS WITH IT, and it moves nothing out of runs.
+        if after.get('declared_not_called') != ['tools/keep.sh']:
+            bad += 1
+            print('  WRONG the not-called bucket: %r' % (after.get('declared_not_called'),))
+        note = after.get('declared_not_called_note') or ''
+        if 'FLOOR' not in note or '1 of the 1' not in note:
+            bad += 1
+            print('  WRONG the bucket note: %r' % (note,))
+
         # NOTHING MOVES: --check says so and --write touches nothing.
         stamp = os.stat(record).st_mtime_ns
-        rc = run(scratch, record, False)
+        rc = run(scratch, record, False, calls=stub_calls)
         if rc != 0 or os.stat(record).st_mtime_ns != stamp:
             bad += 1
             print('  WRONG an unchanged tree: rc=%r or the file was touched' % (rc,))
@@ -181,7 +224,7 @@ def self_test():
         # AND --check REDS WHEN IT WOULD CHANGE, so a job cannot pass by never writing.
         with open(os.path.join(tools, 'second.sh'), 'w', encoding='utf-8') as fh:
             fh.write('#!/usr/bin/env bash\necho "--self-test"\n')
-        rc = run(scratch, record, False)
+        rc = run(scratch, record, False, calls=stub_calls)
         if rc != 1:
             bad += 1
             print('  WRONG --check on a changed tree returned %r, not 1' % (rc,))
@@ -191,8 +234,8 @@ def self_test():
         print('FAIL: %d case(s) above' % bad, file=sys.stderr)
         return 1
     print('PASS: a removed script leaves its bucket and the prose survives, a newly discovered script lands '
-          'in unread_named without moving runs, an unchanged tree is not written, and --check reds when the '
-          'record would change')
+          'in unread_named without moving runs, the not-called bucket is named with its floor caveat and moves '
+          'nothing, an unchanged tree is not written, and --check reds when the record would change')
     return 0
 
 
