@@ -2,6 +2,9 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.101 - 2026-12-29
+- Undo, redo and duplicate in the editor now read the key you pressed rather than the letter your keyboard layout produces, so Ctrl+Z works on an Arabic layout, where it used to arrive as Ctrl+ئ. // التراجع والإعادة والتكرار في المحرر بقوا بيقروا الزرار اللي ضغطته مش الحرف اللي تخطيط الكيبورد بيطلعه، فالـ Ctrl+Z بقى يشتغل على كيبورد عربي، بعد ما كان بيوصل Ctrl+ئ.
+- Delete my account in Settings now actually deletes it: the button was there and the policy promised it, and the server answered "method not allowed", so the only way out was an email. // "احذف حسابي" في الإعدادات بقى بيمسح الحساب فعلاً: الزرار كان موجود والسياسة وعدت بيه، والخادم كان بيرد "method not allowed"، فكان مفيش طريقة تخرج غير إيميل.
 ## 2.2.100 - 2026-12-29
 - The build the app carries and the build the site serves are one number again: the page's build id is now derived from the page's own files instead of the version written beside it, so moving the version no longer changes which build the page says it is, and what you install and what you read about the product agree. // البيلد اللي جوه التطبيق والبيلد اللي الموقع بيخدمه بقوا رقم واحد تاني: معرّف بيلد الصفحة بقى مشتق من ملفات الصفحة نفسها بدل الرقم اللي مكتوب جانبها، فتحريك الإصدار مبقاش يغيّر البيلد اللي الصفحة بتقول إنها هي، واللي بتثبته واللي بتقرا عنه بقوا متفقين.
 ## 2.2.99 - 2026-12-28
