@@ -69,6 +69,22 @@ has_permission_dialog() {
   return 1
 }
 
+# WHOSE SCREEN WAS READ. A dump of the launcher is not a reading of the app, and "no permission dialog" off an
+# unidentified screen is exactly the plausible-and-wrong answer this gate exists to avoid. Run 52499079965
+# printed "the dump is of " with the package missing, which is why this exists.
+dump_pkg() {  # $1 = dump xml; prints the package most of its nodes belong to
+  python3 - "$1" <<'PYDP'
+import collections, re, sys
+try:
+    xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+except Exception:
+    print("")
+    raise SystemExit(0)
+c = collections.Counter(re.findall(r'package="([^"]+)"', xml))
+print(c.most_common(1)[0][0] if c else "")
+PYDP
+}
+
 dump() {  # $1 = destination xml
   adb shell uiautomator dump /sdcard/_mic.xml >/dev/null 2>&1 \
     || { echo "COULD-NOT-RUN: the uiautomator dump did not complete, so the screen was not read"; return 3; }
@@ -107,15 +123,17 @@ X
 <?xml version='1.0' encoding='UTF-8'?><hierarchy><node text="System UI isn't responding" bounds="[0,900][1080,1000]" /><node text="Close app" bounds="[0,1010][1080,1100]" /></hierarchy>
 X
   cat > "$d/app.xml" <<'X'
-<?xml version='1.0' encoding='UTF-8'?><hierarchy><node text="الجلسة" bounds="[0,0][1080,200]" /><node content-desc="سجّل" bounds="[440,1900][640,2100]" /></hierarchy>
+<?xml version='1.0' encoding='UTF-8'?><hierarchy><node package="com.datum.alhayat" text="الجلسة" bounds="[0,0][1080,200]" /><node package="com.datum.alhayat" content-desc="سجّل" bounds="[440,1900][640,2100]" /></hierarchy>
 X
   ok "$(dialog_title "$d/perm.xml")" "Allow Al-Hayat to record audio?" 'the permission dialog is read by its own title'
   ok "$(dialog_title "$d/sysui.xml")" "" 'a System UI dialog is NOT read as the permission prompt'
   ok "$(dialog_title "$d/app.xml")" "" 'an app screen with a record control is not read as a dialog'
+  ok "$(dump_pkg "$d/app.xml")" "com.datum.alhayat" 'the dump names the package it is of'
+  ok "$(dump_pkg "$d/sysui.xml")" "" 'a dump with no package attribute names no package rather than guessing'
   ok "$(tap_record "$d/app.xml")" "540 2000 سجّل" 'the record control is found by its own description and its bounds tapped at their centre'
   ok "$(tap_record "$d/sysui.xml")" "" 'a screen with no record control taps nothing rather than guessing'
   rm -rf "$d"
-  [ "$ST" = 0 ] && echo "self-test: five cases - the dialog read by title, a System UI dialog refused, an app screen refused, the record control found by description, and nothing tapped when it is absent"
+  [ "$ST" = 0 ] && echo "self-test: seven cases - the dialog read by title, a System UI dialog refused, an app screen refused, the dump naming the package it is of, a dump naming no package refused, the record control found by description, and nothing tapped when it is absent"
   exit "$ST"
 fi
 
@@ -139,6 +157,8 @@ adb shell am start -W -n "$ACT" >/dev/null 2>&1 || { echo "FAIL: the app would n
 sleep 6
 adb exec-out screencap -p > "$EV/mic-1-first-launch.png"
 dump "$EV/mic-1-first-launch-ui.xml" || exit 3
+PKG1=$(dump_pkg "$EV/mic-1-first-launch-ui.xml")
+[ "$PKG1" = "$PKG" ] || { echo "COULD-NOT-RUN: the first-launch dump is of '${PKG1:-no package named}', not $PKG, so whether the app asks for the microphone at launch was not measured"; exit 3; }
 TITLE1=$(dialog_title "$EV/mic-1-first-launch-ui.xml")
 if has_permission_dialog "$EV/mic-1-first-launch-ui.xml"; then
   echo "FAIL: the microphone prompt is up ON FIRST LAUNCH, before anything was pressed."
@@ -161,6 +181,10 @@ adb shell input tap "$X" "$Y" >/dev/null 2>&1
 sleep 4
 adb exec-out screencap -p > "$EV/mic-2-after-record-press.png"
 dump "$EV/mic-2-after-record-press-ui.xml" || exit 3
+PKG2=$(dump_pkg "$EV/mic-2-after-record-press-ui.xml")
+if [ "$PKG2" != "$PKG" ] && ! has_permission_dialog "$EV/mic-2-after-record-press-ui.xml"; then
+  echo "COULD-NOT-RUN: the after-press dump is of '${PKG2:-no package named}', not $PKG, and no permission dialog is up, so the press was not measured"; exit 3
+fi
 TITLE2=$(dialog_title "$EV/mic-2-after-record-press-ui.xml")
 if has_permission_dialog "$EV/mic-2-after-record-press-ui.xml"; then
   echo "PASS: the first record press raised the microphone prompt. dialog title: ${TITLE2:-<permission controller window, no title text in the dump>}"
