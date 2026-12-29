@@ -272,6 +272,12 @@ jobs:
         run: node "$GITHUB_WORKSPACE/tools/tests/self-notes-store.mjs"
 
       - name: Build (a page and a worker that disagree stop here)
+        # "generated" IS THE BUILD TIME, NOT THE TIME IT BECAME LIVE. build.sh stamps the document from the
+        # clock while it runs, and the file only reaches the origin when the deploy below uploads ./public -
+        # measured 2026-12-29: generated 21:20:21Z against a deploy that completed at 21:20:52, and the gap is
+        # the length of a build-and-upload, which is not a constant. A reader who takes the stamp for "when
+        # this went live" is early by that much, and a reader who compares it against a run's start time is
+        # comparing two different things.
         run: bash alhayat-room/build.sh
 
       # The bytes guard, as a caller of the one script the other products use. It sits after the build
@@ -487,6 +493,16 @@ jobs:
           exit "$rc"
 
       - name: Record this deployment, from the document the Worker serves
+        # A RUN CONCLUSION IS NOT A STEP CONCLUSION. Measured 2026-12-29 on run 52616081739 (head 438e6cc6):
+        # the deploy job is recorded as CANCELLED, and inside it "Deploy the Worker" concluded SUCCESS at
+        # 21:20:52 - the cancellation landed on the step after it, at 21:21:02, so the readback, the after
+        # sign-in and the APK cut never ran while the ship itself was complete. A reader who takes the run's
+        # colour for the deploy's gets "nothing shipped" about a build the host was serving, which is the same
+        # error as a green that means "unmeasured": a colour standing in for a fact it does not carry. So
+        # anything asking "did this commit deploy" reads the deploy step's own outcome and the document below,
+        # never the run's conclusion - tools/ci/provenance-check.mjs does exactly that, and it names the step
+        # it read.
+        #
         # This surface is a Worker, so there is no Pages deployment id to read: the evidence is the document
         # the host serves at /version/web.json, which build.sh writes from the committed tree with the id it
         # derived and the commit it was built from. A green line has to mean the host answered, so a document

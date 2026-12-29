@@ -255,7 +255,22 @@ async function verifyRun(ctx, repo, row) {
       return { named: `run ${row.run_id} is ${still}${ageMin === null ? '' : `, ${ageMin} minute(s) in`}, so the deployment it recorded has not finished - nothing to judge yet` };
     }
   }
-  if (run.conclusion !== 'success') return `recorded, but run ${row.run_id} concluded ${run.conclusion || run.status}, so nothing successful deployed this`;
+  /* A RUN CONCLUSION IS NOT A STEP CONCLUSION. Measured 2026-12-29 on this fleet's own room deploy, run
+     52616081739 on head 438e6cc6: the deploy job was CANCELLED, and inside it "Deploy the Worker" concluded
+     SUCCESS at 21:20:52 - the cancellation landed on the step after it, at 21:21:02, and the readback, the
+     after sign-in and the APK cut never ran. The host served the new build (its own <meta name="build"> was the
+     id the document named) and the worker carried the commit tag, and this check would have said "nothing
+     successful deployed this" about a deploy that shipped, because it read the run's colour instead of the
+     step's. So a run that did not conclude success is asked for its steps, and a deploy-shaped step that
+     concluded success is the fact that the upload happened. A run whose deploy step did not succeed keeps the
+     sentence it had. */
+  if (run.conclusion !== 'success') {
+    const jobs = await ctx.http(`https://api.github.com/repos/${usedRepo}/actions/runs/${row.run_id}/jobs?per_page=50`, { Authorization: `Bearer ${ctx.ghToken}`, Accept: 'application/vnd.github+json' });
+    const steps = jobs.ok ? (((jobs.body || {}).jobs) || []).flatMap((j) => j.steps || []) : [];
+    const step = steps.find((st) => /^(deploy|upload|publish|promote)\b/i.test(String(st.name || '').trim()) && st.conclusion === 'success');
+    if (!step) return `recorded, but run ${row.run_id} concluded ${run.conclusion || run.status}, so nothing successful deployed this`;
+    return { note: { step: String(step.name).trim(), conclusion: run.conclusion || run.status } };
+  }
   const sameCommit = (a, b) => {
     const n = Math.min(String(a).length, String(b).length);
     return n > 0 && String(a).slice(0, n) === String(b).slice(0, n);
@@ -546,6 +561,9 @@ async function checkSurface(ctx, s) {
   if (why && why.unverified) return { surface: s.surface, verdict: 'unverified', line: `${s.surface}: ${why.unverified}` };
   if (why && why.named) return { surface: s.surface, verdict: 'could-not-run', waiting: true, line: `${s.surface}: ${why.named}` };
   if (why && why.unreadable) return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: could not verify the run - ${why.unreadable}` };
+  /* The run did not finish, and its deploy step did: the deployment is accounted for, and the line says which
+     step carried it so nobody has to open the run to find out why a cancelled run has a pass against it. */
+  if (why && why.note) return { surface: s.surface, verdict: 'pass', line: `${s.surface}: ${isWorker ? `build ${host.id}` : `deployment ${host.id}`} is recorded from run ${row.run_id}, whose "${why.note.step}" step concluded success on ${String(row.commit || '').slice(0, 12)} even though the run concluded ${why.note.conclusion} - the upload happened, and the cancellation landed on a later step` };
   if (why) return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${why}` };
   return { surface: s.surface, verdict: 'pass', line: `${s.surface}: ${isWorker ? `build ${host.id}` : `deployment ${host.id}`} is recorded and run ${row.run_id} succeeded on ${String(row.commit || '').slice(0, 12)}` };
 }
@@ -592,6 +610,11 @@ function selfTest() {
     /* A record that holds exactly one line. http() JSON-parses it into an object, and a reader that only
        accepts a string sees an empty record. */
     { surface: 's-oneline', project: 'p', repo: 'o/r', record: 'one.jsonl', workflow: 'w.yml' },
+    /* A run that was cancelled AFTER its deploy step succeeded, and one cancelled BEFORE it: the first is a
+       deployment the host is serving and the second is a deploy that never happened. The difference is the
+       step's own conclusion, not the run's. */
+    { surface: 's-cancelled-after-deploy', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
+    { surface: 's-cancelled-before-deploy', project: 'p', repo: 'o/r', record: 'rec.jsonl', workflow: 'w.yml' },
     /* A surface served by a Worker: no Pages project, no deployment id, and the host's own document is the only
        evidence. Four cases, because the two ways it can be unreadable are different from each other and neither is
        a pass: no build, and no commit. */
@@ -640,6 +663,8 @@ function selfTest() {
     JSON.stringify({ surface: 's-recovered', deployment_id: 'dep-twice', commit: 'c0ffee123456', run_id: 222, workflow: 'w.yml', at: '2026-12-16T04:20:00Z' }),
     /* A line whose run has not finished yet: pending, never "nothing successful deployed this". */
     JSON.stringify({ surface: 's-running', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 555, workflow: 'w.yml', at: '2026-12-17T05:27:00Z' }),
+    JSON.stringify({ surface: 's-cancelled-after-deploy', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 666, workflow: 'w.yml', at: '2026-12-29T21:21:03Z' }),
+    JSON.stringify({ surface: 's-cancelled-before-deploy', deployment_id: 'dep-1', commit: 'c0ffee123456', run_id: 667, workflow: 'w.yml', at: '2026-12-29T21:21:03Z' }),
     /* A Worker's line: the build id the host serves in its own document stands where a Pages deployment id
        stands, and the commit is the one the host was built from. */
     JSON.stringify({ surface: 's-worker', deployment_id: 'vw1', kind: 'worker', commit: 'aabbccdd1122', run_id: 444, workflow: 'dw.yml', at: '2026-12-16T16:00:00Z' })
@@ -698,6 +723,16 @@ function selfTest() {
       if (url === 'https://w.example/nobuild') return { ok: true, status: 200, body: { product: 'w', version: '1.5.19', commit: 'aabbccdd1122' } };
       if (url === 'https://w.example/other') return { ok: true, status: 200, body: { product: 'w', version: '1.5.19', build: 'vw2', commit: 'aabbccdd1122', generated: '2026-12-16T17:00:00Z' } };
       if (url.includes('/actions/runs/444')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'aabbccdd1122', path: '.github/workflows/dw.yml' } };
+      /* The two cancelled runs: 666 got its deploy out and then lost the run, 667 lost the run before the deploy. */
+      if (url.includes('/actions/runs/666/jobs')) return { ok: true, status: 200, body: { jobs: [{ steps: [
+        { name: 'Build (a page and a worker that disagree stop here)', conclusion: 'success' },
+        { name: 'Deploy the Worker', conclusion: 'success' },
+        { name: "The relay's two keys are on the worker", conclusion: 'cancelled' }] }] } };
+      if (url.includes('/actions/runs/667/jobs')) return { ok: true, status: 200, body: { jobs: [{ steps: [
+        { name: 'Build (a page and a worker that disagree stop here)', conclusion: 'success' },
+        { name: 'Deploy the Worker', conclusion: 'cancelled' }] }] } };
+      if (url.includes('/actions/runs/666')) return { ok: true, status: 200, body: { conclusion: 'cancelled', head_sha: 'c0ffee123456aaa', path: '.github/workflows/w.yml' } };
+      if (url.includes('/actions/runs/667')) return { ok: true, status: 200, body: { conclusion: 'cancelled', head_sha: 'c0ffee123456aaa', path: '.github/workflows/w.yml' } };
       if (url.includes('/actions/runs/111')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'c0ffee123456aaa', path: '.github/workflows/w.yml' } };
       /* The later run that recorded the same deployment after the first one failed at its commit step. */
       if (url.includes('/actions/runs/222')) return { ok: true, status: 200, body: { conclusion: 'success', head_sha: 'c0ffee123456aaa', path: '.github/workflows/w.yml' } };
@@ -733,6 +768,9 @@ function selfTest() {
     's-shipped-then-failed': 'red',
     /* A surface whose own deploy run is still in progress is pending with that run's id, not a bypass. */
     's-deploying': 'could-not-run',
+    /* A run cancelled after its deploy step succeeded shipped; one cancelled before it did not. */
+    's-cancelled-after-deploy': 'pass',
+    's-cancelled-before-deploy': 'red',
     /* A deployment whose first line names a failed run is accounted for once a later line names a successful one,
        and it is still red when no later line does (s-shipped-then-failed, above). */
     's-recovered': 'pass',
