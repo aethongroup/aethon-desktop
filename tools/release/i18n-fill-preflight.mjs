@@ -477,7 +477,14 @@ function main() {
   for (const [name, fn] of checks) {
     const r = guard(name, fn);
     console.log(`preflight: ${name} ${r.ok === true ? 'ok' : r.ok === null ? 'could not look' : r.ok === 'na' ? 'NOT APPLICABLE' : 'REFUSED'} - ${r.line}`);
-    if (r.ok === false) { console.error(`REFUSED-BEFORE-SPEND ${r.code}: ${r.line} (nothing was sent; nothing was spent)`); process.exit(3); }
+    /* THE LINE MAY ALREADY SAY IT. The gate's NOT-APPLICABLE sentence ends with "(nothing was sent; nothing was
+       spent)" itself, and appending it again printed it twice in the annotation of run 52460689457 - a log that
+       stutters is a log people stop reading. Say it once, from whichever side says it first. */
+    if (r.ok === false) {
+      const said = /\(nothing was sent; nothing was spent\)\s*$/.test(String(r.line || ''));
+      console.error(`REFUSED-BEFORE-SPEND ${r.code}: ${r.line}${said ? '' : ' (nothing was sent; nothing was spent)'}`);
+      process.exit(3);
+    }
     if (r.ok === null) blind.push(name);
     if (r.ok === 'na') na.push(`${name}: ${r.line}`);
   }
