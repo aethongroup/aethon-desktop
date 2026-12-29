@@ -45,7 +45,13 @@ jobs:
           # 52633836388) and the step died before comparing anything. The list and the tool come from harness/,
           # which is this commit; the puller is in both trees, so it keeps its root path.
           node harness/tools/live-web/derive-list.mjs https://cortex-datum.pages.dev harness/tools/live-web/cortex.extra.list > /tmp/cortex.list
-          bash tools/pull-live-web.sh https://cortex-datum.pages.dev /tmp/live-cortex /tmp/cortex.list --strict
+          # THE PULLER COMES FROM THE HARNESS TOO, FOR THE SAME REASON. Measured on run 52635301997: the archived
+          # tree's puller fetches with `curl -fsS`, which does not follow a redirect, so the four .html files this
+          # site serves by 308 (/404.html -> /404, /auth.html -> /auth, /auditor.html, /auditor-portal.html) were
+          # written empty and strict mode reported them as missing files. The current tree's puller uses -L and
+          # fetches all four at 200 with content. A tool from the tree the cut was made from is a tool from before
+          # the fix, which is the same trap derive-list.mjs was in.
+          bash harness/tools/pull-live-web.sh https://cortex-datum.pages.dev /tmp/live-cortex /tmp/cortex.list --strict
           rm -rf /tmp/apk-assets && mkdir -p /tmp/apk-assets
           unzip -q -o cx5162/CORTEX-Android-5.16.2.apk 'assets/*' -d /tmp/apk-assets
           stale=0
