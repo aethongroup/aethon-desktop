@@ -104,7 +104,13 @@ def main(argv):
     ap.add_argument('--expect-package')
     ap.add_argument('--refuse-signer', action='append', default=[])
     ap.add_argument('--refuse-file')
-    ap.add_argument('--self-test', action='store_true')
+    # BOTH SPELLINGS, BECAUSE THE FLEET CALLS ONE OF THEM. Measured 2026-12-29: this script answered
+    # --self-test while .github/workflows/hygiene-checks.yml:990 called --selftest, so the step failed with
+    # "unrecognized arguments: --selftest" and the self-test it was supposed to run never ran - a job red for
+    # a spelling, sitting in a pile of anonymous reds. Forty-odd workflows in this tree call --selftest and
+    # that is the convention; a script that answers only the other spelling is the one out of step. Anything
+    # else is still refused by argparse, which is what should refuse an argument nobody defined.
+    ap.add_argument('--self-test', '--selftest', dest='self_test', action='store_true')
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
