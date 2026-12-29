@@ -56,7 +56,11 @@ class CDP {
     const head = body.length < 126 ? Buffer.from([0x81, 0x80 | body.length])
       : Buffer.from([0x81, 0x80 | 126, body.length >> 8, body.length & 0xff]);
     const masked = Buffer.from(body); for (let i = 0; i < masked.length; i++) masked[i] ^= mask[i % 4];
-    this.ws.write(Buffer.concat([head, mask, masked]));
+    const frame = Buffer.concat([head, mask, masked]);
+    // THE ws MODULE SENDS, IT DOES NOT WRITE. Run 52584912879 stopped at "this.ws.write is not a function" after
+    // connecting fine - a driver that got the address right and the transport wrong. send() when it exists,
+    // write() for a raw socket or a global WebSocket implementation.
+    if (typeof this.ws.send === 'function') this.ws.send(frame); else this.ws.write(frame);
     return new Promise((res) => this.pending.set(id, { res }));
   }
 }
