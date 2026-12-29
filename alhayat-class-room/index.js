@@ -123,6 +123,14 @@ var RoomDocument = class {
     if (msg.type === "hello") {
       return { ok: true, doc: { rev: doc.rev, topic: doc.topic, payload: doc.payload } };
     }
+    /* 2026-12-29: this branch relayed and stored without asking whether the socket had authenticated, so a
+       stranger who opened a socket could read the class chat and post into it. Measured before the fix: two
+       sockets that both answered {type:"auth",ok:false} still exchanged a message. A class is not readable
+       or writable without a token, on the socket as much as on the read path. */
+    if (msg.type === "msg" && !msg.authed)
+      return { ok: false, why: "this socket has not authenticated: a class is not readable or writable without a room token" };
+    if (msg.type === "hello" && !msg.authed)
+      return { ok: false, why: "this socket has not authenticated: a class is not readable without a room token" };
     if (msg.type === "msg") {
       const topic = String(msg.topic || "");
       const payload = String(msg.payload || "");
@@ -299,7 +307,7 @@ var RoomDocument = class {
       }
       return;
     }
-    const out = await this.accept({ ...msg, from: id });
+    const out = await this.accept({ ...msg, from: id, authed: att.auth === true });
     if (msg.type === "hello" && out.ok && out.doc.payload) {
       try {
         ws.send(JSON.stringify({ type: "msg", topic: out.doc.topic, payload: out.doc.payload }));
