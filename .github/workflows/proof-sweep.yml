@@ -178,6 +178,24 @@ jobs:
       arch: ${{ matrix.arch }}
       runner: ${{ matrix.runner }}
 
+  mac_unblock:
+    # The unblock claim, measured beside the install claim and on the same rows: does macOS let a person open the
+    # dmg at all, on a download carrying the quarantine flag. It is a separate workflow because it downloads from
+    # the DOOR rather than from the release, and because it answers a different question from "does it open on the
+    # machine that built it" - a row can pass the install proof and fail this one, and until 2026-12-29 that was
+    # the state of the whole fleet.
+    needs: plan
+    if: needs.plan.outputs.mac != '[]' && needs.plan.outputs.mac != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.mac) }}
+    uses: ./.github/workflows/desktop-gatekeeper-proof.yml
+    with:
+      asset_url: https://github.com/${{ matrix.repo }}/releases/download/${{ matrix.tag }}/${{ matrix.asset }}
+      sha256: ${{ matrix.sha256 }}
+      label: ${{ matrix.key }}
+
   linux:
     needs: plan
     if: needs.plan.outputs.linux != '[]' && needs.plan.outputs.linux != ''
@@ -249,6 +267,22 @@ jobs:
       # The pages job's own result, handed down so the reusable workflow can refuse on it: `needs` makes this job
       # wait, and this input makes the refusal travel with the call rather than living in the caller alone.
       pages_gate: ${{ needs.pages.result }}
+
+  windows_unblock:
+    # The Windows half of the same claim, and the half that is measurable: does the installer run with the Mark of
+    # the Web in place and nothing unblocked. It does NOT claim anything about SmartScreen - a runner has no dialog
+    # and reputation comes from real-user download volume - and its own output says so every run.
+    needs: [plan, pages]
+    if: needs.plan.outputs.windows != '[]' && needs.plan.outputs.windows != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.plan.outputs.windows) }}
+    uses: ./.github/workflows/desktop-motw-proof.yml
+    with:
+      asset_url: ${{ matrix.asset_url }}
+      sha256: ${{ matrix.asset_sha256 }}
+      label: ${{ matrix.key }}
 
   android:
     needs: plan
@@ -322,7 +356,7 @@ jobs:
           python3 tools/release/proof-sweep-summary.py --languages | sed -n '1,8p'
 
   summary:
-    needs: [plan, mac, linux, windows, android, identity, languages]
+    needs: [plan, mac, linux, windows, android, identity, languages, mac_unblock, windows_unblock]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15

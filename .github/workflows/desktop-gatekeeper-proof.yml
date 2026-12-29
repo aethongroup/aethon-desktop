@@ -1,0 +1,137 @@
+name: Desktop dmg - does macOS let a person open it
+# The unblock claim, measured instead of written down.
+#
+# tools/release/unblock.mjs ships an "Open Anyway" instruction with every product because every installer this
+# fleet publishes is unsigned, and its header says so. That is a claim about macOS that nothing measured:
+# desktop-mac-install-proof.yml opens the app on a runner that has the build's own copy, where the developer has
+# already trusted it. A person gets a quarantined download and "Apple could not verify ... is free of malware".
+#
+# So this downloads the published dmg FROM THE DOOR - the /gh/ route the site links to, not the release API - and
+# then runs what Gatekeeper runs: a valid signature, spctl's own verdict, and a stapled notarization ticket, on an
+# app carrying the quarantine flag a browser would have put there.
+#
+# Three outcomes, as everywhere else in this repo: 0 the app opens with no unblock step; 1 it does not, and the
+# sentence names which of the three refused; 3 the runner could not look (no download, no mount, no flag), which is
+# never reported as a pass.
+on:
+  workflow_call:
+    inputs:
+      asset_url: { required: true, type: string }
+      sha256: { required: true, type: string }
+      label: { required: true, type: string }
+  workflow_dispatch:
+    inputs:
+      asset_url:
+        description: 'The published dmg, as a github.com release asset URL (the door is derived from it)'
+        required: true
+        type: string
+      sha256:
+        description: 'The sha256 those bytes must have, so this cannot measure a different file'
+        required: true
+        type: string
+      label:
+        description: 'Product label, for the artifact name'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  # Per product: one gate per dmg, and a second dispatch of the same product replaces the first rather than
+  # racing it. This publishes nothing, so cancelling is safe.
+  group: gatekeeper-${{ inputs.label }}
+  cancel-in-progress: false
+jobs:
+  gate:
+    # The pin the mac build legs use. An arm64 runner would still read signatures, but the claim is about the
+    # machine a person has, and the fleet's mac proof already runs here.
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The door resolver's own cases pass before it builds a URL
+        shell: bash
+        run: node tools/release/door-url.mjs --self-test
+
+      - name: The door URL for this asset
+        id: door
+        shell: bash
+        env:
+          ASSET_URL: ${{ inputs.asset_url }}
+        run: |
+          set -uo pipefail
+          if ! url=$(node tools/release/door-url.mjs --asset-url "$ASSET_URL"); then
+            echo "::error::COULD-NOT-RUN: no door URL could be built from '$ASSET_URL', so nothing was downloaded and nothing is claimed about ${{ inputs.label }}"
+            exit 3
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "door: $url"
+
+      - name: Download it from the door, and refuse if the door does not serve it
+        id: dl
+        shell: bash
+        env:
+          DOOR: ${{ steps.door.outputs.url }}
+        run: |
+          set -uo pipefail
+          f="$RUNNER_TEMP/$(basename "${DOOR%%\?*}")"
+          code=$(curl -sSL -o "$f" -w '%{http_code}' "$DOOR") || code=000
+          size=$(wc -c < "$f" 2>/dev/null | tr -d ' ' || echo 0)
+          echo "door answered $code with $size byte(s)"
+          if [ "$code" != "200" ] || [ "${size:-0}" -lt 100000 ]; then
+            echo "::error::COULD-NOT-RUN: the door answered $code with ${size:-0} byte(s) for $DOOR, so this run could not reach the download and says nothing about whether a person can open it"
+            exit 3
+          fi
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+
+      - name: The bytes are the published bytes
+        shell: bash
+        env:
+          FILE: ${{ steps.dl.outputs.file }}
+          WANT: ${{ inputs.sha256 }}
+        run: |
+          set -uo pipefail
+          got=$(shasum -a 256 "$FILE" | cut -d' ' -f1)
+          echo "sha256 $got"
+          if [ "$got" != "$WANT" ]; then
+            echo "::error::FAIL: the door served $got but the release records $WANT, so these are not the published bytes and no Gatekeeper verdict about them is about ${{ inputs.label }}"
+            exit 1
+          fi
+
+      - name: What Gatekeeper does with it
+        id: gate
+        shell: bash
+        env:
+          FILE: ${{ steps.dl.outputs.file }}
+          LABEL: ${{ inputs.label }}
+        run: |
+          set -uo pipefail
+          mkdir -p ev
+          rc=0
+          bash tools/release/gatekeeper-gate.sh "$FILE" "$LABEL" 2>&1 | tee /tmp/gate.txt || rc=$?
+          case "$rc" in
+            0) printf 'PASS\n' > ev/verdict.txt ;;
+            3) printf 'COULD-NOT-RUN: %s\n' "$(grep -m1 'COULD-NOT-RUN' /tmp/gate.txt | cut -c1-200)" > ev/verdict.txt
+               echo "::warning::$(cat ev/verdict.txt)" ;;
+            *) printf 'FAIL: %s\n' "$(grep -m1 '^FAIL' /tmp/gate.txt | cut -c1-200)" > ev/verdict.txt
+               echo "::error::$(cat ev/verdict.txt)" ;;
+          esac
+          { echo "### $LABEL - can a person open this dmg"; echo; echo '```'; cat /tmp/gate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+
+      - name: The verdict this run reached
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p ev
+          [ -s ev/verdict.txt ] || printf 'COULD-NOT-RUN: no step reached a verdict, so nothing is claimed about this dmg\n' > ev/verdict.txt
+          cat ev/verdict.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verdict-${{ inputs.label }}-unblock
+          path: ev/verdict.txt
+          if-no-files-found: warn
+          retention-days: 14

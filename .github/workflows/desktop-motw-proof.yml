@@ -1,0 +1,154 @@
+name: Desktop installer - does Windows install it with no unblock step
+# The other half of the unblock claim, and the half that is measurable.
+#
+# A person meets two blocks on a downloaded installer: the Mark of the Web, which Windows holds a file with until
+# it is unblocked, and "Windows protected your PC", which is SmartScreen's reputation verdict. This gate measures
+# the first and refuses to speak about the second, in its own output, every run: a runner has no dialog to look at
+# and reputation is earned from real-user download volume, so no amount of CI moves it. The sentence that a person
+# sees is therefore NOT this gate's to claim - what it claims is that the installer runs and installs once the
+# person is past it, which is the difference between "unsigned, so Windows warns" and "broken, so nothing happens".
+#
+# It downloads FROM THE DOOR - the /gh/ route the site links to - not from the release API, because the release
+# being intact says nothing about the link a person clicks.
+#
+# Three outcomes: 0 the installer ran with the mark in place and installed; 1 it refused, and the sentence says
+# where; 3 the gate could not look, which is never reported as a pass.
+on:
+  workflow_call:
+    inputs:
+      asset_url: { required: true, type: string }
+      sha256: { required: true, type: string }
+      label: { required: true, type: string }
+      exe_glob: { required: false, type: string, default: '*.exe' }
+  workflow_dispatch:
+    inputs:
+      asset_url:
+        description: 'The published installer, as a github.com release asset URL (the door is derived from it)'
+        required: true
+        type: string
+      sha256:
+        description: 'The sha256 those bytes must have'
+        required: true
+        type: string
+      label:
+        description: 'Product label, for the artifact name'
+        required: true
+        type: string
+      exe_glob:
+        description: 'The executable the install must leave behind, e.g. LUCID.exe. Default: any .exe'
+        required: false
+        default: '*.exe'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  # Per product: one gate per installer. This publishes nothing, so a second dispatch replacing the first is safe.
+  group: motw-${{ inputs.label }}
+  cancel-in-progress: false
+jobs:
+  gate:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The door resolver's own cases pass before it builds a URL
+        shell: bash
+        run: node tools/release/door-url.mjs --self-test
+
+      - name: The door URL for this installer
+        id: door
+        shell: bash
+        env:
+          ASSET_URL: ${{ inputs.asset_url }}
+        run: |
+          set -uo pipefail
+          if ! url=$(node tools/release/door-url.mjs --asset-url "$ASSET_URL"); then
+            echo "::error::COULD-NOT-RUN: no door URL could be built from '$ASSET_URL', so nothing was downloaded and nothing is claimed about ${{ inputs.label }}"
+            exit 3
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "door: $url"
+
+      - name: Download it from the door, and refuse if the door does not serve it
+        id: dl
+        shell: bash
+        env:
+          DOOR: ${{ steps.door.outputs.url }}
+        run: |
+          set -uo pipefail
+          f="$RUNNER_TEMP/$(basename "${DOOR%%\?*}")"
+          code=$(curl -sSL -o "$f" -w '%{http_code}' "$DOOR") || code=000
+          size=$(wc -c < "$f" 2>/dev/null | tr -d ' ' || echo 0)
+          echo "door answered $code with $size byte(s)"
+          if [ "$code" != "200" ] || [ "${size:-0}" -lt 100000 ]; then
+            echo "::error::COULD-NOT-RUN: the door answered $code with ${size:-0} byte(s) for $DOOR, so this run could not reach the download and says nothing about whether a person can install it"
+            exit 3
+          fi
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+
+      - name: The bytes are the published bytes
+        shell: bash
+        env:
+          FILE: ${{ steps.dl.outputs.file }}
+          WANT: ${{ inputs.sha256 }}
+        run: |
+          set -uo pipefail
+          got=$(sha256sum "$FILE" | cut -d' ' -f1)
+          echo "sha256 $got"
+          if [ "$got" != "$WANT" ]; then
+            echo "::error::FAIL: the door served $got but the release records $WANT, so these are not the published bytes and no install verdict about them is about ${{ inputs.label }}"
+            exit 1
+          fi
+
+      - name: Install it with the Mark of the Web in place and nothing unblocked
+        id: gate
+        shell: pwsh
+        env:
+          FILE: ${{ steps.dl.outputs.file }}
+          LABEL: ${{ inputs.label }}
+          EXE_GLOB: ${{ inputs.exe_glob }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          New-Item -ItemType Directory -Force -Path ev | Out-Null
+          $out = & ./tools/release/motw-gate.ps1 -Installer $env:FILE -Label $env:LABEL -ExeGlob $env:EXE_GLOB 2>&1
+          $rc = $LASTEXITCODE
+          $out | ForEach-Object { Write-Output $_ }
+          $text = ($out | Out-String)
+          switch ($rc) {
+            0 { 'PASS' | Set-Content -Path ev/verdict.txt }
+            3 {
+              $line = ($out | Where-Object { $_ -match 'COULD-NOT-RUN' } | Select-Object -First 1)
+              if (-not $line) { $line = 'COULD-NOT-RUN: the gate exited 3 without saying why' }
+              "$line" | Set-Content -Path ev/verdict.txt
+              Write-Output "::warning::$line"
+            }
+            default {
+              $line = ($out | Where-Object { $_ -match '^FAIL' } | Select-Object -First 1)
+              if (-not $line) { $line = "FAIL: the gate exited $rc and the step above says what it saw" }
+              "$line" | Set-Content -Path ev/verdict.txt
+              Write-Output "::error::$line"
+            }
+          }
+          "### $env:LABEL - does Windows install this with no unblock step" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          $text | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          exit $rc
+
+      - name: The verdict this run reached
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p ev
+          [ -s ev/verdict.txt ] || printf 'COULD-NOT-RUN: no step reached a verdict, so nothing is claimed about this installer\n' > ev/verdict.txt
+          cat ev/verdict.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verdict-${{ inputs.label }}-unblock
+          path: ev/verdict.txt
+          if-no-files-found: warn
+          retention-days: 14
