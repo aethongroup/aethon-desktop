@@ -111,13 +111,17 @@ jobs:
           bash tools/release/gatekeeper-gate.sh "$FILE" "$LABEL" 2>&1 | tee /tmp/gate.txt || rc=$?
           case "$rc" in
             0) printf 'PASS\n' > ev/verdict.txt ;;
-            3) printf 'COULD-NOT-RUN: %s\n' "$(grep -m1 'COULD-NOT-RUN' /tmp/gate.txt | cut -c1-200)" > ev/verdict.txt
-               echo "::warning::$(cat ev/verdict.txt)" ;;
-            *) printf 'FAIL: %s\n' "$(grep -m1 '^FAIL' /tmp/gate.txt | cut -c1-200)" > ev/verdict.txt
-               echo "::error::$(cat ev/verdict.txt)" ;;
+            3) printf 'COULD-NOT-RUN: %s\n' "$(grep -m1 'COULD-NOT-RUN' /tmp/gate.txt | cut -c1-200)" > ev/verdict.txt ;;
+            126|127) printf 'COULD-NOT-RUN: the gate script could not be run (exit %s), so nothing about this dmg was measured\n' "$rc" > ev/verdict.txt ;;
+            *) printf 'FAIL: %s\n' "$(grep -m1 '^FAIL' /tmp/gate.txt | cut -c1-200)" > ev/verdict.txt ;;
           esac
           { echo "### $LABEL - can a person open this dmg"; echo; echo '```'; cat /tmp/gate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          exit "$rc"
+          # THIS STEP RECORDS; IT DOES NOT DECIDE. The word goes to ev/verdict.txt and the sweep's summary job turns
+          # the words into one line per platform with the count and the cause, so an unsigned fleet is one loud
+          # sentence instead of one red job per product. A job that went red here would say the same thing twenty
+          # times and teach people to skim it.
+          echo "$LABEL: $(cat ev/verdict.txt)"
+          exit 0
 
       - name: The verdict this run reached
         if: always()
@@ -131,7 +135,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verdict-${{ inputs.label }}-unblock
+          name: verdict-${{ inputs.label }}-unblock-mac
           path: ev/verdict.txt
           if-no-files-found: warn
           retention-days: 14

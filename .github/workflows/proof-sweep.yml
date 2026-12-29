@@ -383,3 +383,18 @@ jobs:
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           cat /tmp/proof-table.md >> "$GITHUB_STEP_SUMMARY"
           bash tools/release/gate-exit.sh "the install claims this fleet makes" "$rc" /tmp/proof-rows.txt
+
+      - name: The unblock claims - one line per platform, with the count and the cause
+        # The macOS gate refuses on every product while the fleet is unsigned, and that is one fact with one cause
+        # and one owner. Twenty rows each saying "Gatekeeper refused" is noise a person learns to skim, so the rows
+        # are measured per product and collapsed here: how many open with no unblock step, out of how many, and the
+        # cause stated once. The words came from verdict-<row>-unblock-mac and verdict-<row>-unblock-win, which the
+        # two gate workflows uploaded; a platform with no word says "not measured" and is never counted as a pass.
+        if: always()
+        run: |
+          set -uo pipefail
+          rc=0
+          python3 tools/release/unblock-summary.py --dir verdicts --markdown /tmp/unblock.md > /tmp/unblock.txt 2>&1 || rc=$?
+          cat /tmp/unblock.txt
+          [ -s /tmp/unblock.md ] && cat /tmp/unblock.md >> "$GITHUB_STEP_SUMMARY"
+          bash tools/release/gate-exit.sh "the unblock claims, one line per platform" "$rc" /tmp/unblock.txt

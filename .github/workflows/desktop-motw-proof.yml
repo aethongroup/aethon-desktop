@@ -121,20 +121,22 @@ jobs:
               $line = ($out | Where-Object { $_ -match 'COULD-NOT-RUN' } | Select-Object -First 1)
               if (-not $line) { $line = 'COULD-NOT-RUN: the gate exited 3 without saying why' }
               "$line" | Set-Content -Path ev/verdict.txt
-              Write-Output "::warning::$line"
             }
             default {
               $line = ($out | Where-Object { $_ -match '^FAIL' } | Select-Object -First 1)
               if (-not $line) { $line = "FAIL: the gate exited $rc and the step above says what it saw" }
               "$line" | Set-Content -Path ev/verdict.txt
-              Write-Output "::error::$line"
             }
           }
+          # THIS STEP RECORDS; IT DOES NOT DECIDE. The sweep's summary job collapses the words into one line per
+          # platform with the count and the cause, so an unsigned fleet reads as one sentence and not as a red job
+          # per product.
           "### $env:LABEL - does Windows install this with no unblock step" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           $text | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
           '```' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
-          exit $rc
+          Write-Output "$($env:LABEL): $(Get-Content ev/verdict.txt)"
+          exit 0
 
       - name: The verdict this run reached
         if: always()
@@ -148,7 +150,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verdict-${{ inputs.label }}-unblock
+          name: verdict-${{ inputs.label }}-unblock-win
           path: ev/verdict.txt
           if-no-files-found: warn
           retention-days: 14

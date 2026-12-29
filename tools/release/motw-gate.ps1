@@ -57,7 +57,8 @@ if ($sig.SignerCertificate) { Write-Output "=== signer: $($sig.SignerCertificate
 $proc = Start-Process -FilePath $Installer -ArgumentList '/S' -Wait -PassThru
 Write-Output "=== installer exit code: $($proc.ExitCode)"
 if ($proc.ExitCode -ne 0) {
-  Write-Output "FAIL: $Label's installer exited $($proc.ExitCode) with the Mark of the Web in place and no unblock step, so a person who clicks it gets nothing. Windows held the file or the install failed; the two are told apart by the frames proof, not by this exit code."
+  Write-Output "FAIL: the installer exited $($proc.ExitCode) with the mark in place and no unblock step (authenticode: $($sig.Status))"
+  Write-Output "detail: $Label's installer did nothing when run with the Mark of the Web in place, so a person who clicks it gets nothing. Windows held the file or the install failed; the frames proof tells the two apart, not this exit code."
   exit 1
 }
 
@@ -70,11 +71,13 @@ foreach ($r in $roots) {
             Select-Object -First 5 -ExpandProperty FullName
 }
 if (-not $found -or $found.Count -eq 0) {
-  Write-Output "FAIL: the installer exited 0 but no '$pattern' appeared under $($roots -join ', '), so an install that reports success left nothing to run. This is a claim about what this gate looked for, not proof the app is absent everywhere."
+  Write-Output "FAIL: the installer exited 0 and nothing matching '$pattern' appeared (authenticode: $($sig.Status))"
+  Write-Output "detail: $Label's installer reported success and left nothing to run under $($roots -join ', '). This is a claim about what this gate looked for, not proof the app is absent everywhere."
   exit 1
 }
 Write-Output "=== installed: $($found[0])"
 
 Write-Output "NOT MEASURED HERE: the SmartScreen verdict. A runner has no 'Windows protected your PC' dialog to look at, and reputation comes from real-user download volume against the certificate and the file hash, so this gate cannot say whether a person sees that prompt - only that the file installs once they are past it. This run measured the Mark of the Web and the install, and nothing about reputation."
-Write-Output "PASS: $Label installs from a Mark-of-the-Web download with no unblock step. Whether SmartScreen warns first is out of this gate's scope and is named above."
+Write-Output "PASS: installs with the mark in place and no unblock step (authenticode: $($sig.Status))"
+Write-Output "detail: $Label installs from a Mark-of-the-Web download. Whether SmartScreen warns first is out of this gate's scope and is named above."
 exit 0

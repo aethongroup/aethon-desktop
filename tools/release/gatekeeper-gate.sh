@@ -83,8 +83,13 @@ FAILED=""
 [ "$ST" = "0" ] || FAILED="$FAILED notarization"
 
 if [ -n "$FAILED" ]; then
-  echo "FAIL: $LABEL's app is not accepted by macOS on a quarantined download; refused on:$FAILED. A person's only route is System Settings > Privacy & Security > Open Anyway. The fix is a Developer ID signature and a notarization ticket, not a change to the build."
+  # THE VERDICT LINE IS THE CAUSE, NOT THE PRODUCT. The artifact is already named for the product, and a sentence
+  # that repeats its name cannot be collapsed with the seven other products refused for the same reason - which is
+  # the whole point of the summary line. The detail goes on its own line, where a person reading this job sees it.
+  echo "FAIL: refused on:$FAILED"
+  echo "detail: $LABEL's app is not accepted by macOS on a quarantined download. A person's only route is System Settings > Privacy & Security > Open Anyway. The fix is a Developer ID signature and a notarization ticket, not a change to the build."
   exit 1
 fi
-echo "PASS: $LABEL's app carries a valid signature, Gatekeeper accepts it, and a notarization ticket is stapled - a person opens it with no unblock step."
+echo "PASS: signature valid, gatekeeper accepts, notarization ticket stapled"
+echo "detail: $LABEL opens with no unblock step."
 exit 0
