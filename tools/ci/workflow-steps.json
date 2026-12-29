@@ -28,9 +28,11 @@
    "actions/checkout@v4",
    "Name the products whose language claim has no harness",
    "actions/checkout@v4",
-   "Read back every verdict this run recorded"
+   "Read back every verdict this run recorded",
+   "The unblock claims - one line per platform, with the count and the cause"
   ],
   ".github/workflows/windows-installer-ui-proof.yml": [
+   "This gate is only decided inside proof-sweep",
    "The installer pages were measured before this run photographs anything",
    "The token this job needs, read before it is used",
    "Download the installer and check its bytes",
