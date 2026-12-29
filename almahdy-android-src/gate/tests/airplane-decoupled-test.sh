@@ -60,7 +60,15 @@ else:
     raise SystemExit("FAIL: no airplane rows step found")
 PY
 
-mkdir -p "$T/apk" "$T/almahdy-android-src/gate"
+# THE SCRIPT UNDER TEST IS THE REAL ONE, NOT A REMEMBERED SHAPE OF IT. On 2026-12-29 the rows moved out of the
+# workflow's script block into tools/device/almahdy_airplane_run.sh (the shared emulator action runs a block with
+# `sh`, where pipefail is inert), and this test kept stubbing only almahdy-android-src/gate/airplane.sh - so the
+# extracted job script called a file that was not in the fixture, exited 127, and the self-test went red inside
+# step 13 of the android workflow. A red self-test there stops the run before the APK is built, which is why no
+# cut could come out. The runner is copied in from the tree this test lives in, and the row gate stays stubbed.
+ROOT=$(cd "$(dirname "$WF")/../.." && pwd)
+mkdir -p "$T/tools/device" "$T/apk" "$T/almahdy-android-src/gate"
+cp "$ROOT/tools/device/almahdy_airplane_run.sh" "$T/tools/device/" || { echo "FAIL: the tree has no tools/device/almahdy_airplane_run.sh, so the workflow's airplane step calls a file that does not exist"; exit 1; }
 printf 'not really an apk' > "$T/apk/Almahdy-Android-1.0.49-release.apk"
 cat > "$T/almahdy-android-src/gate/airplane.sh" <<'STUB'
 #!/usr/bin/env bash

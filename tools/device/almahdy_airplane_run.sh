@@ -22,7 +22,13 @@ VERSION="${ALMAHDY_VERSION:?ALMAHDY_VERSION is empty - the rows are asked for th
 
 mkdir -p ev-airplane
 : > ev-airplane/verdict.txt
-APK=$(find apk -name '*.apk' | head -1)
+# A MISSING DIRECTORY IS AN ANSWER, NOT A CRASH. This file carries `set -euo pipefail`, and `find` on a directory
+# that is not there exits 1 - so with pipefail the assignment below took the whole runner down before the sentence
+# it exists to print, leaving an empty verdict and a red step for an inability to measure. That is the exact
+# confusion the header above says was measured on 2026-12-28 and fixed; moving the block into this file with a
+# stricter shell brought it back. Measured 2026-12-29 in the self-test's absent-artifact case: exit 1, empty
+# ev-airplane/verdict.txt. The find is now allowed to say nothing.
+APK=$(find apk -name '*.apk' 2>/dev/null | head -1 || true)
 if [ -z "$APK" ]; then
   echo "COULD-NOT-RUN: the APK this job reads is not there (no .apk under apk/), so neither airplane row was measured. That is the ARTIFACT being absent, not a number going unmeasured - the opening row's fallback sentence is a different sentence for a different thing." | tee -a ev-airplane/verdict.txt
   echo "row=none rc=3" >> ev-airplane/verdict.txt
