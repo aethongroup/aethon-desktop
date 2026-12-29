@@ -182,8 +182,13 @@ jobs:
           # a cancelled run cannot reach. The condition does not weaken: the document must NAME this run's commit.
           # A document naming a different commit is a refusal, and its sentence says which commit the host names
           # and which the run carried, exactly as the deployment-list refusal does.
-          IFS=$'\t' read -r KIND DOC <<< "$(python3 -c 'import json,sys; d=json.load(open("tools/ci/surfaces.json")); r=next((s for s in d["surfaces"] if s["surface"]==sys.argv[1]),{}); print(r.get("kind",""), r.get("doc",""), sep="\t")' "$SURFACE")"
-          echo "surface $SURFACE is kind '${KIND:-pages}', its document is ${DOC:-none}"
+          # THE KIND IS NEVER EMPTY IN THE OUTPUT, BECAUSE READ EATS A LEADING TAB. Measured 2026-12-30 on the
+          # datum-hub dispatch: a Pages surface has no kind, the python printed a leading tab, read stripped it as
+          # IFS whitespace, and the log said "kind 'https://datum-hub-4o8.pages.dev/build.json', its document is
+          # none" - the URL read as the kind. The behaviour was right by luck (the worker test failed, so the Pages
+          # reader ran) and the sentence was false, which is the shape this file exists to refuse.
+          IFS=$'\t' read -r KIND DOC <<< "$(python3 -c 'import json,sys; d=json.load(open("tools/ci/surfaces.json")); r=next((s for s in d["surfaces"] if s["surface"]==sys.argv[1]),{}); print(r.get("kind") or "pages", r.get("doc",""), sep="\t")' "$SURFACE")"
+          echo "surface $SURFACE is kind '$KIND', its document is ${DOC:-none}"
           WF_FILE="$(basename "${{ github.event.workflow_run.path || '' }}")"
           if [ "$KIND" = "worker" ]; then
             if [ -z "$DOC" ]; then
