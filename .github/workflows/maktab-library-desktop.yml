@@ -51,6 +51,14 @@ on:
         default: ''
         type: string
 
+permissions:
+  # THIS REPOSITORY'S OWN TOKEN READS, AND NOTHING MORE. The release job below escalates to what the reusable
+  # workflow it calls actually needs - contents: write to publish the release, actions: write to dispatch the
+  # site deploy, id-token: write for the OIDC step - so the workflow's default is the narrow one and the one
+  # job that writes says so. Without a top-level block the run inherits whatever the repository default grants,
+  # which is the shape lint-workflow-permissions exists to make visible.
+  contents: read
+
 jobs:
   release:
     permissions:

@@ -22,6 +22,13 @@ on:
       commit:
         description: 'The nur-web commit to deploy - a full 40-character sha, printed in the run before and after the upload'
         required: true
+permissions:
+  # NOTHING IN THIS RUN USES THIS REPOSITORY'S OWN TOKEN. The checkout of nur-web and the push of the stamp it
+  # publishes are both authenticated with RELEASE_TOKEN, and the upload with CLOUDFLARE_API_TOKEN; the run's
+  # GITHUB_TOKEN is scoped to this repository and cannot write there, which is why it is not used. It still
+  # declares its read, because a workflow with no block cannot be told apart from one that meant to write.
+  contents: read
+
 concurrency:
   group: nur-web-deploy
   cancel-in-progress: false

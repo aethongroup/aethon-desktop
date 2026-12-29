@@ -308,7 +308,11 @@ win-readback.yml:readback
 # quietly drop a required check. Each line says what the job writes instead, and the lint prints the
 # entry on every run, so the count stays visible.
 ai-day-total.yml:total                                    # git push: records the day's total in the record file
-alhayat-room-android-publish.yml:follow-up                # gh api write: the row that follows the publish
+# The follow-up job of the alhayat room publish workflow is gone, and its entry with it: 91ca46e960 "the cut
+# publishes the release; the release writes the pointer" removed the job that wrote the row after a publish,
+# because the release writes that row itself now. A baseline line for a job no file defines is a contract
+# broken quietly - lint-workflow-shape reported it as a fatal, and it was right. Note the shape: naming a
+# workflow and a job with a colon anywhere in this file makes it an entry, comments included.
 alhayat-room-pointer.yml:pointer                          # git push and gh api write: the pointer and its row
 cortex-gate-verdict.yml:verdict                           # gh workflow run: dispatches cortex-device-gate.yml
 datum-tv-android.yml:build                                # gh release: creates the release its build is for
