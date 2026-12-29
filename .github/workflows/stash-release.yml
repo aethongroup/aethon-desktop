@@ -102,6 +102,22 @@ jobs:
           echo "APK from run $RUNID: $APK"
           echo "bytes: $(stat -c%s "$APK")"
           sha256sum "$APK" | tee /tmp/apk.sha256
+          # THE PUBLISHED NAME CARRIES THE VERSION, from this cut on. stash.apk was one of four generic
+          # Android asset names in the fleet, so a person holding three of them has three files called
+          # stash.apk and no way to tell which build each is. The name belongs to the release, not to the
+          # build: the build still writes stash.apk, and this copy is the file the release, the update
+          # pointer, the notes and the read-back all name. Nothing already published is touched - a tag
+          # is never rewritten, so stash-android-v1.1.5 keeps its stash.apk.
+          VNAME='${{ inputs.version_name }}'
+          case "$VNAME" in
+            ""|*/*|*' '*) echo "FAIL: version_name [$VNAME] cannot name a file"; exit 1;;
+          esac
+          ORIG=$(basename "$APK")
+          mkdir -p /tmp/ci-named
+          APK_NAME="STASH-$VNAME.apk"
+          cp "$APK" "/tmp/ci-named/$APK_NAME"
+          APK="/tmp/ci-named/$APK_NAME"
+          echo "published name: $APK_NAME, copied from the build's own $ORIG"
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
           # THE FLOOR, READ FROM WHAT IS PUBLISHED. This lane shipped 1.1.3 with versionCode 10013 over
           # 1.1.2's 10102 on 2026-12-15, so every phone holding 1.1.2 refused it with
@@ -309,7 +325,7 @@ jobs:
             echo
             echo "Two files, one app. Pick by what the phone is, not by choice:"
             echo
-            echo "  stash.apk            arm64-v8a only. This is the one the update pointer names and the one"
+            echo "  STASH-$VNAME.apk     arm64-v8a only. This is the one the update pointer names and the one"
             echo "                       nearly every phone made since 2017 wants. It is about half the size of"
             echo "                       the single file this release used to be, because it carries one set of"
             echo "                       engine libraries instead of two."
@@ -320,7 +336,7 @@ jobs:
             echo "                       cannot install it (INSTALL_FAILED_NO_MATCHING_ABIS)."
             echo
             echo "ABIs, read out of each file rather than typed here:"
-            echo "  stash.apk      ${ABIS:-not recorded}"
+            echo "  STASH-$VNAME.apk ${ABIS:-not recorded}"
             echo "  stash-arm.apk  ${UABIS:-not published in this release}"
             if [ -n "${X86_PATH:-}" ]; then
               echo "  stash-x86_64.apk ${XABIS:-not recorded}. For an emulator, a Chromebook or the Windows"
@@ -548,7 +564,7 @@ jobs:
             *"/$TAG/stash-arm.apk")
               echo "FAIL: the one link answers with the fallback file for this release, not the split build. A person who opens it downloads the both-ABI file and twice the bytes."
               exit 1;;
-            *"/$TAG/stash.apk")
+            *"/$TAG/STASH-"*.apk)
               echo "PASS: the door serves the split build for this release";;
             "")
               echo "NOT MEASURED: the door answered no redirect, so what it serves is unknown from here";;

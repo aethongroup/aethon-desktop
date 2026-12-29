@@ -68,8 +68,56 @@ public class Tests {
         L10n.useCategoriesForTest(null);
     }
 
+    /** A locale file as the APK ships it, read from the tree so the sentence proved here is the shipped one. */
+    static Properties pack(String lang) throws Exception {
+        Properties p = new Properties();
+        File f = new File("app/assets/locales/" + lang + ".properties");
+        java.io.InputStream in = new java.io.FileInputStream(f);
+        try { p.load(new InputStreamReader(in, "UTF-8")); } finally { in.close(); }
+        return p;
+    }
+
+    /* A REFUSED EXTRACTOR MUST FAIL IN WORDS.
+       Three of the five sites answer this build's network with a refusal rather than a video: YouTube with a
+       bot check, Instagram with an empty media response, and TikTok with an unexpected response. None of that
+       can be proved from a runner - the person's own phone is the only place those extractors are settled - so
+       what is proved here is the part that does not need the internet: the refusal reaches the queue as a
+       sentence in the person's language, it is not retried as though it were a flaky connection, and a refusal
+       nobody mapped still says what happened instead of leaving a blank row. */
+    static void refusalTests() throws Exception {
+        String bot = "ERROR: [youtube] aqz-KE-bpKQ: Sign in to confirm you're not a bot. Use --cookies-from-browser or --cookies for the authentication.";
+        String login = "ERROR: [Instagram] C0Vd: Instagram sent an empty media response. Check if this post is accessible in your browser without being logged-in.";
+        String gone = "ERROR: [youtube] abc: Private video. Sign in if you've been granted access to this video";
+        String unmapped = "ERROR: [TikTok] 7106594312292453675: Unexpected response from webpage request";
+
+        ok("refusal-bot-not-retried", !RetryPolicy.shouldRetry(bot, 0, true), "a bot check was queued for another try");
+        ok("refusal-login-not-retried", !RetryPolicy.shouldRetry(login, 0, true), "a login wall was queued for another try");
+        ok("refusal-gone-not-retried", !RetryPolicy.shouldRetry(gone, 0, true), "a removed video was queued for another try");
+
+        Properties ar = pack("ar"), en = pack("en");
+        L10n.usePackForTest(ar, en);
+        String arSay = ErrorText.say(bot);
+        ok("refusal-words-ar", arSay.length() > 0 && !arSay.equals("err_bot")
+                && !arSay.equals(en.getProperty("err_bot")), "ar=[" + arSay + "]");
+        String arLogin = ErrorText.say(login);
+        ok("refusal-login-words-ar", arLogin.length() > 0 && !arLogin.equals("err_login"), "ar=[" + arLogin + "]");
+
+        L10n.usePackForTest(en, en);
+        eq("refusal-words-en", ErrorText.say(bot), en.getProperty("err_bot"));
+        eq("refusal-login-words-en", ErrorText.say(login), en.getProperty("err_login"));
+        eq("refusal-gone-words-en", ErrorText.say(gone), en.getProperty("err_unavailable"));
+        eq("refusal-unmapped-keeps-engine-words", ErrorText.say(unmapped),
+                "[TikTok] 7106594312292453675: Unexpected response from webpage request");
+        /* No words at all is the one case with no sentence to show: it must not throw, and it must not
+           invent a reason. The queue's own "failed" line carries that row. */
+        eq("refusal-empty-is-empty", ErrorText.say(""), "");
+        eq("refusal-null-is-empty", ErrorText.say(null), "");
+        L10n.useCategoriesForTest(null);
+    }
+
     public static void main(String[] a) throws Exception {
         pluralTests();
+        refusalTests();
         // 1. file names
         // The two failures that are about the site, not the app: the person must read a sentence in their
         // own language rather than the engine's English, and the sentences live in the locale files.

@@ -50,4 +50,19 @@ public final class ErrorText {
         }
         return "";
     }
+
+    /**
+     * The sentence a person reads for this failure: the translated one when the failure is about the site,
+     * and the engine's own last ERROR line when it is not. One place decides that, so the download path and
+     * its test cannot disagree about which words reach the screen. A refusal that maps to no key must still
+     * say something - an empty queue row is the failure this replaces.
+     */
+    public static String say(String raw) {
+        String k = key(raw);
+        if (k.length() > 0) {
+            String s = L10n.t(k);
+            if (s != null && s.length() > 0 && !s.equals(k)) return s;
+        }
+        return pick(raw);
+    }
 }

@@ -210,8 +210,8 @@ public class DownloadService extends Service {
                 // What the queue shows is the person's sentence when the engine's failure is one of the two
                 // that are about the site and not about the app. RetryPolicy still reads the engine's own
                 // words below, because whether a failure is worth retrying is not a question about language.
-                String key = ErrorText.key(rawWhy);
-                t.error = key.length() > 0 ? L10n.t(key) : why;
+                // ErrorText.say is that decision in one place, so the test can prove the same words.
+                t.error = ErrorText.say(rawWhy);
                 if (RetryPolicy.shouldRetry(why, t.attempts, Prefs.autoRetry(this))) {
                     t.attempts++;
                     t.retryAt = System.currentTimeMillis() + RetryPolicy.delayMs(t.attempts - 1);
