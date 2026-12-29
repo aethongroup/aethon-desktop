@@ -27,12 +27,13 @@ SENTENCE='Not measured: no device or emulator ran these bytes; nothing was measu
 usage() { echo "usage: install-evidence.sh --body FILE --version V (--proof FILE | --not-measured) | --self-test" >&2; exit 2; }
 
 run() {
-  local body='' version='' proof='' notmeasured=0
+  local body='' version='' proof='' apk='' notmeasured=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --body) body="${2:-}"; shift 2 ;;
       --version) version="${2:-}"; shift 2 ;;
       --proof) proof="${2:-}"; shift 2 ;;
+      --apk) apk="${2:-}"; shift 2 ;;
       --not-measured) notmeasured=1; shift ;;
       *) echo "FAIL: unknown argument '$1'" >&2; usage ;;
     esac
@@ -79,6 +80,26 @@ PY
     echo "FAIL: the proof says version $pversion and this publish is $version. A measurement of a different build is not a measurement of this one."
     exit 1
   fi
+  # THE DIGEST IS THE LINK BETWEEN THE PROOF AND THE BYTES. Without it a proof of "version 1.5.329 on
+  # emulator-5554" could be about a different build of the same version - which is exactly the confusion
+  # this whole step exists to end. Given --apk, the proof must name the digest of that file.
+  if [ -n "$apk" ]; then
+    [ -f "$apk" ] || { echo "FAIL: the apk '$apk' is not there, so the proof cannot be tied to the bytes being published"; exit 1; }
+    local psha asha
+    psha=$(python3 - "$proof" <<'PY2'
+import json,sys
+try: d=json.load(open(sys.argv[1]))
+except Exception: print(''); raise SystemExit(0)
+print(d.get('sha256') or '')
+PY2
+)
+    asha=$(sha256sum "$apk" | cut -d' ' -f1)
+    [ -n "$psha" ] || { echo "FAIL: the proof '$proof' names no sha256, so it is not tied to any bytes"; exit 1; }
+    if [ "$psha" != "$asha" ]; then
+      echo "FAIL: the proof says the installed bytes were sha256 $psha and the file being published is $asha. A device that installed a different build is not a measurement of this one."
+      exit 1
+    fi
+  fi
   printf '\nInstalled on %s at version %s before this release, by the step that ran these bytes.\n' "$device" "$version" >> "$body"
   echo "install evidence: the body now names $device at $version"
 }
@@ -114,13 +135,25 @@ self_test() {
   case "$out" in *'absent record is not a measurement'*) ok yes yes 'the refusal says an absent record is not a measurement';; *) ok no yes 'the refusal says an absent record is not a measurement';; esac
   # 8. a body file that does not exist: the invocation is wrong, not the publish
   "$0" --body "$d/nope" --version 1.0.0 --not-measured >/dev/null 2>&1; ok "$?" 2 'a missing body file is an invocation error'
+  # 9a. a proof whose digest is the published file's is accepted, and the body says so
+  f="$d/b9a"; printf 'body\n' > "$f"; printf 'bytes here\n' > "$d/apk9a"
+  _sha=$(sha256sum "$d/apk9a" | cut -d' ' -f1)
+  printf '{"device":"emulator-5554","version":"1.0.0","sha256":"%s"}\n' "$_sha" > "$d/p9a.json"
+  "$0" --body "$f" --version 1.0.0 --proof "$d/p9a.json" --apk "$d/apk9a" >/dev/null 2>&1; ok "$?" 0 'a proof whose digest is the published file is accepted'
+  # 9b. a proof of the same version but another build is refused
+  f="$d/b9b"; printf 'body\n' > "$f"; printf 'different bytes\n' > "$d/apk9b"
+  out=$("$0" --body "$f" --version 1.0.0 --proof "$d/p9a.json" --apk "$d/apk9b" 2>&1); ok "$?" 1 'a proof of another build of the same version is refused'
+  case "$out" in *'not a measurement of this one'*) ok yes yes 'the refusal says a different build is not a measurement of this one';; *) ok no yes 'the refusal says a different build is not a measurement of this one';; esac
+  # 9c. a proof that names no digest is refused when --apk is given
+  f="$d/b9c"; printf 'body\n' > "$f"
+  "$0" --body "$f" --version 1.0.0 --proof "$d/p3.json" --apk "$d/apk9a" >/dev/null 2>&1; ok "$?" 1 'a proof naming no digest is refused when the bytes are named'
   # 9. the existing body is kept, never rewritten
   f="$d/b9"; printf 'line one\nline two\n' > "$f"
   "$0" --body "$f" --version 1.0.0 --not-measured >/dev/null 2>&1
   head -2 "$f" | grep -q 'line one' && head -2 "$f" | grep -q 'line two'; ok "$?" 0 'what the publish already said is kept'
   rm -rf "$d"
   if [ "$bad" -ne 0 ]; then echo "FAIL self-test: $bad case(s)"; return 1; fi
-  echo "self-test: all nine cases behaved - neither refused, not-measured accepted and worded, both refused, a good proof named in the body, another version refused, no device refused, a missing proof refused with its own sentence, a missing body an invocation error, and the existing body kept"
+  echo "self-test: all sixteen cases behaved - neither refused, not-measured accepted and worded, both refused, a good proof named in the body, another version refused, no device refused, a missing proof refused with its own sentence, a missing body an invocation error, a proof whose digest is the published file accepted, another build of the same version refused, a proof naming no digest refused, and the existing body kept"
 }
 
 if [ "${1:-}" = "--self-test" ]; then self_test; exit $?; fi
