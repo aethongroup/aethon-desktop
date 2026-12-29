@@ -2,6 +2,20 @@ name: STASH build from source (test)
 # STASH was the one product whose APK came from a machine nobody can check. This builds it from the
 # tree in this repo, for the emulator gate only - it never publishes.
 #
+# THE NEXT STASH CUT BRINGS THE PUBLISH PATH IN HERE, AND THIS NOTE IS FOR WHOEVER MAKES IT. Measured
+# 2026-12-29: the published release stash-android-v1.1.5 (stash.apk, stash-arm.apk, stash-x86_64.apk,
+# each with a .sha256) was published 2026-12-15T17:51:52Z by the org account rather than by a
+# GITHUB_TOKEN upload, and no workflow in any branch, ever, names those assets or creates a stash
+# release. So every stash APK on a phone was uploaded by hand from somebody's machine, and nobody on
+# this side can rebuild it. That is worse than a missing icon gate: it means a security fix, a new
+# icon or a broken update cannot be shipped without that machine.
+#
+# What the cut needs, in this order: a publish step on the pattern the other APK lanes use (create the
+# release from the workflow, upload the APKs and their digests, never hand-upload), the launcher-icon
+# gate beside it the way the other fifteen carry it, and then the row in tools/release/icon-gate-
+# coverage.tsv changes from gap to covered with enforcement refusing. Do not add the gate without the
+# publisher: a gate on bytes nobody ships is a measurement, not a gate.
+#
 # A dispatched run on main is the run the gate measures, so it is signed with the shipping key from
 # the repo secret, and a missing secret stops the build rather than quietly producing an APK that
 # cannot install over the published app. Any other event gets a generated key instead.
