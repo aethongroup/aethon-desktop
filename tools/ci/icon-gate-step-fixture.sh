@@ -100,9 +100,19 @@ PY
     fail=1; continue
   fi
 
+  # THE TREE IS READ WHEREVER THE STEP PUTS IT, for the same reason the APK is: the shape of a line this
+  # fixture does not own is not its business. nur-android exports HEAD's committed res into $RUNNER_TEMP,
+  # because the generator overwrites the workspace copy before gradle runs - a deliberate, documented
+  # choice - and this fixture knew only the $GITHUB_WORKSPACE shape, so it was red on main from 2026-12-29
+  # until now and nobody saw it: the shard that runs it is gated off the push path.
   tree_rel=$(sed -n 's/^tree="\$GITHUB_WORKSPACE\/\(.*\)"$/\1/p' "$body" | head -1)
+  tree_root="$work/ws"
   if [ -z "$tree_rel" ]; then
-    say "FAIL $wf: the step does not name its tree as tree=\"\$GITHUB_WORKSPACE/<path>\" - the shape this fixture reads"
+    tree_rel=$(sed -n 's/^tree="\$RUNNER_TEMP\/\(.*\)"$/\1/p' "$body" | head -1)
+    tree_root="$work/tmp"
+  fi
+  if [ -z "$tree_rel" ]; then
+    say "FAIL $wf: the step names no tree= at all - neither tree=\"\$GITHUB_WORKSPACE/<path>\" nor tree=\"\$RUNNER_TEMP/<path>\". A step that compares nothing is not a gate"
     fail=1; continue
   fi
 
@@ -113,8 +123,16 @@ PY
   # rest of the step will use, whatever shape produced it. An empty file is not enough either: several
   # steps test [ -s "$apk" ], and to them an empty file is a cut that was not measured.
   planted="$work/ws/apk-under-test.apk"
-  mkdir -p "$work/ws/$tree_rel" "$work/tmp" "$(dirname "$planted")"
+  mkdir -p "$tree_root/$tree_rel" "$work/tmp" "$(dirname "$planted")"
   printf 'x' > "$planted"
+  # A STEP THAT EXPORTS THE COMMITTED TREE FROM HEAD needs a HEAD to export. nur-android runs
+  # `git -C "$GITHUB_WORKSPACE" archive HEAD <res path>`, so the sandbox is a repository with that path
+  # committed; without it the step correctly refuses with COULD-NOT-RUN and this fixture would be measuring
+  # its own sandbox instead of the step.
+  mkdir -p "$work/ws/nur-android-src/app/src/main/res/mipmap-xxxhdpi"
+  printf 'x' > "$work/ws/nur-android-src/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png"
+  ( cd "$work/ws" && git init -q . && git -c user.email=fixture@example.invalid -c user.name=fixture add -A \
+      && git -c user.email=fixture@example.invalid -c user.name=fixture commit -qm fixture ) >/dev/null 2>&1 || true
   # A STEP THAT FINDS ITS APK BY GLOB gets a file matching its own glob, read from its own line: the
   # workspace root is where the android jobs copy the built APK to, and a glob with nothing to match is a
   # cut the step correctly refuses to measure.
@@ -125,7 +143,7 @@ PY
   done
   : > "$work/summary"
   ( cd "$work/ws" && env PATH="$stubdir:$PATH" GITHUB_WORKSPACE="$work/ws" GITHUB_STEP_SUMMARY="$work/summary" \
-      RUNNER_TEMP="$work/tmp" STUB_RC=3 STUB_VERDICT=could-not-run STUB_TREE="$work/ws/$tree_rel" \
+      RUNNER_TEMP="$work/tmp" STUB_RC=3 STUB_VERDICT=could-not-run STUB_TREE="$tree_root/$tree_rel" \
       APK="$planted" ICON_AGAINST=1.0.0 bash -x "$body" > /dev/null 2> "$work/trace" )
   apk_abs=$(grep -o '^+ apk=.*' "$work/trace" | tail -1 | sed 's/^+ apk=//')
   apk_rel=""
@@ -144,12 +162,22 @@ PY
   # exits 3 when no release is named (it used to truncate its record and exit 0). A body that does not read the
   # variable ignores it. The env list is one unbroken continuation on purpose - a comment inside it ends the
   # command and the next line runs on its own, which is how the first version of this change broke redline.
-  run_case() { # $1 = tool exit, $2 = verdict word, $3 = expected step exit, $4 = a word the summary must hold
-    rm -rf "$work/ws"; mkdir -p "$work/ws/$tree_rel" "$(dirname "$work/ws/$apk_rel")" "$work/tmp"
+  # THE SANDBOX IS REBUILT FOR EVERY CASE, INCLUDING ITS GIT HEAD, because a step that exports the committed
+  # tree from HEAD refuses to measure in a sandbox that has no HEAD - correctly - and then every case would be
+  # measuring that refusal instead of the step.
+  make_ws() {
+    rm -rf "$work/ws"; mkdir -p "$tree_root/$tree_rel" "$(dirname "$work/ws/$apk_rel")" "$work/tmp"
     printf 'x' > "$work/ws/$apk_rel"
+    mkdir -p "$work/ws/nur-android-src/app/src/main/res/mipmap-xxxhdpi"
+    printf 'x' > "$work/ws/nur-android-src/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png"
+    ( cd "$work/ws" && git init -q . && git -c user.email=fixture@example.invalid -c user.name=fixture add -A \
+        && git -c user.email=fixture@example.invalid -c user.name=fixture commit -qm fixture ) >/dev/null 2>&1 || true
+  }
+  run_case() { # $1 = tool exit, $2 = verdict word, $3 = expected step exit, $4 = a word the summary must hold
+    make_ws
     : > "$work/summary"
     ( cd "$work/ws" && env PATH="$stubdir:$PATH" GITHUB_WORKSPACE="$work/ws" GITHUB_STEP_SUMMARY="$work/summary" \
-        RUNNER_TEMP="$work/tmp" STUB_RC="$1" STUB_VERDICT="$2" STUB_TREE="$work/ws/$tree_rel" \
+        RUNNER_TEMP="$work/tmp" STUB_RC="$1" STUB_VERDICT="$2" STUB_TREE="$tree_root/$tree_rel" \
         APK="$work/ws/$apk_rel" ICON_AGAINST=1.0.0 \
         bash "$body" > "$work/out" 2>&1 )
     rc=$?

@@ -570,6 +570,34 @@ jobs:
           path: ${{ runner.temp }}/gate-rules-receipt/gate-rules-a.txt
           if-no-files-found: error
           retention-days: 1
+  icon-scan-push:
+    name: The icon scan runs on a push, because the shard that carries it does not
+    # A SCAN THAT NEVER RUNS IS THE FIXTURE-NOBODY-RUNS DEFECT ONE LEVEL UP. The four gate-rules shards are
+    # gated `github.event_name != 'push'`, and the ten launcher-icon steps live in gate-rules-a. So on a push
+    # of main - the event that ships - the icon fixtures were SKIPPED, and the only place they ever ran was a
+    # dispatch. Measured 2026-12-30 on run 52638242646 (event push, head 79f07eef6): 18 jobs, 98 steps, four
+    # shards skipped, and no icon step anywhere in the run. That run's green was not the scan's verdict; the
+    # scan had no verdict. This job gives it one on the push path.
+    #
+    # It runs the same four scripts gate-rules-a runs, and only those: they read the committed tree and the
+    # workflow files, take seconds, need no network and no build, so they do not need that shard's budget -
+    # which is the reason the shards are kept off the push path in the first place.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Every launcher-icon step still fails a difference, and a cut that could not measure fails it too and says so
+        run: bash tools/ci/icon-gate-step-fixture.sh
+      - name: The icon-tree refusal still fails a rewritten icon, and still passes a clean tree
+        run: bash tools/ci/icon-tree-clean-step-fixture.sh
+      - name: The icon generator produces the same bytes twice, and the timestamp check still refuses one
+        run: bash tools/ci/icon-determinism-fixture.sh
+      - name: No product's committed icons carry the moment they were generated
+        run: bash tools/ci/icon-tree-timestamps.sh
+
   gate-rules-b:
     name: The gate rules live in one file, and a lane that keeps its own copy says so (2 of 4)
     concurrency:
