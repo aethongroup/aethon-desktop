@@ -231,17 +231,12 @@ public final class Updater {
             } catch (Throwable t) {
                 Log.d(TAG, "update download interrupted (attempt " + attempt + "): " + t);
             } finally {
-                try { if (fos != null) fos.close(); } catch (Throwable t) { Diag.w("could not close the partial download", t); }
-                try { if (in != null) in.close(); } catch (Throwable t) { Diag.w("could not close the download stream", t); }
+                try { if (fos != null) fos.close(); } catch (Throwable t) { }
+                try { if (in != null) in.close(); } catch (Throwable t) { }
                 if (h != null) h.disconnect();
             }
             if (attempt >= ATTEMPTS) throw new UpdateException(UpdateException.DOWNLOAD, "gave up after " + ATTEMPTS);
-            if (!waitBeforeRetry(1200L * attempt)) {
-                // THE FLAG IS RESTORED AND THE LOOP STOPS. A swallow here logs nothing, restores nothing, and
-                // leaves a retry loop that no longer honours the cancel the person pressed - a different
-                // defect from a message that says too little, and the reason it gets its own case.
-                throw new UpdateException(UpdateException.CANCELLED, "interrupted while waiting to retry the download");
-            }
+            try { Thread.sleep(1200L * attempt); } catch (InterruptedException e) { }
         }
         if (!Verify.matches(part, u.size, u.sha256)) {
             part.delete();
@@ -393,17 +388,17 @@ public final class Updater {
                     Log.d(TAG, "update failed: reason " + e.reason + " " + e.getMessage());
                     if (e.reason == UpdateException.CANCELLED) failure = null;
                     else if (e.reason == UpdateException.HASH || e.reason == UpdateException.APK || e.reason == UpdateException.OLDER)
-                        failure = withReason(L10n.t("set.update_bad"), e);
-                    else failure = withReason(L10n.t("set.update_failed"), e);
+                        failure = L10n.t("set.update_bad");
+                    else failure = L10n.t("set.update_failed");
                 } catch (Throwable t) {
                     Log.d(TAG, "update failed: " + t);
-                    failure = withReason(L10n.t("set.update_failed"), t);
+                    failure = L10n.t("set.update_failed");
                 }
                 final File got = f;
                 final String msg = failure;
                 a.runOnUiThread(new Runnable() {
                     public void run() {
-                        try { dlg.dismiss(); } catch (Throwable t) { Diag.w("could not close the download dialog", t); }
+                        try { dlg.dismiss(); } catch (Throwable t) { }
                         if (got != null) install(a, got);
                         else if (msg != null) toast(a, msg);
                     }
@@ -413,35 +408,7 @@ public final class Updater {
     }
 
     static void toast(Activity a, String s) {
-        try { Toast.makeText(a, s, Toast.LENGTH_LONG).show(); }
-        catch (Throwable t) { Diag.w("could not show the update message: " + s, t); }
-    }
-
-    /**
-     * The sentence a person sees when an update step fails, with the reason attached.
-     *
-     * A toast that says only "the update failed" is the shape this fleet spent a day removing: the person is
-     * told that something went wrong and nothing about what, and the only record is a log line they will never
-     * read. The cause is named, and a cause with no message still names its class - so the message can be
-     * vague but it can never be empty.
-     */
-    static String withReason(String base, Throwable t) {
-        if (t == null) return base;
-        String m = t.getMessage();
-        String why = t.getClass().getSimpleName() + (m == null || m.length() == 0 ? "" : ": " + m);
-        return base + " (" + why + ")";
-    }
-
-    /**
-     * Wait between download attempts, and stop when the thread is interrupted.
-     *
-     * True means the wait finished and the next attempt may run. False means the thread was interrupted: the
-     * flag is restored, because a flag swallowed here leaves a retry loop that keeps going and that nothing
-     * downstream can cancel.
-     */
-    static boolean waitBeforeRetry(long ms) {
-        try { Thread.sleep(ms); return true; }
-        catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
+        try { Toast.makeText(a, s, Toast.LENGTH_LONG).show(); } catch (Throwable t) { }
     }
 
     static final class HttpError extends Exception {
@@ -490,6 +457,6 @@ public final class Updater {
                 boolean ours = n.startsWith("stash-") && (n.endsWith(".apk") || n.endsWith(".apk.part"));
                 if (ours && fs[i].lastModified() < cutoff) fs[i].delete();
             }
-        } catch (Throwable t) { Diag.w("could not delete a stale update file", t); }
+        } catch (Throwable t) { }
     }
 }

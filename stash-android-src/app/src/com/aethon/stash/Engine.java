@@ -89,15 +89,7 @@ public final class Engine {
                 why = msg(t);
                 Log.d(TAG, "version probe threw: " + why);
             }
-            try { Thread.sleep(600); }
-            catch (InterruptedException e) {
-                // The flag is restored and the probe stops: a swallowed interrupt here leaves a probe loop that
-                // keeps retrying and that nothing downstream can cancel, and the reason reaches the visible
-                // "engine will not run (...)" line rather than disappearing.
-                Thread.currentThread().interrupt();
-                why = "interrupted while waiting to retry the version probe";
-                break;
-            }
+            try { Thread.sleep(600); } catch (InterruptedException e) { }
         }
         if (version.length() == 0) {
             fail("engine will not run (" + why + ")");
