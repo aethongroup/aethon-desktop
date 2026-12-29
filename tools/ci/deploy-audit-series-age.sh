@@ -134,12 +134,20 @@ if [ "$AGE_M" -gt "$BOUND" ]; then
     if [ -z "${_sha:-}" ]; then
       RECORDED="NOT RECORDED: the blob sha of $REPO $PATH_IN_REPO could not be read, so the gap was not written."
     else
-      _new=$(printf '%s\n%s\n' "$BODY" "$SILENT_LINE" | base64 | tr -d '\n')
-      if _out=$(gh api -X PUT "repos/$REPO/contents/$PATH_IN_REPO" \
-                 -f message="audit-deployments: the series went quiet, recorded where it went quiet" \
-                 -f content="$_new" -f sha="$_sha" 2>&1); then
+      # THE BODY GOES THROUGH FILES, NOT THROUGH ARGV. Measured 2026-12-29 on the first real fire of this arm: the
+      # base64 of a 300KB series as one -f argument died with "Argument list too long", and the gap went unrecorded
+      # while the dispatch beside it worked. jq reads the encoded body with --rawfile and gh reads the request with
+      # --input, so nothing large is ever an argument.
+      _tmp=$(mktemp -d)
+      printf '%s\n%s\n' "$BODY" "$SILENT_LINE" | base64 | tr -d '\n' > "$_tmp/newline.b64"
+      jq -n --arg message "audit-deployments: the series went quiet, recorded where it went quiet" \
+            --rawfile content "$_tmp/newline.b64" --arg sha "$_sha" \
+            '{message: $message, content: $content, sha: $sha}' > "$_tmp/request.json"
+      if _out=$(gh api -X PUT "repos/$REPO/contents/$PATH_IN_REPO" --input "$_tmp/request.json" 2>&1); then
+        rm -rf "$_tmp"
         RECORDED="RECORDED the gap in $REPO $PATH_IN_REPO"
       else
+        rm -rf "$_tmp"
         RECORDED="NOT RECORDED: writing the gap into $REPO failed ($(printf '%s' "$_out" | tail -1))."
       fi
     fi
