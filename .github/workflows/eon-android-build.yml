@@ -498,7 +498,21 @@ jobs:
         shell: bash
         run: |
           set +e
-          apk="$GITHUB_WORKSPACE"/eon-android-src/android/app/build/outputs/apk/release/app-release.apk
+          # THE FILE THE BUILD WROTE, NOT THE PATH IT MIGHT HAVE WRITTEN. Measured 2026-12-29 on run
+          # 52360643916 (eon), 52366381227 (almahdy) and 52299147922 (nur): this step read a gradle output
+          # path inside the source tree, and each of those jobs copies the APK out to the workspace root
+          # under the name it publishes, so the gate said COULD-NOT-RUN on a cut that had built an APK. A
+          # gate that cannot find the file is noise, which is the state this lane spent the night removing.
+          apk="${APK:-}"
+          if [ -z "$apk" ] || [ ! -s "$apk" ]; then
+            n=$(ls "$GITHUB_WORKSPACE"/EON-Android-*-release.apk 2>/dev/null | wc -l | tr -d ' ')
+            if [ "$n" != "1" ]; then
+              echo "COULD-NOT-RUN: $n file(s) match "$GITHUB_WORKSPACE"/EON-Android-*-release.apk at the workspace root, and this step needs exactly one, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "::warning title=No single built APK for this product::the icon was not measured"
+              exit 0
+            fi
+            apk=$(ls "$GITHUB_WORKSPACE"/EON-Android-*-release.apk | head -1)
+          fi
           if [ ! -f "$apk" ]; then
             echo "COULD-NOT-RUN: $apk is not in this checkout, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
             echo "::warning title=No built APK for this product::the icon in $apk was not measured"
