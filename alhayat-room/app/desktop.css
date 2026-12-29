@@ -124,6 +124,11 @@
        itself - height, radius, shadow, fill, the labels - is exactly as it was. Phone widths never see this
        rule; it lives inside the min-width:1080px block that already owns the desktop bar. */
     position:absolute !important;
+    /* top:auto IS THE WHOLE RULE. An earlier block in this file sets .nav{inset-block:0}, which leaves top:0 and
+       bottom:0 on the element; naming left/right/bottom here without resetting top leaves the box over-constrained,
+       and a box with top and bottom and a height takes TOP. Measured on 1.5.338 at 1440x900: the bar sat at y=0,
+       pinned under the top edge of the window. This line puts it back on the floor, where the bar lives. */
+    top:auto !important;
     left:0 !important; right:0 !important; bottom:calc(12px + var(--sa-b)) !important;
     margin-inline:auto !important;
     width:min(560px, calc(100% - 48px)) !important; max-width:560px !important; height:64px !important;

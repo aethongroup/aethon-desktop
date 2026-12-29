@@ -1,10 +1,10 @@
 {
-  "version": "1.5.338",
-  "webVersion": "1.5.338",
+  "version": "1.5.339",
+  "webVersion": "1.5.339",
   "date": "2026-12-30",
   "notes": {
-    "ar": "شريط التنقل اللي تحت في نسخة الكمبيوتر بقى أضيق وفي نص الشاشة، مش مالي العرض كله زي ما طلبت. على الموبايل مفيش أي تغيير، ومفيش أي حاجة تانية في الشريط اتغيرت: نفس الطول ونفس الشكل ونفس الألوان ونفس الكلمات.",
-    "en": "The bottom bar on the computer is narrower and centred instead of filling the width, as you asked. Nothing changes on a phone, and nothing else about the bar changed: the same height, the same shape, the same colours, the same words."
+    "ar": "شريط التنقل اللي تحت في نسخة الكمبيوتر كان في 1.5.338 طلع فوق الشاشة بدل ما يقعد تحت، وده غلط مني. رجع تاني تحت زي ما كان، ولسه أضيق وفي نص الشاشة زي ما طلبت. الموبايل مفيش فيه أي تغيير.",
+    "en": "In 1.5.338 the bottom bar on a computer jumped to the top of the window instead of staying on the floor. That was my mistake. It is back on the bottom now, still narrower and centred as you asked. Nothing changes on a phone."
   },
   "id_def": 4
 }
