@@ -51,3 +51,11 @@ tools/ci/log-verdict.mjs -text
 # so the pin and its -text line belong in the same change - found by tools/ci/hash-guarded-files-are-binary.mjs
 # on 2026-12-28 in the push that added the pin, and added here.
 alhayat-room-landing/index.html -text
+
+# alhayat-class-room/index.js is hash-guarded from the moment the class-room deploy pinned its digest: that
+# workflow runs sha256sum over this file and refuses the deploy when the number it read out of Cloudflare is not
+# the number of these bytes. A checkout on another platform would rewrite its line endings and the pin would name
+# bytes nobody holds, so the pin and its -text line belong in the same change - found by
+# tools/ci/hash-guarded-files-are-binary.mjs on 2026-12-29 in the push that added the pin (780f9f4), and added
+# here. Nothing about the file itself changes.
+alhayat-class-room/index.js -text
