@@ -1,0 +1,5 @@
+CLEAN: cleared com.alhayat.room's data and permission state before the launch, so every prompt this run sees is one the app raised
+PERM: no permission dialog in dump 1, and the dump is of 
+PERM: answered 0 dialog(s) in this pass; verdict no-dialog; the dump's package is now 
+MIC: the microphone question - first launch, then the first record press
+MIC: COULD-NOT-RUN - the gate named what it could not read above
