@@ -140,6 +140,15 @@ jobs:
           } > "$NOTES"
           bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
           if [ "$rel" = 4 ]; then
+            # WHETHER ANYTHING EVER OPENED THESE BYTES, OR THIS PUBLISH DOES NOT GO OUT. This lane runs no
+            # emulator (measured 2026-12-29: 354 of 437 published android releases say neither), so the honest
+            # sentence is the not-measured one, in the same words every other path uses. One shared step, so this
+            # file does not carry its own copy of the rule.
+            if [ -n "${INSTALL_PROOF:-}" ] && [ -f "${INSTALL_PROOF}" ]; then
+              bash tools/release/install-evidence.sh --body "$NOTES" --version "$VERSION" --proof "$INSTALL_PROOF"
+            else
+              bash tools/release/install-evidence.sh --body "$NOTES" --version "$VERSION" --not-measured
+            fi
             gh release create "$TAG" --draft --repo ${{ github.repository }} --target "$BUILD_SHA" --title "LUCID Android ${VERSION}" --notes-file "$NOTES"
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
