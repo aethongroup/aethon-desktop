@@ -144,6 +144,37 @@ jobs:
       - name: Every self-test the tree exposes, in numbers
         run: python3 tools/ci/gate-vs-base.py selftest-suites/selftest-suites.py python3 tools/ci/selftest-suites.py
 
+  icon-gate-coverage:
+    # A TABLE NOTHING READS IS A CLAIM, NOT A RECORD. tools/release/icon-gate-coverage.tsv writes down, per
+    # product, which workflow publishes the APK a person downloads and which workflow carries the launcher-icon
+    # gate. Those are two different questions, and for nur, lucid, eon and sentrix they are two different
+    # workflows, so a product can have a gate and still ship bytes no gate ever opened. The table can lie in
+    # four ways and this job is what refuses them: a covered row whose gated workflow carries no icon step, a
+    # by-run-id row whose publisher never names a run_id input, a workflow it cannot read, and a gap counted as
+    # coverage. It reads the table and the workflow files and nothing else, so it costs one checkout and no API
+    # call - which is why it can run every hour rather than only when someone remembers it.
+    #
+    # The three endings are the repository's: 0 every covered row is real, 1 a covered row is not covered, 3 the
+    # table or a workflow could not be read - and 3 is COULD-NOT-RUN, never a pass. Both were proved on this
+    # table before landing: a covered row pointed at a workflow with no icon step exits 1 ("1 wrong"), and a row
+    # naming a workflow that does not exist exits 3 ("1 unreadable").
+    #
+    # THE GAPS ARE COUNTED, NOT FAILED. sentrix (covered only through IDENT's artifact), majlis (its release
+    # workflow has never run) and stash (no workflow here both builds and publishes a stash APK) are findings
+    # for the APK lane, and an unwired product is a fact about coverage rather than a lie about it. This job's
+    # red is for a row that claims something untrue.
+    name: Every row of the icon-gate table is true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: The table's own cases, before it judges a real row
+        run: python3 tools/release/icon-gate-coverage.py --self-test
+      - name: Every covered row names a gate that exists, and every gap is counted rather than failed
+        run: python3 tools/release/icon-gate-coverage.py
+
   record:
     name: The commit this measured says what it measured
     needs: [publish-per-push-receipts, sweep]
