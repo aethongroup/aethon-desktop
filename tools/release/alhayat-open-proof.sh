@@ -205,6 +205,18 @@ echo "installing $(basename "$APK") ($(stat -c%s "$APK") bytes)"
 adb install -r "$APK" > ev/install.txt 2>&1 || { cat ev/install.txt; echo "FAIL: the APK would not install"; exit 1; }
 grep -q "Success" ev/install.txt || { cat ev/install.txt; echo "FAIL: adb install did not report Success"; exit 1; }
 echo "PASS: installed"
+# THE PROOF, WRITTEN WHERE THE INSTALL HAPPENED. The publish body used to say "the device step in this run
+# installed these bytes ... which reported Success" because a human typed it; if this script never ran, the
+# sentence was still written. This writes the fact: the guest's own serial, the version the GUEST reports for
+# the package (read back after the install, not from the file we hoped went in), and the sha256 of the exact
+# file adb was given. It lands in ev/, which this step already uploads, so the publish can pass it as --proof.
+INSTALLED_VERSION=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | grep -m1 -o 'versionName=[^ ]*' | sed 's/versionName=//')
+DEVICE_SERIAL=$(adb get-serialno 2>/dev/null | tr -d '\r')
+[ -n "$DEVICE_SERIAL" ] && [ "$DEVICE_SERIAL" != "unknown" ] || DEVICE_SERIAL="${ANDROID_SERIAL:-}"
+PROOF_WRITER=tools/release/install-proof.sh
+[ -f "$PROOF_WRITER" ] || PROOF_WRITER="$GITHUB_WORKSPACE/tools/release/install-proof.sh"
+bash "$PROOF_WRITER" --apk "$APK" --version "$INSTALLED_VERSION" --device "$DEVICE_SERIAL" --out ev/install-proof.json \
+  || { echo "FAIL: the bytes installed on this guest, but no proof file could be written for them, so this run may not claim a device install"; exit 1; }
 
 pid_of() { adb shell pidof "$PKG" 2>/dev/null | tr -d '\r'; }
 sockets() { adb shell cat /proc/net/unix 2>/dev/null | tr -d '\r' | grep -c "webview_devtools_remote" ; }
