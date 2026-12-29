@@ -103,6 +103,34 @@ jobs:
           cp maktab-library/dist/build.json "$RUNNER_TEMP/build.json"
           grep -q '^BUILT ' "$RUNNER_TEMP/build.log" || { echo "the build produced no BUILT line"; exit 2; }
 
+      - name: Build the handler the site answers misses with
+        run: |
+          set -e
+          # The handler is source in this tree (maktab-library/functions/[[path]].js) and wrangler compiles it. What
+          # wrangler writes to --outfile is a MULTIPART BODY, not a module: uploading it leaves the project without a
+          # working handler, the site reads healthy, and every missing path answers the page again. So the module is
+          # extracted, and it is parsed before it is allowed anywhere near dist/.
+          cd maktab-library
+          npx --yes wrangler@3 pages functions build --outfile "$RUNNER_TEMP/worker.raw"
+          python3 tools/extract-worker.py "$RUNNER_TEMP/worker.raw" dist/_worker.js
+          node --check dist/_worker.js
+          echo "handler: $(wc -c < dist/_worker.js) bytes, parses, sha256 $(sha256sum dist/_worker.js | cut -d' ' -f1)"
+
+      - name: The site about to be published carries all four files
+        run: |
+          set -e
+          # A deploy replaces the whole project, so a file missing from dist/ is a file missing from the site: an
+          # absent _worker.js turns every miss back into the page, and an absent version.json breaks the updater.
+          # The list is named rather than counted, so the failure says which file is gone.
+          cd maktab-library/dist
+          for f in index.html build.json version.json _worker.js; do
+            if [ ! -s "$f" ]; then echo "COULD-NOT-RUN: dist/$f is missing or empty, so publishing this dist would publish a site without it."; exit 3; fi
+            printf '%-14s %10s bytes  %s\n' "$f" "$(wc -c < "$f")" "$(sha256sum "$f" | cut -c1-16)"
+          done
+          extra=$(ls | grep -vE '^(index\.html|build\.json|version\.json|_worker\.js)$' || true)
+          if [ -n "$extra" ]; then echo "COULD-NOT-RUN: dist holds files this deploy does not account for: $extra"; exit 3; fi
+          echo "all four files present, and nothing else"
+
       - name: Publish to production
         if: ${{ inputs.publish == 'true' }}
         working-directory: maktab-library
@@ -157,6 +185,45 @@ jobs:
           fi
           echo "MATCH: the host serves the bytes this run built, and names the same build id."
           echo "verdict=match" >> "$GITHUB_OUTPUT"
+
+      - name: The host answers a path that cannot exist with data, not with the page
+        if: ${{ inputs.publish == 'true' }}
+        run: |
+          set -e
+          # The deploy's read-back proves the document landed. It does not prove the handler is running: the first
+          # dashboard upload of this project served the document and 404'd nothing, because the handler was absent.
+          # So the same four paths the repository's own tool checks are checked here, on the host, after the deploy.
+          base=https://maktab-library.pages.dev
+          cb=$(date +%s)
+          fail=0
+          check() { # path, expected-status, must-be-json
+            code=$(curl -s -o "$RUNNER_TEMP/c.bin" -w '%{http_code}' -H 'cache-control: no-cache' "$base$1?cb=$cb")
+            ctype=$(curl -s -o /dev/null -w '%{content_type}' -H 'cache-control: no-cache' "$base$1?cb=$cb")
+            bytes=$(wc -c < "$RUNNER_TEMP/c.bin" | tr -d ' ')
+            if [ "$code" = "$2" ] && { [ "$3" = "no" ] || [ "${ctype#application/json}" != "$ctype" ]; }; then
+              echo "PASS $1 -> $code $ctype ${bytes}B"
+            else
+              echo "FAIL $1 -> $code $ctype ${bytes}B (wanted $2$([ "$3" = yes ] && echo ' application/json'))"
+              fail=1
+            fi
+          }
+          check /nope-xyz.js 404 yes
+          check /missing/app.js 404 yes
+          check /api/nope 404 yes
+          check /nope.json 404 yes
+          # A page request must still fall back to the document, or the handler has broken the site it protects.
+          code=$(curl -s -o "$RUNNER_TEMP/p.bin" -w '%{http_code}' -H 'cache-control: no-cache' "$base/some-page?cb=$cb")
+          bytes=$(wc -c < "$RUNNER_TEMP/p.bin" | tr -d ' ')
+          if [ "$code" = 200 ] && [ "$bytes" = "$(jq -r .bytes "$RUNNER_TEMP/build.json")" ]; then
+            echo "PASS /some-page -> 200 with the document, ${bytes}B"
+          else
+            echo "FAIL /some-page -> $code ${bytes}B (a page request must serve the document)"; fail=1
+          fi
+          if [ "$fail" = 1 ]; then
+            echo "The host did not answer the not-found contract this site promises. That is a failure, not a warning."
+            exit 1
+          fi
+          echo "all four data paths answered 404 with JSON, and a page request still serves the document"
 
       - name: Say what happened
         if: always()
