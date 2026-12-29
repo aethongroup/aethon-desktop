@@ -344,3 +344,24 @@ second reading of the same fact next to the first, by a different route - a stat
 taken from the other end - so the two can contradict each other. The failure mode this belongs to is
 not "the check cannot say no"; it is "the check says no when the answer is yes", which no amount of
 confidence in the output can distinguish from being right.
+
+## A patch carries a file's mode only if its diff says so (2026-12-29)
+
+the-cap-belongs-to-one-action changes tools/ci/workflow-expression-cap.py, which is 100755 in the tree,
+and its diff carries no mode line. Git then takes the result as 100644, and `git apply --check` says so
+in one warning line that is easy to read past: "has type 100755, expected 100644". Applied as-is, a
+checker loses its executable bit silently - and nothing breaks today, because hygiene-checks.yml runs it
+as `python3 tools/ci/workflow-expression-cap.py`. The day somebody writes `./tools/ci/...`, it becomes a
+red that nobody connects to a patch about a character cap.
+
+Silent drift in a file's mode is the same family as an artifact name that claims a build it does not
+hold: a fact about the file that the change did not intend to make and did not say.
+
+So: a patch carries the mode only if the diff says so, and a diff without a mode line means git decides.
+The check is one command before landing and one after committing:
+
+    git apply --check <patch>            # a "type 100755, expected 100644" line is a mode change
+    git ls-files -s tools/ci/<the file>  # 100755 <blob> 0 <path> is evidence; "the mode was kept" is not
+
+Put the second command's output in the commit message when the mode is meant to stay. It costs one line
+and it lets the next reader compare rather than trust.
