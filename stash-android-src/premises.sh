@@ -21,6 +21,24 @@ set -uo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
+
+# THE ROOT IS A PRECONDITION, CHECKED BEFORE ANYTHING RUNS. Every path below is absolute, so this script
+# works from any working directory - but it only works against THIS tree, and a copy of stash-android-src
+# without the repository root beside it has no tools/release, no debt record and no parity tool. The
+# difference matters because of what the failure would look like otherwise: a tool dying on a missing
+# directory is a check that did not run, and this script's summary line would be the only thing standing
+# between that and a green. A wrong tree is a broken invocation, not a missing tool, so it says so in one
+# sentence and stops before any check can report on a tree it never found.
+for need in "$HERE/app/src" "$HERE/tests/Tests.java" "$ROOT/tools/release/i18n-key-parity-stash.json" \
+            "$ROOT/tools/release/i18n-key-parity.mjs"; do
+  if [ ! -e "$need" ]; then
+    echo "PREMISE FAIL: this is not the STASH tree root - $need is not there, so the premises were not run against a tree and nothing below would mean anything."
+    echo "  measured at: $ROOT (from $HERE)"
+    echo "=== PREMISES: 0 passed, 1 failed, 0 not measured"
+    exit 1
+  fi
+done
+echo "=== premises: measuring the tree at $ROOT"
 PASSED=0; FAILED=0; UNMEASURED=0; UNMEASURED_NAMES=""
 
 ok()   { echo "PREMISE PASS: $1"; PASSED=$((PASSED+1)); }
