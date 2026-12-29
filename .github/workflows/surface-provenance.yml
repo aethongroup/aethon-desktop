@@ -182,6 +182,16 @@ jobs:
         run: |
           set -uo pipefail
           node tools/ci/surface-unreadable.mjs --self-test
+          # A SKIPPED CHECK IS NOT AN EMPTY SET. Measured on run 52624527388: the served-vs-committed gate above
+          # found a real drift (datum-tv serves bytes this repository does not commit), the check step was
+          # skipped, no table was written, and this step refused with "the table could not be read" - true, and
+          # less useful than naming the step that was skipped. The cause is named here, and the refusal stands:
+          # a run whose check never ran has decided nothing about the unreadable set.
+          outcome='${{ steps.check.outcome }}'
+          if [ "$outcome" != "success" ]; then
+            echo "COULD-NOT-RUN: the check step did not run to a verdict (its outcome was '$outcome'), so there is no table of surfaces to hold against the baseline. The step above names the cause; this run decided nothing about the unreadable set."
+            exit 3
+          fi
           node tools/ci/surface-unreadable.mjs --table /tmp/provenance.txt --baseline tools/ci/surface-unreadable-baseline.json --write
 
       - name: Publish the table at a known path, for people who are not signed in
