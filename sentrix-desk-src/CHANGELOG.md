@@ -2,6 +2,8 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.100 - 2026-12-29
+- The build the app carries and the build the site serves are one number again: the page's build id is now derived from the page's own files instead of the version written beside it, so moving the version no longer changes which build the page says it is, and what you install and what you read about the product agree. // البيلد اللي جوه التطبيق والبيلد اللي الموقع بيخدمه بقوا رقم واحد تاني: معرّف بيلد الصفحة بقى مشتق من ملفات الصفحة نفسها بدل الرقم اللي مكتوب جانبها، فتحريك الإصدار مبقاش يغيّر البيلد اللي الصفحة بتقول إنها هي، واللي بتثبته واللي بتقرا عنه بقوا متفقين.
 ## 2.2.99 - 2026-12-28
 - A path that does not exist on the site now answers with an error a program can read, instead of the site's own page pretending it was found, and the number this build carries is derived from the tree it actually ships, so the app and the site agree on one build again. // أي مسار مش موجود على الموقع بقى بيرد بخطأ يقدر البرنامج يقراه، بدل ما صفحة الموقع نفسها ترد كأنها لقيته، والرقم اللي البيلد ده شايله بقى مشتق من الشجرة اللي بيتشحن بيها فعلاً، فالتطبيق والموقع بقوا متفقين على بيلد واحد تاني.
 ## 2.2.98 - 2026-12-27
