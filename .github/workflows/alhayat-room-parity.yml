@@ -57,7 +57,7 @@ jobs:
           . tools/ci/could-not-run.sh
           v=""; w=""; unread=0
           for i in $(seq 1 40); do
-            doc=$(curl -sS -m 20 https://alhayat-room.aethongroup.workers.dev/version.json-nope || true)  # PLANT, reverted in the next commit
+            doc=$(curl -sS -m 20 https://alhayat-room.aethongroup.workers.dev/version.json || true)
             w=$(printf '%s' "$doc" | jq -r '.version // empty' 2>/dev/null || true)
             v=$(printf '%s' "$doc" | jq -r '.versionName // empty' 2>/dev/null || true)
             echo "wait $i: page $w / app $v"
