@@ -305,36 +305,45 @@ jobs:
           for f in "$WWW/icons/mark.svg" "$WWW/icons/mark-dark.svg"; do
             test -f "$f" || { echo "FAIL: the packaged tree has no $f, so the opening mark cannot be the site's own"; exit 1; }
           done
-          bash nur-android-src/gate/icon.sh \
+          # THE GENERATORS' OWN SENTENCES ARE THE PROOF THEY RAN. This used to be proved by requiring every
+          # generated file to DIFFER from its committed copy - the committed set was grey placeholders. That
+          # is now false and it contradicted the icon-tree gate two steps below, which requires the committed
+          # set to be exactly what the generator produces: on 2026-12-29 run 52623336848, with the real set
+          # committed, this step failed on files that were correct. The generator's PASS line is the honest
+          # proof that it ran, and it cannot be satisfied by a file that was never written.
+          rc=0
+          ICON_GEN=$(bash nur-android-src/gate/icon.sh \
             "$WWW/icons/icon-512.png" \
             nur-android-src/app/src/main/res 83 288 \
-            "$WWW/icons/mark.svg" "$WWW/icons/mark-dark.svg"
+            "$WWW/icons/mark.svg" "$WWW/icons/mark-dark.svg" 2>&1) || rc=$?
+          printf '%s\n' "$ICON_GEN"
+          if [ "$rc" != 0 ]; then echo "FAIL: icon.sh exited $rc, so the launcher icon and the opening mark were not built"; exit 1; fi
+          case "$ICON_GEN" in
+            *"PASS: launcher icon and opening mark built from the site's icon"*) : ;;
+            *) echo "FAIL: icon.sh exited 0 but did not report that it built the launcher icon and the opening mark, so nothing here says the generator ran"; exit 1 ;;
+          esac
           # The launcher icon is the designer's own adaptive pair, not the site's flat 512: a
           # transparent foreground the launcher masks and a solid cream background under it, so the
           # home screen shows the arches on cream in any mask shape instead of a white box.
-          bash nur-android-src/gate/adaptive.sh \
+          rc=0
+          ADAPT_GEN=$(bash nur-android-src/gate/adaptive.sh \
             nur-android-src/branding/adaptive-foreground-1024.png \
             nur-android-src/branding/adaptive-background-1024.png \
             nur-android-src/app/src/main/res \
-            nur-android-src/branding/icon-1024.png
-          # Every resource in this package that a generator writes is committed as a plain grey
-          # placeholder, so the tree compiles on its own and the wrapper compile check has something
-          # real to compile. That bargain only holds if the release proves it replaced them: each of
-          # these files must DIFFER from its committed copy once the two generators above have run.
-          # The two mipmap-anydpi-v26 xmls are not in this list on purpose - they are fixed text that
-          # adaptive.sh writes byte-identically, so there is nothing in them that can go stale and no
-          # placeholder that could ship.
-          : > /tmp/nur-regenerated.txt
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            for n in splash_mark splash_icon; do
-              echo "nur-android-src/app/src/main/res/drawable-$d/$n.png" >> /tmp/nur-regenerated.txt
-            done
-            for n in ic_launcher ic_launcher_round ic_launcher_foreground ic_launcher_background; do
-              echo "nur-android-src/app/src/main/res/mipmap-$d/$n.png" >> /tmp/nur-regenerated.txt
-            done
-          done
-          wc -l < /tmp/nur-regenerated.txt | xargs -I{} echo "checking {} generated resources against their committed placeholders"
-          bash tools/ci/assert-regenerated.sh $(cat /tmp/nur-regenerated.txt)
+            nur-android-src/branding/icon-1024.png 2>&1) || rc=$?
+          printf '%s\n' "$ADAPT_GEN"
+          if [ "$rc" != 0 ]; then echo "FAIL: adaptive.sh exited $rc, so the adaptive launcher icon was not built"; exit 1; fi
+          case "$ADAPT_GEN" in
+            *"PASS: adaptive icon built from the designer's foreground and background"*) : ;;
+            *) echo "FAIL: adaptive.sh exited 0 but did not report that it built the adaptive icon, so nothing here says the generator ran"; exit 1 ;;
+          esac
+          # THE PLACEHOLDER BARGAIN IS GONE, AND ITS TWO HALVES CONTRADICTED EACH OTHER. This block used to
+          # require each generated resource to DIFFER from its committed copy, because the committed copies
+          # were grey placeholders. The icon-tree gate two steps below requires the opposite - that the
+          # committed set is exactly what the generator produces - so the two could never both pass, and on
+          # 2026-12-29 run 52623336848 the one that failed was this one, over files that were correct. The
+          # generators' PASS lines above are the proof they ran; the icon-tree gate is the proof the tree
+          # carries their output. A placeholder cannot satisfy both, and no placeholder ships.
       - name: Write the bundle's own build stamp into the package
         shell: bash
         run: |
