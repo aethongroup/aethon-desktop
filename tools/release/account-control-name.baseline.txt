@@ -1,0 +1,3 @@
+# The shared account control as it is deployed, when it does not name itself on a page that declares no language.
+# THIS LIST MAY ONLY SHRINK: when the fix is deployed, delete the line so the gate reports it stale.
+nameless-without-lang  # https://datumhq.pages.dev/datum-account.js

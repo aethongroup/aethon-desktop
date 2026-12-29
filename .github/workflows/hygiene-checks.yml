@@ -640,6 +640,18 @@ jobs:
         # An unwired lane, a lane that only mentions the gate in a comment, a lane the registry does not name,
         # and a registry entry with no file.
         run: python3 tools/ci/lint-android-body-gate.py --self-test
+      - name: The shared account control names itself with and without a declared page language
+        if: ${{ !cancelled() }}
+        # Five products mount this one control (LUCID, PRISM, CORTEX, REDLINE, EON). Measured 2026-12-29 on the
+        # live LUCID page: with lang removed the control read back aria-label=null and no text, so a screen
+        # reader user could not find sign-in at all. The script is deployed from another repository, so this
+        # gate reads the deployed file and runs it, rather than the copy in this tree that would always agree
+        # with itself. A recorded defect is in tools/release/account-control-name.baseline.txt, and the line
+        # goes stale the moment the fix ships.
+        run: node tools/release/account-control-name.mjs
+      - name: The account-name gate itself has been seen to pass a good control and refuse a nameless one
+        if: ${{ !cancelled() }}
+        run: node tools/release/account-control-name.mjs --self-test
       - name: Nothing turns the adapter's three codes back into a green
         if: ${{ !cancelled() }}
         # gate-exit.sh is the one place a 3 becomes a step conclusion, and since 2026-12-15 that conclusion
