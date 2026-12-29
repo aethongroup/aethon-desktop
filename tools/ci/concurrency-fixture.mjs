@@ -187,7 +187,7 @@ if (!wfGroup) { console.error('COULD-NOT-RUN: downloads-page.yml has no workflow
 // declaration against the run. It is not the number of refusal sites - a refusal is a line that can say
 // FAIL, a case is one property proved - and two of the properties here would still be proved if the file
 // printed no FAIL line at all.
-const CASES_DECLARED = 18;
+const CASES_DECLARED = 21;
 const problems = [];
 let casesRun = 0;
 const say = (ok, msg) => {
@@ -226,6 +226,17 @@ say(sameReleaseA !== otherRelease, `two arrivals for different commits do not ($
    asserted separately below. */
 say(sameReleaseA !== keyFor(pushCtx('c0ffee1')), `a release and a push about the same commit do not share a group, so neither can evict the other (${sameReleaseA} vs ${keyFor(pushCtx('c0ffee1'))})`);
 say(sameReleaseA === keyFor(relCtx('ident-android-v2.2.44', 'c0ffee1')), `two release arrivals about the same commit still share a group (${sameReleaseA})`);
+/* 2026-12-29: A WRITER IS NOT AN ARRIVAL, AND TWO WRITERS ARE NOT ONE SLOT.
+   Writer dispatches at 23:33:20, 23:54:01 and 00:57:13 were each cancelled while pending with zero jobs, because
+   every writer shared one group and GitHub keeps a single pending run per group - so the third evicted the
+   second before it ran a step. The document still named PRISM Android 1.0.158 four hours after 1.0.159 was
+   published, and a cancelled generation reads exactly like nothing happened. Writers now carry their own run id
+   in the key: the serialisation they need is the "One generation at a time" step, which queues them without a
+   group having to drop one. */
+const writerCtx = (runId, full = '') => ({ ...base, github: { ...base.github, event_name: 'workflow_dispatch', run_id: runId, sha: 'c0ffee1' }, inputs: { writer: '1', full_release_list: full } });
+say(keyFor(writerCtx('52421067165')) !== keyFor(writerCtx('52424391534')), `two writer generations do not share a group, so a pending writer cannot evict the one before it (${keyFor(writerCtx('52421067165'))} vs ${keyFor(writerCtx('52424391534'))})`);
+say(keyFor(writerCtx('52421067165')) !== sameReleaseA, `a writer and an arrival about the same commit do not share a group (${keyFor(writerCtx('52421067165'))} vs ${sameReleaseA})`);
+say(keyFor(writerCtx('1', 'true')) !== keyFor(writerCtx('1')), `a full-release-list read keeps its own lane (${keyFor(writerCtx('1', 'true'))} vs ${keyFor(writerCtx('1'))})`);
 
 // 2. the burst: six arrivals, one minute apart, each generation four minutes. One bucket first, the key above
 //    second. This is the 2026-12-14 timeline in miniature.
