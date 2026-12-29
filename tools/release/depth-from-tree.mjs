@@ -15,7 +15,14 @@ import { pathToFileURL } from 'node:url';
    other argument that starts with -- stops the script by name. A positional argument is left alone. */
 const MODE_ARGV = process.argv.slice(2);
 const SELFTEST_FLAG = MODE_ARGV.some((a) => a === '--self-test' || a === '--selftest');
-{
+/* THE REFUSAL BELONGS TO THE PROGRAM, NOT TO EVERY IMPORTER. Added 2026-12-29 without this check, and
+   derive-downloads.mjs imports depthFromTreeDir: the feed generator was handed --out, this block read it
+   as an argument to itself, and the decide job died in "Generate the feed without touching a single
+   download link" with a sentence about a flag the generator had passed to itself. Measured: run
+   52530111636, step 12, exit 2 - a correct command refused by a module that was only being imported.
+   IS_PROGRAM is declared here, above the guard and above the self-test that needs the same answer. */
+const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (IS_PROGRAM) {
   const unknown = MODE_ARGV.find((a) => a.startsWith('--') && a !== '--self-test' && a !== '--selftest');
   if (unknown) {
     console.log(`REFUSED: this script does not take ${JSON.stringify(unknown)}. It accepts --self-test (or --selftest), and nothing else.`);
@@ -69,7 +76,6 @@ export function effectiveFullRead(callerAsked, treeDepth) {
    the import, and none of that file's own cases ran. Measured 2026-12-22 while adding a fixture that
    had to be seen failing - the run reported "8 of 8 cases as expected" and never reached the caller's
    header line. Two workflows run that command, so the generator's own proof was vacuous. */
-const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (SELFTEST_FLAG && IS_PROGRAM) {
   const { mkdtempSync, writeFileSync, mkdirSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
