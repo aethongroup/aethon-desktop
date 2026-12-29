@@ -96,10 +96,19 @@ if [ -z "$META" ]; then
   RC=1
 elif [ "$KIND" = apk ]; then
   GOTSTAMP=$(printf '%s' "$META" | sed 's/.*content="//;s/"$//')
-  if printf '%s' "$GOTSTAMP" | grep -qE "^${VERSION//./\\.}\+[0-9a-f]{8}$"; then
-    echo "  PASS the page names this APK's build: $GOTSTAMP"
+  # THE WIDTH IS THE PRODUCT'S, FROM THE ONE DECLARATION. This line typed {8} and refused EON's own correct
+  # twelve-hex stamp on 2026-12-29 (run 52501040669): the stamper had just been taught to read
+  # tools/release/content-id.json, and this reader had not, so the package was refused for agreeing with the
+  # record. A reader that carries a width is a second declaration of one fact.
+  ID_HEX=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); p=d.get("products") or {}; print(p.get("eon", d.get("hex","")))' \
+    "$(dirname "$0")/../../tools/release/content-id.json" 2>/dev/null || true)
+  if ! printf '%s' "$ID_HEX" | grep -qE '^[0-9]+$'; then
+    echo "  FAIL the content id's width could not be read from tools/release/content-id.json, so whether the page names this APK's build was not measured"
+    RC=1
+  elif printf '%s' "$GOTSTAMP" | grep -qE "^${VERSION//./\\.}\+[0-9a-f]{${ID_HEX}}$"; then
+    echo "  PASS the page names this APK's build: $GOTSTAMP (${ID_HEX} hex, as tools/release/content-id.json declares for eon)"
   else
-    echo "  FAIL the page says build $GOTSTAMP, which is not this APK's build (${VERSION:-no version given}+<8 hex>)"
+    echo "  FAIL the page says build $GOTSTAMP, which is not this APK's build (${VERSION:-no version given}+<${ID_HEX} hex>)"
     RC=1
   fi
 else
