@@ -1,10 +1,10 @@
 {
   "source_repository": "aethongroup/almahdy",
-  "source_commit": "4fbc04e743f1ba921d9cb89a0da06a79573771f7",
-  "source_commit_date": "2026-12-28T20:16:47+02:00",
-  "source_commit_subject": "The source catches up with the store's own copy: the snapshot is an object, a read writes nothing, and a shape check",
-  "copied_at": "2026-12-28T20:17:06+02:00",
-  "copied_by": "Instinct, the push lane, at the main agent's instruction; the copy moved first and the source caught up, so this records the source commit that now carries the same six files; not published",
+  "source_commit": "7cd345672e0d43760d98187de66fa2ec0dae011b",
+  "source_commit_date": "2026-12-29T12:24:57+02:00",
+  "source_commit_subject": "store: a 200 the app cannot use is a failed fetch, and the camera delete names itself",
+  "copied_at": "2026-12-29T12:25:30+02:00",
+  "copied_by": "Instinct, the push lane. The copy had drifted AHEAD of the source rather than behind it: two fixes existed only here - the Rooms lane's shape check (a 200 the app cannot read is a failed fetch, not a silent return) and the camera delete's own name for a screen reader - and the vendor check was right to red, because the next re-vendor would have deleted both. They were pushed to aethongroup/almahdy as 7cd3456 and this copy was re-vendored from that commit, so there is no local divergence to explain. not published",
   "excluded": [
     ".git",
     ".github",
@@ -12,5 +12,6 @@
     "node_modules"
   ],
   "why": "aethongroup/almahdy is private and its Actions are billing-blocked, so nothing here can check it out without a repository secret. A credential that cannot be granted is a design problem, not a permissions problem: the copy removes the need for one, and the workflows deploy from it with GITHUB_TOKEN.",
-  "how_to_update": "copy the tree at a chosen commit over this directory, keep the excluded list above, and do not copy with --delete: this directory carries PROVENANCE.json, which the source tree does not have, so a deleting copy removes the record of which commit the copy is. Update this file in the same commit and run `node tools/ci/almahdy-vendor-check.mjs` with a credential that can read the source repository to confirm the copy is the commit this file names."
+  "how_to_update": "copy the tree at a chosen commit over this directory, keep the excluded list above, and do not copy with --delete: this directory carries PROVENANCE.json, which the source tree does not have, so a deleting copy removes the record of which commit the copy is. Update this file in the same commit and run `node tools/ci/almahdy-vendor-check.mjs` with a credential that can read the source repository to confirm the copy is the commit this file names.",
+  "why_this_is_the_copy": "aethongroup/almahdy is private and its Actions are billing-blocked, so nothing here can check it out without a repository secret. RELEASE_TOKEN can read it and, measured 2026-12-29, write to it - which is why a fix belongs in the source and not here. The copy exists so the workflows can deploy with GITHUB_TOKEN, not so a change can live in only one of the two trees."
 }

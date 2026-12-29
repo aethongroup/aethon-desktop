@@ -50,10 +50,21 @@ jobs:
         run: |
           set -uo pipefail
           rc=0
-          node tools/ci/almahdy-vendor-check.mjs || rc=$?
+          out=$(node tools/ci/almahdy-vendor-check.mjs 2>&1) || rc=$?
+          printf '%s\n' "$out"
+          # TWO FAILURES, TWO SENTENCES. Exit 1 covers both, and on 2026-12-29 one sentence for both cost a search:
+          # "is behind ... a tree that no longer exists" was printed for a copy that was AHEAD of the source, so the
+          # reader went looking upstream for a commit that had never existed. The tool's own output says which it is -
+          # "carries changes the source does not have" or "the copy is behind by" - so the message is chosen from that
+          # rather than from the exit code.
           case "$rc" in
             0) echo "the vendored copy is the head of aethongroup/almahdy" ;;
-            1) echo "::error::almahdy-store-src is behind aethongroup/almahdy. The store deploys from this copy, so the published app would be built from a tree that no longer exists. Update the copy and PROVENANCE.json in one commit, then run this check again."; exit 1 ;;
+            1) case "$out" in
+                 *"carries changes the source does not have"*)
+                   echo "::error::almahdy-store-src carries changes aethongroup/almahdy does not have. A fix that lives only in this copy is deleted by the next re-vendor, so the store would lose it silently. Push the change to the source, re-vendor the copy from that commit, and name it in PROVENANCE.json in one commit." ;;
+                 *)
+                   echo "::error::almahdy-store-src is behind aethongroup/almahdy. The store deploys from this copy, so the published app would be built from a tree that no longer exists. Update the copy and PROVENANCE.json in one commit, then run this check again." ;;
+               esac; exit 1 ;;
             3) echo "::error::COULD-NOT-RUN: the freshness of almahdy-store-src was not measured (no credential, or a source this token cannot read). An unmeasured copy is not a fresh one."; exit 3 ;;
             *) echo "::error::the vendor check exited $rc, which is neither pass, behind, nor could-not-run"; exit "$rc" ;;
           esac
