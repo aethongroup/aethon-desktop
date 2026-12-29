@@ -15,6 +15,7 @@
  "snapshot_of": "https://datum-dl.pages.dev/versions.json",
  "generated": "2026-12-24T08:57:09.011Z",
  "taken_at": "2026-12-24",
+ "_added_2026_12_29": "maktab-library/android - the feed carried it and this snapshot did not, so assert-required-rows.mjs exited 4 on every route watch run and the coverage claim was measured against a stale list. The row is the product's only platform, published 2026-12-28T11:33:28Z as Maktab.Library-1.0.1-x64.exe.",
  "required_pairs": [
   "alhayat-room/android",
   "alhayat-room/linux",
@@ -78,6 +79,7 @@
   "majlis/mac",
   "majlis/mac-intel",
   "majlis/windows",
+  "maktab-library/android",
   "maktab-library/linux",
   "maktab-library/linux-deb",
   "maktab-library/windows",
