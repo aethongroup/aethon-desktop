@@ -1,0 +1,47 @@
+{
+  "_note": "The Android signing identity of every product that publishes an APK, as measured from the certificates on the PUBLISHED packages rather than from what a lane says it uses. A signing key cannot be replaced - an APK signed with a different key cannot install over an app already on a phone - so this file is the record that lets the next person prove a rebuild is the same identity. Nothing here is secret: a certificate is public, and the keystore's password lives in the vault and never in this repository. tools/release/check-signing-identity.sh compares a decoded keystore against cert_sha256 here and refuses when they differ.",
+  "products": {
+    "datum-tv": {
+      "package": "com.datum.tv",
+      "alias": "datumtv",
+      "cert_sha256": "87:86:9B:2E:37:7C:05:2E:45:8B:A6:7B:63:1A:61:C7:24:FA:03:8A:FE:B2:34:8A:45:66:71:C6:EB:48:D5:D6",
+      "key_algorithm": "RSA 4096",
+      "valid_from": "2026-12-19",
+      "valid_to": "2054-05-06",
+      "measured_from": "datum-tv-android-v1.0.9, asset datum-tv-release.apk",
+      "measured_on": "2026-12-29",
+      "keystore_sha256": null,
+      "keystore_sha256_note": "Not known yet: it is measured from the stored secret the first time keystore-check.yml runs with it set, and recorded here then.",
+      "secrets": {
+        "keystore_b64": "DATUMTV_KEYSTORE_B64",
+        "store_password": "DATUMTV_KEYSTORE_PASSWORD",
+        "key_alias": "DATUMTV_KEY_ALIAS",
+        "key_password": "DATUMTV_KEY_PASSWORD"
+      },
+      "vault": "DATUM TV APK signing keystore (SHA-256 87:86:9B:2E:37:7C:05:2E:45:8B:A6:7B:63:1A:61:C7:24:FA:03:8A:FE:B2:34:8A:45:66:71:C6:EB:48:D5:D6)",
+      "vault_note": "A second entry, 'DATUM TV APK signing keystore (this lane)', also exists. The fingerprint above is the tie-breaker: whichever entry is used, keystore-check.yml must print this certificate or the lane must not publish.",
+      "lane": ".github/workflows/datum-tv-android.yml"
+    },
+    "maktab": {
+      "package": "com.datum.maktab",
+      "alias": "maktab",
+      "cert_sha256": "5D:C4:8A:E1:C0:3B:51:E0:B8:57:BD:C1:7A:D2:AA:7B:8C:10:63:04:13:D4:55:76:35:3E:DA:A5:A2:C0:CF:40",
+      "key_algorithm": "RSA 2048",
+      "valid_from": "2026-12-28",
+      "valid_to": "2054-05-15",
+      "measured_from": "maktab-android-v1.0.1, asset app-release.apk",
+      "measured_on": "2026-12-29",
+      "keystore_sha256": null,
+      "keystore_sha256_note": "Not known yet: measured from the stored secret the first time keystore-check.yml runs with it set.",
+      "secrets": {
+        "keystore_b64": "MKT_KEYSTORE_B64",
+        "store_password": "MKT_KEYSTORE_PASSWORD",
+        "key_password": "MKT_KEY_PASSWORD",
+        "key_alias": null
+      },
+      "secrets_note": "MAKTAB's lane hardcodes the alias 'maktab' (maktab-android.yml), so there is no alias secret to set; the alias above is that constant.",
+      "vault": "MAKTAB Android signing key (alias maktab, RSA 2048)",
+      "lane": ".github/workflows/maktab-android.yml"
+    }
+  }
+}

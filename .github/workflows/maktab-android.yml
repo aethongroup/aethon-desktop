@@ -114,7 +114,16 @@ jobs:
         run: |
           set -uo pipefail
           if [ -z "${MKT_KEYSTORE_B64:-}" ]; then
-            echo "COULD-NOT-RUN: no MKT_KEYSTORE_B64 in this repository's secrets, so no signed package can be built. MAKTAB has no key of its own yet and will not borrow another product's - see .github/workflows/mkt-key-mint.yml."
+            echo "COULD-NOT-RUN: no MKT_KEYSTORE_B64 in this repository's secrets, so no signed package can be built, and MAKTAB will not borrow another product's key."
+            # THE REFUSAL POINTS AT SOMETHING THAT EXISTS. It used to name .github/workflows/mkt-key-mint.yml,
+            # which is not in this tree - and a refusal that points at nothing is how a missing secret reads as
+            # a missing key. MAKTAB HAS a key: it signed maktab-android-v1.0.1, and its certificate is recorded
+            # in tools/release/SIGNING-KEY.md. What is missing is the three secrets this lane reads.
+            echo "                MAKTAB's key exists and has signed a published release. Its certificate and the"
+            echo "                three secrets this lane reads - MKT_KEYSTORE_B64, MKT_KEYSTORE_PASSWORD and"
+            echo "                MKT_KEY_PASSWORD, with the alias 'maktab' hardcoded here - are recorded in"
+            echo "                tools/release/SIGNING-KEY.md and tools/release/signing-identities.json."
+            echo "                Do not mint a replacement: a new key cannot install over the app already on a phone."
             echo "have_key=no" >> "$GITHUB_OUTPUT"
             exit 3
           fi

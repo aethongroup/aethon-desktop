@@ -16,6 +16,41 @@ file as the record that lets the next person verify a build without hunting thro
 | Valid | 2026-11-28 to 2054-04-15 |
 | Key algorithm | RSA 2048 |
 
+## Two more identities, measured from their published packages
+
+These two products were read as having no signing key. They have one each, and it has already signed a public
+release - so minting a replacement would not fill a gap, it would strand every installed copy, because an APK
+signed with a new key cannot install over an app already on a phone. What was missing was the GitHub secret
+wiring, not the key.
+
+Both rows below were measured on 2026-12-29 by reading the certificate out of the PUBLISHED APK, not from what
+a lane says it uses. The machine-readable copy is `tools/release/signing-identities.json`, and
+`tools/release/check-signing-identity.sh` is what compares a decoded keystore against it.
+
+| | DATUM TV | MAKTAB |
+|---|---|---|
+| Package | `com.datum.tv` | `com.datum.maktab` |
+| Measured from | `datum-tv-android-v1.0.9` (`datum-tv-release.apk`) | `maktab-android-v1.0.1` (`app-release.apk`) |
+| Certificate SHA-256 | `87:86:9B:2E:37:7C:05:2E:45:8B:A6:7B:63:1A:61:C7:24:FA:03:8A:FE:B2:34:8A:45:66:71:C6:EB:48:D5:D6` | `5D:C4:8A:E1:C0:3B:51:E0:B8:57:BD:C1:7A:D2:AA:7B:8C:10:63:04:13:D4:55:76:35:3E:DA:A5:A2:C0:CF:40` |
+| Subject | `C=EG, L=Cairo, O=DATUM, OU=DATUM TV, CN=DATUM` | `C=EG, L=Cairo, O=DATUM, OU=DATUM, CN=MAKTAB` |
+| Key | RSA 4096, `sha384WithRSAEncryption` | RSA 2048, `sha256WithRSAEncryption` |
+| Valid | 2026-12-19 to 2054-05-06 | 2026-12-28 to 2054-05-15 |
+| Alias | `datumtv` | `maktab` (hardcoded in the lane; there is no alias secret) |
+| Secrets the lane reads | `DATUMTV_KEYSTORE_B64`, `DATUMTV_KEYSTORE_PASSWORD`, `DATUMTV_KEY_ALIAS`, `DATUMTV_KEY_PASSWORD` | `MKT_KEYSTORE_B64`, `MKT_KEYSTORE_PASSWORD`, `MKT_KEY_PASSWORD` |
+| Vault entry holding it | `DATUM TV APK signing keystore (SHA-256 87:86:9B:2E:...:D5:D6)` | `MAKTAB Android signing key (alias maktab, RSA 2048)` |
+| Keystore file sha256 | not yet measured - recorded here by the first `keystore-check` run | not yet measured - same |
+
+**A second DATUM TV entry exists** - `DATUM TV APK signing keystore (this lane)`. The fingerprint is the
+tie-breaker: whichever entry is set, `keystore-check` must print the certificate above or the lane must not
+publish. A name is not evidence; the certificate is.
+
+**Why a public certificate is safe to commit, and the key is not.** A certificate is the public half: it says
+who signed a package, which is exactly what a person checking a download needs, and it cannot be used to sign
+anything. The keystore is the private half, and it lives in two access-controlled places only - the vault (the
+single source of truth, holding the password and the entry) and the `signing` environment secret CI signs from.
+No repository holds key material, not even a private one: a leaked token can be rotated, a leaked signing key
+cannot.
+
 ## Where it lives
 
 - GitHub Actions secrets on `aethongroup/aethon-desktop`: `FORGE_KEYSTORE_B64` (the keystore,
