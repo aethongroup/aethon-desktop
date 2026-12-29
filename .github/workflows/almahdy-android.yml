@@ -396,12 +396,26 @@ jobs:
           # what the store serves still fails the run - the pin keeps its meaning either way.
           curl -fsS -o /tmp/page.html "${PAGE_SITE:?}/"
           GOT=$(md5sum /tmp/page.html | cut -d' ' -f1)
-          if [ -z "$PAGE_MD5" ]; then
-            PAGE_MD5="$GOT"
-            echo "no page digest was given: taking the store's own, $PAGE_MD5, and pinning this run to it"
+          # THE EXPECTATION IS COMPUTED HERE, NOT HANDED IN. A check whose expectation is passed to it can be
+          # only as right as the hand that passed it: run 52366381227 was red about a store that was serving
+          # exactly the page this tree builds, because the digest it was ordered with was stale. So the tree
+          # builds its own page in a scratch copy, and that is what the store is compared to. A digest given by
+          # hand is an extra assertion about the same page - never the source of truth, and never able to make
+          # a correct store red. Main's ruling, 2026-12-29.
+          rm -rf /tmp/tree-page && cp -a almahdy-store-src /tmp/tree-page
+          if ! ( cd /tmp/tree-page && python3 build.py >/tmp/tree-build.log 2>&1 ); then
+            echo "COULD-NOT-RUN: the tree's own page could not be built, so the store has nothing to be compared to:"
+            tail -5 /tmp/tree-build.log
+            exit 3
           fi
-          echo "page: $(stat -c%s /tmp/page.html) bytes md5 $GOT"
-          test "$GOT" = "$PAGE_MD5" || { echo "FAIL: the store served page $GOT, not the $PAGE_MD5 this build was ordered with"; exit 1; }
+          EXPECT=$(md5sum /tmp/tree-page/index.html | cut -d' ' -f1)
+          echo "page: store serves $(stat -c%s /tmp/page.html) bytes md5 $GOT; this tree builds $(stat -c%s /tmp/tree-page/index.html) bytes md5 $EXPECT"
+          test "$GOT" = "$EXPECT" || { echo "FAIL: the store serves $GOT and this tree builds $EXPECT - the store is not the page this run would ship"; exit 1; }
+          if [ -n "$PAGE_MD5" ] && [ "$PAGE_MD5" != "$EXPECT" ]; then
+            echo "FAIL: this run was ordered with page digest $PAGE_MD5, the tree builds $EXPECT and the store agrees with the tree - so the order is stale, not the store"; exit 1
+          fi
+          PAGE_MD5="$EXPECT"
+          echo "page digest pinned to the tree's own: $PAGE_MD5"
           # A CUT MAY NOT SHIP A SHELL THAT ANNOUNCES THE APP'S ABSENCE. The shell this APK carries IS
           # this page - copied into assets/shell.html further down - so a cut made while the page still
           # declares the Android build not ready would embed a page telling the user there is nothing to
@@ -470,8 +484,15 @@ jobs:
           curl -fsS -o /tmp/icon.png "${PAGE_SITE:?}/icon-512.png"
           GOT=$(md5sum /tmp/icon.png | cut -d' ' -f1)
           echo "launcher icon source: $(stat -c%s /tmp/icon.png) bytes md5 $GOT"
-          if [ -z "$MARK_MD5" ]; then MARK_MD5="$GOT"; echo "no icon digest was given: taking the store's own, $MARK_MD5"; fi
-          test "$GOT" = "$MARK_MD5" || { echo "FAIL: the store served icon $GOT, not the $MARK_MD5 this build was ordered with"; exit 1; }
+          # Same rule as the page: the tree's own icon is the expectation, and a digest given by hand is an
+          # extra assertion about it rather than the thing the store is judged against.
+          EXPECT_ICON=$(md5sum almahdy-store-src/icon-512.png | cut -d' ' -f1)
+          echo "icon: store serves $GOT; this tree carries $EXPECT_ICON"
+          test "$GOT" = "$EXPECT_ICON" || { echo "FAIL: the store serves icon $GOT and this tree carries $EXPECT_ICON - the store is not the icon this run would ship"; exit 1; }
+          if [ -n "$MARK_MD5" ] && [ "$MARK_MD5" != "$EXPECT_ICON" ]; then
+            echo "FAIL: this run was ordered with icon digest $MARK_MD5, the tree carries $EXPECT_ICON and the store agrees with the tree - so the order is stale, not the store"; exit 1
+          fi
+          MARK_MD5="$EXPECT_ICON"
 
           # NOTHING IS FETCHED FOR THE ICON. Two files in the tree are the whole answer:
           #   almahdy-store-src/icon-512.png            the composed icon - blue ground, the mark on it -
