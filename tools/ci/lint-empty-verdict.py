@@ -548,8 +548,13 @@ def self_test():
     caught(34, 'script-lines', 'a for that opens on one line')
     caught(36, 'script-lines', 'a done alone on its line')
 
-    # rule 2, through the shared composite action, which forwards to the same runner (lines 38-42)
-    caught(41, 'script-lines', 'a variable set on one line and used on another')
+    # rule 2, through the shared composite action (lines 38-42). This action does NOT split its input: it writes
+    # the whole script to a file and runs `sh "$GATE_SH"` on it (measured 2026-12-25, and the reason the rule below
+    # only judges blocks the runner really splits). So a variable set on one line IS readable on the next here, and
+    # the fixture at 41 is kept as the proof of the allowed direction - it was `caught` until 2026-12-29, when the
+    # self-test and the rule disagreed and the self-test was the stale half: a corrected rule whose fixture still
+    # asserts the old shape fails forever and reads as the rule being broken.
+    allowed(41, 'a variable set on one line and used on another, in the action that runs one shell')
     allowed(42, 'a same-line capture that uses its value on the same line')
 
     # a run: block is one shell, so a variable may cross its lines (lines 43-45)
