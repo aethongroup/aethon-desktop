@@ -73,6 +73,10 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
           set -euo pipefail
+          # THE RUN SAYS WHAT IT WAS GIVEN, FIRST. The REST record returns inputs: null for a dispatch (run 52289517340 on
+          # 28 Dec), so nobody could tell from it whether that run seeded, and answering the question took two lanes and a
+          # day. A run that names its own input cannot be asked this again.
+          echo "seed=${{ inputs.seed }}, dispatching as ${{ github.actor }} (event ${{ github.event_name }})"
           node tools/clients/seed-clients.mjs --write seed.sql
           echo "--- seed.sql"
           cat seed.sql
