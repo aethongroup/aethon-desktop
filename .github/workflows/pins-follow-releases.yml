@@ -28,6 +28,19 @@ on:
   workflow_run:
     workflows: ["Download page and update feeds"]
     types: [completed]
+  # AND ON A CLOCK, because every other trigger here is an event somebody else controls. Measured 2026-12-29:
+  # LUCID published 1.10.184 at 02:05 and EON 1.12.38 at 10:46, the feed picked both up, and the pins for their
+  # android rows were never moved - the site served lucid.android 1.10.168 and eon.android 1.12.37 with the route
+  # refusing them, until the route's own pin table caught up hours later. A reconcile that only runs when a
+  # release or a generation happens cannot fix a row that was missed while neither was happening.
+  #
+  # :17, not :00, and the minute is the point: the router worker repins hourly at :07, so a reconcile at :00
+  # would compare against the table it is meant to correct. Seventeen minutes leaves the repin done and the
+  # downloads-page generation that follows a release also done, which is when the comparison can be true.
+  # Hourly rather than more often: this writes two repositories when a row moved, and a row moves a handful of
+  # times a day, so a tighter clock buys nothing but commits.
+  schedule:
+    - cron: '17 * * * *'
 permissions:
   contents: read
 concurrency:
