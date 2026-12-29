@@ -1,0 +1,34 @@
+name: The gate self-tests run, rather than being advice in a comment
+
+# WHY THIS EXISTS. Measured 2026-12-29: four self-tests were referenced from workflow files and executed by
+# nothing - concurrency-fixture.mjs, previous-published.test.sh, test-compare-mirror.sh and
+# forge-host-verdict-cases.sh. Each passes when run by hand, and a test that only runs when someone remembers
+# is the same false record as a gate whose trigger never matches: the file looks like coverage and no run has
+# ever asked it a question. They are cheap (seconds, localhost only, no secrets), so they run on every push to
+# main and a red names the one that failed.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gate-selftests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  selftests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: The concurrency declaration is backed by the run
+        run: node tools/ci/concurrency-fixture.mjs
+      - name: The predecessor resolver's own eleven cases
+        run: bash tools/ci/previous-published.test.sh
+      - name: The mirror comparison tells drift from a quota answer from could-not-measure
+        run: bash tools/ci/test-compare-mirror.sh
+      - name: The FORGE host verdict's ten cases, including the two could-not-measure ones
+        run: bash tools/tests/forge-host-verdict-cases.sh

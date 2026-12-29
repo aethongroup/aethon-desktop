@@ -8,8 +8,11 @@ on:
   push:
     # BRANCHES, NOT TAGS. A push trigger with paths and no branches fires on every tag whose commit
     # touches one of those paths, so a CI handoff tag ran this gate on a commit with nothing to do with
-    # it (measured 2026-12-27: ci-build-99999999997, cf23d6e). tools/ci/lint-push-trigger-branches.py
-    # refuses the shape; this line is what makes this file pass it.
+    # it (measured 2026-12-27: ci-build-99999999997, cf23d6e). There is no linter for this shape: the file
+    # this comment used to name, tools/ci/lint-push-trigger-branches.py, does not exist, and naming a checker
+    # that is not there is worse than naming none. tools/release/gate-trigger-coverage.mjs covers the
+    # product-directory half of trigger coverage (run by hygiene-checks); this line keeps the branch half by
+    # hand, and the rule is: a push trigger with paths must name branches too, or a tag fires it.
     branches:
       - main
     paths:
