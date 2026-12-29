@@ -36,6 +36,12 @@ on:
       - 'tools/release/read-build-id.mjs'
       - 'tools/release/second-tree.sh'
       - 'tests/build-id-*.mjs'
+      # THE DECLARATION AND THE CHECK THAT COMPARES IT ACROSS REPOSITORIES. content-id.json was not a
+      # path here, so a change to the one file every width in the fleet is read from did not run the job
+      # that proves the readers agree with it.
+      - 'tools/release/content-id.json'
+      - 'tools/release/label-width-agreement.mjs'
+      - 'tests/build-name-width.mjs'
       # EVERY WEB TREE THE INVARIANT READS. These were three narrow paths - lucid-web, prism/desk-src/app,
       # cortex/site-src/public - and none of them is the whole of the tree each product's id is derived
       # from. On 2026-12-14 the IDENT lane pushed a stale id to ident-web twice and this workflow never ran
@@ -80,6 +86,12 @@ on:
       - 'tools/release/read-build-id.mjs'
       - 'tools/release/second-tree.sh'
       - 'tests/build-id-*.mjs'
+      # THE DECLARATION AND THE CHECK THAT COMPARES IT ACROSS REPOSITORIES. content-id.json was not a
+      # path here, so a change to the one file every width in the fleet is read from did not run the job
+      # that proves the readers agree with it.
+      - 'tools/release/content-id.json'
+      - 'tools/release/label-width-agreement.mjs'
+      - 'tests/build-name-width.mjs'
       # EVERY WEB TREE THE INVARIANT READS. These were three narrow paths - lucid-web, prism/desk-src/app,
       # cortex/site-src/public - and none of them is the whole of the tree each product's id is derived
       # from. On 2026-12-14 the IDENT lane pushed a stale id to ident-web twice and this workflow never ran
@@ -92,6 +104,13 @@ on:
       - 'cortex/site-src/**'
       - 'web/public/**'
   workflow_dispatch:
+  schedule:
+    # A DRIFT BETWEEN TWO REPOSITORIES IS CAUGHT WITHIN A DAY, not at the moment someone tries to ship.
+    # eon carries its own copy of the ?v= label width because a repository cannot read another
+    # repository's file at build time, so the two numbers can drift with nothing in either repository
+    # noticing. This job compares them; the schedule is what makes the comparison a watch rather than
+    # a thing that runs only when aethon-desktop happens to change.
+    - cron: '20 4 * * *'
 
 permissions:
   contents: read
@@ -445,6 +464,29 @@ jobs:
         # second-tree check noticed, as a diff with no cause. This step compares the fingerprints and names both
         # numbers, so the difference reads as what it is.
         run: python3 tools/release/manifest-vs-served.py
+      - name: The two repositories declare one ?v= label width, and this check can fail
+        # eon cannot read this repository's content-id.json at build time, so it carries the number in
+        # tools/label-width.json as well. A mirrored declaration with nothing watching it is how the two
+        # come to disagree, and a label the reader cannot match is neither checked nor counted as a hole.
+        # The selftest runs first: a comparison of two files that both say 8 passes whether or not it is
+        # reading the right field, so the doctored pair has to fail before the real pair is believed.
+        run: |
+          set -uo pipefail
+          node tools/release/label-width-agreement.mjs --selftest || exit 1
+          node tools/release/label-width-agreement.mjs
+          rc=$?
+          if [ "$rc" = "0" ]; then exit 0; fi
+          # A DISAGREEMENT ALWAYS FAILS. A COULD-NOT-MEASURE FAILS ONLY ON THE SCHEDULE. The distinction
+          # is the one the fleet keeps relearning: on a push, the other repository may simply not carry
+          # its mirror yet - the patch that adds it is in another repository and lands on its own clock -
+          # and a red that says "I could not read the other side" on every push for an hour is a red
+          # people learn to ignore. On the schedule there is no such excuse: a watch that cannot read one
+          # side is not a watch, and the day it matters is the day it would have been quiet.
+          if [ "$rc" = "3" ] && [ "${GITHUB_EVENT_NAME:-}" != "schedule" ]; then
+            echo "::warning title=label width not compared::$(node tools/release/label-width-agreement.mjs | head -1) - this fails the scheduled run, and it fails this one as soon as the other side exists"
+            exit 0
+          fi
+          exit 1
       - name: The CORTEX build is the committed tree, twice
         run: |
           set -uo pipefail
