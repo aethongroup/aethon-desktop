@@ -65,4 +65,18 @@ public final class ErrorText {
         }
         return pick(raw);
     }
+
+    /**
+     * The sentence a person sees when a step fails, with the reason attached.
+     *
+     * A message that says only "the update failed" tells the person that something went wrong and nothing
+     * about what, and leaves the reason in a log line they will never read. A cause with no message of its own
+     * still names its class, so the sentence can be vague but it can never be empty.
+     */
+    public static String withReason(String base, Throwable t) {
+        if (t == null) return base;
+        String m = t.getMessage();
+        String why = t.getClass().getSimpleName() + (m == null || m.length() == 0 ? "" : ": " + m);
+        return base + " (" + why + ")";
+    }
 }

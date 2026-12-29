@@ -231,12 +231,17 @@ public final class Updater {
             } catch (Throwable t) {
                 Log.d(TAG, "update download interrupted (attempt " + attempt + "): " + t);
             } finally {
-                try { if (fos != null) fos.close(); } catch (Throwable t) { }
-                try { if (in != null) in.close(); } catch (Throwable t) { }
+                try { if (fos != null) fos.close(); } catch (Throwable t) { Diag.w("could not close the partial download", t); }
+                try { if (in != null) in.close(); } catch (Throwable t) { Diag.w("could not close the download stream", t); }
                 if (h != null) h.disconnect();
             }
             if (attempt >= ATTEMPTS) throw new UpdateException(UpdateException.DOWNLOAD, "gave up after " + ATTEMPTS);
-            try { Thread.sleep(1200L * attempt); } catch (InterruptedException e) { }
+            if (!Retry.waitBeforeRetry(1200L * attempt)) {
+                // THE FLAG IS RESTORED AND THE LOOP STOPS. A swallow here logs nothing, restores nothing, and
+                // leaves a retry loop that no longer honours the cancel the person pressed - a different
+                // defect from a message that says too little, and the reason it gets its own case.
+                throw new UpdateException(UpdateException.CANCELLED, "interrupted while waiting to retry the download");
+            }
         }
         if (!Verify.matches(part, u.size, u.sha256)) {
             part.delete();
@@ -388,17 +393,17 @@ public final class Updater {
                     Log.d(TAG, "update failed: reason " + e.reason + " " + e.getMessage());
                     if (e.reason == UpdateException.CANCELLED) failure = null;
                     else if (e.reason == UpdateException.HASH || e.reason == UpdateException.APK || e.reason == UpdateException.OLDER)
-                        failure = L10n.t("set.update_bad");
-                    else failure = L10n.t("set.update_failed");
+                        failure = ErrorText.withReason(L10n.t("set.update_bad"), e);
+                    else failure = ErrorText.withReason(L10n.t("set.update_failed"), e);
                 } catch (Throwable t) {
                     Log.d(TAG, "update failed: " + t);
-                    failure = L10n.t("set.update_failed");
+                    failure = ErrorText.withReason(L10n.t("set.update_failed"), t);
                 }
                 final File got = f;
                 final String msg = failure;
                 a.runOnUiThread(new Runnable() {
                     public void run() {
-                        try { dlg.dismiss(); } catch (Throwable t) { }
+                        try { dlg.dismiss(); } catch (Throwable t) { Diag.w("could not close the download dialog", t); }
                         if (got != null) install(a, got);
                         else if (msg != null) toast(a, msg);
                     }
@@ -408,7 +413,8 @@ public final class Updater {
     }
 
     static void toast(Activity a, String s) {
-        try { Toast.makeText(a, s, Toast.LENGTH_LONG).show(); } catch (Throwable t) { }
+        try { Toast.makeText(a, s, Toast.LENGTH_LONG).show(); }
+        catch (Throwable t) { Diag.w("could not show the update message: " + s, t); }
     }
 
     static final class HttpError extends Exception {
@@ -457,6 +463,6 @@ public final class Updater {
                 boolean ours = n.startsWith("stash-") && (n.endsWith(".apk") || n.endsWith(".apk.part"));
                 if (ours && fs[i].lastModified() < cutoff) fs[i].delete();
             }
-        } catch (Throwable t) { }
+        } catch (Throwable t) { Diag.w("could not delete a stale update file", t); }
     }
 }
