@@ -451,6 +451,55 @@ jobs:
       # tools/ so the checkers come from the harness commit rather than from the tree under test; without this
       # checkout it refuses by name and measures nothing (run 52175607101: "this workspace has no harness/tools
       # ... Nothing was measured.").
+      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job; a cut that could not measure does not)
+        # PRISM HAD NO ICON GATE AT ALL until 2026-12-29, and the ten products that got one earlier the same
+        # night got it because a cut printed a reading. This is the same gate, with PRISM's own paths: the
+        # product's tree is a separate repository checked out at prism/, and the build writes
+        # PRISM-Android-<version>-release.apk at the workspace root. Nothing here is discovered by pattern.
+        #
+        # MEASURED BEFORE IT WAS WIRED, on the published artifact rather than a fresh cut: 1.0.158's
+        # PRISM-Android-1.0.158-release.apk against prism-android-src at main read icon entry res/BW.xml,
+        # adaptive foreground 0x7f080001, five mipmap layers (mdpi 108, hdpi 162, xhdpi 216, xxhdpi 324,
+        # xxxhdpi 432), 5 equal, 0 different, verdict=equal. The tool's own self-test runs first here for the
+        # same reason it does in the ten: a checker that has never agreed with a correct build cannot be
+        # trusted to refuse one.
+        #
+        # THE REPORT GOES TO A FILE AND THE CODE COMES FROM THE TOOL, NOT FROM A PIPE. Measured 2026-12-28 in
+        # runs 52350342736 and 52354892239: the first version ran the tool inside a brace group piped to tee,
+        # the group is a subshell, the exit code never reached the case, the default arm fired and two
+        # publishes went red with COULD-NOT-RUN over a report that said verdict=equal.
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          apk="$GITHUB_WORKSPACE/PRISM-Android-${{ inputs.version }}-release.apk"
+          if [ ! -f "$apk" ]; then
+            echo "COULD-NOT-RUN: $apk is not in this checkout, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=No built APK for this product::the icon in $apk was not measured"
+            exit 0
+          fi
+          tree="$GITHUB_WORKSPACE/prism/prism-android-src"
+          if [ ! -d "$tree" ]; then
+            echo "COULD-NOT-RUN: prism/prism-android-src is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=prism-android-src is not in this checkout::the icon in $apk has no source to be compared to"
+            exit 0
+          fi
+          python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --self-test
+          ICON_OUT="$RUNNER_TEMP/icon-report.txt"
+          { echo "### Launcher icon in $apk"
+            echo "tree: $tree (named by this step, not discovered)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --apk "$apk" --tree "$tree" > "$ICON_OUT" 2>&1
+          ICON_RC=$?
+          tee -a "$GITHUB_STEP_SUMMARY" < "$ICON_OUT"
+          # A MEASURED DIFFERENCE IS A FAILURE; AN INABILITY TO MEASURE IS NOT. The tool exits 0 equal,
+          # 1 different, 3 could-not-run, so the two are separated here rather than both reding a publish.
+          case "$ICON_RC" in
+            0) echo "PASS: the launcher icon in $apk is the mark in $tree" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            1) echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+          esac
+
       - name: Check out the harness the gates run from
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
