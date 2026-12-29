@@ -940,8 +940,22 @@ jobs:
             # --target pins the tag to the commit this APK was built from. Without it GitHub tags whatever
             # main was when the release was created, and a tag that names another commit is a label on a
             # range: 1.12.17's tag named 3c5e4000 while the APK was built from ad9ed7e2, for this reason.
+            # THE BODY IS BUILT INTO A FILE, NOT PASSED INLINE, because the install sentence has to go in it.
+            # The web-version substitution is evaluated HERE, before the file is written: moved into a quoted
+            # heredoc it would freeze into the text as $(cat ...) and the body would claim a web build called
+            # literally "$(cat /tmp/webver.txt ...)" - plausible and wrong.
+            NOTES_FILE=$(mktemp)
+            printf 'EON for Android, carrying the bundled web app %s.\n' "$(cat /tmp/webver.txt | sed -E "s/VER=.//;s/.$//")" > "$NOTES_FILE"
+            # WHETHER ANYTHING EVER OPENED THESE BYTES, OR THIS PUBLISH DOES NOT GO OUT. Checked this file for
+            # an emulator, a device runner or an adb install on 2026-12-29: there is none, so the not-measured
+            # sentence is true here. One shared step, so this file carries no copy of the rule.
+            if [ -n "${INSTALL_PROOF:-}" ] && [ -f "${INSTALL_PROOF}" ]; then
+              bash tools/release/install-evidence.sh --body "$NOTES_FILE" --version "$VERSION" --proof "$INSTALL_PROOF"
+            else
+              bash tools/release/install-evidence.sh --body "$NOTES_FILE" --version "$VERSION" --not-measured
+            fi
             gh release create eon-android-v$VERSION --draft --repo ${{ github.repository }} --target "$GITHUB_SHA" \
-              --title "EON Android $VERSION" --notes "EON for Android, carrying the bundled web app $(cat /tmp/webver.txt | sed -E "s/VER=.//;s/.$//")."
+              --title "EON Android $VERSION" --notes-file "$NOTES_FILE"
           fi
           if [ "${SKIP_UPLOAD:-0}" != "1" ]; then
             # Through the publisher, so the identical-bytes/different-bytes rule is one copy of the

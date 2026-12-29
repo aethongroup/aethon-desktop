@@ -167,9 +167,21 @@ jobs:
             fi
             gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber=false
           else
+            # THE BODY IS BUILT INTO A FILE, NOT PASSED INLINE, because the install sentence has to go in it.
+            # The certificate substitution is evaluated HERE, before the file is written: inside a quoted
+            # heredoc it would freeze as $(cat ...) and the body would carry a placeholder where a digest
+            # belongs. Checked this file and majlis-rooms-sign.yml for an emulator or an adb install on
+            # 2026-12-29: neither has one, so the not-measured sentence is true for these bytes.
+            NOTES_FILE=$(mktemp)
+            printf 'Signed with the product key. Certificate SHA-256: %s. This digest is what fills ASSETLINKS_SHA256 so the room link opens in the app.\n' "$(cat "$RUNNER_TEMP/cert.txt")" > "$NOTES_FILE"
+            if [ -n "${INSTALL_PROOF:-}" ] && [ -f "${INSTALL_PROOF}" ]; then
+              bash tools/release/install-evidence.sh --body "$NOTES_FILE" --version "$TAG" --proof "$INSTALL_PROOF"
+            else
+              bash tools/release/install-evidence.sh --body "$NOTES_FILE" --version "$TAG" --not-measured
+            fi
             gh release create "$TAG" "$APK" --draft --repo "$GITHUB_REPOSITORY" --latest=false \
               --title "Majlis Rooms $TAG" \
-              --notes "Signed with the product key. Certificate SHA-256: $(cat "$RUNNER_TEMP/cert.txt"). This digest is what fills ASSETLINKS_SHA256 so the room link opens in the app."
+              --notes-file "$NOTES_FILE"
           fi
           sha256sum "$APK" | cut -d' ' -f1 > "$RUNNER_TEMP/$NAME.sha256"
           gh release upload "$TAG" "$RUNNER_TEMP/$NAME.sha256" --repo "$GITHUB_REPOSITORY" --clobber=false
