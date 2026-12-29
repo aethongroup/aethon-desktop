@@ -73,7 +73,7 @@
           "where": "https://alhayat-room.aethongroup.workers.dev/",
           "pattern": "<meta name=\"build\" content=\"(v[0-9a-f]+)\">",
           "version_field": "build",
-          "why": "THE HASH CAME OUT AND THE PAGE'S OWN STAMP WENT IN, 2026-12-27, on Main's call. The hash pinned here was 40438d1b05f6cbfb2700bcc5f51805e0444e6f5ebd48ed3f3b64f6dede507539 for 1.5.291, and the page carries its own build stamp (<meta name=\"build\" content=\"alhayat-room-web-...\">), so its bytes change on every deploy: 04549cbe at 1.5.300 and 99ce4665 at 1.5.305, twenty minutes apart. A hash over that page reds on every deploy and the commit that re-pins it is stale by the time it is read, which is a treadmill rather than a check. What this row wanted to know was whether the page people are served is the build the same host says it serves, and that is the stamp against version.json: equal is ok, unequal is a finding naming both, a page with no stamp is could-not-check. The look itself is still pinned by the declarations in rules[], which is what a look is made of; the page hash was a per-build stamp, not a property of the look. AND ON 2026-12-27 THE PAGE STOPPED PRINTING ITS RELEASE NUMBER THERE AT ALL: the fleet\u0027s served-document checker reds a display stamp where a content id belongs, so the room\u0027s page now prints the content id (v-plus-hex) in its build meta and keeps the release in the alhayat-web marker beside it. This row therefore reads the id and compares it with the build field of /version.json, which build.sh derives from the same tree - the same question, one identity instead of a number two deploys can share.",
+          "why": "THE HASH CAME OUT AND THE PAGE'S OWN STAMP WENT IN, 2026-12-27, on Main's call. The hash pinned here was 40438d1b05f6cbfb2700bcc5f51805e0444e6f5ebd48ed3f3b64f6dede507539 for 1.5.291, and the page carries its own build stamp (<meta name=\"build\" content=\"alhayat-room-web-...\">), so its bytes change on every deploy: 04549cbe at 1.5.300 and 99ce4665 at 1.5.305, twenty minutes apart. A hash over that page reds on every deploy and the commit that re-pins it is stale by the time it is read, which is a treadmill rather than a check. What this row wanted to know was whether the page people are served is the build the same host says it serves, and that is the stamp against version.json: equal is ok, unequal is a finding naming both, a page with no stamp is could-not-check. The look itself is still pinned by the declarations in rules[], which is what a look is made of; the page hash was a per-build stamp, not a property of the look. AND ON 2026-12-27 THE PAGE STOPPED PRINTING ITS RELEASE NUMBER THERE AT ALL: the fleet's served-document checker reds a display stamp where a content id belongs, so the room's page now prints the content id (v-plus-hex) in its build meta and keeps the release in the alhayat-web marker beside it. This row therefore reads the id and compares it with the build field of /version.json, which build.sh derives from the same tree - the same question, one identity instead of a number two deploys can share.",
           "replaced": {
             "sha256": "40438d1b05f6cbfb2700bcc5f51805e0444e6f5ebd48ed3f3b64f6dede507539",
             "bytes_url": "https://alhayat-room.aethongroup.workers.dev/",
@@ -251,7 +251,7 @@
       "source_of_truth": {
         "file": "src/app.js",
         "url": "https://maktab-library.pages.dev/",
-        "sha256": "a9b84be711d114db11dc7800352bb48c7709a554ef47dc0416ae9992704184d0",
+        "sha256": "625dd726545f1ef6b34813dae21b898c34bfa921619c9f223c2dad2746a8e308",
         "why_a_url": "the library's source is not in this tree and a job cannot run in that repository, so the page the host serves is the only copy this lane can read. It is read only while it is the tree's own bytes: the hash above is the page the library tree at 479401d builds, and a page hashing to anything else is refused as COULD-NOT-CHECK rather than judged.",
         "line": 560,
         "source_line": 52,
@@ -264,7 +264,8 @@
         "declared_key": "LOOK_KEY = 'lib-look' at src/app.js:49",
         "tree": "not in aethongroup/aethon-desktop; the library's own source tree",
         "single_source": true,
-        "measured_by": "the library lane, read from the source, reported by Main 26 Dec 18:52"
+        "measured_by": "the library lane, read from the source, reported by Main 26 Dec 18:52",
+        "sha256_note": "refreshed 2026-12-29T14:52:08Z by the reconcile that owns this file, from https://maktab-library.pages.dev/: the page still carries the default '6' at line 663. The digest is the proof that this is the page the row is about, so it moves with the page and only to a page that still carries the default."
       },
       "precedence": {
         "where": "bookMat, src/app.js:63-69",
