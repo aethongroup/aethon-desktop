@@ -237,6 +237,13 @@ jobs:
       - name: Say why this run exists
         run: 'echo "reason: ${{ inputs.reason }}"'
 
+      # THE NOTES STORE, JUDGED BY RUNNING THE FUNCTIONS THAT SHIP. The fallback matters most: a device with no
+      # crypto.subtle cannot encrypt, and the store must still keep the note and raise the flag the thread turns into
+      # a visible warning. A warning nobody has seen fire is a warning nobody should believe.
+      - name: The notes-to-self store keeps a note and warns when it cannot encrypt
+        shell: bash
+        run: node "$GITHUB_WORKSPACE/tools/tests/self-notes-store.mjs"
+
       - name: Build (a page and a worker that disagree stop here)
         run: bash alhayat-room/build.sh
 
