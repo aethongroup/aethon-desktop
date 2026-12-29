@@ -161,15 +161,24 @@ async function main() {
   await type('#pinIn', PIN);
   console.log('typed the name and the PIN into the page\'s own #nameIn and #pinIn');
 
+  // THE DOOR IS A BUTTON WITH AN ID, NOT A WORD ON THE PAGE. The first attempt searched for elements whose text
+  // looked like a door and pressed the first one - which was the card carrying the placeholder "ادخل باسمك والـ PIN",
+  // so the page was typed into and a div was clicked (run 52595273416: "pressed the page's own door: ادخل باسمك
+  // والـ PIN", then no session). The door is `<button class="btn" id="nameBtn">` in the wel render function; press
+  // that, and fall back to a button whose text is the door's word only if the id is absent.
   const clicked = await call('Runtime.evaluate', { returnByValue: true, expression: `(function(){
-      const cands = [...document.querySelectorAll('button,[role=button],a,div')]
-        .filter(e => /ادخل|دخول|Sign in|Enter|يلا/i.test((e.textContent||'').trim()) && (e.textContent||'').trim().length < 24);
-      const el = cands[0]; if (!el) return 'NO-DOOR';
-      el.click(); return (el.textContent||'').trim(); })()` });
+      let el = document.getElementById('nameBtn');
+      if (!el) el = [...document.querySelectorAll('button')].find(b => /ادخل|دخول|Sign in|Enter/i.test((b.textContent||'').trim()));
+      if (!el) return 'NO-DOOR';
+      el.click(); return el.id || (el.textContent||'').trim(); })()` });
   const door = clicked.result?.result?.value;
-  if (door === 'NO-DOOR') fail('the page carries no door this script recognises, so nothing was pressed - and a form typed into but never submitted is not a sign-in');
+  if (door === 'NO-DOOR') fail('the page carries no door this script recognises (#nameBtn and no button whose text is the door word), so nothing was pressed - and a form typed into but never submitted is not a sign-in');
   console.log('pressed the page\'s own door: ' + door);
 
+  // THE DOOR IS LOCAL: submitName() writes the name and PIN on the device and goes to the room in the same press,
+  // and only then syncs the account. So the first thing to look for is the page's own local state, and the token
+  // is the second - a page that entered the room without a token is signed in locally and unsynced, which is a
+  // different sentence from "it did not sign in".
   let token = null;
   while (Date.now() < deadline) {
     const r = await call('Runtime.evaluate', { returnByValue: true, expression: `(function(){try{return JSON.parse(localStorage.getItem('ah.token')||'null')}catch(e){return null}})()` });
@@ -178,7 +187,16 @@ async function main() {
     await new Promise((r2) => setTimeout(r2, 500));
   }
   const err = await call('Runtime.evaluate', { returnByValue: true, expression: `document.body.innerText.slice(0,200)` });
-  if (!token) fail('the page was typed into and the door pressed, and it stored no session. The page says: ' + (err.result?.result?.value || '').replace(/\s+/g, ' ').slice(0, 160));
+  const local = await call('Runtime.evaluate', { returnByValue: true, expression:
+    `JSON.stringify({ name: localStorage.getItem('ah.name'), pending: localStorage.getItem('ah.pending'),
+                      route: (location.hash || '').slice(0, 40) })` }).then((r) => r.result?.result?.value || 'unreadable');
+  if (!token) {
+    const said = (err.result?.result?.value || '').replace(/\s+/g, ' ').slice(0, 160);
+    if (String(local).includes('ah.name') === false && local !== 'unreadable' && /"name":"?[^n]/.test(local)) {
+      fail('the page was typed into and the door pressed, and it did not enter locally either. State: ' + local + ' | page says: ' + said);
+    }
+    fail('the page entered locally but stored no token, so the account is unsynced rather than absent. State: ' + local + ' | page says: ' + said);
+  }
   console.log('SIGNED IN IN A BROWSER ENGINE: the shipped page stored a session (token length ' + String(token).length + '). THIS IS THE PAGE, NOT THE APP\'S WEBVIEW: the container that draws it is still unmeasured.');
   chrome.kill('SIGKILL');
   process.exit(0);
