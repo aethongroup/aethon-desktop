@@ -753,7 +753,11 @@ jobs:
               'pageMd5': os.environ.get('PAGE_MD5', ''),
               'built': built,
           }
-          open(os.path.join(a, 'version.json'), 'w').write(json.dumps({'b': tag, 'id': sid, 'build': stamp, 'commit': ident['commit'], 'version': ident['version']}, indent=2) + '\n')
+          # ONE SET OF NAMES. This document said {'b': tag, 'id': sid} until 2026-12-29, while build-identity.json
+          # in the same package has always called those two facts pageTag and pageId - so one APK described one
+          # page two ways, and only the gate that reads it (tools/release/apk-page-vs-store.sh) knew the short
+          # names. The writer and that reader moved together; the schema records the two fields.
+          open(os.path.join(a, 'version.json'), 'w').write(json.dumps({'product': 'almahdy', 'pageTag': tag, 'pageId': sid, 'build': stamp, 'commit': ident['commit'], 'version': ident['version']}, indent=2) + '\n')
           open(os.path.join(a, 'build-stamp.json'), 'w').write(json.dumps({'stamp': stamp, 'product': 'almahdy', 'version': ident['version'], 'built': built}, indent=2) + '\n')
           open(os.path.join(a, 'build-identity.json'), 'w').write(json.dumps(ident, indent=2) + '\n')
           for f in ('version.json', 'build-stamp.json', 'build-identity.json'):

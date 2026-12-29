@@ -27,6 +27,8 @@ Every Android APK carries **`assets/version.json`** - that exact path, one JSON 
 | `build` | the content-addressed build id of the payload the package carries | `null` only for a product that packages no web payload, and then `note` says so in words |
 | `commit` | the source commit the package was built from | full sha, the one the build actually used |
 | `payload` | the id of the payload bytes, when the product has one | `null` when the product has no payload concept |
+| `pageTag` | the page label a page-packaging product wraps, e.g. `almahdy-1.0.47` | optional; a product that packages a page names it here, so the package can say which version's page it carries |
+| `pageId` | the page's own content id, e.g. `v836a098` | optional; the id the site's `version.json` publishes for the page the package wraps |
 
 A product that packages no web page (STASH today) writes `build: null` plus a `note` that says why. That is
 a stated absence and it passes this schema; a null with no reason does not, because the next reader cannot
@@ -102,3 +104,27 @@ easiest to conflate: a missing field and the same fact under a different name.
 Nothing in the fleet meets the schema yet. The producers that must change are the Android legs in
 `.github/workflows/` (enumerated by `tools/ci/android-identity.py`) plus FERRY and REDLINE, which write no
 document at all, and the site documents that publish a version with no build id.
+
+## `pageTag` and `pageId`, and why they are not `b` and `id`
+
+ALMAHDY's package wrote its page label as `b` and its page id as `id` until 2026-12-29, while the
+`build-identity.json` in the same APK called the same two facts `pageTag` and `pageId`. One APK described
+one page two ways, and only the gate that read it knew the short names. The document and that gate moved
+together, and the gate now refuses a package that still spells the label `b` by name rather than reading it -
+a reader that quietly accepted both spellings would let the old one come back.
+
+A field name is part of the contract, not a preference: the cost of two names for one fact is a reader that
+looks for the one this product happens not to write.
+
+## `b` in the store's `version.json` is a permanent alias
+
+The store document (built by `almahdy-store-src/build.py`) carries `b` beside `version`, and it keeps it.
+The APK's own document renamed that fact to `pageTag` on 2026-12-29 because the package's
+`build-identity.json` already spelled it that way; the store's document did not, because its reader is a
+browser nobody can redeploy: `404.html` reads `if (!j.b) return;` on the served document, in the person's
+own tab.
+
+Measured on https://almahdy-store.pages.dev: `/` and `/version.json` answer `cache-control: public,
+max-age=0, must-revalidate`, and a missing path answers 404 with `no-store`. There is therefore no cache
+window a drop date could wait out - the only thing still reading `b` after a deploy is a tab left open, and
+no date bounds an open tab. Keeping the alias costs one line; removing it costs a shop PC its update check.

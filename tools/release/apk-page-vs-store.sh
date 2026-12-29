@@ -27,6 +27,11 @@ usage() {
 }
 
 carried_label() { # <apk> -> the page label the APK says it wraps (almahdy-1.0.47), or empty
+  # THE DOCUMENT'S FIELD NAMES ARE THE ONES THE PACKAGE ALREADY USES ELSEWHERE. This read "b" and "id" until
+  # 2026-12-29, names nothing else in the fleet spells that way: the same package's build-identity.json has
+  # called the page label "pageTag" and the page id "pageId" since it was written, so the two documents inside
+  # one APK named one fact two ways. The reader and the writer moved together, and a package still carrying
+  # only "b" is refused by name rather than read - see the self-test's refuses-a-package-that-still-spells-it-b.
   if [ -n "${APK_PAGE_STUB_LABEL:-}" ]; then printf '%s' "$APK_PAGE_STUB_LABEL"; return 0; fi
   unzip -p "$1" assets/version.json 2>/dev/null | python3 -c '
 import json, sys
@@ -35,7 +40,7 @@ try:
 except Exception:
     print("")
     sys.exit(0)
-print(d.get("b") or "")'
+print(d.get("pageTag") or "")'
 }
 
 carried_id() { # <apk> -> the page id the APK says it wraps, or empty
@@ -48,7 +53,7 @@ try:
 except Exception:
     print("")
     sys.exit(0)
-print(d.get("id") or "")'
+print(d.get("pageId") or "")'
 }
 
 live_id() { # <site> -> the page id the store serves now, or empty
@@ -162,7 +167,7 @@ self_test() {
   python3 - "$st/real.apk" <<'PY'
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "w") as z:
-    z.writestr("assets/version.json", '{"b": "t273-insets", "id": "v836a098", "build": "v836a098"}')
+    z.writestr("assets/version.json", '{"pageTag": "t273-insets", "pageId": "v836a098", "build": "v836a098"}')
 PY
   rc=0
   out=$(APK_PAGE_STUB_LIVE="v836a098" run "$st/real.apk" "https://store.example" 2>&1) || rc=$?
@@ -170,6 +175,36 @@ PY
     printf 'PASS self-test: %s\n' reads-a-real-apk
   else
     bad=$((bad + 1)); printf 'SELF-TEST FAIL reads-a-real-apk: exit %s\n%s\n' "$rc" "$out"
+  fi
+
+  # THE CASE THAT MAKES THE RENAME SAFE, and the one this fixture exists for: a real package whose document
+  # still spells the page label the old way must be REFUSED BY NAME. Without it, a reader that drifted back to
+  # the old key would pass every case above on stubs and go blind on the product this gate is for.
+  python3 - "$st/old-names.apk" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("assets/version.json", '{"b": "t273-insets", "id": "v836a098", "build": "v836a098"}')
+PY
+  rc=0
+  out=$(APK_PAGE_STUB_LIVE="v836a098" run "$st/old-names.apk" "https://store.example" 1.0.48 2>&1) || rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -qF "carries no page label"; then
+    printf 'PASS self-test: %s\n' refuses-a-package-that-still-spells-it-b
+  else
+    bad=$((bad + 1)); printf 'SELF-TEST FAIL refuses-a-package-that-still-spells-it-b: exit %s\n%s\n' "$rc" "$out"
+  fi
+
+  # And the id half, out of a real archive: a label with no id is still unshippable.
+  python3 - "$st/no-id.apk" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("assets/version.json", '{"pageTag": "t273-insets", "build": "v836a098"}')
+PY
+  rc=0
+  out=$(APK_PAGE_STUB_LIVE="v836a098" run "$st/no-id.apk" "https://store.example" 2>&1) || rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -qF "carries no page id"; then
+    printf 'PASS self-test: %s\n' refuses-a-package-with-a-label-and-no-id
+  else
+    bad=$((bad + 1)); printf 'SELF-TEST FAIL refuses-a-package-with-a-label-and-no-id: exit %s\n%s\n' "$rc" "$out"
   fi
 
   if [ "$bad" -gt 0 ]; then

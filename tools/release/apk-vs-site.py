@@ -57,7 +57,10 @@ def page_md5_of_doc(doc):
         if usable(v):
             return v.strip().lower()
     return None
-ID_KEYS = ['stamp', 'build', 'payload', 'id']
+# 'pageId' is the same fact 'id' used to spell on ALMAHDY's package: one APK described one page two ways,
+# and the reader that pairs ids has to know the name the document now carries. 'id' stays in the list
+# because other products' documents may still use it, and a list that dropped it would stop pairing them.
+ID_KEYS = ['stamp', 'build', 'payload', 'id', 'pageId']
 
 
 def usable(v):
@@ -123,6 +126,14 @@ def read_packaged(apk):
     except Exception as e:
         return None, 'the artifact could not be opened (%s)' % e
     found = []
+    # A DOCUMENT THAT IS THERE AND NAMES NOTHING THIS READER PAIRS IS NOT A DOCUMENT THAT IS ABSENT.
+    # Measured 2026-12-29 on ALMAHDY's package shape: a version.json carrying only the keys the product used
+    # to spell its page with made this function drop the file and answer "it carries no version.json,
+    # build-stamp.json or build-identity.json under assets/ or www/" - a sentence that is FALSE about the
+    # package and sends a reader to look for a missing file when the file is right there with keys this
+    # reader does not know. The refusal was already loud (exit 3); the sentence was the defect. It now names
+    # the document it read, the keys that document carries, and the keys it looked for.
+    unread = []
     # The payload is read wherever the wrapper puts it: assets/ for the Gradle-built apps, and www/ or
     # assets/public/ for a Capacitor shell. DATUM TV ships its web under www/, so a reader that only knew
     # assets/ reported it as unreadable and the family stayed NOT MEASURED with a build record sitting in
@@ -133,11 +144,19 @@ def read_packaged(apk):
         try:
             doc = json.loads(zf.read(name).decode('utf-8', 'replace'))
         except Exception:
+            unread.append((name, 'not JSON'))
             continue
         ids = ids_from(doc)
         if ids:
             found.append((name, ids))
+        else:
+            unread.append((name, ', '.join(sorted(doc)) if isinstance(doc, dict) else type(doc).__name__))
     if not found:
+        if unread:
+            looked = ', '.join(['stamp', 'build', 'payload', 'id', 'pageId', 'version', 'versionName', 'pageStamp'])
+            seen = '; '.join('%s (keys: %s)' % (n, k) for n, k in unread)
+            return None, ('it carries %s, and none of them names anything this reader pairs - it looked for %s'
+                          % (seen, looked))
         return None, 'it carries no version.json, build-stamp.json or build-identity.json under assets/ or www/, so the build inside it cannot be read'
     # ONE PACKAGE, MORE THAN ONE BUILD ID. Measured 2026-12-17 on FERRY 0.1.17: assets/build-identity.json says
     # build v352ceb4 (the commit the package was cut from) while the page inside it carries
@@ -442,6 +461,13 @@ CASES = [
      '{"product":"x"}', 3, 'COULD-NOT-RUN'),
     ('an artifact that names no build', {'assets/notes.txt': 'hello'},
      '{"product":"x","build":"vAAAA","version":"1.0.0"}', 3, 'COULD-NOT-RUN'),
+    # THE CASE THIS READER GOT WRONG, measured 2026-12-29: the document is there and carries keys this reader
+    # does not pair. The refusal was already exit 3; the sentence said the package carried no document at all.
+    ('a document that is there and names none of the keys this reader pairs',
+     {'assets/version.json': '{"b":"almahdy-1.0.50"}'},
+     '{"build":"vAAAA","version":"1.0.0"}', 3, 'none of them names anything this reader pairs'),
+    ('a document that is there and is not JSON at all',
+     {'assets/version.json': '{oops'}, '{"build":"vAAAA","version":"1.0.0"}', 3, 'assets/version.json (keys: not JSON)'),
     ('a site that is not there', {'assets/version.json': '{"product":"x","build":"vAAAA","version":"1.0.0"}'},
      None, 3, 'COULD-NOT-RUN'),
     # The three ways a published identity document can fail to name anything. Each is its own refusal and its
@@ -519,7 +545,7 @@ def suite(script, tmp):
 # The cases this file has. The suite counts them as it runs them and fails when the two disagree, so this
 # number is checked by the run rather than believed: tools/ci/lint-fixture-coverage.py reads it as the file's
 # claim and refuses a declaration that nothing backs.
-CASES_DECLARED = 26
+CASES_DECLARED = 28
 
 
 def self_test():
