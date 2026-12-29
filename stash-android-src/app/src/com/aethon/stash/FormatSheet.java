@@ -229,6 +229,19 @@ public class FormatSheet {
                             return;
                         }
                         sub.setText(fTitle.length() > 0 ? fTitle : url);
+                        // WHICH ROW A SAVED PROFILE POINTS AT, decided once for the whole sheet. The profile
+                        // is only APPLIED when it was made by this build: what "High Quality" means is this
+                        // app's own rule, so a profile saved by another build is a claim about a rule that
+                        // may no longer exist. A stale one still shows where it points, and says so on the
+                        // row - a person looking at their old choice should see that it is not in force,
+                        // rather than wonder why the marked row is not the one the download takes.
+                        String savedName = Prefs.profile(a);
+                        BuildInfo sheetBuild = BuildInfo.read(a);
+                        int savedRow = savedName.length() > 0 ? Profile.pick(savedName, opts) : -1;
+                        boolean savedApplies = Profile.madeByThisBuild(Prefs.profileStamp(a), sheetBuild);
+                        String savedMarker = savedRow < 0 ? "" : L10n.t(savedApplies ? "profile.marker" : "profile.marker_stale");
+                        Log.d("STASH", "sheet profile: saved=" + savedName + " applies=" + savedApplies
+                                + " row=" + savedRow + " of " + opts.size());
                         boolean headerDone = false;
                         for (int i = 0; i < opts.size(); i++) {
                             final Plan.Option o = opts.get(i);
@@ -241,7 +254,7 @@ public class FormatSheet {
                                 listWrap.addView(UI.text(a, L10n.t("sheet.video"), 12, Theme.dim(), true));
                                 listWrap.addView(UI.spacer(a, 4));
                             }
-                            listWrap.addView(row(a, card, o, fTitle, url, site, d, done));
+                            listWrap.addView(row(a, card, o, fTitle, url, site, d, done, i == savedRow ? savedMarker : ""));
                             listWrap.addView(UI.spacer(a, 8));
                         }
                     }
@@ -261,7 +274,7 @@ public class FormatSheet {
     }
 
     static View row(final MainActivity a, final LinearLayout card, final Plan.Option o, final String title,
-                    final String url, final String site, final Dialog d, final Done done) {
+                    final String url, final String site, final Dialog d, final Done done, final String marker) {
         LinearLayout r = UI.row(a);
         r.setBackground(Theme.glass(16, 0.9f));
         r.setPadding(UI.dp(14), UI.dp(12), UI.dp(14), UI.dp(12));
@@ -269,6 +282,9 @@ public class FormatSheet {
         col.addView(UI.text(a, o.label, 15, Theme.text(), true));
         String meta = o.container.toUpperCase(java.util.Locale.ROOT);
         if (o.approxBytes > 0) meta += " · " + Fmt.bytes(o.approxBytes);
+        // The saved profile's row says so on the line the person is already reading. Nothing else about the
+        // row changes - same height, same tap, same position - so a marker cannot break the list it sits in.
+        if (marker != null && marker.length() > 0) meta += " · " + marker;
         col.addView(UI.text(a, meta, 11, Theme.dim(), false));
         r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         ImageView dl = UI.icon(a, R.drawable.ic_download, Theme.accent(), 22);
