@@ -567,7 +567,12 @@ jobs:
               exit 1
             fi
             echo "no icon_against was named, so the adaptive foreground was not compared with any release and the note says nothing about it"
-            : > ev/icon-layers.txt
+            # AN EMPTY RECORD IS NOT A RECORD. This branch used to leave ev/icon-layers.txt at zero bytes, so the
+            # artifact carried a file that says a step passed and cannot be read to find out what it saw - the same
+            # shape as a truncated verdict: measured 2026-12-30 in run 52623306778, where the icon step reported
+            # success and its record was 0 bytes. The sentence is written down instead, so a reader can tell "not
+            # compared" from "the writer died".
+            echo "not compared: no icon_against was named for this cut, so the adaptive foreground was not measured against any release" > ev/icon-layers.txt
           else
             ICON_RC=0
             node tools/ci/almahdy-icon-foreground.mjs --res almahdy-android-src/app/src/main/res \

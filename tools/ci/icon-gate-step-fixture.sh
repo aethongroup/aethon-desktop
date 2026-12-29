@@ -126,7 +126,7 @@ PY
   : > "$work/summary"
   ( cd "$work/ws" && env PATH="$stubdir:$PATH" GITHUB_WORKSPACE="$work/ws" GITHUB_STEP_SUMMARY="$work/summary" \
       RUNNER_TEMP="$work/tmp" STUB_RC=3 STUB_VERDICT=could-not-run STUB_TREE="$work/ws/$tree_rel" \
-      APK="$planted" bash -x "$body" > /dev/null 2> "$work/trace" )
+      APK="$planted" ICON_AGAINST=1.0.0 bash -x "$body" > /dev/null 2> "$work/trace" )
   apk_abs=$(grep -o '^+ apk=.*' "$work/trace" | tail -1 | sed 's/^+ apk=//')
   apk_rel=""
   case "$apk_abs" in
@@ -140,13 +140,17 @@ PY
   mkdir -p "$(dirname "$work/ws/$apk_rel")"
   printf 'x' > "$work/ws/$apk_rel"
 
+  # ICON_AGAINST IS SET FOR EVERY BODY, because one of them refuses to measure without it: almahdy's step now
+  # exits 3 when no release is named (it used to truncate its record and exit 0). A body that does not read the
+  # variable ignores it. The env list is one unbroken continuation on purpose - a comment inside it ends the
+  # command and the next line runs on its own, which is how the first version of this change broke redline.
   run_case() { # $1 = tool exit, $2 = verdict word, $3 = expected step exit, $4 = a word the summary must hold
     rm -rf "$work/ws"; mkdir -p "$work/ws/$tree_rel" "$(dirname "$work/ws/$apk_rel")" "$work/tmp"
     printf 'x' > "$work/ws/$apk_rel"
     : > "$work/summary"
     ( cd "$work/ws" && env PATH="$stubdir:$PATH" GITHUB_WORKSPACE="$work/ws" GITHUB_STEP_SUMMARY="$work/summary" \
         RUNNER_TEMP="$work/tmp" STUB_RC="$1" STUB_VERDICT="$2" STUB_TREE="$work/ws/$tree_rel" \
-        APK="$work/ws/$apk_rel" \
+        APK="$work/ws/$apk_rel" ICON_AGAINST=1.0.0 \
         bash "$body" > "$work/out" 2>&1 )
     rc=$?
     if [ "$rc" != "$3" ]; then
