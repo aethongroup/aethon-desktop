@@ -28,6 +28,12 @@ on:
       - 'tools/i18n/pack-meta.py'
       - 'tools/i18n/pack-meta-baseline.json'
       - '.github/workflows/i18n-half-strings.yml'
+      # THE BASELINE IS THE THING THIS GATE JUDGES AGAINST. It passes
+      # tools/i18n/pack-coverage-baseline.json to pack-coverage.mjs (line 124), so a commit that changes only
+      # the baseline changes what the gate would say - and it started nothing. Found 2026-12-29 by inverting
+      # the question across every gate workflow: list the files the steps read, compare with the paths.
+      # Named rather than 'tools/i18n/**', because a broad path list is how the 250-run storm happened.
+      - 'tools/i18n/pack-coverage-baseline.json'
 
 
 permissions:
