@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "a7564c165bcc96cf93d591d0d78e271efb5ea26697573ed8dadf7ebcb8436df5",
+  "sha256": "6ae30f9d75af23e84b7db463bf7b45241206e0f31caf377c46467f0b73254d0d",
   "bytes": 6495511,
-  "fetched_at": "2026-12-29T00:21:23Z",
-  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 52415993873; this is the script production serves",
+  "fetched_at": "2026-12-29T02:06:36Z",
+  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 52430364052; this is the script production serves",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -940,6 +940,12 @@
    "bytes": 425378,
    "sha256": "b06edf74411e6cf3ae6d7be1aae9afffa21bfbd454652ab544dc136930077600",
    "note": "verified: the host serves the page the commit declared"
+  },
+  {
+   "at": "2026-12-29T02:06:36Z",
+   "bytes": 6495511,
+   "sha256": "6ae30f9d75af23e84b7db463bf7b45241206e0f31caf377c46467f0b73254d0d",
+   "note": "recorded at upload time by deploy run 52430364052"
   }
  ],
  "page": {
