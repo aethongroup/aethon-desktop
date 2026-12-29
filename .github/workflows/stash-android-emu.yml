@@ -4,6 +4,15 @@ name: STASH emulator gate - first launch, one real download, and what the engine
 # for any it could not: does it launch and stay up, does one download land somewhere findable, what do the
 # screens look like, and what does the engine's own STASH log say.
 #
+# THE LAUNCH PATH IS SHARED, so a launch fault found on either build is a fault on both until proven
+# otherwise. Measured 2026-12-29: `git diff 150da4935 eb91fbe1f -- stash-android-src/app/src/com/aethon/stash/
+# {MainActivity,Engine,App}.java` is empty, and `git diff 40748c075 150da4935 -- stash-android-src` is empty
+# entirely - so the shipped 1.1.6 APK (arm64, source_commit 150da4935), the x86_64 APK on the same release
+# (source_commit 40748c075, an ancestor with an identical stash-android-src tree), and the gate build that
+# died on the emulator (eb91fbe1f, which adds Phase 3 files and touches none of the three launch files) all
+# carry the same launch code. Which build a launch result belongs to has to be said by its digest, not
+# assumed from its name.
+#
 # STASH is the only product in the fleet whose APK carries native libraries, and its shipping build packs
 # arm64-v8a and armeabi-v7a only (stash-android-src/build.sh: ${ABIS:-arm64-v8a armeabi-v7a}). This gate runs
 # on an x86_64 emulator, so the SHIPPING APK can never be installed here: it fails with
@@ -586,10 +595,19 @@ jobs:
               exit 1
             fi
             echo "PASS: the shipping APK installed on an arm64-v8a guest"
-            adb shell am start -n com.aethon.stash/.MainActivity > /dev/null 2>&1 || true
-            sleep 10
-            echo "in front: $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"
-            echo "app pid: $(adb shell pidof com.aethon.stash | tr -d '\r')"
+            # 60 SECONDS, AND THE REASON IF IT DIES. Ten seconds answered "gone" for the gate build on
+            # 2026-12-29 and could not say why, so a probe written that way repeats the defect it was sent
+            # to answer. launch-and-watch.sh prints one verdict line and, when the process is gone, the
+            # crash out of the log it captured - the same reader the gate uses.
+            bash tools/android/launch-and-watch.sh --package com.aethon.stash --seconds 60 --out ev-probe
+
+      - name: Hand over what the probe saw
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm64-linux-probe-evidence
+          path: ev-probe/
+          if-no-files-found: warn
 
   # ---- the arm64 host that can actually run the emulator -------------------------------------------
   # The linux-aarch64 probe answered its question on 15 Dec (run 49643818145): the runner exists, it is a
@@ -672,7 +690,15 @@ jobs:
               exit 1
             fi
             echo "PASS: the shipping APK installed on an arm64-v8a guest"
-            adb shell am start -n com.aethon.stash/.MainActivity > /dev/null 2>&1 || true
-            sleep 10
-            echo "in front: $(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r')"
-            echo "app pid: $(adb shell pidof com.aethon.stash | tr -d '\r')"
+            # 60 SECONDS, AND THE REASON IF IT DIES. Ten seconds answered "gone" for the gate build on
+            # 2026-12-29 and could not say why, so a probe written that way repeats the defect it was sent
+            # to answer. launch-and-watch.sh prints one verdict line and, when the process is gone, the
+            # crash out of the log it captured - the same reader the gate uses.
+            bash tools/android/launch-and-watch.sh --package com.aethon.stash --seconds 60 --out ev-probe
+      - name: Hand over what the probe saw
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm64-mac-probe-evidence
+          path: ev-probe/
+          if-no-files-found: warn
