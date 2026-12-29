@@ -428,6 +428,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash tools/ci/icon-tree-clean-step-fixture.sh
 
+      # THE SAME LESSON, ON A NAME RATHER THAN A CHECK. NUR's published 1.0.20 asset is "Nour.apk", a name
+      # that carries neither the version nor the build type, and the icon row's glob for Nour-Android-*.apk
+      # found nothing on it - so that cut shipped with its icon COULD-NOT-RUN. The writer composes the name
+      # now; this runs the composition out of the workflow file itself, so a tree that reverts to the
+      # unversioned name fails here instead of at a cut nobody has run yet.
+      - name: NUR's cut names its APK with the version and the build type
+        if: ${{ !cancelled() }}
+        run: bash tools/ci/nur-asset-name-fixture.sh
+
       # A MODE FLAG THAT IS SEARCHED FOR IS NOT A PARSED ARGUMENT. On 2026-12-29 a release script took
       # --selftest and quietly ran its LIVE check for --self-test, the spelling used everywhere else in the
       # tree: a misspelling produced an AGREE that read like a passing selftest. The shape is
