@@ -302,6 +302,21 @@ function recordVerdict(prov, haveDigest, gitHasCommit) {
 }
 /* The marker a JSON pack carries in place of a comment header. See the call site for why it exists. */
 const JSON_MARKER = 'MACHINE TRANSLATION, UNREVIEWED';
+/* WHO DECIDES THAT A PACK MAY SAY IT IS MACHINE: tools/i18n-provenance.json, and nothing else.
+   The first version of this stamp fired when the run had written cells for the locale, and the product's own
+   check refused it in run 52468055462 - "FAIL eu: the pack claims machine provenance that
+   tools/i18n-provenance.json does not record". A run writing cells does not make a pack machine; the record
+   says which locales are, and a pack that claims it without the record is a false claim in the other
+   direction. The record is read from the tree this run is filling, so a fill against another repository's
+   packs reads that repository's record. */
+export function provenanceRecord() {
+  try { return JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../tools/i18n-provenance.json', import.meta.url)), 'utf8')); }
+  catch (e) { return {}; }
+}
+export function markerWanted(record, code) {
+  const rec = record && record[code];
+  return Boolean(rec && rec.source === 'machine');
+}
 export function stampJsonMarker(text, path) {
   if (!String(path).endsWith('.json')) return text;
   if (text.includes(JSON_MARKER)) return text;
@@ -383,6 +398,10 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
     ok(stampJsonMarker(stamped, 'ident-web/i18n/eo.json') === stamped, 'a pack that already says it is not stamped twice');
     ok(stampJsonMarker('not json at all', 'ident-web/i18n/eo.json') === 'not json at all', 'a file that does not parse is left exactly as it was');
     ok(stampJsonMarker('', 'ident-web/i18n/eo.json') === '', 'an empty file is left exactly as it was');
+    ok(markerWanted({ eo: { source: 'machine' } }, 'eo') === true, 'the record decides: a locale it calls machine is stamped');
+    ok(markerWanted({ eu: { source: 'machine', keys: 4 } }, 'eo') === false, 'a locale the record does not list is not stamped');
+    ok(markerWanted({ eu: { source: 'human' } }, 'eu') === false, 'a locale the record calls human is not stamped, even though a run just wrote cells into it');
+    ok(markerWanted({}, 'eo') === false, 'an empty record stamps nothing');
   }
   /* THE BRAND RULE IS THE LIST, NOT THE CAPITALS. Proved on the cell that made it a defect and on the names it
      is actually for, so a rule that stops protecting CORTEX fails here rather than in a pack. */
@@ -1199,8 +1218,7 @@ for (const code of targets) {
   /* STAMPED ONLY WHERE THE PACK IS MACHINE-WRITTEN, because a marker on a pack a person wrote is a false claim
      in the other direction. The run's own writes for this code, or a record that already says this code is
      machine, are the two facts that justify it; a pack the run touched and did not write stays as it is. */
-  const machineHere = filled > 0 || Boolean(prov && prov[code] && Object.values(prov[code]).some((v) => v && v.source === 'machine'));
-  if (machineHere) text = stampJsonMarker(text, p);
+  if (markerWanted(provenanceRecord(), code)) text = stampJsonMarker(text, p);
   fs.writeFileSync(p, text);
   /* the pack says where its strings came from, in the same run that wrote them */
   const wrote = (add || []).map(([k]) => k);
