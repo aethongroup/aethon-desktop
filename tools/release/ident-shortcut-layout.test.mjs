@@ -8,6 +8,15 @@
  * The only thing faked is /api/auth-status, answered "no accounts configured" - a mode the console supports, so
  * the editor mounts without an account. Nothing else about the page is touched.
  *
+ * MEASURED 2026-12-29, on the live console, in an editor with a flow open: a throwaway account created through
+ * /api/signup (zz-kbd-1798533332@example.com, user 941bf9d59214), signed in by setting sx-key, the flow
+ * kbd-probe opened, and a real keydown dispatched on the document. Ctrl+Z with key 'ئ' and code 'KeyZ' was
+ * handled (defaultPrevented true), and so was the latin 'z' - where the same probe on the pre-fix bytes of
+ * ident-web/index.html handled the latin key and let the Arabic one through (defaultPrevented false, measured by
+ * running the shipped handler block against stood-in editor state). The account was deleted through DELETE
+ * /api/me afterwards: {"deleted":"941bf9d59214","workspaces":["a31f6fde52cd"]}, the login answered 401 "wrong
+ * email or password", and the old token was refused. Nothing was left behind.
+ *
  * Usage:
  *   node tools/release/ident-shortcut-layout.test.mjs                 the tree in ident-web/ - both layouts handled
  *   node tools/release/ident-shortcut-layout.test.mjs --tree DIR      another copy of the tree
