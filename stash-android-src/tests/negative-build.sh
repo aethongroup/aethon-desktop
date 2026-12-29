@@ -132,15 +132,35 @@ codeJ=$(run "$TMP/j.log" VNAME=1.1.5 VCODE=10106 KS="$KS" KS_PASS_FILE="$KS_PASS
 check "J-exit-nonzero" "$([ "$codeJ" -ne 0 ] && echo 0 || echo 1)" "exit was $codeJ"
 check "J-named-the-mismatch" "$(present "$TMP/j.log" 'disagrees with versionName')" "it did not name the mismatch"
 
+# A FIXTURE THAT IS A REAL TREE, because the build now checks the tree's premises before it compiles.
+# Case K used to plant build.sh, tools/ and deps.sha256 alone, which was enough when the first thing the
+# build did was compile: on 2026-12-29 the premises stage landed and that fixture stopped at the tree-root
+# precondition, so K passed its exit-code check and failed the one that matters - "it did not name
+# STASH_COMMIT". A case whose subject is the commit check has to stand in a tree where the commit check is
+# the first thing that can fail, so this copies what the premises read: the source tree, the repository
+# root's tools/release, .gitignore and .github (the AAR selftest reads the workflow). Everything else stays
+# out, and no .git is copied, which is the whole point of the case.
+mktree() { # dest
+  local d="$1"
+  rm -rf "$d"; mkdir -p "$d/tools"
+  cp -a "$SRC" "$d/stash-android-src"
+  cp -a "$(cd "$SRC/.." && pwd)/tools/release" "$d/tools/"
+  cp -a "$(cd "$SRC/.." && pwd)/.gitignore" "$d/" 2>/dev/null
+  cp -a "$(cd "$SRC/.." && pwd)/.github" "$d/" 2>/dev/null
+  rm -rf "$d/stash-android-src/out"
+}
+
 echo "== case K: a build with no commit to stamp must be refused"
-mkdir -p "$TMP/noGit/stash-android-src"
-cp -a "$SRC/build.sh" "$SRC/tools" "$SRC/deps.sha256" "$TMP/noGit/stash-android-src/" 2>/dev/null
+mktree "$TMP/noGit"
 codeK=$(run "$TMP/k.log" -u STASH_COMMIT -u GITHUB_SHA VNAME=1.0.5-test VCODE=6 KS="$KS" KS_PASS_FILE="$KS_PASS_FILE" \
   "$TMP/noGit/stash-android-src/build.sh" "$APP" "$TMP/outK" "$AAR")
 check "K-exit-nonzero" "$([ "$codeK" -ne 0 ] && echo 0 || echo 1)" "exit was $codeK"
 check "K-named-STASH_COMMIT" "$(present "$TMP/k.log" 'STASH_COMMIT')" "it did not name STASH_COMMIT"
 
 echo "== case K2: an archive with no stamp tool must be refused by name, not by a python traceback"
+# The stamp tool is removed from the fixture rather than the fixture being built without it: the case is
+# about the build naming a missing input, not about a tree that never had one.
+rm -f "$TMP/noGit/tools/release/stash-payload-stamp.py"
 codeK2=$(run "$TMP/k2.log" STASH_COMMIT=0123456789abcdef0123456789abcdef01234567 VNAME=1.0.5-test VCODE=6 \
   KS="$KS" KS_PASS_FILE="$KS_PASS_FILE" "$TMP/noGit/stash-android-src/build.sh" "$APP" "$TMP/outK2" "$AAR")
 check "K2-exit-nonzero" "$([ "$codeK2" -ne 0 ] && echo 0 || echo 1)" "exit was $codeK2"
