@@ -22,6 +22,28 @@ import { readFileSync, readdirSync, existsSync, rmSync, mkdirSync, writeFileSync
 import { join } from 'node:path';
 
 const DISPATCH_LIMIT = 25;
+/* THE OTHER LOAD-TIME REFUSAL, AND IT IS THE SAME SHAPE. GitHub answers a dispatch whose expression is over 21,000
+   characters with "failed to parse workflow: Exceeded max expression length 21000" - printed at line 1, on a file
+   that is valid YAML, that a duplicate-key lint passes, and that no parser we own objects to. Measured 2026-12-11:
+   LUCID's mac workflow had already crossed the line, so it could not be dispatched at all, and from outside that
+   looks like an infrastructure problem rather than a workflow nobody can start. A large inline script is what gets
+   a file there, and the only way to see it before a person tries to dispatch is to measure the expressions.
+   The limit is per expression, so that is what is measured: one `${{ ... }}` span at a time. */
+const EXPRESSION_LIMIT = 21000;
+
+function longExpressions(text) {
+  const out = [];
+  const re = /\$\{\{([\s\S]*?)\}\}/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const len = m[1].length;
+    if (len > EXPRESSION_LIMIT) {
+      const line = text.slice(0, m.index).split('\n').length;
+      out.push({ len, line });
+    }
+  }
+  return out;
+}
 
 function countInputs(text, trigger) {
   // Deliberately a text reader, not a YAML loader: the whole point is to catch a file the loader accepts.
@@ -52,6 +74,9 @@ function checkFile(path) {
   if (dispatch !== null && dispatch > DISPATCH_LIMIT) {
     findings.push({ kind: 'TOO-MANY-DISPATCH-INPUTS', text: `${path}: ${dispatch} workflow_dispatch inputs; the platform refuses a file with more than ${DISPATCH_LIMIT}, so GitHub will not load this workflow at all. Nothing in it can be dispatched until one is removed or moved to workflow_call.` });
   }
+  for (const e of longExpressions(text)) {
+    findings.push({ kind: 'EXPRESSION-TOO-LONG', text: `${path}: line ${e.line} carries a ${{ }} expression of ${e.len} characters; the platform refuses a workflow whose expression exceeds ${EXPRESSION_LIMIT}, so GitHub will not load this file and nothing in it can be dispatched. The message it prints - "Exceeded max expression length ${EXPRESSION_LIMIT}" - appears only when someone tries to dispatch, which is why it is measured here.` });
+  }
   return { dispatch, call, findings };
 }
 
@@ -63,6 +88,14 @@ function selfTest() {
     for (let i = 0; i < n; i += 1) s += `      in_${i}:\n        description: x\n        type: string\n`;
     return s + 'jobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n';
   };
+  const mkExpr = (n) => {
+    const body = 'x'.repeat(n);
+    // The expression is built by concatenation: writing the delimiters inside a template literal makes this file
+    // unparseable, which is the same class of mistake the rule exists to catch, one level up.
+    const open = '$' + '{' + '{';
+    const close = '}' + '}';
+    return `on:\n  workflow_dispatch:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ${open}${body}${close}\n`;
+  };
   const dir = '/tmp/lint-inputs-selftest';
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -70,6 +103,8 @@ function selfTest() {
     ['25 dispatch inputs is accepted', 'a.yml', mk(25, 'workflow_dispatch'), 0],
     ['26 dispatch inputs is refused', 'b.yml', mk(26, 'workflow_dispatch'), 1],
     ['34 call inputs is reported and not refused', 'c.yml', mk(34, 'workflow_call'), 0],
+    ['an expression just under the limit is accepted', 'd.yml', mkExpr(20950), 0],
+    ['an expression over the limit is refused', 'e.yml', mkExpr(21050), 1],
   ];
   for (const [name, file, text, want] of cases) {
     writeFileSync(join(dir, file), text);
@@ -79,7 +114,7 @@ function selfTest() {
     else { console.log(`FAIL ${name}: wanted ${want} finding(s), got ${got}`); bad += 1; }
   }
   rmSync(dir, { recursive: true, force: true });
-  console.log(`lint-workflow-input-limits self-test: ${3 - bad} of 3 cases behaved`);
+  console.log(`lint-workflow-input-limits self-test: ${cases.length - bad} of ${cases.length} cases behaved`);
   return bad === 0 ? 0 : 1;
 }
 
