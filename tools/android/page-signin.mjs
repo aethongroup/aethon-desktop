@@ -29,47 +29,38 @@ function couldNotRun(why) { console.log('COULD-NOT-RUN: ' + why); process.exit(3
 function fail(why) { console.log('FAIL: ' + why); process.exit(1); }
 if (!NAME || !PIN) couldNotRun('no name or no PIN was given, so nothing was typed');
 
-// A CDP client small enough to keep in the repo: websocket framing, JSON messages, one pending map.
+// A CDP client that lets the library do the transport. THIS IS THE THIRD TRANSPORT FAULT AND THE LAST: the first
+// cut hand-rolled websocket framing, and it framed ON TOP of the ws library's own framing - so every request went
+// out as bytes inside a message the library had already framed, and Chrome answered none of them ("the browser did
+// not answer Target.createTarget within 20s", run 52588725585). Main's threshold was pre-committed: one more
+// plumbing fault and the hand-rolling stops. So the ws library (or the platform's WebSocket) sends the JSON text
+// and parses what comes back; this class only matches replies to requests and bounds each one at 20s.
 class CDP {
-  constructor(ws) { this.ws = ws; this.id = 0; this.pending = new Map(); this.buf = Buffer.alloc(0);
-    ws.on('message', (d) => this._onFrame(d)); }
-  _onFrame(data) {
-    this.buf = Buffer.concat([this.buf, data]);
-    for (;;) {
-      if (this.buf.length < 2) return;
-      const b0 = this.buf[0], b1 = this.buf[1];
-      let len = b1 & 0x7f, off = 2;
-      if (len === 126) { if (this.buf.length < 4) return; len = this.buf.readUInt16BE(2); off = 4; }
-      else if (len === 127) { if (this.buf.length < 10) return; len = Number(this.buf.readBigUInt64BE(2)); off = 10; }
-      if (this.buf.length < off + len) return;
-      const payload = this.buf.subarray(off, off + len);
-      this.buf = this.buf.subarray(off + len);
-      if ((b0 & 0x0f) !== 1) continue;
-      let msg; try { msg = JSON.parse(payload.toString('utf8')); } catch { continue; }
-      if (msg.id && this.pending.has(msg.id)) { const { res } = this.pending.get(msg.id); this.pending.delete(msg.id); res(msg); }
-    }
+  constructor(ws) {
+    this.ws = ws; this.id = 0; this.pending = new Map();
+    const onMessage = (data) => {
+      let text = typeof data === 'string' ? data : Buffer.from(data).toString('utf8');
+      let msg; try { msg = JSON.parse(text); } catch { return; }
+      if (msg.id && this.pending.has(msg.id)) {
+        const { res } = this.pending.get(msg.id); this.pending.delete(msg.id); res(msg);
+      }
+    };
+    if (typeof ws.on === 'function') ws.on('message', onMessage);
+    else ws.onmessage = (e) => onMessage(e.data);
   }
   send(method, params = {}) {
     const id = ++this.id;
-    const body = Buffer.from(JSON.stringify({ id, method, params }));
-    const mask = Buffer.from([1, 2, 3, 4]);
-    const head = body.length < 126 ? Buffer.from([0x81, 0x80 | body.length])
-      : Buffer.from([0x81, 0x80 | 126, body.length >> 8, body.length & 0xff]);
-    const masked = Buffer.from(body); for (let i = 0; i < masked.length; i++) masked[i] ^= mask[i % 4];
-    const frame = Buffer.concat([head, mask, masked]);
-    // THE ws MODULE SENDS, IT DOES NOT WRITE. Run 52584912879 stopped at "this.ws.write is not a function" after
-    // connecting fine - a driver that got the address right and the transport wrong. send() when it exists,
-    // write() for a raw socket or a global WebSocket implementation.
-    if (typeof this.ws.send === 'function') this.ws.send(frame); else this.ws.write(frame);
-    // A REQUEST THAT IS NEVER ANSWERED MUST NOT WAIT FOREVER. Run 52586243352 sat nine minutes in the step with
-    // nothing printed: the browser answered the connection and then stopped answering, and this promise had no
-    // ceiling. Twenty seconds is far above any CDP reply on a local socket, and a timeout here fails with a
-    // sentence instead of leaving the gate to die at its own silence timeout with no reason recorded.
+    this.ws.send(JSON.stringify({ id, method, params }));
+    // A REQUEST THAT IS NEVER ANSWERED MUST NOT WAIT FOREVER: run 52586243352 sat nine minutes in the step with
+    // nothing printed because this promise had no ceiling. Twenty seconds is far above any reply on a local
+    // socket, and a timeout here fails with a sentence naming the method instead of leaving the gate to die at
+    // its own silence timeout with no reason recorded.
     return new Promise((res, rej) => {
       this.pending.set(id, { res });
-      setTimeout(() => {
+      const t = setTimeout(() => {
         if (this.pending.has(id)) { this.pending.delete(id); rej(new Error('the browser did not answer ' + method + ' within 20s')); }
-      }, 20000).unref?.();
+      }, 20000);
+      if (typeof t.unref === 'function') t.unref();
     });
   }
 }
@@ -93,7 +84,10 @@ async function main() {
   // /devtools/browser/<uuid> tail and rebuilt a shorter path, and Chrome answered 404 (run 52583452018) -
   // a driver that could not connect while looking like it had the address.
   const ws = new WebSocket(wsUrl);
-  await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
+  await new Promise((res, rej) => {
+    if (typeof ws.on === 'function') { ws.on('open', res); ws.on('error', rej); }
+    else { ws.onopen = res; ws.onerror = (e) => rej(new Error('websocket error: ' + (e && e.message))); }
+  });
   const cdp = new CDP(ws);
 
   const target = await cdp.send('Target.createTarget', { url: 'about:blank' });
