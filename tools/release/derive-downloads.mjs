@@ -59,6 +59,19 @@
 //                             covered in ceil(rows/N) generations - 23 at N=4 over 92 rows - and the generation
 //                             refuses to write a document in which any row's checkedAt is older than 26 hours,
 //                             so a rotation that stops covering the table is a red, not a quiet decay.
+//
+// TO PROVE THE FIELD GUARD LOCALLY, READ THIS FIRST, because the file has no cheap end-to-end path to it.
+// The guard lives in the availability comparison, and that comparison runs only for a generation that reads
+// and hashes every row. So the two obvious local runs both miss it, in opposite directions:
+//   * with --no-check-links the availability comparison never runs, and the guard is never reached at all -
+//     measured 2026-12-29: a local dry run on 0635fb1 exited 0 with that flag while both CI callers refused
+//     the same commit for dropping eon/web.sameBuildAsSite and ident/web.sameBuildAsSite;
+//   * with the guard's own flags the link phase hashes 8 GB of assets and outruns a short local timeout
+//     before the guard is reached - measured the same day, three local attempts timed out at 112 seconds
+//     still inside the link checks at row 83 of 98.
+// The cases in --self-test are the local proof of what the guard decides; the end-to-end proof is the
+// release tools guard's dry generation and the page job, both of which run the full read. Do not conclude
+// from a green local run with --no-check-links that the guard was exercised - it was not.
 
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { stopBefore, releaseWindowSelfTest } from './release-window.mjs';
