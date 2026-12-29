@@ -29,6 +29,10 @@ on:
       - '**/lucid-union.js'
       - '**/*-packs.json'
       - '**/locales/*.properties'
+      # A GATE'S OWN DATA FILES ARE IN ITS OWN TRIGGER, or the record can be edited with nothing to say no. The STASH
+      # debt record is read by the run below (--debt), and until 2026-12-29 it was the one file this workflow read and
+      # did not watch: a commit changing only the record ran nothing at all.
+      - 'tools/release/i18n-key-parity-stash.json'
       - 'tools/release/i18n-key-parity.mjs'
       - 'tools/release/i18n-placeholders.mjs'
       - '.github/workflows/i18n-key-parity.yml'
