@@ -1,4 +1,18 @@
-# tools/ci/ai-day-total.jsonl - one line per UTC day, and the last line for a day is that day's total
+# tools/ci/ai-day-total.jsonl - a MID-MORNING READING of a day, not its total
+
+Read the name as it was meant, not as it reads: every line here is taken between about 11:39Z and 11:53Z of
+the day it names and is never revised, so it is a FLOOR. Measured 2026-12-29 from the file's own stamps -
+25th 11:45:06Z, 26th 11:39:19Z, 27th 11:45:07Z, 28th 11:53:26Z - against the analytics, which show 456 calls
+at 17:00Z on the 28th: spend that happened after the line was written and is therefore not in it. The
+11,710-neuron hour of 29 Dec never appeared here at all, and a file called "day total" is why nobody looked.
+
+WHAT A DAY COST IS IN THE OTHER FILE. tools/ci/ai-day-cost.jsonl carries one line per day that is over,
+written the next morning at the same 11:17Z run (the schedule stays where it is: that hour is outside the
+window where the Workers AI door is shut). Its lines carry `kind: "closed"` and `means: "the day is over:
+this is what it cost"`; the lines here carry `kind: "reading"` and `means: "a floor: the day was still
+running when this was read"`. Two files rather than one, because a consumer that wants what a day cost
+should not have to filter a file whose other lines are partial readings - that filter is exactly the step
+that got skipped.
 
 The file is the account's own count of Workers AI spend, one JSON object per line, written by
 `.github/workflows/ai-day-total.yml` (daily at 01:17 UTC, plus a dispatch with a `day` input for a day that was

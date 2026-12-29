@@ -27,8 +27,32 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
 const TOKEN_FILE = opt('token-file', '');
 const ACCOUNT = opt('account', '958e5017e0e74e6858938ea978382ae9');
-const DAY = opt('day', new Date().toISOString().slice(0, 10));
-const OUT = opt('out', 'tools/ci/ai-day-total.jsonl');
+/* WHAT THIS NUMBER IS, SAID IN THE FILE IT WRITES. Measured 2026-12-29: every line in ai-day-total.jsonl is
+   stamped mid-morning of the day it names (25th 11:45:06Z, 26th 11:39:19Z, 27th 11:45:07Z, 28th 11:53:26Z) and
+   never revised, so 28 Dec reads 5,839.61 neurons while the analytics show 456 calls at 17:00Z that evening -
+   spend that happened after the line was written. A reading of a running day is a FLOOR, and a file named
+   "day total" made it read as a total: the 11,710-neuron hour of 29 Dec never appeared anywhere the fleet was
+   reading. So there are two kinds now, and each says which it is:
+     --kind reading (default)  today so far, written to ai-day-total.jsonl, a FLOOR
+     --kind closed             a day that is over, written to ai-day-cost.jsonl, a TOTAL
+   Two files rather than one, because a consumer that wants what yesterday cost should not have to filter a file
+   whose other lines are partial readings - that filter is exactly the step that got skipped. */
+const KIND = opt('kind', 'reading');
+if (!['reading', 'closed'].includes(KIND)) {
+  console.error(`COULD-NOT-RUN: --kind '${KIND}' is neither 'reading' (today so far, a floor) nor 'closed' (a day that is over, a total), so what this line would mean is not known`);
+  process.exit(3);
+}
+const OUT = opt('out', KIND === 'closed' ? 'tools/ci/ai-day-cost.jsonl' : 'tools/ci/ai-day-total.jsonl');
+/* A CLOSED DAY DEFAULTS TO YESTERDAY, WHICH IS THE DAY THAT IS OVER WHEN THIS RUNS. The schedule is 11:17Z
+   because that is outside the window where the Workers AI door is shut, so the run that can reach the analytics
+   is the one the next morning - and the day it can report completely is the one before it. */
+const TODAY = new Date().toISOString().slice(0, 10);
+const YESTERDAY = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+const DAY = opt('day', KIND === 'closed' ? YESTERDAY : TODAY);
+if (KIND === 'closed' && DAY >= TODAY) {
+  console.error(`COULD-NOT-RUN: --kind closed was asked for ${DAY}, which is today or later in UTC (now ${TODAY}). A day that has not finished has no total - that is the reading kind's job, and it writes a floor.`);
+  process.exit(3);
+}
 /* The endpoint is a flag and not an environment variable for the same reason the token is a file: what this
    reads should be written down in the command that ran it. It exists so the refusal below can be proved by a
    stub that answers a refusal, rather than by pointing at the real account and hoping. */
@@ -167,7 +191,18 @@ if (rows.length === 0 || (calls === 0 && total === 0)) {
 if (calls > 0 && total === 0) {
   console.error(`note: ${calls} call(s) and zero neurons for ${DAY} - the shape the README records as an early read of a running day, so this is a row and not a refusal`);
 }
-const line = { day: DAY, totalNeurons: total, calls, models, account: ACCOUNT, at: new Date().toISOString() };
+const line = {
+  day: DAY,
+  totalNeurons: total,
+  calls,
+  models,
+  account: ACCOUNT,
+  at: new Date().toISOString(),
+  /* WHICH NUMBER THIS IS. A floor read while the day was running, or the total of a day that is over. The field
+     is on the line rather than only in the README because the README is not what a consumer parses. */
+  kind: KIND,
+  means: KIND === 'closed' ? 'the day is over: this is what it cost' : 'a floor: the day was still running when this was read',
+};
 
 if (argv.includes('--json')) console.log(JSON.stringify(line, null, 1));
 else console.log(`${DAY}: ${total} neurons over ${calls} model call(s), by model: ${models.map((m) => `${m.model} ${m.neurons} (${m.calls})`).join(', ') || 'none'}`);

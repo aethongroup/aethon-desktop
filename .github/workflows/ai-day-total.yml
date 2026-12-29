@@ -75,6 +75,15 @@ jobs:
             *) echo "COULD-NOT-RUN: the day input is '$DAY', which is not YYYY-MM-DD, so nothing was read and nothing written"; exit 3 ;;
           esac
           if [ "$rc" = 3 ]; then echo "COULD-NOT-RUN: the read did not run; nothing was written"; exit 3; fi
+          # AND THE DAY THAT IS OVER, WHICH IS THE ONE THAT HAS A TOTAL. The reading above is a floor: it is taken
+          # mid-morning and the day keeps spending after it. Measured 2026-12-29: every line in
+          # ai-day-total.jsonl is stamped between 11:39Z and 11:53Z of its own day and never revised, so 28 Dec
+          # reads 5,839.61 while the analytics show 456 calls at 17:00Z that evening - spend the line could not
+          # have seen. Yesterday is complete at 11:17Z, so this writes the number the other one was being read as,
+          # to its own file, and a consumer that wants what a day cost does not have to filter partial readings.
+          closed_rc=0
+          node tools/release/ai-day-total.mjs --token-file "$tf" --write --kind closed || closed_rc=$?
+          if [ "$closed_rc" = 3 ]; then echo "::warning title=the closed day was not measured::the reading above is written; yesterday's total could not be read, so ai-day-cost.jsonl has no line for it"; fi
           exit "$rc"
 
       - name: Record it, when the day's total moved
@@ -82,14 +91,15 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
           set -euo pipefail
-          if git diff --quiet -- tools/ci/ai-day-total.jsonl; then
-            echo "the day's total is unchanged since the last line; nothing to commit"
+          if git diff --quiet -- tools/ci/ai-day-total.jsonl tools/ci/ai-day-cost.jsonl 2>/dev/null; then
+            echo "neither the reading nor the closed day moved since the last line; nothing to commit"
             exit 0
           fi
           git config user.name "AETHON CI"
           git config user.email "ci@aethongroup.local"
           git add tools/ci/ai-day-total.jsonl
-          git commit -q -m "workers ai: the day's total, read from the account"
+          [ -f tools/ci/ai-day-cost.jsonl ] && git add tools/ci/ai-day-cost.jsonl
+          git commit -q -m "workers ai: the day's reading, and yesterday's total"
           # A COUNTER THAT ONLY RECORDS THE RUNS WHICH WIN A RACE IS NOT A COUNTER. Every lane in this repository
           # pushes to main, so a single non-retried push loses most of the time: measured 2026-12-20, run
           # 50614879755 read the account, appended its line, and died on "! [rejected] main -> main (fetch first)".
