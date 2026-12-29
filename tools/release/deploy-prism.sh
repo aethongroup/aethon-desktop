@@ -1111,6 +1111,25 @@ START=$(date -u +%s)
 # it. This script deploys from a checkout, so its own HEAD is that commit.
 SC="$(git rev-parse HEAD 2>/dev/null || true)"
 test -n "$SC" || { echo "FAIL: this deploy cannot name the commit it is deploying, so the release would have no tree to cut"; exit 1; }
+# WHAT THIS IS ABOUT TO SEND, AND WHERE IT CAME FROM. Measured 2026-12-29 in prism-web-deploy run 52413652231:
+# the job was checked out at 4c8061a0 ("Note: switching to '4c8061a0...'" at 00:04:18, and its own HEAD_SHA line
+# at 00:04:24), it dispatched prism-web-release run 52414905283 at 00:12:38, and that release's checkout died on
+# "upload-pack: not our ref 12a9465f..." - a sha that is in neither repository, so it was never pushed or was
+# rebased away. The only place this script produces the value is the line above, and it has no checkout, clone,
+# worktree, switch or reset anywhere, so the log and the input disagree and nothing in the run says which is
+# wrong. These lines turn the next occurrence into a fact instead of a deduction: the sha being sent, the
+# directory it was read in, HEAD read again, the environment values that could carry a commit, and whether the
+# sha resolves in this clone at all. They print and change nothing.
+printf 'dispatching prism-web-release: build=%s source_commit=%s\n' "$B" "$SC"
+printf '  pwd=%s\n' "$PWD"
+printf '  git rev-parse HEAD=%s\n' "$(git rev-parse HEAD 2>/dev/null || echo 'not a repository here')"
+printf '  GITHUB_SHA=%s GITHUB_REF=%s GITHUB_HEAD_REF=%s GITHUB_WORKSPACE=%s\n' \
+  "${GITHUB_SHA:-<unset>}" "${GITHUB_REF:-<unset>}" "${GITHUB_HEAD_REF:-<unset>}" "${GITHUB_WORKSPACE:-<unset>}"
+if git cat-file -e "${SC}^{commit}" 2>/dev/null; then
+  printf '  the sha being sent is a commit in this clone\n'
+else
+  printf '  the sha being sent is NOT a commit in this clone, so this deploy is about to ask for a tree this repository cannot serve\n'
+fi
 gh workflow run prism-web-release.yml --repo "$REPO" -f build="$B" -f source_commit="$SC" \
   || { echo "FAIL: could not dispatch the web release workflow for $B"; exit 1; }
 ID=""
