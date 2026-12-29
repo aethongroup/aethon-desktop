@@ -81,6 +81,14 @@ jobs:
           echo "--- seed.sql"
           cat seed.sql
           PATH="$PWD/tools/bin:$PATH" wrangler d1 execute aethon-auth --remote --file seed.sql
+      - name: What this run was asked to do
+        # EVERY RUN SAYS WHAT IT WAS ASKED, not only the ones that seed. The seed step's own print lives inside a step
+        # that is skipped unless seed is true, so the runs that did not seed were the ones a reader most needed to
+        # understand - they look like nothing happened. This step always runs, and the REST record returns inputs: null,
+        # so without it the question "did that run seed" has no answer in the log.
+        shell: bash
+        run: echo "seed=${{ inputs.seed }}, dispatching as ${{ github.actor }} (event ${{ github.event_name }})"
+
       - name: D1 against apps.js
         working-directory: site-datum
         env:
