@@ -1,6 +1,6 @@
 {
   "product": "datum-tv",
-  "version": "1.0.9",
-  "versionCode": 10009,
-  "note": "One number for the package. 1.0.9 is above 1.0.8 by rule: 1.0.8 is published (datum-tv-android-v1.0.8, asset datum-tv-release.apk) and signed with the key this lane records, so 1.0.9 is the build a phone installs ON TOP OF it with nothing removed - the case datum-tv-android.yml proves with tools/release/apk-install-proof.sh --upgrade-from. The versionCode must be above the 10008 that 1.0.8 carries, and the certificate must be the same one. The applicationId is unchanged."
+  "version": "1.0.10",
+  "versionCode": 10010,
+  "note": "One number for the package. 1.0.10 is above 1.0.9 by rule: 1.0.9 is the build this lane last carried, signed with the key it records, and the versionCode must stay above the number it carries. 1.0.10 exists because the web tree moved on 2026-12-29 (89c44de97) and datum-tv-web refused to serve new bytes under the spent number 1.0.9 - \"1.0.9 has already served v29fc16a3ff4f, and this tree would serve different bytes (vcab6e7afd7e2) under the same number\" (run 52625591817). The applicationId and the certificate are unchanged."
 }
