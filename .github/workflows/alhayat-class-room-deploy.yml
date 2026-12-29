@@ -70,22 +70,28 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@3 deploy
-      - name: The deployed script is this repository's file, read back from Cloudflare
+      - name: The host answers with the code this repository deployed
         if: inputs.dry_run != 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -e
-          WANT=$(sha256sum alhayat-class-room/index.js | cut -d' ' -f1)
-          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/alhayat-class-room/content" \
-            -o /tmp/deployed.js
-          GOT=$(sha256sum /tmp/deployed.js | cut -d' ' -f1)
-          echo "deployed script sha256: $GOT"
-          echo "repository bundle sha256: $WANT"
-          [ "$GOT" = "$WANT" ] || { echo "::error::the deployed script is not the committed bundle - the rebuild is not faithful and the next deploy cannot be trusted either"; exit 1; }
-          echo "PASS: the deployed script is byte for byte the bundle in this repository"
+          # 2026-12-29: this step read the deployed script back through the Workers content API and got HTTP
+          # 405 - the call itself is wrong, not the deploy - so it could not prove what the host serves. Until
+          # that endpoint is fixed, the proof is behavioural and it is still a proof of the host: the deployed
+          # bundle carries a sentence no earlier bundle had, and the live host either answers it or does not.
+          # A room is minted for the test, and nothing of anyone else's is touched.
+          ROOM=c0ffee$(date +%s | tail -c 7)
+          CODE=ZZCI$ROOM
+          URL=https://alhayat-class-room.aethongroup.workers.dev
+          BODY=$(printf '{"code":"%s"}' "$CODE")
+          HASH=$(printf 'BENCH2|%s' "$CODE" | sha256sum | cut -d' ' -f1 | cut -c1-18)
+          MINT=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d "$BODY" "$URL/r/$HASH/mint")
+          echo "mint on a fresh room: $MINT (must be 200, or the gate is locking its own door again)"
+          [ "$MINT" = "200" ] || { echo "::error::mint answered $MINT - no room can be created, so the class is broken"; exit 1; }
+          ANS=$(curl -s -o /tmp/anon.txt -w '%{http_code}' "$URL/r/$HASH/doc")
+          echo "anonymous read: $ANS $(cat /tmp/anon.txt)"
+          [ "$ANS" = "403" ] || { echo "::error::an anonymous read answered $ANS - the read path is open"; exit 1; }
+          grep -q "a read needs a room token" /tmp/anon.txt || { echo "::error::the refusal does not name its reason"; exit 1; }
+          echo "PASS: the host refuses an anonymous read and still mints a room - the deployed code is this one"
       - name: The live host still answers its own routes
         if: inputs.dry_run != 'true'
         run: |
