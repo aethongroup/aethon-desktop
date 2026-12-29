@@ -346,9 +346,37 @@ jobs:
           DEPLOYED_AT=$(grep -oE 'https://[a-z0-9]+\.ident-web\.pages\.dev' /tmp/deploy.txt | head -1 || true)
           [ -n "$DEPLOYED_AT" ] || { echo "FAIL: wrangler printed no deployment address, so nothing can be asked what it serves"; exit 1; }
           echo "the deployment this run made: $DEPLOYED_AT"
-          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /version.json 2>&1 | tee /tmp/readback-ident.txt
-          RB=${PIPESTATUS[0]}
-          bash tools/release/gate-exit.sh "the deployment's /version.json read-back" "$RB" /tmp/readback-ident.txt
+          # ONE READ CANNOT TELL "NOT ROUTABLE YET" FROM "WRONG". Measured 2026-12-29 on run 52478415099: this
+          # address answered /version.json with 404 text/html one second after wrangler reported the deployment,
+          # and answered 200 application/json minutes later while the live host served 2.2.101 with this run's
+          # build. The deploy was atomic and correct and the read was early, and the red accused a deployment that
+          # was already right. A check that must observe a deploy waits a bounded time and never calls "not yet" a
+          # mismatch: tools/release/gate-lessons.md, and the console deploy does the same (380e739043).
+          WAIT="${DEPLOYMENT_WAIT_SECONDS:-180}"
+          deadline=$(( $(date +%s) + WAIT )); attempt=0; RB=1
+          while :; do
+            attempt=$(( attempt + 1 ))
+            bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt \
+              --expect-functions no --probe /version.json > /tmp/readback-ident.txt 2>&1
+            RB=$?
+            [ "$RB" = 0 ] && break
+            now=$(date +%s)
+            [ "$now" -ge "$deadline" ] && break
+            echo "the deployment address has not answered its own /version.json yet (read $attempt, exit $RB); asking again for up to $(( deadline - now ))s more - a deployment that is not routable yet is not a mismatch"
+            sleep 15
+          done
+          cat /tmp/readback-ident.txt
+          if [ "$RB" = 0 ]; then
+            [ "$attempt" -gt 1 ] && echo "the deployment answered on read $attempt, $(( $(date +%s) - (deadline - WAIT) ))s after the first"
+          elif [ "$RB" = 3 ]; then
+            bash tools/release/gate-exit.sh "the deployment's /version.json read-back" "$RB" /tmp/readback-ident.txt
+          elif grep -q ' 404,' /tmp/readback-ident.txt; then
+            echo "COULD-NOT-RUN: $attempt reads over ${WAIT}s and the deployment address never served its own /version.json - 404 every time. Either the alias is not routable or the upload did not carry the file, and this run cannot tell which from here."
+            exit 3
+          else
+            echo "FAIL: $attempt reads over ${WAIT}s and the deployment address answers its own /version.json with something other than the document this tree built - that is a mismatch now, not a propagation"
+            exit 1
+          fi
           # A PATH THAT CANNOT EXIST MUST ANSWER DATA, NOT THE PAGE. Measured on the live site 2026-12-28 12:08
           # EET: /nope.json, /nope-xyz.js and /missing/app.js answered 200 with index.html. The worker in this
           # tree now converts exactly those answers, and this step asks the deployment this run made.
