@@ -439,6 +439,7 @@ jobs:
             sleep 3
             adb exec-out screencap -p > ev/2a-record-tab.png
             adb shell uiautomator dump /sdcard/r0.xml; adb pull /sdcard/r0.xml ev/record-tab-ui.xml
+            python3 tools/android/tree-read.py ev/record-tab-ui.xml || true   # what the dump actually contained: content, the shell, or nothing
             sleep 2
             python3 ui.py tap 'Camera + mic'
             sleep 3
@@ -449,6 +450,7 @@ jobs:
             sleep 6
             adb exec-out screencap -p > ev/2c-recorder-open.png
             adb shell uiautomator dump /sdcard/r.xml; adb pull /sdcard/r.xml ev/recorder-ui.xml
+            python3 tools/android/tree-read.py ev/recorder-ui.xml || true   # what the dump actually contained: content, the shell, or nothing
             adb shell dumpsys package dev.aethongroup.prism | grep -E 'CAMERA: granted=true' > ev/perm-camera.txt
             adb shell dumpsys package dev.aethongroup.prism | grep -E 'RECORD_AUDIO: granted=true' > ev/perm-mic.txt
             adb shell input keyevent 4
