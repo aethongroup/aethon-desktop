@@ -135,7 +135,27 @@ if (typeof treeVersion !== 'string' || !treeVersion) throw new Error('sentrix-de
  * of the version is a change to build-id.py's own order, and that is a decision about every product.
  */
 const productVersion = treeVersion;
-const scratchId = 'v0000000';
+/* THE SCRATCH ID CARRIES THIS TREE'S WIDTH, BECAUSE THE DERIVATION READS THE WIDTH FROM ITS CARRIERS.
+ * build-id.py takes the id's width from the ids the tree's own carriers hold, so the staged tree it derives
+ * from has to carry the same width the real one does. It carried a seven-hex constant, so the stage's only
+ * id-shaped token was seven wide, the derivation emitted a seven-hex id, and the shape check refused its own
+ * derivation with "build-id.py returned an invalid identity" - which is what generated-copies-refuses.test.sh
+ * read, on a clean tree, as "the rule refuses a clean tree". The width comes from the id this tree already
+ * carries; a tree that has never been stamped has none, and there the declared default is used and said out
+ * loud, because an id derived at a width nothing carried is an id nobody can check.
+ * The VALUE does not matter and the width does: every id-shaped token is blanked out of the hash, so a
+ * placeholder of the tree's width derives exactly what the committed carriers derive. */
+const declaredHexForScratch = Number(JSON.parse(readFileSync(join(here, '..', 'tools', 'release', 'content-id.json'), 'utf8')).hex);
+let treeIdForScratch = '';
+try { treeIdForScratch = String(JSON.parse(readFileSync(join(here, 'version.json'), 'utf8')).build || ''); } catch { /* first stamp: nothing to read */ }
+const treeWidthForScratch = /^v[0-9a-f]{7,64}$/.test(treeIdForScratch) ? treeIdForScratch.length - 1 : null;
+if (treeWidthForScratch === null && !(Number.isInteger(declaredHexForScratch) && declaredHexForScratch >= 7)) {
+  throw new Error('this tree carries no id and tools/release/content-id.json declares no usable width, so the scratch id has no width to take');
+}
+if (treeWidthForScratch === null) {
+  console.log(`note: ident-web carries no id of its own, so the scratch id is ${declaredHexForScratch} hex - the declared default - because nothing in the tree carried a width to read`);
+}
+const scratchId = 'v' + '0'.repeat(treeWidthForScratch ?? declaredHexForScratch);
 
 /* --- the page, with its two edits ------------------------------------------- */
 
@@ -286,7 +306,16 @@ try {
   };
   for (const name of tracked) {
     if (files.has(name)) writeStage(name, files.get(name));
-    else if (name === 'version.json') writeStage(name, '{}\n');
+    /* THE STAGE MUST CARRY A CARRIER, OR THE DERIVATION INVENTS A WIDTH. A fresh "{}" left this tree's only
+       id-shaped token the scratch placeholder below - seven hex, a width this tree does not use - so
+       build-id.py read seven from the stage and emitted a seven-hex id, and the shape check then refused its
+       own derivation with "build-id.py returned an invalid identity". On 2026-12-29 that refusal was the
+       whole of generated-copies-refuses.test.sh's first arm: the rule refused a clean tree, so it could not
+       be the thing that catches a stale one. The real version.json is blanked WHOLE by the derivation
+       (build-id.py's _normalise treats version.json as a document the stamp writes), so staging it changes
+       no hash - it gives the derivation the width this tree's own carriers hold, which is the fact the id is
+       supposed to follow. */
+    else if (name === 'version.json') writeStage(name, existsSync(versionPath) ? readFileSync(versionPath) : '{}\n');
     else writeStage(name, readFileSync(join(here, name)));
   }
   const derive = (flag, ...args) => execFileSync('python3', [join(repo, 'tools/release/build-id.py'), 'ident', flag, ...args], { cwd: repo, encoding: 'utf8' }).trim();
@@ -307,7 +336,13 @@ try {
   if (!Number.isInteger(declaredHex) || declaredHex < 7) {
     throw new Error('tools/release/content-id.json gave no usable width, so an id cannot be checked for its shape');
   }
-  const idShape = new RegExp(`^v[0-9a-f]{${declaredHex}}$`);
+  const idShape = new RegExp(`^v[0-9a-f]{${treeWidthForScratch ?? declaredHex}}$`);
+  /* THE RECORD IS COMPARED AFTERWARDS, AS ITS OWN VERDICT. The width this id is derived at is the tree's, and
+     content-id.json is the declaration it is measured against - not an input that can refuse the derivation.
+     A tree that widened silently is red in the invariant job, where that verdict belongs. */
+  if (treeWidthForScratch !== null && treeWidthForScratch !== declaredHex) {
+    console.log(`note: this tree's carriers hold ${treeWidthForScratch} hex and tools/release/content-id.json declares ${declaredHex}; the derivation follows the tree and the record is compared as its own verdict`);
+  }
   if (!idShape.test(build) || !idShape.test(server) || !/^\d+$/.test(definition)) {
     throw new Error(`build-id.py returned an invalid identity: build ${build}, server ${server}, definition ${definition}`);
   }
