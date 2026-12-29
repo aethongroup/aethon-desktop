@@ -55,6 +55,13 @@ never read it.
    editable box remains, or the screen it expects is there) before it says anything about what comes after.
    The most expensive wrong answer is the one that reads as a finding about the product.
 
+THE SHAPE TO COPY, written twice by people who had already been burned: a LIST of labels with a refusal when
+none is present (`.github/workflows/alhayat-room-android-frames.yml`: `tap_labels "field:name" "اسمك إيه؟" "Your
+name"`, and exit 3 with "no name field was on the glass" when none matched), and the if/then/else that says what
+it did (`.github/workflows/alhayat-room-native-build.yml`: `if tap "field:name"; then ...; else say "the name field
+is not here"`). Neither types when it found nothing. Two independent implementations of one rule is the strongest
+argument the rule has - and it is why "we already knew this" is not a defence for the gates that did not copy it.
+
 AND THE REASON THESE HAD TO BE WRITTEN DOWN TWICE: the lesson existed, in a comment inside one drive script,
 and the workflow that needed it never opened that file. A rule that lives only where it was learned is a rule
 that gets relearned at the cost of a day. If a gate does something a comment had to explain once, the comment
