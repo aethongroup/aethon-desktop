@@ -132,6 +132,13 @@ var RoomDocument = class {
     if (msg.type === "hello" && !msg.authed)
       return { ok: false, why: "this socket has not authenticated: a class is not readable without a room token" };
     if (msg.type === "msg") {
+      /* A CLOSED CLASS IS CLOSED FOR CHAT TOO. Measured 2026-12-29: the document write refused after /end (410) and the
+         socket's doc message refused, but a chat message went through - the token outlives /end, so text typed after a
+         class ended still reached the room. The check belongs here, in the one place both the socket and any future
+         caller pass through, rather than only on the routes that happened to be guarded. */
+      const endedAt = await this.state.storage.get("classUntil");
+      if (endedAt && Date.now() > endedAt)
+        return { ok: false, why: "this class has ended; ask your teacher for a new code", ended: true };
       const topic = String(msg.topic || "");
       const payload = String(msg.payload || "");
       const isDoc = /\/doc$/.test(topic);
