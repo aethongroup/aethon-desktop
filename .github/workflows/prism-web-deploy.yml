@@ -29,6 +29,9 @@ on:
     branches: [main]
     paths:
       - 'prism/desk-src/**'
+      # THE ID'S WIDTH COMES FROM THIS RECORD, and the gate refuses when it cannot read one - so a change to the
+      # declaration changes the verdict and must run it. Read and unwatched until 2026-12-29.
+      - 'tools/release/content-id.json'
       - 'tools/release/deploy-prism.sh'
       - 'tools/release/build-id.py'
       - '.github/workflows/prism-web-deploy.yml'
