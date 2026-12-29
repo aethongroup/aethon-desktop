@@ -8,10 +8,10 @@
 # alhayat-room-files-column-frame.yml printed "COULD-NOT-RUN: the tree could not be
 # read: syntax error", photographed the sign-in screen, wrote the frame, and
 # concluded SUCCESS. The harness knew, said so, and the verdict did not carry it.
-# There are 565 branches in this repo's workflows that print COULD-NOT-RUN; 55 of
-# them end in `exit 0` and 181 reach no non-zero exit at all (tools/ci/
-# could-not-run-exits.py, 2026-12-29). Hand-writing the same four lines 565 times
-# is how one of them came to say `exit 0`.
+# Measured 2026-12-29 across 622 workflow files: 871 branches print COULD-NOT-RUN,
+# 55 of them end in `exit 0` and 181 reach no non-zero exit at all (tools/ci/
+# could-not-run-exits.py). Hand-writing the same four lines 871 times is how one of
+# them came to say `exit 0`.
 #
 # THE SECOND ARGUMENT IS A STEP ID, NOT A PATH. A verdict step that reports a
 # conclusion it did not itself measure must name the step whose exit it is
