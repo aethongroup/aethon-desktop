@@ -22,11 +22,15 @@ fixture this tool is written against:
 Three aapt2 calls and no binary parsing. Rebuild the fixture by downloading that tag's APK; do not depend on
 a temp file.
 
-THE VERDICT ENDS ON PIXELS. Finding an icon is not verifying it: every layer that resolves to a PNG is
-decoded and compared against the tree's mipmap-<density>/<name>.png, and the tool says EQUAL or DIFFERENT.
-A layer that resolves to XML - a vector or an adaptive background - cannot be pixel-compared, and it is
-reported as NOT-PIXEL-COMPARABLE by name rather than counted as a pass. The report always lists which layers
-were compared and which were not.
+THE VERDICT ENDS ON PIXELS, OR ON GEOMETRY WHEN THE MARK IS A VECTOR. Finding an icon is not verifying it:
+every layer that resolves to a PNG is decoded and compared against the tree's mipmap-<density>/<name>.png,
+and the tool says EQUAL or DIFFERENT. A layer that resolves to XML is now read as what it is: a vector's
+viewport and its <path> geometry are pulled out of the compiled XML and compared with the tree's own
+drawable-*/<name>.xml, path by path and colour by colour. Measured 2026-12-29 on datum-tv 1.0.9 and redline
+0.8.60: both ship a vector mark and no PNG at all, so before this arm every cut of theirs would have read
+COULD-NOT-RUN - an instrument that could not see them wearing the shape of a gap in the product. A layer
+whose XML names no vector path, or whose tree file is missing, is still reported as NOT-PIXEL-COMPARABLE by
+name rather than counted as a pass. The report always lists which layers were compared and which were not.
 
 THE MONOCHROME LAYER IS COMPARED, deliberately. Android 13 draws themed icons from it, so a check that
 verified only the foreground would be verifying the layer that shows least on modern devices. Where a product
@@ -46,7 +50,9 @@ import re
 import subprocess
 import sys
 import hashlib
+import json
 import zipfile
+import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
@@ -163,11 +169,147 @@ def parse_resources(text):
 
 
 def tree_master(tree, resource_name, density):
-    """The tree's own copy: mipmap-<density>/<basename>.png under the product's res directory."""
+    """The tree's own copy: <basename>.png under mipmap-<density>/ or drawable-<density>/.
+
+    The qualifier is what the APK's resource table says, and a product may put its layer under either
+    directory: redline 0.8.60 carries its foreground as drawable-nodpi/ic_launcher_foreground.png (measured
+    2026-12-29), so a rule that only looked in mipmap-<density> reported "nothing to be compared to" about a
+    file that was sitting in the tree the whole time."""
     base = resource_name.split('/', 1)[-1]
-    for cand in glob.glob(os.path.join(tree, '**', 'mipmap-%s' % density, base + '.png'), recursive=True):
-        return cand
+    dirs = ['mipmap-%s' % density, 'drawable-%s' % density] if density else \
+           ['mipmap', 'drawable', 'mipmap-nodpi', 'drawable-nodpi']
+    for d in dirs:
+        for cand in glob.glob(os.path.join(tree, '**', d, base + '.png'), recursive=True):
+            return cand
     return ''
+
+
+ANDROID_NS = '{http://schemas.android.com/apk/res/android}'
+
+
+def tree_vector(tree, resource_name):
+    """The tree's own copy of a vector layer: drawable*/<name>.xml, or the anydpi adaptive wrapper."""
+    base = resource_name.split('/', 1)[-1]
+    for pat in ('**/drawable*/%s.xml' % base, '**/mipmap-anydpi*/%s.xml' % base):
+        hits = sorted(glob.glob(os.path.join(tree, pat), recursive=True))
+        if hits:
+            return hits[0]
+    return ''
+
+
+def _norm_path(d):
+    return re.sub(r'\s+', ' ', (d or '').strip())
+
+
+def _norm_colour(c):
+    """#E8ECF2 in the tree and #ffe8ecf2 in the compiled XML are the same colour: a six-digit colour is
+    opaque, and aapt2 writes the alpha out. An alpha that is not ff stays, so a transparent fill is still a
+    difference."""
+    c = (c or '').strip().lower()
+    if re.fullmatch(r'#ff[0-9a-f]{6}', c):
+        return '#' + c[3:]
+    return c
+
+
+def _num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return v
+
+
+def parse_vector_source(path):
+    """(viewport, [(pathData, fillColor)]) from the tree's own vector XML, or (None, None, why)."""
+    try:
+        root = ET.parse(path).getroot()
+    except Exception as e:  # a file that is not XML is named, not guessed at
+        return None, None, 'the tree file %s could not be parsed: %s' % (path, e)
+
+    def attr(el, name):
+        return el.get(ANDROID_NS + name) or el.get(name) or ''
+
+    viewport = (_num(attr(root, 'viewportWidth')), _num(attr(root, 'viewportHeight')))
+    paths = []
+    for el in root.iter():
+        if el.tag.split('}')[-1] != 'path':
+            continue
+        paths.append((_norm_path(attr(el, 'pathData')), _norm_colour(attr(el, 'fillColor'))))
+    return viewport, paths, ''
+
+
+def parse_vector_compiled(text):
+    """(viewport, [(pathData, fillColor)]) from `aapt2 dump xmltree` of a compiled vector drawable."""
+    vw = vh = None
+    paths, cur = [], None
+    for line in text.splitlines():
+        if re.search(r'E:\s+path\b', line):
+            if cur is not None:
+                paths.append((cur.get('pathData', ''), cur.get('fillColor', '')))
+            cur = {}
+            continue
+        m = re.search(r'android:viewportWidth\(0x[0-9a-fA-F]+\)=([0-9.]+)', line)
+        if m:
+            vw = float(m.group(1))
+            continue
+        m = re.search(r'android:viewportHeight\(0x[0-9a-fA-F]+\)=([0-9.]+)', line)
+        if m:
+            vh = float(m.group(1))
+            continue
+        m = re.search(r'android:pathData\(0x[0-9a-fA-F]+\)="([^"]*)"', line)
+        if m and cur is not None:
+            cur['pathData'] = _norm_path(m.group(1))
+            continue
+        m = re.search(r'android:fillColor\(0x[0-9a-fA-F]+\)=(#[0-9a-fA-F]{3,8})', line)
+        if m and cur is not None:
+            cur['fillColor'] = _norm_colour(m.group(1))
+            continue
+    if cur is not None:
+        paths.append((cur.get('pathData', ''), cur.get('fillColor', '')))
+    return (vw, vh), paths
+
+
+def judge_vector(entry, viewport_apk, paths_apk, viewport_tree, paths_tree, tree_file, tree):
+    """(state, sentence) for one vector layer. A difference in viewport, a path's data or its colour is the
+    icon being wrong; only a layer this file could not read is not-comparable."""
+    dig_a = hashlib.sha256(json.dumps([viewport_apk, paths_apk], sort_keys=True).encode()).hexdigest()[:12]
+    dig_t = hashlib.sha256(json.dumps([viewport_tree, paths_tree], sort_keys=True).encode()).hexdigest()[:12]
+    note = ' [apk %s / tree %s]' % (dig_a, dig_t)
+    rel = os.path.relpath(tree_file, tree)
+    if viewport_apk != viewport_tree:
+        return 'different', ('%s vector viewport %sx%s is not the tree\'s %sx%s in %s%s'
+                             % (entry, viewport_apk[0], viewport_apk[1], viewport_tree[0], viewport_tree[1], rel, note))
+    for i, (a, t) in enumerate(zip(paths_apk, paths_tree)):
+        if a[0] != t[0]:
+            return 'different', ('%s path %d is "%s" and %s has "%s"%s'
+                                 % (entry, i, a[0][:80], rel, t[0][:80], note))
+        if a[1] != t[1]:
+            return 'different', ('%s path %d is filled %s and %s fills it %s%s'
+                                 % (entry, i, a[1] or '(nothing)', rel, t[1] or '(nothing)', note))
+    if len(paths_apk) != len(paths_tree):
+        return 'different', ('%s carries %d path(s) and %s carries %d%s'
+                             % (entry, len(paths_apk), rel, len(paths_tree), note))
+    return 'equal', ('%s vector %sx%s, %d path(s), matches %s%s'
+                     % (entry, viewport_apk[0], viewport_apk[1], len(paths_apk), rel, note))
+
+
+def compare_vector_layer(apk, aapt2, entry, tree, resource_name):
+    """Returns (state, sentence) for a layer that resolves to XML. state in equal/different/not-comparable."""
+    src = tree_vector(tree, resource_name)
+    if not src:
+        return 'not-comparable', ('no %s.xml under the tree in drawable*/ or mipmap-anydpi*/, so this layer '
+                                  'has nothing to be compared to' % resource_name.split('/', 1)[-1])
+    viewport_tree, paths_tree, err = parse_vector_source(src)
+    if err:
+        return 'not-comparable', err
+    rc, xt = run(aapt2, 'dump', 'xmltree', '--file', entry, apk)
+    if rc != 0:
+        return 'not-comparable', ('the compiled %s could not be read: aapt2 dump xmltree exited %d'
+                                  % (entry, rc))
+    viewport_apk, paths_apk = parse_vector_compiled(xt)
+    if not paths_apk:
+        return 'not-comparable', ('%s is XML but names no vector path, so there is no geometry to compare'
+                                  % entry)
+    return judge_vector(entry, viewport_apk, paths_apk, viewport_tree, paths_tree, src, tree)
 
 
 def compare_layer(apk, entry, tree, resource_name, density):
@@ -281,8 +423,18 @@ def audit(apk, tree, aapt2):
             continue
         for density, entry, kind in info['files']:
             if kind != 'PNG':
-                skipped.append('%s (%s): %s is %s, not a PNG, so it cannot be pixel-compared'
-                               % (layer, density or 'no density', entry, kind))
+                # A VECTOR MARK IS COMPARED AS GEOMETRY, NOT WAVED THROUGH. datum-tv 1.0.9 and redline
+                # 0.8.60 ship no PNG at all (measured 2026-12-29), so before this arm every cut of theirs
+                # read COULD-NOT-RUN - an instrument that could not see them, reported as a gap.
+                state, sentence = compare_vector_layer(apk, aapt2, entry, tree, info['name'])
+                if state == 'equal':
+                    compared += 1
+                elif state == 'different':
+                    different += 1
+                else:
+                    skipped.append('%s (%s): %s is %s, not a PNG, and %s'
+                                   % (layer, density or 'no density', entry, kind, sentence))
+                lines.append('%s: %s' % (state, sentence))
                 continue
             state, sentence = compare_layer(apk, entry, tree, info['name'], density)
             if state == 'equal':
@@ -391,11 +543,57 @@ def self_test():
     else:
         print('FAIL visible-rule: a size difference was called equal')
         bad += 1
+    # THE VECTOR ARM, BOTH DIRECTIONS. A product whose mark is a vector has no PNG to compare, so the
+    # geometry is the only evidence there is - and it has to be able to say no.
+    import tempfile
+    vdir = tempfile.mkdtemp(prefix='icon-vec-')
+    os.makedirs(os.path.join(vdir, 'app/src/main/res/drawable'))
+    vec = os.path.join(vdir, 'app/src/main/res/drawable/ic_launcher_foreground.xml')
+    with open(vec, 'w') as fh:
+        fh.write('<vector xmlns:android="http://schemas.android.com/apk/res/android" '
+                 'android:width="108dp" android:height="108dp" '
+                 'android:viewportWidth="108" android:viewportHeight="108">'
+                 '<path android:fillColor="#E8ECF2" android:pathData="M42,32 L78,54 L42,76 Z" /></vector>')
+    compiled = ('N: android=http://schemas.android.com/apk/res/android (line=8)\n'
+                '  E: vector (line=8)\n'
+                '    A: http://schemas.android.com/apk/res/android:viewportWidth(0x01010402)=108\n'
+                '    A: http://schemas.android.com/apk/res/android:viewportHeight(0x01010403)=108\n'
+                '      E: path (line=9)\n'
+                '        A: http://schemas.android.com/apk/res/android:fillColor(0x01010404)=#ffe8ecf2\n'
+                '        A: http://schemas.android.com/apk/res/android:pathData(0x01010405)="M42,32 L78,54 L42,76 Z" '
+                '(Raw: "M42,32 L78,54 L42,76 Z")\n')
+    vp_a, paths_a = parse_vector_compiled(compiled)
+    vp_t, paths_t, verr = parse_vector_source(vec)
+    if verr:
+        print('FAIL vector-source: %s' % verr)
+        bad += 1
+    else:
+        print('ok   a compiled vector and the tree\'s own drawable read the same geometry')
+    state, sentence = judge_vector('res/Qr.xml', vp_a, paths_a, vp_t, paths_t, vec, vdir)
+    if state == 'equal':
+        print('ok   a vector mark equal to the tree is equal -> %s' % sentence)
+    else:
+        print('FAIL vector-arm: the matching fixture came back %s' % state)
+        bad += 1
+    state, _ = judge_vector('res/Qr.xml', vp_a, paths_a, vp_t,
+                            [('M42,32 L78,54 L42,60 Z', '#e8ecf2')], vec, vdir)
+    if state == 'different':
+        print('ok   a vector path that differs from the tree is a different icon')
+    else:
+        print('FAIL vector-arm: a changed path was called %s' % state)
+        bad += 1
+    state, _ = judge_vector('res/Qr.xml', vp_a, paths_a, vp_t,
+                            [('M42,32 L78,54 L42,76 Z', '#e8ecf3')], vec, vdir)
+    if state == 'different':
+        print('ok   a vector fill that differs from the tree is a different icon')
+    else:
+        print('FAIL vector-arm: a changed fill was called %s' % state)
+        bad += 1
     if bad:
         print('self-test: FAILED on %d case(s)' % bad)
         return 1
-    print('self-test: all cases behaved - the chain parses, the XML layer stays XML, and an unresolvable id '
-          'is a refusal rather than a green')
+    print('self-test: all cases behaved - the chain parses, a vector mark is compared as geometry both ways, '
+          'and an unresolvable id is a refusal rather than a green')
     return 0
 
 
