@@ -1,4 +1,8 @@
-# The served page owns this number: https://orion-2t5.pages.dev/version.json is the one place it is
-# written down, and the desktop release reads it with --from-page. This file mirrors it, refreshed by the
-# release that reads the page, so a reader who opens it is not told a number eighteen versions old.
-0.6.50
+# THIS FILE IS WHAT A CUT CARRIES. The desktop release reads it when the dispatch's version input is
+# empty, which is the normal case, and the resolve job refuses a dispatch value that disagrees with it -
+# so the number here is the number the desktop build stamps, not a copy of one written somewhere else.
+#
+# The page is downstream of that, not upstream of it. https://orion-2t5.pages.dev/version.json is
+# written from the release this cut produces, and a page key that names a file the release did not
+# produce is the bug - not a source of truth to be copied back into this file.
+0.6.90
