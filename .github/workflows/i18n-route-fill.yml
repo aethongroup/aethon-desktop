@@ -186,7 +186,15 @@ jobs:
         # Second, `with:` is not a shell: GitHub does not expand $REPO_IN there, so the action was handed
         # the literal string and refused it. The expression form is the only one that reaches an action's
         # input.
-        if: always() && env.REPO_IN != '' && env.SELF_FILL != '1' && steps.postcheck.outcome == 'success'
+        # NO postcheck HERE, AND IT WAS A FORWARD REFERENCE. f644b6ace wired the steps that COMMIT a fill to
+        # `steps.postcheck.outcome == 'success'`, and this step, which checks the product's own tree out before
+        # anything is filled, got the same clause. The postcheck step is declared 170 lines BELOW this one, so
+        # the reference evaluates to null and the condition to false: a product whose packs live in another
+        # repository would never check its tree out, and the fill would run against an empty site-repo and
+        # spend a budget filling nothing. GitHub loads the file and tolerates it; actionlint refuses it as
+        # "property postcheck is not defined in object type {}", which is how it was found on 2026-12-29.
+        # Self-fills never reached this step (SELF_FILL=1), which is why nothing has failed on it yet.
+        if: always() && env.REPO_IN != '' && env.SELF_FILL != '1'
         uses: actions/checkout@v4
         with:
           repository: ${{ env.REPO_IN }}
