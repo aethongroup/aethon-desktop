@@ -27,6 +27,33 @@ import { join, relative, sep } from "node:path";
 
 const ROOT = process.env.EON_ROOT || "eon-android-src/www";
 
+/* THE WIDTH OF THE CONTENT ID IS THE PRODUCT'S, AND THE RECORD DECIDES IT - the rule tools/release/build-id.py
+   has followed since it landed (it reads content-id.json from beside itself). This file carried its own eight
+   at sha8 and at the build id, so the APK's build meta disagreed with the declaration and
+   tools/payload-stamp-check.mjs - which does read the record - refused the package. Measured 2026-12-29 on
+   EON 1.12.38, step 15: "the packaged page's build meta is <meta name="build" content="1.12.38+e2be3796">, not
+   1.12.38+<12 hex> (width declared in tools/release/content-id.json)". A stamper that carries its own width is
+   a second declaration of one fact, and the two are free to disagree - which is what happened.
+   The ?v= values stay at eight: they version one file against its own hash, they are not the build's identity,
+   and payload-stamp-check asserts eight for them on purpose. */
+const CONTENT_ID_FILE = process.env.SYNC_BUILDS_CONTENT_ID || join(HERE, "release", "content-id.json");
+const CONTENT_ID = JSON.parse(readFileSync(CONTENT_ID_FILE, "utf8"));
+const PRODUCT = process.env.SYNC_BUILDS_PRODUCT || "eon";
+const ID_HEX = Number(Object.prototype.hasOwnProperty.call(CONTENT_ID.products || {}, PRODUCT)
+  ? CONTENT_ID.products[PRODUCT]
+  : CONTENT_ID.hex);
+if (!Number.isInteger(ID_HEX) || ID_HEX < 4 || ID_HEX > 64) {
+  console.error(`sync-builds: content-id.json declares ${JSON.stringify(ID_HEX)} for ${PRODUCT}, which is not a width this stamper will write`);
+  process.exit(3);
+}
+/* --print-id-width: the width this stamper will use, so a test can hold it to the declaration without
+   building a tree. It prints one number and nothing else. */
+if (process.argv.includes("--print-id-width")) {
+  process.stdout.write(`${ID_HEX}\n`);
+  process.exit(0);
+}
+const idHex = (buf) => createHash("sha256").update(buf).digest("hex").slice(0, ID_HEX);
+
 // The stamp has to cover every file the build ships, and it used to cover four:
 // eon.css, eon-open.js, federation-crypto.js and eon.js. A change to anything else - a
 // worker, a data file, a stylesheet a script pulls in - left the build identity identical,
@@ -92,6 +119,7 @@ if (!build) build = "0.0.0";
 
 const sha8 = (buf) => createHash("sha256").update(buf).digest("hex").slice(0, 8);
 
+
 const index = join(ROOT, "index.html");
 const swPath = join(ROOT, "sw.js");
 let html = readFileSync(index, "utf8");
@@ -111,7 +139,7 @@ const shippedHashes = SHIPPED.map((n) => `${n}:${sha8(readFileSync(join(ROOT, n)
 
 // The page's build identity is the app's, not the payload's: <app version>+<hash of what this APK
 // packages>. It is the one stamp allowed to differ from the site.
-const nameHash = sha8(Buffer.from(build + "|" + shippedHashes.join(","), "utf8"));
+const nameHash = idHex(Buffer.from(build + "|" + shippedHashes.join(","), "utf8"));
 
 // 1. index.html versions
 let stamped = html;
