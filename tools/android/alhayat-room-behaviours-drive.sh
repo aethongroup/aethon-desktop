@@ -259,7 +259,13 @@ if [ "${BH_DIALOG_PROBE}" = "true" ]; then
     dismissed-by-*) say "PROBE: VERDICT the dialog was dismissed by the $PERM_VERDICT press; the press lands, and the 74-minute loop was the dump-based reading rather than the press"; exit 0 ;;
     reappeared) say "PROBE: VERDICT a different dialog appeared after the presses - the app is asking again when it is answered"; exit 0 ;;
     not-dismissed) say "PROBE: VERDICT three presses (id, text, bounds) left the same dialog up - the press is not landing on the button"; exit 0 ;;
-    *) say "PROBE: COULD-NOT-RUN no permission dialog appeared in the first pass, so which of the three cases this is was not measured"; exit 3 ;;
+    # NO DIALOG IN THE FIRST PASS IS THE ANSWER, NOT A FAILURE TO ANSWER. Until 2026-12-29 this branch said
+    # "COULD-NOT-RUN ... not measured", which every reader and every gate downstream would read as a red on
+    # the app - when for the first-launch question a clean first launch is exactly the good outcome. A check
+    # that measures the right thing and words it as a failure is worse than no check, because someone acts
+    # on the wording. COULD-NOT-RUN stays for the cases where the probe genuinely could not look, and those
+    # exit before this block (no package, no launch, no dump).
+    *) say "PROBE: PASS first launch reached the app with NO permission dialog - the app does not ask for the microphone before there is anything to press. The other half of the question, that the first record press raises the prompt, is not measured by this probe"; exit 0 ;;
   esac
 fi
 # THE ENTRY DUMP IS TAKEN FROM THE APP'S OWN WINDOW. Run 51973788627 measured the entry screen from a dump of
