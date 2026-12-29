@@ -334,11 +334,18 @@ async function gateRequest({ secret, method, path, token }) {
   const write = isWriteRoute(method, path);
   if (!secret)
     return { allow: false, write, status: 503, why: "no server secret: refusing everything" };
+  /* 2026-12-29: a read needed no token, so anyone who could name the room could read the class. A socket is
+     the one exception and it is not a hole: the upgrade carries no document, and every message on it is
+     refused until the socket authenticates with a token it sends itself. */
+  if (/\/ws$/.test(String(path || "")))
+    return { allow: true, write, authed: false, why: "socket authenticates itself" };
   if (!write) {
     if (!token)
-      return { allow: true, write: false, authed: false, why: "read" };
+      return { allow: false, write: false, status: 403, why: "a read needs a room token: this class is not readable without one" };
     const got2 = await readJoinToken(secret, token);
-    return { allow: true, write: false, authed: got2.ok === true, why: got2.ok ? "read with a token" : "read with a token that is not good: " + got2.why };
+    if (got2.ok !== true)
+      return { allow: false, write: false, status: 403, why: "the room token is not good: " + got2.why };
+    return { allow: true, write: false, authed: true, why: "read with a token" };
   }
   if (!token)
     return { allow: false, write: true, status: 403, why: "a write needs a room token" };
