@@ -71,6 +71,16 @@ on:
       # rewrote how the gate counts a document it could not read was merged and no run was created, which is
       # the same defect this list was written for.
       - 'tools/release/check-version-docs.mjs'
+      # THE TWO SCRIPTS THAT DECIDE, not the ones that run. Measured 2026-12-29: this workflow's verdict on
+      # a deploy comes from downloads-page-green-means-site-ran.sh (a step's exit code) and from
+      # generation-queue.py (its --check-wait answer becomes the verdict), and neither was watched - so a
+      # change to the thing that decides could not make the workflow say anything different.
+      #
+      # NOT a broad trigger with a payload gate, which is what the room's workflow got: here the `mark` job
+      # runs on every push and calls feed-dirty.sh, so a broad trigger would mark the downloads feed dirty on
+      # every push to main and ask for a regeneration each time. Two named deciders are the whole fix.
+      - 'tools/ci/downloads-page-green-means-site-ran.sh'
+      - 'tools/ci/generation-queue.py'
   # Measured 2026-12-10 with the Actions API, event-filtered: this trigger has fired 36 times, most
   # recently 2026-12-10T01:17Z. An earlier note here said it had never fired and could not; that was
   # wrong, and it came from one publish on 9 Dec that produced no run at all (lucid-web-vfb7d905,
