@@ -14,6 +14,17 @@ permissions:
 on:
   workflow_dispatch:
     inputs:
+      plant_icon_difference:
+        # THE GATE MUST BE ABLE TO REFUSE. Measured 2026-12-29: the icon check compared the APK against the
+        # working tree, which the icon generator overwrites before gradle runs, so both sides came from the
+        # same regeneration and "verdict=equal on ten of ten" held while the icon-tree gate three steps
+        # earlier named 41 files the generator had just changed. It now compares against the committed set,
+        # and this input proves that comparison can fail: set it to 1 and one pixel of one committed icon is
+        # painted before the comparison, so the run must come back "different" and this job goes green only
+        # if it does. Empty = no plant.
+        description: 'Set to 1 to paint one pixel in the committed icon set and require the icon check to refuse it. Empty = no plant.'
+        required: false
+        default: ''
       expect_cert_sha256:
         description: "Plant a different certificate SHA-256 fingerprint to prove this check refuses (blank = the recorded one). 64 hex characters, not a commit."
         required: false
@@ -63,7 +74,12 @@ jobs:
     # The MISHKAT signing keystore lives in the `signing` environment: a job that has not declared it cannot read
     # a keystore. Branch policy is main only, no required reviewer, so a dispatch still signs without a person.
     environment: signing
-    runs-on: ubuntu-latest
+    # PINNED, NOT latest. The icon generator's output depends on the ImageMagick and librsvg in the image:
+    # measured 2026-12-29, the same two scripts against the same site artwork produced a different launcher
+    # PNG here than in the runner (75% of pixels at mipmap-xxxhdpi/ic_launcher.png), and committing this
+    # machine's output did not satisfy the runner's own gate on run 52622444904. A gate that compares the
+    # build against a committed set is only honest if the image that builds it does not move underneath.
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       VERSION: ${{ inputs.version || '1.0.0' }}
@@ -583,6 +599,20 @@ jobs:
             1) echo "::error title=The build changed the icons this commit carries::$(printf '%s' "$out" | sed -n 2p)" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
             *) echo "::error title=The icon check could not run::$(printf '%s' "$out" | head -1)" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
           esac
+      # WHEN THE GATE REFUSES, IT HANDS OVER THE SET IT PRODUCED. The committed icons are a build output: the
+      # generator overwrites them before gradle runs, so the honest way to correct them is with the bytes the
+      # pinned image itself produces, not with a set made on somebody's laptop - measured 2026-12-29, my
+      # regeneration differed from the runner's at 75% of the launcher's pixels and committing it left the
+      # gate red. This artifact is that set, so a refusal comes with the correction in hand.
+      - name: Hand over the icon set this image produced
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-regenerated-icons
+          path: nur-android-src/app/src/main/res
+          retention-days: 7
+          if-no-files-found: warn
+
       - name: The launcher icon inside the built APK is the product's mark (a difference fails this job; a cut that could not measure does not)
         # A GATE, AND ITS NAME SAYS WHAT IT GATES. This step fails the job when the icon inside the
         # built APK is not the product's mark. It does not fail the job when it could not measure: the
@@ -606,6 +636,8 @@ jobs:
         # and two publishes went red with "COULD-NOT-RUN" over a report that said verdict=equal.
         if: always()
         shell: bash
+        env:
+          PLANT: ${{ inputs.plant_icon_difference }}
         run: |
           set +e
           # THE FILE THE BUILD WROTE, NOT THE PATH IT MIGHT HAVE WRITTEN. Measured 2026-12-29 on run
@@ -628,11 +660,29 @@ jobs:
             echo "::error title=No built APK for this product::the icon in $apk was not measured"
             exit 3
           fi
-          tree="$GITHUB_WORKSPACE/nur-android-src"
-          if [ ! -d "$tree" ]; then
-            echo "COULD-NOT-RUN: nur-android-src is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::error title=nur-android-src is not in this checkout::the icon in $apk has no source to be compared to"
+          # THE COMMITTED SET, NOT THE WORKING TREE. Measured 2026-12-29: the icon generator runs before
+          # gradle and overwrites nur-android-src/app/src/main/res, so comparing the APK against the working
+          # tree compares it with the regeneration that produced it - both sides from the same run - and the
+          # check cannot fail for the reason it exists. Run 52621528801 is the proof: this check printed
+          # "verdict=equal on ten of ten layers" while the icon-tree gate three steps earlier named 41 files
+          # the generator had just changed. HEAD's own res tree is exported here, so a green means the APK
+          # carries what the commit carries.
+          tree="$RUNNER_TEMP/committed-res"
+          rm -rf "$tree"; mkdir -p "$tree"
+          if ! git -C "$GITHUB_WORKSPACE" archive HEAD nur-android-src/app/src/main/res 2>/dev/null | tar -x -C "$tree" --strip-components=5; then
+            echo "COULD-NOT-RUN: the committed res tree could not be exported from HEAD, so the icon in $apk has nothing to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error title=The committed res tree could not be exported::the icon was not measured"
             exit 3
+          fi
+          echo "the committed set: $(find "$tree" -name '*.png' | wc -l) PNG(s) exported from HEAD $(git -C "$GITHUB_WORKSPACE" rev-parse --short HEAD)"
+          if [ "${PLANT:-}" = "1" ]; then
+            f="$tree/mipmap-xxxhdpi/ic_launcher_foreground.png"
+            if [ ! -f "$f" ]; then
+              echo "COULD-NOT-RUN: the plant named $f and the committed set does not carry it, so the gate's ability to refuse was not proved" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 3
+            fi
+            magick "$f" -fill '#ff00ff' -draw 'point 0,0' "$f"
+            echo "PLANTED: one pixel painted at 0,0 of $f, so this comparison must come back different; a green here is a failure"
           fi
                     # THE INSTRUMENT IS PROVED BEFORE IT IS TRUSTED. maktab-android.yml does this and the ten did not.
           python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --self-test
@@ -652,8 +702,14 @@ jobs:
           # A MEASURED DIFFERENCE IS A FAILURE; AN INABILITY TO MEASURE IS NOT. The tool exits 0 equal,
           # 1 different, 3 could-not-run, so the two are separated here rather than both reding a publish.
           case "$ICON_RC" in
-            0) echo "PASS: the launcher icon in $apk is the mark in $tree" | tee -a "$GITHUB_STEP_SUMMARY" ;;
-            1) echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+            0) if [ "${PLANT:-}" = "1" ]; then
+                 echo "FAIL: a pixel was planted in the committed set and the comparison still said equal, so this check cannot see a difference it was given" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1
+               fi
+               echo "PASS: the launcher icon in $apk is the mark in the committed set" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            1) if [ "${PLANT:-}" = "1" ]; then
+                 echo "PASS (planted): the one painted pixel was caught, so this check refuses what it is given" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+               fi
+               echo "FAIL: the launcher icon in $apk is not the mark in the committed set - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
             *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ; exit 3 ;;
           esac
 
