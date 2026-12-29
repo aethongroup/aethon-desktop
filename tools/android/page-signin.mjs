@@ -76,7 +76,10 @@ async function main() {
   let WebSocket = null;
   try { WebSocket = (await import('ws')).default; } catch { WebSocket = globalThis.WebSocket; }
   if (!WebSocket) couldNotRun('no websocket client is available (neither the ws module nor a global WebSocket), so the browser could not be spoken to');
-  const ws = new WebSocket(wsUrl.replace(/\/devtools\/browser\/.*$/, '/devtools/browser'));
+  // THE ADDRESS CHROME PRINTS IS THE ONE TO CONNECT TO, uuid and all. The first cut stripped the
+  // /devtools/browser/<uuid> tail and rebuilt a shorter path, and Chrome answered 404 (run 52583452018) -
+  // a driver that could not connect while looking like it had the address.
+  const ws = new WebSocket(wsUrl);
   await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
   const cdp = new CDP(ws);
 
