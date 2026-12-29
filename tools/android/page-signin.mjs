@@ -37,12 +37,18 @@ if (!NAME || !PIN) couldNotRun('no name or no PIN was given, so nothing was type
 // and parses what comes back; this class only matches replies to requests and bounds each one at 20s.
 class CDP {
   constructor(ws) {
-    this.ws = ws; this.id = 0; this.pending = new Map();
+    this.ws = ws; this.id = 0; this.pending = new Map(); this.events = [];
     const onMessage = (data) => {
       let text = typeof data === 'string' ? data : Buffer.from(data).toString('utf8');
       let msg; try { msg = JSON.parse(text); } catch { return; }
       if (msg.id && this.pending.has(msg.id)) {
         const { res } = this.pending.get(msg.id); this.pending.delete(msg.id); res(msg);
+      } else if (msg.method) {
+        // EVENTS ARE THE PAGE'S OWN WORDS: an exception thrown during boot, a console line saying which route
+        // it painted. A driver that reports "nothing readable" and cannot say why is the same defect as a
+        // could-not-run with no reason.
+        this.events.push(msg);
+        if (this.events.length > 200) this.events.shift();
       }
     };
     if (typeof ws.on === 'function') ws.on('message', onMessage);
@@ -96,6 +102,8 @@ async function main() {
   const call = (method, params) => cdp.send(method, { ...params, sessionId });
 
   await call('Page.enable');
+  await call('Runtime.enable').catch(() => {});
+  await call('Log.enable').catch(() => {});
   await call('Page.navigate', { url: URL_ });
   const deadline = Date.now() + TIMEOUT;
   let ready = false;
@@ -109,13 +117,24 @@ async function main() {
     // A REFUSAL MUST CARRY WHAT IT SAW. Run 52590092387 reached the page and then said only that the form was not
     // there in 45s - which cannot distinguish a slow boot from a page that draws a different screen first. So the
     // sentence carries the state, the title, the number of inputs and the first words of the body.
+    const exceptions = cdp.events.filter((e) => e.method === 'Runtime.exceptionThrown')
+      .map((e) => (e.params.exceptionDetails.exception && e.params.exceptionDetails.exception.description) ||
+                  e.params.exceptionDetails.text || '').slice(0, 4);
+    const consoleLines = cdp.events.filter((e) => e.method === 'Runtime.consoleAPICalled')
+      .map((e) => (e.params.args || []).map((a) => a.value).filter((v) => v !== undefined).join(' ')).filter(Boolean).slice(-6);
+    const size = await call('Runtime.evaluate', { returnByValue: true, expression:
+      `JSON.stringify({ html: document.documentElement ? document.documentElement.outerHTML.length : -1,
+                        body: document.body ? document.body.innerHTML.length : -1 })` })
+      .then((r) => r.result?.result?.value || 'unreadable').catch((e) => 'evaluate failed: ' + e.message);
     const seen = await call('Runtime.evaluate', { returnByValue: true, expression: `JSON.stringify({
         ready: document.readyState, title: document.title,
         inputs: document.querySelectorAll('input').length,
         ids: [...document.querySelectorAll('[id]')].slice(0, 12).map(e => e.id).join(','),
         text: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 220) })` });
     couldNotRun('the shipped page did not reach a state with #nameIn and #pinIn in it within ' + TIMEOUT / 1000 +
-      's. What it showed: ' + (seen.result?.result?.value || 'nothing readable'));
+      's. Size: ' + size + '. What it showed: ' + (seen.result?.result?.value || 'the page could not be read') +
+      '. Exceptions: ' + (exceptions.length ? exceptions.join(' | ') : 'none reported') +
+      '. Console: ' + (consoleLines.length ? consoleLines.join(' | ') : 'none'));
   }
 
   const type = (sel, text) => call('Runtime.evaluate', { returnByValue: true, expression: `(function(){
