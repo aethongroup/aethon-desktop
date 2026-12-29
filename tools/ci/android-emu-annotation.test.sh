@@ -32,7 +32,9 @@ if len(hits) < want:
     sys.exit(0)
 line = hits[want - 1]
 line = line[10:] if line.startswith(' ' * 10) else line.lstrip()
-print(line.replace('${{ inputs.gate-timeout-minutes }}', '5').replace('${{ inputs.silence-timeout-seconds }}', '0'))
+line = line.replace('${{ inputs.gate-timeout-minutes }}', '5').replace('${{ inputs.silence-timeout-seconds }}', '0')
+line = line.replace('${{ github.job }}', 'fixture')
+print(line)
 PY
 }
 
@@ -90,10 +92,13 @@ case "$out" in
   *"::error title=gate exit 4 - NOT APPLICABLE::"*) ok "exit 4 annotates as NOT APPLICABLE";;
   *) bad "exit 4 did not annotate as NOT APPLICABLE";;
 esac
+# A plain failure is annotated too, since 2026-12-30: run 52623306778 exited 1 and the only annotation was the
+# runner's, so every non-zero exit now carries the gate's own last row rather than only 3, 4 and 79.
 out=$(run_line 1 1 "=== a row says the app is wrong" write)
 case "$out" in
-  *"::error"*|*"::warning"*) bad "a plain failure (exit 1) produced an annotation";;
-  *) ok "a plain failure produces no annotation";;
+  *"::error title=gate exit 1 - the gate's own last row::=== a row says the app is wrong"*)
+    ok "a plain failure annotates the gate's own last row";;
+  *) bad "a plain failure did not annotate its own row: $(printf '%s' "$out" | tail -2 | tr '\n' '|')";;
 esac
 out=$(run_line 1 0 "=== gate row two" write)
 case "$out" in
