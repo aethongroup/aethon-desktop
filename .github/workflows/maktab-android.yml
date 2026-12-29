@@ -296,8 +296,13 @@ jobs:
           V="${{ steps.v.outputs.version }}"
           gh workflow run feed-due.yml --ref main -R "$GITHUB_REPOSITORY" \
             || { echo "::error::the release is published and the feed was not asked to regenerate, so the page will keep saying no Android package exists until some unrelated push to main"; exit 1; }
-          echo "asked feed-due.yml to look at the mark; waiting for the feed to carry $V"
-          node tools/release/feed-carries-cut.mjs --product maktab-library --version "$V" --platform android --timeout 900 --interval 20
+          echo "asked feed-due.yml to look at the mark; the publish proves the ask and the queue, not the row"
+          # Same shape as the room's Android publish and for the same reason: a row arrives when a generation
+          # finishes its link check, which is half an hour, and no window inside a publish can be honest against
+          # that. See tools/release/feed-ask-verify.sh for the measurement.
+          bash tools/release/feed-ask-verify.test.sh || exit 1
+          bash tools/release/feed-ask-verify.sh --product maktab-library --platform android --version "$V" --timeout 300 --interval 20 \
+            || { rc=$?; [ "$rc" = 3 ] && echo "::error::COULD-NOT-RUN: the feed's state could not be read, so whether this release is queued was not measured"; exit "$rc"; }
 
       - name: Stop this job's build status lease
         if: ${{ always() }}
