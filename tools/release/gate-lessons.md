@@ -6461,3 +6461,33 @@ happened to leave: it was ten lines behind its source, missing the `/ws` route t
 the Upgrade header. A deploy is not affected, because the build rewrites the file first, but anyone reading the
 tree instead of the build sees a route that is not there. A generated file belongs out of the tree or out of the
 build's way, never in both.
+
+## A check that must observe a deploy has a waiting problem, not a truth problem
+
+Written 2026-12-29, after three checks in one morning redded work that was correct because each read once and
+immediately:
+
+- the feed checks waited inside a publish for a row that a generation takes 25 to 40 minutes to write (room's
+  Android 1.5.335 read 1.5.329 forty-five times for 884s; the room's mac-only finish looked for a release event on
+  a re-publish that causes none). Fixed by proving the ask and the queue instead of the arrival -
+  tools/release/feed-ask-verify.sh.
+- the console deploy read the host at 07:36:53Z, got the previous page (425378 bytes, b06edf74...), and failed;
+  three minutes later the host served the declared page (425836 bytes, 0f1e933f...) byte for byte. The deploy was
+  atomic and correct; the read was early. Fixed by asking again for a short bound -
+  .github/workflows/ident-console-deploy.yml, "The host serves the page the commit declared".
+
+The rule: **a check that must observe a deploy waits a bounded time or reports could-not-measure. It never calls
+"not yet" a mismatch.**
+
+What that means in practice:
+
+- A single read cannot tell "wrong" from "not yet". If the check's subject is something a deploy or a generation
+  produces, the first read is a sample, not a verdict.
+- The wait is short and it says what it is doing: "the host answered the previous bytes; asking again for up to N
+  seconds". A reader must be able to see that the check is waiting rather than failing.
+- The bound is a judgement about the world, not a way to make a red go away: a deploy that has not landed in a few
+  minutes is a real finding, and raising N only moves the red.
+- Better than waiting: prove the thing the caller can actually establish. A publish can prove it asked and that a
+  generation which can carry its release is queued; it cannot prove the row arrived. Say which of the two the check
+  proves, in the sentence it prints.
+- A check that could not look has not passed: exit 3, COULD-NOT-RUN, never a silent green.

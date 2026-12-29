@@ -514,7 +514,35 @@ jobs:
           # host to already be what this run is making it. Its --selftest plants a declaration the host does not serve
           # and requires exit 1, so the check has a receipt rather than a claim.
           node tools/release/console-page-verify.mjs --selftest
-          node tools/release/console-page-verify.mjs /tmp/served-page.html "$(cat /tmp/declared-page-sha.txt)" ident-console/provenance.json
+          # ONE READ CANNOT TELL "WRONG" FROM "NOT YET". Measured 2026-12-29 on run 52474157041: this step read
+          # b06edf74... at 425378 bytes at 07:36:53Z and failed, and three minutes later the host answered the
+          # declared 0f1e933f... at 425836 bytes, byte for byte. The deploy was atomic and correct; the read was
+          # early, and the red accused a page that was already right. The response carries cache-control: no-store,
+          # so this is not a cache to purge - it is the new script reaching the edge.
+          # So it asks again for a short bound and says what it is doing while it waits. A deploy that has not
+          # landed in a few minutes IS a finding; "not yet" is not. The rule these checks share is in
+          # tools/release/gate-lessons.md: a check that must observe a deploy waits a bounded time or reports
+          # could-not-measure, and never calls "not yet" a mismatch.
+          WAIT="${PAGE_WAIT_SECONDS:-180}"
+          deadline=$(( $(date +%s) + WAIT ))
+          attempt=0
+          while :; do
+            attempt=$(( attempt + 1 ))
+            curl -sS -m 30 "$SITE/" -o /tmp/served-page.html || true
+            if out=$(node tools/release/console-page-verify.mjs /tmp/served-page.html "$(cat /tmp/declared-page-sha.txt)" ident-console/provenance.json 2>&1); then
+              printf '%s\n' "$out"
+              [ "$attempt" -gt 1 ] && echo "the host served the declared page on read $attempt, after $(( $(date +%s) - (deadline - WAIT) ))s"
+              break
+            fi
+            now=$(date +%s)
+            if [ "$now" -ge "$deadline" ]; then
+              printf '%s\n' "$out"
+              echo "FAIL: $attempt reads over ${WAIT}s and the host still answers bytes other than the page this commit declares - that is a mismatch now, not a propagation"
+              exit 1
+            fi
+            echo "the host answered the previous bytes (read $attempt); asking again for up to $(( deadline - now ))s more - a deploy that has not landed yet is not a mismatch"
+            sleep 15
+          done
           if ! git diff --quiet -- ident-console/provenance.json; then
             git add ident-console/provenance.json
             git -c user.name='Instinct CI' -c user.email='ci@datum.local' commit -q -m "ident console: the record says whether the host served the declared page"
