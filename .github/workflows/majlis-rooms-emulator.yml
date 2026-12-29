@@ -149,6 +149,8 @@ jobs:
           script: bash tools/release/device-verdict-run.sh tools/release/majlis-rooms-rows.sh ev
       # THE ONE DECISION. A row that could not measure warns and does not fail the job; a row that refused fails
       # it, naming the row and its sentence; no record at all is COULD-NOT-RUN rather than a pass.
+      # Its seven cases live in tools/ci/verdict.sh, so this step carries no copy of them - one implementation
+      # proved once, rather than a second copy of the proof here that would drift from the tool it describes.
       - name: Decide the colour from what the gate recorded
         if: always()
         shell: bash

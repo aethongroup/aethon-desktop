@@ -13,6 +13,12 @@
 #   rc=3  the row could not measure - the job does not fail, it warns, and says what could not be measured
 #   no record at all is COULD-NOT-RUN, not a pass: nothing was measured, so nothing is claimed
 #
+# SEEN BOTH WAYS, ON ONE WORKFLOW, WITHIN AN HOUR - and that is the reason to trust the distinction rather than
+# the code that implements it. aethon-desktop's stash-android-emu gate, 2026-12-29: run 52557591555 ended GREEN
+# carrying "COULD-NOT-RUN: 1 row(s) could not measure, so this run claims nothing about them. It is not a pass and
+# it is not a failure", and run 52567119809 ended RED carrying real FAIL rows beside a NOT MEASURED one. The next
+# reader's question is not whether this file handles that case; it is whether anybody has ever seen it happen.
+#
 # USAGE
 #   verdict.sh record <file> <rc> <row> <sentence...>
 #   verdict.sh decide <file>
