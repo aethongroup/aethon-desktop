@@ -74,12 +74,14 @@ jobs:
     # The MISHKAT signing keystore lives in the `signing` environment: a job that has not declared it cannot read
     # a keystore. Branch policy is main only, no required reviewer, so a dispatch still signs without a person.
     environment: signing
-    # PINNED, NOT latest. The icon generator's output depends on the ImageMagick and librsvg in the image:
-    # measured 2026-12-29, the same two scripts against the same site artwork produced a different launcher
-    # PNG here than in the runner (75% of pixels at mipmap-xxxhdpi/ic_launcher.png), and committing this
-    # machine's output did not satisfy the runner's own gate on run 52622444904. A gate that compares the
-    # build against a committed set is only honest if the image that builds it does not move underneath.
-    runs-on: ubuntu-24.04
+    # NOT PINNED TO ubuntu-24.04, AND THE REASON IS MEASURED. Pinning it is the right idea for the icon
+    # generator - its output depends on the ImageMagick in the image - but ubuntu-24.04 does not carry
+    # ImageMagick 7's `magick`, so nur-android-src/gate/icon.sh fell back to `convert` and then called
+    # `convert identify ...`, which IM6 reads as "open the file named identify": run 52624014046 printed
+    # "convert: unable to open image `identify': No such file or directory" four times and failed before it
+    # built anything. Pinning the image is only half the pin; ImageMagick 7 has to be pinned too, and that
+    # is its own change rather than a line in this one.
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
       VERSION: ${{ inputs.version || '1.0.0' }}
