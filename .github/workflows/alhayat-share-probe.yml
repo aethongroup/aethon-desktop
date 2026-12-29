@@ -147,16 +147,55 @@ jobs:
             }
             ensure_app
             dismiss_dialog
-            python3 tools/android/tap-text.py "field:name" || echo "note: no field:name on this screen"
-            adb shell input text "${{ inputs.account_name }}"
+            # THE BOXES ARE FOUND BY WHAT THEY ARE, NOT BY WHAT THEY SAY. Measured 2026-12-29 on run 52559485239:
+            # this block used to tap "field:name" and "field:pin" - labels this page has never carried - so the
+            # taps missed, `input text` went into whatever already had focus, and the account name, the PIN and
+            # then the share file name were all typed into ONE field. The screenshots from that run read
+            # "khtibar2631730918" and then "khtibar2631730918share.tx" - the first keystroke lost to a field that
+            # did not have focus yet. uiautomator exposes the page's inputs as EditText nodes, which is a fact
+            # about the screen rather than about a version of the page, and tools/android/edit-field.py is the
+            # same tool the room's own behaviours drive uses for exactly this reason.
+            dump_entry() {
+              for attempt in 1 2 3; do
+                adb shell uiautomator dump /sdcard/entry.xml >/dev/null 2>&1 || true
+                adb exec-out cat /sdcard/entry.xml > out/entry.xml 2>/dev/null || true
+                grep -q '<hierarchy' out/entry.xml && return 0
+                sleep 2
+              done
+              return 2
+            }
+            # NOTHING IS TYPED WHEN THERE IS NO BOX. `input text` goes to whatever holds focus, which is how the
+            # first run put a PIN and a file name into the account name field.
+            enter_box() { # $1 = the 1-based editable box, $2 = the text
+              dump_entry || { echo "COULD-NOT-RUN: no tree could be read, so the sign-in boxes were not found and nothing was typed"; exit 3; }
+              XY=$(python3 tools/android/edit-field.py out/entry.xml "$1" 2>/dev/null) || {
+                echo "COULD-NOT-RUN: there is no editable box $1 on the screen, so nothing was typed - the entry screen has not arrived, or this is not it"; exit 3; }
+              X=$(printf '%s' "$XY" | cut -d' ' -f1)
+              Y=$(printf '%s' "$XY" | cut -d' ' -f2)
+              echo "box $1 is at $X,$Y"
+              adb shell input tap "$X" "$Y"
+              sleep 1
+              adb shell input text "$2"
+              sleep 1
+            }
+            enter_box 1 "${{ inputs.account_name }}"
+            enter_box 2 "${{ inputs.account_pin }}"
             adb shell input keyevent 4
             sleep 1
-            python3 tools/android/tap-text.py "field:pin" || echo "note: no field:pin on this screen"
-            adb shell input text "${{ inputs.account_pin }}"
-            adb shell input keyevent 4
-            sleep 1
-            python3 tools/android/tap-text.py "ادخل الغرفة" || python3 tools/android/tap-text.py "Enter the room" || echo "note: no enter-the-room control"
+            python3 tools/android/tap-text.py "ادخل" || python3 tools/android/tap-text.py "Enter" || adb shell input keyevent 66 || true
             sleep 8
+            ensure_app
+            # ASSERT THAT WE ARE PAST THE SIGN-IN SCREEN. Without this, a harness that never signed in reports the
+            # next thing it cannot find as a fact about the app: run 52559485239 ended "no share control on any file
+            # row, so nothing was shared", which was TRUE and pointed at the app while the harness was still on the
+            # entry screen. A downstream absence is not a finding when the upstream state was never reached.
+            dump_entry || { echo "COULD-NOT-RUN: no tree could be read after signing in, so whether the sign-in succeeded was not measured"; exit 3; }
+            if python3 tools/android/edit-field.py out/entry.xml 1 >/dev/null 2>&1; then
+              echo "COULD-NOT-RUN: still on the entry screen after typing - an editable box is still on it. Nothing after this point was measured, and this is not a statement about the app's share control: either the sign-in did not take (a wrong account or PIN), or the entry screen did not submit. The frame is in out/after-signin.png."
+              adb exec-out screencap -p > out/after-signin.png || true
+              exit 3
+            fi
+            echo "past the entry screen: no editable box remains on it"
             ensure_app
             python3 tools/android/tap-text.py "افتح الغرفة" || python3 tools/android/tap-text.py "Open the room" || echo "note: no open-the-room control"
             sleep 6
