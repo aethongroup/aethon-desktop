@@ -225,6 +225,24 @@ jobs:
               *) echo "FAIL: the APK is $GOT, not $WANT. Refusing to install and photograph a build nobody chose."; exit 1 ;;
             esac
           fi
+          # WHAT WAS PHOTOGRAPHED, AS A FACT THE VERDICT READS RATHER THAN A SENTENCE SOMEBODY TYPED. The
+          # build writes stash-build.txt beside the APK (stash-build.yml), so the version, the ABIs it packed,
+          # whether it was made for a gate, and the tree it came from all travel with the bytes. This step
+          # copies that record and adds the digest it just verified, so one file holds the whole provenance
+          # and the verdict prints it instead of restating it - a second hand-typed sentence drifts within a
+          # month, and the one thing a reader must never conclude is that they are looking at the release APK.
+          mkdir -p ev-gate
+          : > ev-gate/provenance.txt
+          if [ -f /tmp/ci-build/stash-build.txt ]; then
+            cat /tmp/ci-build/stash-build.txt > ev-gate/provenance.txt
+            echo "digest=$GOT" >> ev-gate/provenance.txt
+            echo "the build this gate was given, from the record that travelled with it:"; sed 's/^/  /' ev-gate/provenance.txt
+          else
+            # A RELEASE ASSET CARRIES NO SUCH RECORD, and that is not a failure - but it is a fact the verdict
+            # must state, because a reader cannot otherwise tell a release APK from a gate build.
+            printf 'record=none\ndigest=%s\n' "$GOT" > ev-gate/provenance.txt
+            echo "no stash-build.txt travelled with this APK, so which build it is was not recorded by the build that made it"
+          fi
 
       - name: Read the ABIs out of the APK this gate was given
         # STASH ships arm64-v8a and armeabi-v7a and this gate runs on an x86_64 emulator, so a shipping APK cannot be
@@ -464,7 +482,25 @@ jobs:
         # reason is printed in one place instead of being read out of several steps' logs.
         if: always()
         shell: bash
-        run: bash tools/ci/verdict.sh decide ev-gate/verdict.txt
+        run: |
+          set -uo pipefail
+          if [ -s ev-gate/provenance.txt ]; then
+            echo "=== THE BUILD THIS GATE MEASURED, FROM THE RECORD THAT TRAVELLED WITH IT"
+            sed 's/^/  /' ev-gate/provenance.txt
+            if grep -qx 'for=gate' ev-gate/provenance.txt; then
+              V=$(sed -n 's/^version_name=//p' ev-gate/provenance.txt | tail -1)
+              A=$(sed -n 's/^abis=//p' ev-gate/provenance.txt | tail -1)
+              T=$(sed -n 's/^tree=//p' ev-gate/provenance.txt | tail -1)
+              echo "  the frame shows STASH ${V:-<version not recorded>} built with ${A:-<abis not recorded>} from tree ${T:-<tree not recorded>} for this gate, NOT the release APK: a marker is a UI element and the look does not depend on the instruction set, but this is a gate-only build and no release ever carried these bytes."
+            elif grep -qx 'for=release' ev-gate/provenance.txt; then
+              echo "  the frame shows the build the release ships (its ABI set is the shipping set)"
+            else
+              echo "  NOT RECORDED: the build did not say whether it was made for a gate or for the release, so which artifact the frame shows is unstated"
+            fi
+          else
+            echo "NOT RECORDED: no provenance was written for the APK this gate measured, so which build the frames show cannot be stated"
+          fi
+          bash tools/ci/verdict.sh decide ev-gate/verdict.txt
 
       - name: Every secret this job needed was read through the guard
         if: always()

@@ -264,6 +264,27 @@ jobs:
           test -s "$(dirname "$APK")/stash-abis.txt" || { echo "FAIL: build.sh wrote no stash-abis.txt beside the APK, so what this build packed was never recorded and no release may claim it"; exit 1; }
           cp "$(dirname "$APK")/stash-abis.txt" "$GITHUB_WORKSPACE/stash-abis.txt"
           echo "this build packed, from build.sh's own record: $(cat "$GITHUB_WORKSPACE/stash-abis.txt")"
+          # THE APK'S PROVENANCE TRAVELS WITH THE APK. A gate that photographs this build has to be able to
+          # say WHICH build it photographed without anybody typing it into a sentence, and a run's inputs are
+          # not readable back through the API (runs/<id>.inputs is null, measured 2026-12-14) - so the facts
+          # are written here, beside the bytes, by the only process that knows them.
+          #
+          # `for` is decided by comparing the ABI set that was packed with build.sh's own shipping default,
+          # not with a copy of it: a build that carries an ABI the shipping build does not is a build made for
+          # a gate, and the record says so rather than leaving a reader to notice.
+          SHIPPING_ABIS='arm64-v8a armeabi-v7a'
+          PACKED=$(cat "$GITHUB_WORKSPACE/stash-abis.txt")
+          if [ "$PACKED" = "$SHIPPING_ABIS" ]; then BUILT_FOR=release; else BUILT_FOR=gate; fi
+          {
+            printf 'version_name=%s\n' "${{ inputs.version_name }}"
+            printf 'version_code=%s\n' "${{ inputs.version_code }}"
+            printf 'abis=%s\n' "$PACKED"
+            printf 'shipping_abis=%s\n' "$SHIPPING_ABIS"
+            printf 'for=%s\n' "$BUILT_FOR"
+            printf 'tree=%s\n' "$GITHUB_SHA"
+            printf 'run_id=%s\n' "$GITHUB_RUN_ID"
+          } > "$GITHUB_WORKSPACE/stash-build.txt"
+          echo "this build's provenance, written beside it:"; sed 's/^/  /' "$GITHUB_WORKSPACE/stash-build.txt"
       - name: The build refuses broken input
         # A green build cannot show that the build refuses anything. This harness breaks one input at a time -
         # a compile error, an engine directory missing an ABI, no version, no keystore, an OUT that is a home
@@ -285,6 +306,7 @@ jobs:
           path: |
             ${{ env.APK_PATH }}
             ${{ github.workspace }}/stash-abis.txt
+            ${{ github.workspace }}/stash-build.txt
           if-no-files-found: error
           # One day, deliberately. A kept test APK that lives for the repository default is a small
           # permanent archive nobody meant to create, and it turns up months later with no one able to
