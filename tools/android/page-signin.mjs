@@ -1,0 +1,133 @@
+#!/usr/bin/env node
+/* Drive the shipped page's own sign-in form in a real browser engine, and say what happened.
+ *
+ * WHY THIS EXISTS: the Al-Hayat Room app serves its bundled page from 127.0.0.1:8731 and draws it in
+ * a WebView whose accessibility tree never reaches idle (measured 2026-12-29, runs 52571142435 and
+ * 52573026751), so uiautomator cannot drive the app's UI at all. `adb forward tcp:8731 tcp:8731` puts
+ * exactly that page on this machine, and this script types into it the way a student does - into the
+ * two inputs the page itself gives ids to (#nameIn, #pinIn) - presses the door, and reads back the
+ * session the page stored.
+ *
+ * WHAT IT MEASURES: the shipped page, in a browser engine. NOT the app's WebView: that container is
+ * still unmeasured and the caller must say so in its own words. A row that says "sign-in works" when
+ * this script measured a Chrome tab is the species of lie this whole day has been about.
+ *
+ * Usage: node page-signin.mjs --url http://127.0.0.1:8731/ --name NAME --pin PIN [--timeout 60]
+ * Exit: 0 the page signed in and stored a session, 1 the page refused or did not sign in,
+ *       3 could not run (no browser, no page, no form).
+ */
+import { spawn } from 'node:child_process';
+
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
+const URL_ = arg('url', 'http://127.0.0.1:8731/');
+const NAME = arg('name', '');
+const PIN = arg('pin', '');
+const TIMEOUT = Number(arg('timeout', '60')) * 1000;
+const CHROME = arg('chrome', process.env.CHROME_BIN || 'google-chrome');
+
+function couldNotRun(why) { console.log('COULD-NOT-RUN: ' + why); process.exit(3); }
+function fail(why) { console.log('FAIL: ' + why); process.exit(1); }
+if (!NAME || !PIN) couldNotRun('no name or no PIN was given, so nothing was typed');
+
+// A CDP client small enough to keep in the repo: websocket framing, JSON messages, one pending map.
+class CDP {
+  constructor(ws) { this.ws = ws; this.id = 0; this.pending = new Map(); this.buf = Buffer.alloc(0);
+    ws.on('message', (d) => this._onFrame(d)); }
+  _onFrame(data) {
+    this.buf = Buffer.concat([this.buf, data]);
+    for (;;) {
+      if (this.buf.length < 2) return;
+      const b0 = this.buf[0], b1 = this.buf[1];
+      let len = b1 & 0x7f, off = 2;
+      if (len === 126) { if (this.buf.length < 4) return; len = this.buf.readUInt16BE(2); off = 4; }
+      else if (len === 127) { if (this.buf.length < 10) return; len = Number(this.buf.readBigUInt64BE(2)); off = 10; }
+      if (this.buf.length < off + len) return;
+      const payload = this.buf.subarray(off, off + len);
+      this.buf = this.buf.subarray(off + len);
+      if ((b0 & 0x0f) !== 1) continue;
+      let msg; try { msg = JSON.parse(payload.toString('utf8')); } catch { continue; }
+      if (msg.id && this.pending.has(msg.id)) { const { res } = this.pending.get(msg.id); this.pending.delete(msg.id); res(msg); }
+    }
+  }
+  send(method, params = {}) {
+    const id = ++this.id;
+    const body = Buffer.from(JSON.stringify({ id, method, params }));
+    const mask = Buffer.from([1, 2, 3, 4]);
+    const head = body.length < 126 ? Buffer.from([0x81, 0x80 | body.length])
+      : Buffer.from([0x81, 0x80 | 126, body.length >> 8, body.length & 0xff]);
+    const masked = Buffer.from(body); for (let i = 0; i < masked.length; i++) masked[i] ^= mask[i % 4];
+    this.ws.write(Buffer.concat([head, mask, masked]));
+    return new Promise((res) => this.pending.set(id, { res }));
+  }
+}
+
+async function main() {
+  const chrome = spawn(CHROME, ['--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=0',
+    '--user-data-dir=/tmp/page-signin-profile', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const wsUrl = await new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error('chrome did not print a devtools address in 25s')), 25000);
+    chrome.stderr.on('data', (d) => {
+      const m = /DevTools listening on (ws:\/\/\S+)/.exec(d.toString());
+      if (m) { clearTimeout(t); res(m[1]); }
+    });
+    chrome.on('exit', (c) => { clearTimeout(t); rej(new Error('chrome exited early with code ' + c)); });
+  }).catch((e) => couldNotRun('no browser to drive the page with: ' + e.message));
+
+  let WebSocket = null;
+  try { WebSocket = (await import('ws')).default; } catch { WebSocket = globalThis.WebSocket; }
+  if (!WebSocket) couldNotRun('no websocket client is available (neither the ws module nor a global WebSocket), so the browser could not be spoken to');
+  const ws = new WebSocket(wsUrl.replace(/\/devtools\/browser\/.*$/, '/devtools/browser'));
+  await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
+  const cdp = new CDP(ws);
+
+  const target = await cdp.send('Target.createTarget', { url: 'about:blank' });
+  const attached = await cdp.send('Target.attachToTarget', { targetId: target.result.targetId, flatten: true });
+  const sessionId = attached.result.sessionId;
+  const call = (method, params) => cdp.send(method, { ...params, sessionId });
+
+  await call('Page.enable');
+  await call('Page.navigate', { url: URL_ });
+  const deadline = Date.now() + TIMEOUT;
+  let ready = false;
+  while (Date.now() < deadline) {
+    const r = await call('Runtime.evaluate', { expression: 'document.readyState + "|" + !!document.querySelector("#nameIn") + "|" + !!document.querySelector("#pinIn")', returnByValue: true });
+    const v = r.result?.result?.value || '';
+    if (v.startsWith('complete') && v.endsWith('true|true')) { ready = true; break; }
+    await new Promise((r2) => setTimeout(r2, 500));
+  }
+  if (!ready) couldNotRun('the shipped page did not reach a state with #nameIn and #pinIn in it within ' + TIMEOUT / 1000 + 's');
+
+  const type = (sel, text) => call('Runtime.evaluate', { returnByValue: true, expression: `(function(){
+      const el = document.querySelector(${JSON.stringify(sel)});
+      el.focus(); el.value = ${JSON.stringify(text)};
+      el.dispatchEvent(new Event('input', {bubbles:true}));
+      el.dispatchEvent(new Event('change', {bubbles:true}));
+      return el.value; })()` });
+  await type('#nameIn', NAME);
+  await type('#pinIn', PIN);
+  console.log('typed the name and the PIN into the page\'s own #nameIn and #pinIn');
+
+  const clicked = await call('Runtime.evaluate', { returnByValue: true, expression: `(function(){
+      const cands = [...document.querySelectorAll('button,[role=button],a,div')]
+        .filter(e => /ادخل|دخول|Sign in|Enter|يلا/i.test((e.textContent||'').trim()) && (e.textContent||'').trim().length < 24);
+      const el = cands[0]; if (!el) return 'NO-DOOR';
+      el.click(); return (el.textContent||'').trim(); })()` });
+  const door = clicked.result?.result?.value;
+  if (door === 'NO-DOOR') fail('the page carries no door this script recognises, so nothing was pressed - and a form typed into but never submitted is not a sign-in');
+  console.log('pressed the page\'s own door: ' + door);
+
+  let token = null;
+  while (Date.now() < deadline) {
+    const r = await call('Runtime.evaluate', { returnByValue: true, expression: `(function(){try{return JSON.parse(localStorage.getItem('ah.token')||'null')}catch(e){return null}})()` });
+    token = r.result?.result?.value;
+    if (token) break;
+    await new Promise((r2) => setTimeout(r2, 500));
+  }
+  const err = await call('Runtime.evaluate', { returnByValue: true, expression: `document.body.innerText.slice(0,200)` });
+  if (!token) fail('the page was typed into and the door pressed, and it stored no session. The page says: ' + (err.result?.result?.value || '').replace(/\s+/g, ' ').slice(0, 160));
+  console.log('SIGNED IN IN A BROWSER ENGINE: the shipped page stored a session (token length ' + String(token).length + '). THIS IS THE PAGE, NOT THE APP\'S WEBVIEW: the container that draws it is still unmeasured.');
+  chrome.kill('SIGKILL');
+  process.exit(0);
+}
+
+main().catch((e) => couldNotRun('the browser driver stopped: ' + e.message));

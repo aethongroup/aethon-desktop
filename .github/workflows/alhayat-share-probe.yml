@@ -180,6 +180,25 @@ jobs:
                 esac
               fi
             fi
+            # THE PAGE, IN A BROWSER ENGINE - AND THE ROW SAYS IT IS THE PAGE, NOT THE WEBVIEW. A browser on this
+            # runner opens the forwarded page, types into #nameIn and #pinIn, presses the door and reads the
+            # session the page stored. That measures the shipped page in a real engine; it does NOT measure the
+            # app's WebView drawing it, and a row that said "sign-in works" off this would be a claim about a
+            # Chrome tab. The container stays unmeasured until a debug-only build carries a socket for it, and
+            # that build is never published.
+            if command -v google-chrome >/dev/null 2>&1 || [ -n "${CHROME_BIN:-}" ]; then
+              npm i --no-save ws >/tmp/npm-ws.log 2>&1 || echo "note: could not install ws (the driver falls back to a global WebSocket)"
+              BROWSER_RC=0
+              node tools/android/page-signin.mjs --url http://127.0.0.1:8731/ \
+                --name "${{ inputs.account_name }}" --pin "${{ inputs.account_pin }}" --timeout 45 || BROWSER_RC=$?
+              case "$BROWSER_RC" in
+                0) echo "PAGE MEASURED IN A BROWSER ENGINE: the shipped page signed in and stored a session. The app's WebView that draws this page is still unmeasured." ;;
+                3) LOOPBACK_UNMEASURED="${LOOPBACK_UNMEASURED:-the shipped page could not be driven in a browser engine, so the form itself was not exercised}" ;;
+                *) echo "FAIL: the shipped page was driven in a browser, typed into and submitted, and it did not sign in - see the line above" ; exit 1 ;;
+              esac
+            else
+              echo "note: no google-chrome on this runner, so the page was not driven in a browser engine (the loopback fetch above still measured what it could)"
+            fi
             ensure_app() {
               F=$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1)
               case "$F" in
