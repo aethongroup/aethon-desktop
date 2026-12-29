@@ -114,6 +114,10 @@ on:
 
 permissions:
   contents: read
+  # actions: read, and only for one question: when did this workflow last succeed. The warning on a push
+  # that could not compare the two repositories says how long the gap has been open, because a warning that
+  # repeats identically on every push reads as fresh each time and a gap that has lasted a week does not.
+  actions: read
 
 concurrency:
   # Added 2026-12-12: without a group every push started a full new set of this workflow and the old
@@ -472,9 +476,26 @@ jobs:
         # reading the right field, so the doctored pair has to fail before the real pair is believed.
         run: |
           set -uo pipefail
+          # The selftest first, and it is not optional: a comparison of two files that both say 8 passes
+          # whether or not it reads the right field. A misspelled flag is a REFUSAL inside the script now,
+          # so this line cannot be skipped by a typo.
           node tools/release/label-width-agreement.mjs --selftest || exit 1
-          node tools/release/label-width-agreement.mjs
+          # WHEN THIS LAST AGREED. A warning that repeats identically on every push reads as fresh each
+          # time; what matters is a gap that has lasted a week, and that is only visible beside a date.
+          # Best effort on purpose: if the run list cannot be read the warning still says what it could not
+          # read, and carries no date rather than an invented one. The scheduled run is what makes the gap
+          # red regardless, so nothing here has to be exact.
+          LAST=""
+          if [ "${GITHUB_EVENT_NAME:-}" != "schedule" ]; then
+            LAST=$(gh run list --workflow build-id-invariant.yml --status success --limit 1 --json createdAt --jq '.[0].createdAt' 2>/dev/null || true)
+          fi
+          if [ -n "$LAST" ]; then
+            node tools/release/label-width-agreement.mjs --last-agreed "$LAST" > /tmp/label-width.txt 2>&1
+          else
+            node tools/release/label-width-agreement.mjs > /tmp/label-width.txt 2>&1
+          fi
           rc=$?
+          cat /tmp/label-width.txt
           if [ "$rc" = "0" ]; then exit 0; fi
           # A DISAGREEMENT ALWAYS FAILS. A COULD-NOT-MEASURE FAILS ONLY ON THE SCHEDULE. The distinction
           # is the one the fleet keeps relearning: on a push, the other repository may simply not carry
@@ -483,7 +504,7 @@ jobs:
           # people learn to ignore. On the schedule there is no such excuse: a watch that cannot read one
           # side is not a watch, and the day it matters is the day it would have been quiet.
           if [ "$rc" = "3" ] && [ "${GITHUB_EVENT_NAME:-}" != "schedule" ]; then
-            echo "::warning title=label width not compared::$(node tools/release/label-width-agreement.mjs | head -1) - this fails the scheduled run, and it fails this one as soon as the other side exists"
+            echo "::warning title=label width not compared::$(head -1 /tmp/label-width.txt) - this fails the scheduled run, and it fails this one as soon as the other side exists"
             exit 0
           fi
           exit 1
