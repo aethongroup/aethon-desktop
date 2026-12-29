@@ -187,25 +187,64 @@ jobs:
           pattern: gate-rules-*-verdict
           path: /tmp/gate-rules-verdicts
           merge-multiple: true
-      - name: Every gate-rules group finished inside its budget, or this run says which one did not
+      - name: Every gate-rules group finished, or this run says which one did not and why
         if: always()
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        # A SKIP IS TWO DIFFERENT FACTS. A group whose gate said "not on a push" was never asked; a group that
+        # was asked and did not finish is the defect the split exists to prevent. The artifact says a group
+        # reached its end; the run's own job list says why one that did not reach it did not, because a skipped
+        # job leaves no artifact and a cancelled one leaves nothing at all. Measured 2026-12-29: the single
+        # gate-rules job was cancelled at its five-minute ceiling and thirty-six checks simply were not in the
+        # run - no red, no skip, nothing to read. Neither of those may ever read as green again.
         run: |
           set -uo pipefail
-          missing=0
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --paginate \
+            --jq '.jobs[] | select(.name | test("gate rules live in one file")) | [.name, .conclusion] | @tsv' \
+            > /tmp/groups.tsv || {
+              echo "COULD-NOT-RUN: the run's job list could not be read, so whether the four groups ran was not measured"
+              exit 3
+            }
+          if [ ! -s /tmp/groups.tsv ]; then
+            echo "COULD-NOT-RUN: the run's job list names no gate-rules group, so whether the four groups ran was not measured"
+            exit 3
+          fi
+          fails=0
           for g in a b c d; do
-            if [ -f "/tmp/gate-rules-verdicts/gate-rules-$g.txt" ]; then
-              echo "PASS  gate-rules-$g finished inside its budget"
-            else
-              echo "FAIL  gate-rules-$g did not finish inside its budget: it was cancelled at its ceiling, so every check in it is unmeasured"
-              missing=$((missing + 1))
-            fi
+            case "$g" in a) idx=1 ;; b) idx=2 ;; c) idx=3 ;; d) idx=4 ;; esac
+            line=$(grep -F "($idx of 4)" /tmp/groups.tsv || true)
+            conclusion=$(printf '%s' "$line" | cut -f2)
+            case "$conclusion" in
+              success)
+                echo "PASS  gate-rules-$g finished" ;;
+              skipped)
+                if [ "$EVENT" = "push" ]; then
+                  echo "NOT ASKED  gate-rules-$g: this run is a push and the group's gate is github.event_name != 'push'"
+                else
+                  echo "FAIL  gate-rules-$g was skipped on a $EVENT run, and the only skip this job accepts is the push gate"
+                  fails=$((fails + 1))
+                fi ;;
+              cancelled)
+                echo "FAIL  gate-rules-$g was cancelled at its ceiling, so every check in it is unmeasured"
+                fails=$((fails + 1)) ;;
+              failure)
+                echo "FAIL  gate-rules-$g failed; its own steps say which check"
+                fails=$((fails + 1)) ;;
+              '')
+                echo "FAIL  gate-rules-$g is not in this run's job list at all"
+                fails=$((fails + 1)) ;;
+              *)
+                echo "FAIL  gate-rules-$g concluded '$conclusion', which is not a verdict this job knows"
+                fails=$((fails + 1)) ;;
+            esac
           done
-          if [ "$missing" -gt 0 ]; then
-            echo "FAIL: $missing of 4 gate-rules group(s) never finished. A cancelled group is a red about the budget, not a silent skip, and the checks it holds are unmeasured rather than green."
+          if [ "$fails" -gt 0 ]; then
+            echo "FAIL: $fails gate-rules group(s) did not finish. A cancelled or skipped group is a red about the budget or the gate, not a silent skip, and the checks it holds are unmeasured rather than green."
             exit 1
           fi
-          echo "all four gate-rules groups finished inside their budgets"
+          echo "every gate-rules group either finished or was not asked, and this line says which"
       - name: A run's conclusion maps to green, red or could-not-run, and a red inside a cancelled run survives
         run: bash tools/ci/run-verdict.sh --self-test
       - name: The record still refuses to call an unmeasured commit a pass
