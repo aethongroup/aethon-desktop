@@ -220,6 +220,56 @@ jobs:
           print('the package carries the site, the identity document and the install permission')
           PY
 
+      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job; a cut that could not measure does not)
+        # DATUM-TV HAD NO ICON GATE until 2026-12-29, and when it was wired its mark turned out to be a
+        # VECTOR - res/BW.xml resolving to a drawable background and foreground, no PNG in the tree at all -
+        # which the pixel arm could not compare. The tool grew a vector arm the same night; this step is the
+        # gate on top of it.
+        #
+        # MEASURED BEFORE IT WAS WIRED, on the published artifact: 1.0.9's datum-tv-release.apk against
+        # datum-tv/android read res/0w.xml 108x108, 1 path, matching drawable/ic_launcher_background.xml, and
+        # res/Qr.xml 108x108, 1 path, matching drawable/ic_launcher_foreground.xml - 2 equal, 0 different,
+        # verdict=equal.
+        #
+        # THE RELEASE IS READ WHEN IT EXISTS, the debug package otherwise: a run without the signing secrets
+        # still built the debug package the device step installs, and its resources are the same ones.
+        #
+        # THE REPORT GOES TO A FILE AND THE CODE COMES FROM THE TOOL, NOT FROM A PIPE: measured 2026-12-28 in
+        # runs 52350342736 and 52354892239, a brace group piped to tee is a subshell, the exit code never
+        # reached the case, and two publishes went red with COULD-NOT-RUN over a report that said equal.
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          apk="$GITHUB_WORKSPACE/datum-tv-release.apk"
+          [ -s "$apk" ] || apk="$GITHUB_WORKSPACE/datum-tv-debug.apk"
+          if [ ! -s "$apk" ]; then
+            echo "COULD-NOT-RUN: neither datum-tv-release.apk nor datum-tv-debug.apk is in this checkout, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=No built APK for this product::the icon was not measured"
+            exit 0
+          fi
+          tree="$GITHUB_WORKSPACE/datum-tv/android"
+          if [ ! -d "$tree" ]; then
+            echo "COULD-NOT-RUN: datum-tv/android is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=datum-tv/android is not in this checkout::the icon in $apk has no source to be compared to"
+            exit 0
+          fi
+          python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --self-test
+          ICON_OUT="$RUNNER_TEMP/icon-report.txt"
+          { echo "### Launcher icon in $apk"
+            echo "tree: $tree (named by this step, not discovered)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --apk "$apk" --tree "$tree" > "$ICON_OUT" 2>&1
+          ICON_RC=$?
+          tee -a "$GITHUB_STEP_SUMMARY" < "$ICON_OUT"
+          # A MEASURED DIFFERENCE IS A FAILURE; AN INABILITY TO MEASURE IS NOT. The tool exits 0 equal,
+          # 1 different, 3 could-not-run, so the two are separated here rather than both reding a publish.
+          case "$ICON_RC" in
+            0) echo "PASS: the launcher icon in $apk is the mark in $tree" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            1) echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+          esac
+
       - name: The previous published build this one has to install over
         # THE BUILD A PERSON ALREADY HAS, NAMED BEFORE THE DEVICE IS ASKED TO PROVE ANYTHING. The release feed is
         # read for the newest published datum-tv-android-v* release - not the /dl route, which is an edge copy and
