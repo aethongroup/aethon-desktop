@@ -1,6 +1,6 @@
 # What our own edge sees
 
-Read at 2026-12-28T05:41:20Z over 2026-12-27T05:41:20Z .. 2026-12-28T05:41:20Z (24 hours). Written by `tools/ci/edge-traffic.mjs`, committed by the workflow of the same name so that reading it needs no token.
+Read at 2026-12-29T06:11:06Z over 2026-12-28T06:11:06Z .. 2026-12-29T06:11:06Z (24 hours). Written by `tools/ci/edge-traffic.mjs`, committed by the workflow of the same name so that reading it needs no token.
 
 ## What this page cannot see
 
@@ -27,17 +27,16 @@ _Read with the same limit: a request the edge refused never became an invocation
 
 | script | requests (24h) | errors |
 | --- | ---: | ---: |
-| `aethon-dl` | 72,427 | 4 |
-| `alhayat-room` | 7,793 | 1,500 |
-| `sentrix` | 3,125 | 0 |
-| `datum-tr` | 545 | 0 |
-| `majlis-rooms-live` | 361 | 6 |
-| `datum-dl` | 218 | 10 |
-| `alhayat-bridge` | 185 | 59 |
-| `alhayat-class-room` | 171 | 0 |
-| `cortex-cloud-api` | 96 | 0 |
-| `aethon-api` | 4 | 0 |
-| `forge-publish` | 1 | 0 |
+| `aethon-dl` | 42,515 | 0 |
+| `sentrix` | 2,535 | 0 |
+| `alhayat-room` | 1,050 | 0 |
+| `datum-tr` | 931 | 0 |
+| `majlis-rooms-live` | 305 | 0 |
+| `datum-dl` | 218 | 0 |
+| `alhayat-bridge` | 146 | 0 |
+| `cortex-cloud-api` | 102 | 0 |
+| `alhayat-class-room` | 98 | 0 |
+| `aethon-api` | 7 | 0 |
 
 ## Which of our workflows made the runs
 
@@ -47,13 +46,13 @@ A count marked `+` means the run list could not be paged to the end of the windo
 
 | repo | runs in 24h | runs in the last hour | most runs in 24h |
 | --- | ---: | ---: | --- |
-| aethon-desktop | 1000+ | 109+ | Surface record (92); Every workflow can run (91); The push that just landed did not remove what main's table carries (79) |
-| eon | 63 | 1 | site deploy (14); asset shrink (12); Hygiene (12) |
-| orion-web | 136 | 6 | The brand list is the same in both repositories (36); ORBIT site deploy (25); The deployment audit, from the committed tree (23) |
+| aethon-desktop | 1000+ | 104+ | Surface record (89); Every workflow can run (86); The push that just landed did not remove what main's table carries (73) |
+| eon | 24 | 2 | asset shrink (5); Hygiene (5); The app carries what the site carries (5) |
+| orion-web | 150 | 1 | The brand list is the same in both repositories (44); ORBIT site deploy (38); The language worker's own tests, run from the repository (29) |
 
 Runs in the last hour, by workflow (where a workflow is responsible for most of a repository's traffic, this is the line that names it):
 
-- **aethon-desktop**: Surface record (10), The push that just landed did not remove what main's table carries (7), .github/workflows/main-rewrite-guard.yml (7), Release tools guard (7), Hygiene checks (7), LUCID web deploy - the site is the tree, and the tree is the site (7), Every workflow can run (7), Download page and update feeds (4), Pins follow the releases (3), The static version map and the router agree (3)
-- **eon**: asset shrink (1)
-- **orion-web**: The deployment audit, from the committed tree (1), Every API path the page calls has a handler in this tree (1), ORBIT site deploy (1), The language worker's own tests, run from the repository (1), The wallpapers' own gate - every label against the pixels behind it, in both themes (1), The brand list is the same in both repositories (1)
+- **aethon-desktop**: Surface record (14), Pins follow the releases (10), LUCID web deploy - the site is the tree, and the tree is the site (6), Hygiene checks (6), Every workflow can run (6), Release tools guard (6), The push that just landed did not remove what main's table carries (6), .github/workflows/main-rewrite-guard.yml (6), Download routes, watched when they change (6), Feed due (5)
+- **eon**: asset shrink (1), Hygiene (1)
+- **orion-web**: The brand list is the same in both repositories (1)
 
