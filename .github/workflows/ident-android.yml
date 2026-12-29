@@ -717,21 +717,39 @@ jobs:
             echo "COULD-NOT-RUN: RELEASE_TOKEN is not set for $TAG; nothing was deleted or published"
             exit 3
           fi
+          F="apk/IDENT-Android-$VN-store.apk"
+          SHA=$(cut -d' ' -f1 "$F.sha256")
           bash tools/release/release-exists.sh "$TAG" && rel=0 || rel=$?
           case "$rel" in
-            0) echo "REFUSED: release tag $TAG already exists; nothing was deleted or published"; exit 1 ;;
+            0)
+              # IDEMPOTENT BY DIGEST. Measured 2026-12-29: run 52436349249 published this release at 02:57:29Z and
+              # then failed on a later check, and the re-dispatch 52438333927 could not get past this step - so the
+              # channel build behind it never ran and a cut that half-succeeded could not be resumed. Same bytes
+              # means there is nothing to publish and the run continues; different bytes is the refusal it always
+              # was, because a published tag must never gain or swap assets.
+              PUB=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[] | select(.name|endswith(".apk")) | .digest' 2>/dev/null | head -1 || true)
+              if [ -z "${PUB:-}" ]; then
+                PUB=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.assets[] | select(.name|endswith(".sha256")) | .name' 2>/dev/null | head -1 || true)
+                [ -n "${PUB:-}" ] && PUB=$(gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.sha256' --output - 2>/dev/null | cut -d' ' -f1 | head -1) || PUB=''
+              fi
+              DEC=$(bash tools/release/publish-idempotent-decision.sh "${PUB:-}" "$SHA") && dec=0 || dec=$?
+              echo "$DEC"
+              if [ "$dec" = 0 ]; then
+                echo "the release $TAG is already public with these exact bytes, so there is nothing to publish; this run continues to the channel build"
+                exit 0
+              fi
+              echo "REFUSED: release tag $TAG already exists and this run's bytes are not its bytes; nothing was deleted or published"
+              exit 1 ;;
             4) ;;
             *) echo "COULD-NOT-RUN: could not read whether release $TAG exists; nothing was deleted or published"; exit 3 ;;
           esac
           # An orphan Git tag is also protected. Exit 2 from ls-remote means the exact ref is absent.
           git ls-remote --exit-code --refs origin "refs/tags/$TAG" && ref=0 || ref=$?
           case "$ref" in
-            0) echo "REFUSED: Git tag $TAG already exists; nothing was deleted or published"; exit 1 ;;
+            0) echo "REFUSED: Git tag $TAG already exists and carries no release this run can compare bytes with; nothing was deleted or published"; exit 1 ;;
             2) ;;
             *) echo "COULD-NOT-RUN: could not read Git tag $TAG; nothing was deleted or published"; exit 3 ;;
           esac
-          F="apk/IDENT-Android-$VN-store.apk"
-          SHA=$(cut -d' ' -f1 "$F.sha256")
           {
             printf 'IDENT for Android %s (versionCode %s) - the AppGallery submission.\n\n' "$VN" "$VC"
             printf 'What a person notices: the app is the console page itself, in one column - the same eleven tabs in the same order, the account line and Log out, Import and Create with AI, and the same Getting started steps - and an automation still runs with no connection. The build line below names the page inside this APK.\n'
@@ -813,7 +831,7 @@ jobs:
             case "$prc" in
               0) echo "published $TAG through the platform gate" ;;
               3) echo "::error::FAIL: $TAG stays a draft - a platform its family builds for is missing and the release does not say so. The gate named it above."; exit 3 ;;
-              *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $prc), so it stays a draft"; exit "$prc" ;;
+              *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $prc). It says the release stays a draft, and that is not a fact this step knows: measured 2026-12-29 in run 52436349249, this exact sentence was printed for ident-android-store-v2.2.100 while the release object was already public at 02:57:29Z. Read the release before believing either sentence."; exit "$prc" ;;
             esac
             STATE=$(gh release view "$TAG" --json isDraft --jq '.isDraft')
             if [ "$STATE" != "false" ]; then
@@ -920,7 +938,7 @@ jobs:
             case "$prc" in
               0) echo "published $TAG through the platform gate" ;;
               3) echo "::error::FAIL: $TAG stays a draft - a platform its family builds for is missing and the release does not say so. The gate named it above."; exit 3 ;;
-              *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $prc), so it stays a draft"; exit "$prc" ;;
+              *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $prc). It says the release stays a draft, and that is not a fact this step knows: measured 2026-12-29 in run 52436349249, this exact sentence was printed for ident-android-store-v2.2.100 while the release object was already public at 02:57:29Z. Read the release before believing either sentence."; exit "$prc" ;;
             esac
             STATE=$(gh release view "$TAG" --json isDraft --jq '.isDraft')
             if [ "$STATE" != "false" ]; then
