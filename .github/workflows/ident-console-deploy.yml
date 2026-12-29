@@ -470,8 +470,26 @@ jobs:
           # A RECORD THAT NEVER LANDED IS NOT A RECORD. This loop used to end in "|| true", so three
           # failed attempts to pull and push were green: the commit existed on the runner and the page this
           # run serves never named it, which is the same shape as the evidence pushes that swallowed their
-          # own FAIL branch. The third failure now fails the step and says what did not land.
-          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break || sleep 5; done || { echo "FAIL: three attempts to pull --rebase origin main and push HEAD:main failed, so the commit that names the page this run serves exists only on this runner and the record this run depends on never landed"; exit 1; }
+          # own FAIL branch. A failure branch was added, and it is still not enough: it trusts the push's exit
+          # code rather than the record on origin. Measured 2026-12-29 in deploy 52467969276, where the same
+          # shape two steps earlier pushed, printed success and left origin naming the old bytes. So this
+          # reads the page pair back from ORIGIN and fails naming what did not land.
+          page_sha=$(python3 -c "import json;d=json.load(open('ident-console/provenance.json'))['worker']['page'];print(d.get('served_sha256') or d.get('declared_sha256') or '')")
+          landed=0
+          for i in 1 2 3; do
+            git pull --rebase -q origin main || { echo "attempt $i: pull --rebase origin main failed"; sleep 5; continue; }
+            git push -q origin HEAD:main || { echo "attempt $i: push HEAD:main failed"; sleep 5; continue; }
+            git fetch -q origin main || { echo "attempt $i: fetch origin main failed, so the record could not be read back"; sleep 5; continue; }
+            org=$(git show origin/main:ident-console/provenance.json 2>/dev/null | python3 -c "import json,sys;d=json.load(sys.stdin)['worker']['page'];print(d.get('served_sha256') or d.get('declared_sha256') or '')" 2>/dev/null) || org='(unreadable)'
+            if [ -n "$page_sha" ] && [ "$org" = "$page_sha" ]; then landed=1; break; fi
+            echo "attempt $i: origin/main names page [$org], this run recorded [$page_sha]"
+            sleep 5
+          done
+          if [ "$landed" != "1" ]; then
+            echo "FAIL: after three attempts origin/main does not name the page this run serves ($page_sha), so the commit that names it exists only on this runner and the record this run depends on never landed."
+            exit 1
+          fi
+          echo "PASS: origin/main names the page this run serves ($page_sha)"
 
       - name: The host serves the page the commit declared
         shell: bash

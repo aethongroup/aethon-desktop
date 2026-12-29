@@ -157,7 +157,21 @@ jobs:
           set -uo pipefail
           APK=maktab-android-src/app/build/outputs/apk/release/app-release.apk
           python3 tools/release/apk-launcher-icon.py --self-test
-          { echo "### Launcher icon"; python3 tools/release/apk-launcher-icon.py --apk "$APK" --tree maktab-android-src; } | tee -a "$GITHUB_STEP_SUMMARY"
+          # A REPORT THAT CANNOT FAIL THE JOB IS NOT A GATE. This line piped the tool straight into tee, so the
+          # tool's exit code was lost in the pipe and a difference the tool measured - exit 1 - was printed and
+          # then ignored. Measured 2026-12-29: this was the one icon step of fifteen that reported and never
+          # refused. The report goes to a file first and the code is read from the tool, not from the pipe,
+          # the same shape the other fourteen use.
+          ICON_OUT="$RUNNER_TEMP/icon-report.txt"
+          echo "### Launcher icon" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tools/release/apk-launcher-icon.py --apk "$APK" --tree maktab-android-src > "$ICON_OUT" 2>&1
+          ICON_RC=$?
+          tee -a "$GITHUB_STEP_SUMMARY" < "$ICON_OUT"
+          case "$ICON_RC" in
+            0) echo "PASS: the launcher icon in $APK is the mark in maktab-android-src" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            1) echo "FAIL: the launcher icon in $APK is not the mark in maktab-android-src - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+          esac
 
       - name: Install it on an emulator and read the version back out of the package
         # THE PROOF IS THE INSTALL, NOT THE BUILD, AND AN INABILITY TO INSTALL IS NOT A FAILED PACKAGE.

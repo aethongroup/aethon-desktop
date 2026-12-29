@@ -15,6 +15,9 @@ What it asserts, per row:
                  is a lie the table would otherwise keep telling.
   gap:<why>      counted and printed, never a pass and never a failure: an unwired product is a fact
                  about coverage.
+  enforcement    refusing or report-only: whether the icon step can fail the job. A row that says refusing
+                 while the step cannot fail is the shape this fleet has been removing all night - a gate that
+                 prints FAIL and exits 0 - so the table has to say it and this file has to check it.
 A file this cannot read - a missing workflow, an unreadable table - is exit 3 (COULD-NOT-RUN), naming the
 instrument. A row that claims coverage it does not have is exit 1.
 
@@ -26,10 +29,11 @@ read at all.
 """
 import argparse
 import os
+import re
 import sys
 import tempfile
 
-COLUMNS = ('slug', 'publishes', 'gated', 'how', 'artifact', 'state', 'measured')
+COLUMNS = ('slug', 'publishes', 'gated', 'how', 'artifact', 'state', 'enforcement', 'measured')
 ICON_STEP = 'apk-launcher-icon'
 
 
@@ -70,6 +74,27 @@ def workflow_text(directory, name):
         return None, 'the workflow %s could not be read: %s' % (path, e)
 
 
+def refuses(text):
+    """Does the icon step in this workflow have a branch that fails the job?
+
+    Reads the case block that follows the icon tool call and looks for an exit that is not exit 0. A step
+    whose report is piped into tee, or whose case only echoes, cannot fail the job whatever it measured.
+    """
+    lines = text.splitlines()
+    start = None
+    for i, line in enumerate(lines):
+        if ICON_STEP in line:
+            start = i
+    if start is None:
+        return None
+    block = lines[start:start + 40]
+    for line in block:
+        m = re.search(r'exit\s+(\S+)', line)
+        if m and m.group(1) not in ('0', '0;'):
+            return True
+    return False
+
+
 def check(rows, directory):
     """(code, lines) - code 1 when a covered row is not covered, 0 otherwise, 3 when a workflow is unreadable."""
     out, wrong, unreadable, covered, gaps = [], 0, 0, 0, 0
@@ -93,6 +118,22 @@ def check(rows, directory):
         if ICON_STEP not in gated:
             out.append('FAIL  %-12s %s is the gated workflow and carries no %s step, so the bytes this row '
                        'calls covered were never measured' % (row['slug'], row['gated'], ICON_STEP))
+            wrong += 1
+            continue
+        claim = row.get('enforcement', '')
+        real = refuses(gated)
+        if claim not in ('refusing', 'report-only'):
+            out.append('FAIL  %-12s enforcement "%s" is neither refusing nor report-only' % (row['slug'], claim))
+            wrong += 1
+            continue
+        if claim == 'refusing' and real is False:
+            out.append('FAIL  %-12s says the icon step refuses, and %s has no branch that fails the job - a '
+                       'report that cannot fail is not a gate' % (row['slug'], row['gated']))
+            wrong += 1
+            continue
+        if claim == 'report-only' and real is True:
+            out.append('FAIL  %-12s says the icon step only reports, and %s does fail the job - the table is '
+                       'stale in the safe direction and still wrong' % (row['slug'], row['gated']))
             wrong += 1
             continue
         if row['how'] == 'by-run-id':
@@ -127,7 +168,8 @@ def self_test():
             with open(os.path.join(d, name), 'w') as fh:
                 fh.write(body)
         wf('publish-from-build.yml', 'on:\n  workflow_dispatch:\n    inputs:\n      run_id:\n')
-        wf('build-gated.yml', 'steps:\n  - run: python3 tools/release/%s --self-test\n' % ICON_STEP)
+        wf('build-gated.yml', 'steps:\n  - run: python3 tools/release/%s --self-test\n    case "$RC" in\n      1) exit 1 ;;\n    esac\n' % ICON_STEP)
+        wf('build-reporting.yml', 'steps:\n  - run: python3 tools/release/%s --self-test | tee -a x\n' % ICON_STEP)
         wf('build-ungated.yml', 'steps:\n  - run: echo nothing measured here\n')
         head = '\t'.join(COLUMNS) + '\n'
 
@@ -137,7 +179,7 @@ def self_test():
                 fh.write(head + ''.join('\t'.join(r) + '\n' for r in rows))
             return read_table(p)
 
-        ok_rows = [('a', 'build-gated.yml', 'build-gated.yml', 'same-run', 'x.apk', 'covered', 'fixture')]
+        ok_rows = [('a', 'build-gated.yml', 'build-gated.yml', 'same-run', 'x.apk', 'covered', 'refusing', 'fixture')]
         rows, err = table(ok_rows)
         code, out = check(rows, d) if rows is not None else (3, [err])
         if code != 0:
@@ -146,7 +188,26 @@ def self_test():
         else:
             print('ok   a row published and gated in one workflow passes')
 
-        by_run = [('b', 'publish-from-build.yml', 'build-gated.yml', 'by-run-id', 'y.apk', 'covered', 'fixture')]
+        # THE ENFORCEMENT COLUMN, BOTH WAYS. A row claiming a gate that cannot fail is the shape this fleet
+        # has been removing; a row claiming report-only on a step that does fail is stale and still wrong.
+        lying = [('c', 'build-gated.yml', 'build-reporting.yml', 'same-run', 'z.apk', 'covered', 'refusing', 'fixture')]
+        rows, _ = table(lying)
+        code, out = check(rows, d) if rows is not None else (3, [])
+        if code != 1 or not any('report that cannot fail is not a gate' in l for l in out):
+            print('FAIL self-test: a row claiming refusing over a step that only reports was not refused -> %s' % out)
+            bad += 1
+        else:
+            print('ok   a row claiming a refusing gate over a report-only step is refused')
+        stale = [('d', 'build-gated.yml', 'build-gated.yml', 'same-run', 'w.apk', 'covered', 'report-only', 'fixture')]
+        rows, _ = table(stale)
+        code, out = check(rows, d) if rows is not None else (3, [])
+        if code != 1 or not any('stale in the safe direction' in l for l in out):
+            print('FAIL self-test: a row saying report-only over a step that refuses was not refused -> %s' % out)
+            bad += 1
+        else:
+            print('ok   a row saying report-only over a step that does refuse is refused')
+
+        by_run = [('b', 'publish-from-build.yml', 'build-gated.yml', 'by-run-id', 'y.apk', 'covered', 'refusing', 'fixture')]
         rows, _ = table(by_run)
         code, _ = check(rows, d)
         if code != 0:
@@ -155,7 +216,7 @@ def self_test():
         else:
             print('ok   a row published from the gated run by run id passes')
 
-        no_run = [('c', 'build-gated.yml', 'build-gated.yml', 'by-run-id', 'y.apk', 'covered', 'fixture')]
+        no_run = [('e', 'build-gated.yml', 'build-gated.yml', 'by-run-id', 'y.apk', 'covered', 'refusing', 'fixture')]
         rows, _ = table(no_run)
         code, _ = check(rows, d)
         if code == 1:
@@ -164,7 +225,7 @@ def self_test():
             print('FAIL self-test: a by-run-id row with no run_id input came back %d' % code)
             bad += 1
 
-        ungated = [('d', 'build-ungated.yml', 'build-ungated.yml', 'same-run', 'z.apk', 'covered', 'fixture')]
+        ungated = [('f', 'build-ungated.yml', 'build-ungated.yml', 'same-run', 'z.apk', 'covered', 'refusing', 'fixture')]
         rows, _ = table(ungated)
         code, _ = check(rows, d)
         if code == 1:
@@ -173,7 +234,7 @@ def self_test():
             print('FAIL self-test: a covered row over an ungated workflow came back %d' % code)
             bad += 1
 
-        gap = [('e', 'build-ungated.yml', 'build-ungated.yml', 'same-run', 'z.apk', 'gap:never run', 'fixture')]
+        gap = [('g', 'build-ungated.yml', 'build-ungated.yml', 'same-run', 'z.apk', 'gap:never run', 'unknown', 'fixture')]
         rows, _ = table(gap)
         code, out = check(rows, d)
         if code == 0 and any('gap' in l for l in out):
@@ -182,7 +243,7 @@ def self_test():
             print('FAIL self-test: a gap row came back %d' % code)
             bad += 1
 
-        missing = [('f', 'build-gated.yml', 'gone.yml', 'same-run', 'z.apk', 'covered', 'fixture')]
+        missing = [('h', 'build-gated.yml', 'gone.yml', 'same-run', 'z.apk', 'covered', 'refusing', 'fixture')]
         rows, _ = table(missing)
         code, _ = check(rows, d)
         if code == 3:
