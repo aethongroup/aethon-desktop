@@ -11,12 +11,14 @@ on:
   workflow_dispatch:
     inputs:
       asset_url:
-        description: 'The published installer, as a github.com release asset URL'
-        required: true
+        description: 'The published installer, as a github.com release asset URL (empty for selftest)'
+        required: false
+        default: ''
         type: string
       sha256:
-        description: 'The sha256 those bytes must have'
-        required: true
+        description: 'The sha256 those bytes must have (empty for selftest)'
+        required: false
+        default: ''
         type: string
       label:
         description: 'Product label, for the artifact name'
@@ -27,6 +29,11 @@ on:
         required: false
         default: '180'
         type: string
+      selftest:
+        description: 'Point the bound at a child that never exits, to prove the window bites. Uses no download.'
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: read
 jobs:
@@ -37,6 +44,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: The bytes are the published bytes
+        # A SELF-TEST DOWNLOADS NOTHING: its child is a local ping, so the digest and the door are not part of what
+        # it measures. Everything else in the run is the same code path, which is the point of proving the bound here.
+        if: ${{ !inputs.selftest }}
         shell: bash
         env:
           URL: ${{ inputs.asset_url }}
@@ -59,72 +69,81 @@ jobs:
           FILE: ${{ steps.dl.outputs.file }}
           LABEL: ${{ inputs.label }}
           WAIT: ${{ inputs.wait_seconds }}
+          SELFTEST: ${{ inputs.selftest }}
         run: |
           $ErrorActionPreference = 'Continue'
-          # The mark, written the way a browser writes it - the same premise the gate uses, so this diagnoses
-          # the same situation rather than a friendlier one.
-          Set-Content -LiteralPath $env:FILE -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" -Encoding ascii
-          $sig = Get-AuthenticodeSignature -LiteralPath $env:FILE
-          Write-Output "=== authenticode: $($sig.Status)"
-          $sw = [System.Diagnostics.Stopwatch]::StartNew()
-          $p = Start-Process -FilePath $env:FILE -ArgumentList '/S' -PassThru
-          Write-Output "=== started pid $($p.Id) at $([int]$sw.Elapsed.TotalSeconds)s; watching for $($env:WAIT)s"
-          $wait = [int]$env:WAIT
+          # THE BOUND MUST BE THE THING THAT DECIDES. Written the first time as a loop of sixteen sleeps and a
+          # CIM query each, it ran past its own window and would have died on the job timeout with no sentence -
+          # the same defect the motw gate had this afternoon. A bound nobody has seen bite is not a bound.
+          #
+          # So: one deadline computed at the start, a cheap HasExited poll every five seconds that is the only
+          # thing that can end the loop, and the expensive process-tree sample on a slower beat of its own. The
+          # installer is never waited on with a blocking call.
+          $deadline = (Get-Date).AddSeconds([int]$env:WAIT)
           $snapshots = @()
-          for ($t = 0; $t -lt $wait; $t += 15) {
-            Start-Sleep -Seconds 15
-            $tree = @(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -eq $p.Id -or $_.ParentProcessId -eq $p.Id })
-            $rows = foreach ($c in $tree) {
-              $gp = Get-Process -Id $c.ProcessId -ErrorAction SilentlyContinue
-              [pscustomobject]@{
-                at_s      = [int]$sw.Elapsed.TotalSeconds
-                pid       = $c.ProcessId
-                ppid      = $c.ParentProcessId
-                name      = $c.Name
-                cmd       = ($c.CommandLine -replace '\s+', ' ').Substring(0, [Math]::Min(140, ($c.CommandLine -replace '\s+', ' ').Length))
-                window    = if ($gp) { $gp.MainWindowTitle } else { '' }
-                has_window = if ($gp) { $gp.MainWindowHandle -ne 0 } else { $false }
-                # CPU SECONDS, because window-title-versus-no-window is binary and the question is not. A hang
-                # that waits on a handle or a service looks exactly like a long operation from titles alone; the
-                # difference is whether any process is accumulating processor time across the samples.
-                cpu_s     = if ($gp) { [math]::Round($gp.CPU, 1) } else { '' }
+          if ($env:SELFTEST -eq 'true') {
+            # A CHILD THAT NEVER EXITS, so the window can be seen closing on nothing. cmd's ping with a huge count
+            # does not return within any window this step could have.
+            Write-Output "=== self-test: starting a child that never exits, to prove the window bites"
+            $p = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c ping -n 3600 127.0.0.1 > NUL' -PassThru
+          } else {
+            # The mark, written the way a browser writes it - the same premise the gate uses.
+            Set-Content -LiteralPath $env:FILE -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" -Encoding ascii
+            $sig = Get-AuthenticodeSignature -LiteralPath $env:FILE
+            Write-Output "=== authenticode: $($sig.Status)"
+            $p = Start-Process -FilePath $env:FILE -ArgumentList '/S' -PassThru
+          }
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          Write-Output "=== started pid $($p.Id); window is $($env:WAIT)s, closing at $($deadline.ToString('HH:mm:ss'))Z-ish"
+          $nextSample = (Get-Date)
+          while ((Get-Date) -lt $deadline) {
+            $p.Refresh()
+            if ($p.HasExited) { Write-Output "=== the child exited at $([int]$sw.Elapsed.TotalSeconds)s with $($p.ExitCode)"; break }
+            if ((Get-Date) -ge $nextSample) {
+              $nextSample = (Get-Date).AddSeconds(30)
+              try {
+                $tree = @(Get-CimInstance Win32_Process -OperationTimeoutSec 10 | Where-Object { $_.ProcessId -eq $p.Id -or $_.ParentProcessId -eq $p.Id })
+              } catch { $tree = @() }
+              foreach ($c in $tree) {
+                $gp = Get-Process -Id $c.ProcessId -ErrorAction SilentlyContinue
+                $cmd = if ($c.CommandLine) { ($c.CommandLine -replace '\s+', ' ') } else { '' }
+                if ($cmd.Length -gt 140) { $cmd = $cmd.Substring(0, 140) }
+                $snapshots += [pscustomobject]@{
+                  at_s       = [int]$sw.Elapsed.TotalSeconds
+                  pid        = $c.ProcessId
+                  ppid       = $c.ParentProcessId
+                  name       = $c.Name
+                  cmd        = $cmd
+                  window     = if ($gp) { $gp.MainWindowTitle } else { '' }
+                  has_window = if ($gp) { $gp.MainWindowHandle -ne 0 } else { $false }
+                  cpu_s      = if ($gp) { [math]::Round($gp.CPU, 1) } else { '' }
+                }
               }
             }
-            $snapshots += $rows
-            if ($p.HasExited) { Write-Output "=== the installer exited at $([int]$sw.Elapsed.TotalSeconds)s with $($p.ExitCode)"; break }
+            Start-Sleep -Seconds 5
           }
-          Write-Output "=== process tree over time (pid, ppid, name, window title):"
+          Write-Output "=== process tree over time (pid, ppid, name, cpu seconds, window title):"
           $snapshots | Format-Table -AutoSize | Out-String -Width 400 | Write-Output
-          # ANY WINDOW AT ALL on this runner, which is how a prompt shows itself when nobody is looking at it.
           Write-Output "=== every process with a visible window:"
           Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } |
             Select-Object Id, ProcessName, MainWindowTitle | Format-Table -AutoSize | Out-String -Width 400 | Write-Output
-          # An NSIS installer writes its own log when asked, and a silent run that stalls often left something.
-          Write-Output "=== installer logs left behind:"
-          Get-ChildItem -Path $env:TEMP, "$env:LOCALAPPDATA" -Filter '*.log' -Recurse -ErrorAction SilentlyContinue |
-            Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-10) } |
-            Select-Object -First 10 FullName, Length, LastWriteTime | Format-Table -AutoSize | Out-String -Width 400 | Write-Output
-          # What did it install, if anything, while we watched.
-          Write-Output "=== apps present under LOCALAPPDATA\Programs:"
-          Get-ChildItem "$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue | Select-Object Name | Format-Table -AutoSize | Out-String | Write-Output
-          # THE THREE READINGS, NAMED SO THE LOG SAYS WHICH ONE THIS IS rather than leaving it to the reader:
-          # a window title on the installer or a child is a prompt /S does not skip; no window but CPU climbing
-          # across samples is a long operation; no window and CPU flat is a hang, waiting on something that will
-          # never come. Flat CPU with no window is the reading a 25-minute stall most looks like.
           $windows = @($snapshots | Where-Object { $_.has_window } | Select-Object -ExpandProperty window -Unique)
           $cpuFirst = ($snapshots | Select-Object -First 1).cpu_s
           $cpuLast  = ($snapshots | Select-Object -Last 1).cpu_s
           if ($windows.Count -gt 0) {
-            Write-Output "READING: a window appeared - '$($windows -join ''; '')' - so something is waiting for a person and /S did not skip it"
+            Write-Output "READING: a window appeared - '$($windows -join '; ')' - so something is waiting for a person and /S did not skip it"
           } elseif ($cpuLast -ne '' -and $cpuFirst -ne '' -and ($cpuLast - $cpuFirst) -ge 1) {
             Write-Output "READING: no window, and CPU climbed from $cpuFirst to $cpuLast second(s) - a long operation, not a prompt"
+          } elseif ($snapshots.Count -gt 0) {
+            Write-Output "READING: no window and CPU flat at $cpuLast second(s) - the child is hung, waiting on something that will never come, not working"
           } else {
-            Write-Output "READING: no window and CPU flat at $cpuLast second(s) - the installer is hung, waiting on something that will never come, not working"
+            Write-Output "READING: no sample was taken, so nothing is claimed about what the child was doing"
           }
+          $p.Refresh()
           if (-not $p.HasExited) {
-            Write-Output "COULD-NOT-RUN: the installer had not exited after $wait seconds; the reading above and the tree say whether it was waiting on a window, working, or hung. Nothing is claimed about the install."
             try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { }
+            Write-Output "COULD-NOT-RUN: the child had not exited when the $($env:WAIT)s window closed at $([int]$sw.Elapsed.TotalSeconds)s, so nothing is claimed about it"
             exit 3
           }
-          Write-Output "=== the installer exited $($p.ExitCode) after $([int]$sw.Elapsed.TotalSeconds)s"
+          Write-Output "=== exited $($p.ExitCode) after $([int]$sw.Elapsed.TotalSeconds)s"
           exit 0
