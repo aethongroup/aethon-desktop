@@ -19,44 +19,15 @@ on:
   # and its cause was that the page was not in the package at all.
   push:
     branches: [main]
-    # A NOTE ABOUT THE ROOM IS NOT A DEPLOY. On 2026-12-28 a one-line entry in alhayat-room/NOTES-test-data.md
-    # started a full deploy of 1.5.322 - the same page, the same content id, under a number that had already
-    # shipped - because the trigger names the tree and the tree holds documentation. The fix belongs at the
-    # trigger, not in where the note lives: a note about the room sits beside the room, where whoever reads the
-    # data finds it.
-    #
-    # THE EXCLUSION IS A NEGATION INSIDE paths, BECAUSE GITHUB REFUSES paths AND paths-ignore ON ONE EVENT. A
-    # version of this file that carried both was rejected outright: run 52205759400, "This run likely failed
-    # because of a workflow file issue", zero jobs. The last pattern that matches wins, so the exclusions follow
-    # 'alhayat-room/**' and are narrower than it.
-    #
-    # THEY NAME ONLY DOCUMENTATION THE ROOM SERVES NOTHING FROM. Measured the same minute against the live host:
-    # app/ is what build.sh copies into the payload, and app/ICONS.md and app/i18n-LANGUAGES.md are SERVED (both
-    # answer 200), while the room's own README.md answers 404. So markdown under app/ is a page and is not
-    # excluded; a blanket '!**.md' here would stop deploying a change to a file the room actually serves.
-    paths:
-      - 'alhayat-room/**'
-      - '!alhayat-room/*.md'           # README.md, SHELLS.md, NOTES-test-data.md - measured 404 on the host
-      - '!alhayat-room/deploy/*.md'    # the generated copy's own notes
-      - '!alhayat-room/maktab/**/*.md' # the inbox's docs; its pages come from its own project, not this deploy
-      #
-      # THE GATE'S OWN FILES ARE NAMED HERE, AND THAT IS THE POINT. Measured 2026-12-29: the commit that added the
-      # self-notes-store step to this file touched exactly two paths - this workflow and tools/tests/self-notes-store.mjs
-      # - and neither matched, so GitHub started nothing and the gate had never executed. A gate is wired only when a
-      # change that should trip it has tripped it; "the step is in the file" is the same false record as a step name
-      # that describes work its body does not do. These two lines are deliberately two named files and NOT 'tools/**':
-      # widening it back is how this workflow came to run 250 times in 14.6 hours, making a throwaway account on the
-      # live Worker on every push to tools/. A gate change publishes the page once; that is the price and it is cheap.
-      - '.github/workflows/alhayat-room-web-deploy.yml'
-      - 'tools/tests/self-notes-store.mjs'
-      # THE DEPLOY FOLLOWS ITS OWN PRODUCT'S SOURCE, AND NOTHING ELSE. tools/release/** and tools/ci/** were
-      # added here on 2026-12-22 so that a change to a shared guard would be re-exercised rather than needing a
-      # manual dispatch. Measured 2026-12-23: this workflow ran 250 times in 14.6 hours - 88 of them push runs
-      # in six hours - because this repository pushes to tools/ dozens of times an hour, and every run made a
-      # throwaway account on the live Worker and spent /account, /ping, /progress and /groups on it. That is
-      # the room's whole rise in Worker requests that day, and the room is a student app that should be
-      # deployed when its own tree moves. A shared-tool change that genuinely affects it is one manual
-      # dispatch, and the guard still runs in the workflows that own those tools.
+
+    # THE TRIGGER IS BROAD AND A JOB DECIDES. It used to be paths: alhayat-room/** and nothing else, which
+    # meant a change to a check - or to this file - started nothing, so the check could not be made to say
+    # anything different. Measured 2026-12-29: the commit that added the notes-store check never ran it.
+    # Widening it back to tools/** is the other measured failure - this workflow ran 250 times in 14.6 hours
+    # and every run made a throwaway account on the live Worker. So every push to main starts the run, the
+    # `changed` job answers "did the payload move", the checks run either way, and the account, the deploy
+    # and the readback happen only when the payload moved.
+
   workflow_dispatch:
     inputs:
       reason:
@@ -92,10 +63,55 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # DID THE PAYLOAD MOVE? One question, answered by a script that is itself checked (tools/ci/payload-changed.sh,
+  # cases in tools/tests/payload-changed-cases.sh). Everything that spends - the account on the live Worker, the
+  # deploy, the readback - hangs off this answer; the checks do not.
+  changed:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      payload: ${{ steps.ask.outputs.payload }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the commit this push follows, so the diff has two ends
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # A shallow clone holds one commit and a diff needs two. Fetching the before-commit by name is
+          # cheap; if it cannot be fetched the decision script says so and assumes the payload moved, which
+          # costs a publish rather than risking a change that never ships.
+          if [ -n "$BEFORE" ]; then git fetch -q --depth=1 origin "$BEFORE" || echo "could not fetch $BEFORE - the decision will say it cannot compare"; fi
+      - name: Did the payload move?
+        id: ask
+        run: |
+          set -euo pipefail
+          OUT=$(bash tools/ci/payload-changed.sh "${{ github.event.before || '' }}" "${{ github.sha }}")
+          printf '%s\n' "$OUT"
+          printf '%s\n' "$OUT" | grep -q '^payload=true' && echo "payload=true" >> "$GITHUB_OUTPUT" || echo "payload=false" >> "$GITHUB_OUTPUT"
+
+  # THE CHECKS RUN ON EVERY PUSH, INCLUDING A PUSH THAT TOUCHES NOTHING BUT A CHECK. No secrets, no account,
+  # nothing published: this job exists so that a change to the thing that decides can make the workflow say
+  # something different.
+  gates:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: The payload-change decision's own cases, before it decides anything
+        run: bash tools/tests/payload-changed-cases.sh
   # An account made before the deploy, and the same account read after it. The only thing this proves is
   # the thing that matters: that a student's account and progress are still there once the Worker has been
   # replaced. Durable Object storage should make this true; a green here is the evidence, not the assumption.
   before:
+    needs: [changed, gates]
+    if: needs.changed.outputs.payload == 'true'
     permissions:
       contents: read   # this job only reads; the workflow-level write does not reach it
     runs-on: ubuntu-latest
@@ -215,7 +231,8 @@ jobs:
           echo "account $NAME has lesson durability exercise 1 marked, on the Worker that is about to be replaced"
 
   deploy:
-    needs: before
+    needs: [changed, gates, before]
+    if: needs.changed.outputs.payload == 'true'
     # The readback lives in its own job so a readback that could not run cannot stand for the deploy.
     outputs:
       held: ${{ steps.held.outputs.held }}
