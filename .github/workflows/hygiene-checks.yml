@@ -133,6 +133,9 @@ jobs:
           # the publish step carried until 2026-12-30 against a draft and shows it failing, so the case that
           # stopped nur-android-v1.0.21's first cut is one this workflow would catch rather than describe.
           bash tools/release/platform-set-guard.test.sh
+          # A RECEIPT THAT QUOTES A SELF-TEST'S EXPECTED REFUSAL AS A FINDING IS A RECEIPT THAT TEACHES PEOPLE
+          # TO "FIX" A CLEAN TREE. Measured 2026-12-30; the fixture's first case is that line.
+          bash tools/ci/red-lines-with-provenance.test.sh
   version-literal-defaults:
     name: No proof-shaped workflow offers a version as a dispatch default
     # WHY THIS EXISTS. On 2026-12-28 the alhayat-room desktop update proof went red with "FAIL: no offer of 1.5.329"

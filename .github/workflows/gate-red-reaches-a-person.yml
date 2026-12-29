@@ -244,12 +244,23 @@ jobs:
             if [ -s /tmp/files.txt ]; then
               echo "## $(wc -l < /tmp/files.txt) file(s) named by this run"
               echo
+              # EVERY LINE CARRIES THE COMMAND THAT PRODUCED IT, AND A SELF-TEST'S EXPECTED REFUSAL IS NOT A
+              # FINDING. Measured 2026-12-30: this section grepped the log for each file name and printed any
+              # line containing FAIL, so lint-gate-exit-unadopted.py --self-test's planted "FAIL: a.yml | the
+              # trapped step: bypasses gate-exit.sh and is not on the list" arrived in the receipt as a
+              # disagreement in a tree that was clean - and the natural response to reading it is to "fix"
+              # the ledger to satisfy a fixture. tools/ci/red-lines-with-provenance.sh attributes each line
+              # to its own ##[group]Run command and labels a --self-test one for what it is. Its fixture
+              # proves that case; it runs in hygiene-checks.yml.
               while read -r f; do
                 [ -n "$f" ] || continue
                 echo "### \`$f\`"
                 echo
-                grep -aF "$f" /tmp/failed.log 2>/dev/null | grep -aE 'FAIL|COULD-NOT-RUN' | head -5 \
-                  | sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | sed 's/^[^A-Za-z]*//' | sed 's/^/- /' || true
+                if [ -s /tmp/failed.log ]; then
+                  bash tools/ci/red-lines-with-provenance.sh /tmp/failed.log --name "$f" --limit 5 || true
+                else
+                  echo "- COULD-NOT-RUN: no failing log was read, so which command named this file was not measured. This is not a finding about the file."
+                fi
                 echo
                 FILED=$((FILED + 1))
               done < /tmp/files.txt
