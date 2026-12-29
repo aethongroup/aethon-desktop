@@ -125,7 +125,10 @@ STUB
       ATTEMPTS=1 MANIFEST="$dir/manifest" PROOF="$dir/proof" STUB_MODE=hang STUB_KILLS="$hangs" \
       STUB_COUNT="$count" bash "$0" >"$log" 2>&1 || rc=$?
     if [ "$rc" = "$expected_rc" ] && [ "$(cat "$count")" = "$calls" ] && \
-      grep -q 'UNMEASURED try 1.*retrying this slot once' "$log" && grep -qE '^  slot [0-9]+/[0-9]+: ' "$log" && grep -qF "$summary" "$log"; then
+      grep -q 'UNMEASURED try 1.*retrying this slot once' "$log" && grep -qE '^  slot [0-9]+/[0-9]+: ' "$log" && grep -qF "$summary" "$log" && \
+      # THE ROW MUST SAY WHEN A SLOT NEEDED A RETRY, and the case that plants one hang is the only place that can
+      # prove it. Without this the label could be added and never printed and every case would still pass.
+      { case "$summary" in *"needed a retry"*) grep -q 'PASS AFTER A RETRY' "$log" ;; *) true ;; esac; }; then
       echo "PASS self-test: $label (exit $rc, $calls calls): $(grep '^first installs:' "$log")"
     else echo "SELF-TEST FAIL: $label exited $rc with $(cat "$count") calls"; cat "$log"; bad=1; fi
   }
@@ -206,6 +209,7 @@ fi
 
 failed=0
 passed=0
+retried_slots=0
 unmeasured=0
 unreached=0
 KILLS=()
@@ -236,6 +240,9 @@ for apk in "$APK_STORE" "$APK_FULL"; do
   echo "=== $(basename "$apk"): $ATTEMPTS true first installs of $pkg"
   for n in $(seq 1 "$ATTEMPTS"); do
     slot=$((slot + 1))
+    # Reset per slot: without this, one slot's retry labels every later slot "AFTER A RETRY" too, which is the
+    # opposite of the fact this line exists to record.
+    retried=0
     # A slot the budget did not reach is named as such, one line per slot, so the artifact carries the
     # partial story even when the budget runs out: a summary that never arrives says nothing at all.
     ELAPSED=$(awk -v a="${LOOP_START:-0}" -v b="$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo 0)" 'BEGIN{printf "%d", b-a}')
@@ -254,7 +261,7 @@ for apk in "$APK_STORE" "$APK_FULL"; do
       # now bounds its own `am start -W` (START_BOUND, 20s) and a stall there exits 124 long before this step's
       # ${ATTEMPT_TIMEOUT:-180}s kill. Measured 2026-12-17 (run 50072312621): 12 of 27 slots stalled in that one
       # command and each cost the whole 180s, 2160 of the 2400 seconds spent on slots that then passed in 2.6s.
-      echo "  slot $slot/$TOTAL: UNMEASURED try 1 - DID NOT FINISH; the reason is on the lines below (either the proof's own ${START_BOUND:-20}s bound on am start -W, or this step's ${ATTEMPT_TIMEOUT:-180}s attempt timeout); retrying this slot once"
+      echo "  slot $slot/$TOTAL: UNMEASURED try 1 - DID NOT FINISH; the reason is on the lines below (either the proof's own ${START_BOUND:-75}s bound on am start -W, or this step's ${ATTEMPT_TIMEOUT:-180}s attempt timeout); retrying this slot once"
       printf '%s\n' "$out" | sed 's/^/    /'
       adb uninstall "$pkg" >/dev/null 2>&1 || true
       rc=0
@@ -267,10 +274,19 @@ for apk in "$APK_STORE" "$APK_FULL"; do
         unresolved_timeouts=$((unresolved_timeouts + 1))
         continue
       fi
+      retried=1
       echo "  slot $slot/$TOTAL: retry finished (exit $rc)"
     fi
     if [ "$rc" = 0 ]; then
-      echo "  slot $slot/$TOTAL: PASS - $(echo "$out" | tail -1)"
+      # A SLOT THAT PASSED AFTER A RETRY IS A DIFFERENT FACT FROM ONE THAT PASSED FIRST TIME. Measured 2026-12-29 on
+      # ident run 52443689925: five slots stalled at the 20s bound and came up on the retry, and the rows said only
+      # "PASS" - so the run read as a clean forty and the stalls were invisible in the only line anyone scans.
+      if [ "${retried:-0}" = "1" ]; then
+        echo "  slot $slot/$TOTAL: PASS AFTER A RETRY - $(echo "$out" | tail -1)"
+        retried_slots=$((retried_slots + 1))
+      else
+        echo "  slot $slot/$TOTAL: PASS - $(echo "$out" | tail -1)"
+      fi
       passed=$((passed + 1))
     else
       # An attempt the proof could not measure is not an attempt that failed: a kill from outside the app
@@ -328,7 +344,7 @@ MEASURED=$((TOTAL - unmeasured - failed - unreached))
 # MEASURE for the whole build rather than a pass with a footnote. A measured failure is never covered by
 # this, and an attribution is never inferred - an unmeasured attempt whose log names nothing counts as a
 # failure, above.
-echo "first installs: $MEASURED of $TOTAL measured and passed, $unmeasured unmeasured, $failed failed$([ "$unreached" -gt 0 ] && echo ", $unreached not reached (${BUDGET}s budget)")"
+echo "first installs: $MEASURED of $TOTAL measured and passed, $unmeasured unmeasured, $failed failed$([ "$retried_slots" -gt 0 ] && echo ", $retried_slots needed a retry")$([ "$unreached" -gt 0 ] && echo ", $unreached not reached (${BUDGET}s budget)")"
 for k in ${KILLS[@]+"${KILLS[@]}"}; do echo "  unmeasured, attributed: $k"; done
 
 if [ "$failed" -gt 0 ]; then
