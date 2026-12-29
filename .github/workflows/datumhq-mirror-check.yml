@@ -32,8 +32,12 @@ on:
     paths:
       - '.github/workflows/datumhq-mirror-check.yml'
       - 'tools/release/datumhq-mirror-check.sh'
+  # HOURLY, NOT DAILY, AND THE REASON IS THE DRIFT IT EXISTS TO CATCH. The daily run at 04:17 meant a
+  # site-datum change could sit unmeasured for a day: on 2026-12-29 site-datum's 9927cac0 landed at 12:03 and
+  # nothing had measured it by 12:35. The dispatch from datumhq-deploy.yml is the measurement that follows the
+  # change; this schedule is the drift catcher for a change that never goes through that deploy.
   schedule:
-    - cron: '17 4 * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
 permissions:
   contents: read

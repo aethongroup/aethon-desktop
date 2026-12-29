@@ -165,3 +165,22 @@ jobs:
           echo "RED: ${elapsed}s after the upload the host serves build '$got_build' (source_commit '$got_stamp'), and this run built build '$WANT_BUILD' (source_commit '$WANT_STAMP')."
           echo "     The build ids differ, so this is the uploaded tree not being the one served: the upload did not land, or the edge is still handing out the previous build. It is not a stamp question."
           exit 1
+
+      # THE MEASUREMENT FOLLOWS THE CHANGE, NOT THE CALENDAR. aethon-desktop's datumhq-mirror-check.yml is the
+      # instrument that can read both sides (this repository's own copy of it was retired on 2026-12-29: a
+      # public repository's GITHUB_TOKEN cannot read the private home, and seven could-not-looks printed as
+      # seven failures). It ran on a push to aethon-desktop and on a daily schedule, so a site-datum change
+      # could sit unmeasured for a day - measured on 2026-12-29: site-datum's 9927cac0 landed at 12:03 and
+      # nothing had measured it by 12:35. This dispatch makes the deploy ask for the comparison.
+      - name: Ask for the mirror comparison now that this tree is published
+        if: success()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          if gh workflow run datumhq-mirror-check.yml --repo "${{ github.repository }}" --ref main; then
+            echo "asked for datumhq-mirror-check.yml on main; it reads both sides with RELEASE_TOKEN"
+          else
+            echo "::warning title=the mirror comparison was not asked for::gh workflow run answered non-zero, so today's deploy is published and its mirror comparison will wait for the hourly drift clock instead. The deploy itself is unaffected."
+          fi
