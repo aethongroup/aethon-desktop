@@ -84,6 +84,15 @@ function searchHarness() {
   const end = src.indexOf('    const notes = shown.map(');
   if (from < 0 || end < 0 || end < from) { console.log('FAIL - the search lines are not where this test looks for them; the test is reading nothing'); process.exit(1); }
   const lines = src.slice(from, end);
+  // THE SLICE MUST PROVE IT SLICED SOMETHING. A refactor that moves the boundary makes this slice empty, and an
+  // empty predicate answers "nothing matched" to every search - which is exactly what case 5 asserts. So the
+  // emptiness a broken slice produces would satisfy the negative case and the whole unit would go green against
+  // nothing. These three checks run before the cases and fail loudly if the slice is not the search.
+  if (lines.trim().length < 60 || !lines.includes('S.selfQ') || !lines.includes('indexOf(q)')) {
+    console.log('FAIL - the search slice found nothing usable in chat.js (' + lines.trim().length + ' characters); the cases below would be proving an empty function, so this unit fails here instead');
+    process.exit(1);
+  }
+  console.log('ok   the search slice carries the predicate (' + lines.trim().split('\n').length + ' lines, ' + lines.trim().length + ' characters)');
   const sandbox = { S: { self: [], selfQ: '' } };
   const fn = new Function('S', lines + '; return shown;');
   return { run: (notes, q) => { sandbox.S.self = notes; sandbox.S.selfQ = q; return fn(sandbox.S); } };
