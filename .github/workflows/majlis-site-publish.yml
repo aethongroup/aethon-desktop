@@ -1,7 +1,7 @@
 name: Majlis site publish, from the public repository that can run it
 
 # aethongroup/majlis is private, and this account refuses every job in a private repository at setup.
-# Measured 2026-12-20 on majlis's own .github/workflows/pages.yml: run 50590856650 started 06:23:48Z and
+# Measured 2026-12-20 on majlis's own .github/workflows/pages.yml: run 50590856650 started 06:23:48Z and [elsewhere: majlis]
 # its job "deploy" failed with zero steps. The file was the only place the majlisrooms Pages project was
 # published from, so every publish since then has been a person doing it from a workspace.
 #

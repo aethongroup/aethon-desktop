@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Is the deployment audit's series still being written?
 #
-# The audit lives in aethongroup/orion-web (.github/workflows/deploy-audit.yml) and appends one line per run to
+# The audit lives in aethongroup/orion-web (.github/workflows/deploy-audit.yml) and appends one line per run to [elsewhere: orion-web]
 # tools/deploy-audit-series.txt on an hourly cron. On 2026-12-28 it stopped: the newest line was
 # 2026-12-28T22:52:46+0200 and the fires due at about 21:54Z and 22:54Z never became runs at all. Nothing noticed,
 # because the only guard against silence lives inside the workflow that went silent - it measures the gap it

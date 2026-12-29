@@ -5,7 +5,7 @@ name: auth clients - the D1 rows against apps.js, from the repository that can r
 # run 07:12Z and datumhq run 07:05Z, one failed run a day each, no steps. So the check that exists to
 # catch a client row pointing at a deleted project has been a daily red line for a week.
 #
-# It runs here, against site-datum's tree, because that is where tools/clients/apps.js and the two
+# It runs here, against site-datum's tree, because that is where tools/clients/apps.js and the two [elsewhere: site-datum]
 # scripts live. Nothing is rewritten: seed-clients.mjs builds the rows from apps.js, verify-clients.mjs
 # reads the live table through wrangler and fails on any difference.
 #

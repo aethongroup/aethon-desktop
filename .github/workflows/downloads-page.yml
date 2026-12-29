@@ -4118,7 +4118,7 @@ jobs:
   # with a message about the site rebuild, which said nothing about billing. datumhq's own deploy
   # workflow was deleted for that reason at 01:42:54Z (9cd10ee: "it could never run, and it taught
   # people to ignore red"). This repository is public, so the work runs here: check datumhq out and
-  # run the same tools/deploy.sh a person runs, with the release token this repository already holds,
+  # run the same tools/deploy.sh a person runs, with the release token this repository already holds, [elsewhere: datumhq]
   # so even the built-but-not-served gate runs in full.
 
       - name: Every secret this job needed was read through the guard

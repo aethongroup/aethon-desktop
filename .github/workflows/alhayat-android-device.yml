@@ -219,7 +219,7 @@ jobs:
         with:
           # THE GATE RECORDS; ONE STEP DECIDES. Its exit code used to be the job's conclusion, so a 3 (nothing
           # measured) read as "##[error] ... failed with exit code 3" and an inability to measure was
-          # indistinguishable from a finding. tools/release/alhayat-device-verdict.sh runs the gate, records
+          # indistinguishable from a finding. tools/release/alhayat-device-verdict.sh runs the gate, records [elsewhere: alhayat]
           # what it found with its own last sentence, and exits 0; the step below turns that record into the
           # colour. One line, because this action runs a script: value a line at a time.
           script: bash tools/release/device-verdict-run.sh alhayat-android-gate/device.sh ev

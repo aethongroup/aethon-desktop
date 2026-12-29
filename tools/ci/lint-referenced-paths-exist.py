@@ -226,9 +226,138 @@ def self_test():
     return 0
 
 
+# -----------------------------------------------------------------------------------------------------------
+# A COMMENT THAT NAMES A FILE IS A CLAIM.
+#
+# Measured 2026-12-29: five workflows told a reader to run tools/ci/lint-push-trigger-branches.py, which is not [gone: 2026-12-29]
+# in the tree - advice that reads as coverage. The same sweep found 1,442 path-shaped references in comments,
+# 1,370 of which exist and 48 distinct ones that do not, and only ONE family was genuinely false. The other 47
+# are paths in another repository, sentences recording a file that was removed, quoted error output, and
+# docstring placeholders. A checker that flags all 48 is a checker that gets switched off inside a week.
+#
+# So the discriminator is not "the path is missing" - it is "the line ASSERTS the path can be run here". Two
+# markers on the same line say what the line means instead, and the writer adds them:
+#
+#     [gone: <date>]        the file was removed; the sentence is history and stays
+#     [elsewhere: <repo>]   the file lives in another repository, named
+#
+# Only an IMPERATIVE sentence with an unmarked missing path fails. The imperatives are listed here rather than
+# implied, because the list IS the rule:
+IMPERATIVES = ('run ', 'runs ', 'run it', 'before you push', 'dispatch ', 'execute ', 'invoke ')
+# Lines that are quoting output rather than asserting a command: a path inside a quoted error message is
+# evidence, not advice.
+QUOTED_MARKERS = ('STOP:', 'REFUSING', 'error:', 'Error:', 'exit 127', 'No such file')
+COMMENT_PATH = re.compile(r'(?<![\w./-])((?:tools|tests|\.github)/[\w./-]+\.[A-Za-z0-9]+)')
+
+
+def _claim_skipped(line):
+    """Why this comment line is not a claim about a runnable path here, or None if it is one."""
+    for marker in ('[gone:', '[elsewhere:'):
+        if marker in line:
+            return 'marked'
+    for q in QUOTED_MARKERS:
+        if q in line:
+            return 'quoted'
+    if any(c in line for c in '<>*${}`'):
+        return 'placeholder'
+    return None
+
+
+def comment_claims(root=ROOT):
+    """(missing, checked): comment lines that assert a path can be run here, and the path is not in the tree."""
+    missing, checked = [], 0
+    dirs = [os.path.join(root, '.github', 'workflows'), os.path.join(root, 'tools', 'ci'),
+            os.path.join(root, 'tools', 'tests')]
+    for d in dirs:
+        if not os.path.isdir(d):
+            continue
+        for name in sorted(os.listdir(d)):
+            full = os.path.join(d, name)
+            if not os.path.isfile(full):
+                continue
+            try:
+                lines = open(full, encoding='utf-8', errors='replace').read().splitlines()
+            except OSError:
+                continue
+            for n, line in enumerate(lines, 1):
+                st = line.strip()
+                if not (st.startswith('#') or st.startswith('//') or st.startswith('*')):
+                    continue
+                low = st.lower()
+                if not any(imp in low for imp in IMPERATIVES):
+                    continue
+                if _claim_skipped(st):
+                    continue
+                for m in COMMENT_PATH.finditer(st):
+                    path = m.group(1).rstrip('.,);:')
+                    checked += 1
+                    if not os.path.exists(os.path.join(root, path)):
+                        missing.append((os.path.relpath(full, root), n, path))
+    return missing, checked
+
+
+def comment_main(root=ROOT):
+    missing, checked = comment_claims(root)
+    if not checked:
+        print('COULD-NOT-RUN: no comment line asserts a runnable path, so nothing was measured')
+        return 3
+    if missing:
+        for name, n, path in missing:
+            print('%s:%d  tells a reader to run %s, which is not in this tree. A comment that names a file is a '
+                  'claim nothing else checks.' % (name, n, path))
+        print('FAIL: %d comment claim(s) name a path that is not here, of %d judged. To satisfy this, either fix '
+              'the path, or mark the line: [gone: <date>] when the file was removed and the sentence is history, '
+              '[elsewhere: <repo>] when it lives in another repository.' % (len(missing), checked))
+        return 1
+    print('PASS: all %d comment claim(s) about runnable paths name files that exist' % checked)
+    return 0
+
+
+def comments_self_test():
+    """The must-fail case, in a throwaway tree: an imperative comment naming a file that is not there fails, the
+    same line with a marker passes, and a line that is not a claim is not judged."""
+    import tempfile, shutil
+    bad = 0
+    def say(ok, msg):
+        nonlocal bad
+        print(('PASS self-test: ' if ok else 'SELF-TEST FAIL: ') + msg)
+        if not ok:
+            bad += 1
+    tmp = tempfile.mkdtemp()
+    try:
+        os.makedirs(os.path.join(tmp, '.github', 'workflows'))
+        os.makedirs(os.path.join(tmp, 'tools', 'ci'))
+        os.makedirs(os.path.join(tmp, 'tools', 'tests'))
+        wf = os.path.join(tmp, '.github', 'workflows', 'a.yml')
+        open(wf, 'w').write("# Run tools/ci/nowhere.sh before you push\njobs: {}\n")
+        miss, checked = comment_claims(tmp)
+        say(len(miss) == 1 and miss[0][2] == 'tools/ci/nowhere.sh' and checked == 1,
+            'an imperative comment naming a missing file is a claim, and it fails')
+        open(wf, 'w').write("# Run tools/ci/nowhere.sh before you push [gone: 2026-12-29]\njobs: {}\n")
+        miss, checked = comment_claims(tmp)
+        say(not miss and checked == 0, 'the same line with a marker is not judged')
+        open(wf, 'w').write("# tools/ci/nowhere.sh was removed in November\njobs: {}\n")
+        miss, checked = comment_claims(tmp)
+        say(not miss and checked == 0, 'a history sentence with no imperative is not a claim')
+        open(wf, 'w').write("# Run tools/ci/nowhere.sh before you push [elsewhere: datumhq]\njobs: {}\n")
+        miss, checked = comment_claims(tmp)
+        say(not miss, 'a path in another repository passes when it says which one')
+    finally:
+        shutil.rmtree(tmp)
+    if bad:
+        print('FAIL: %d comment-claim self-test case(s) failed' % bad)
+        return 1
+    print('PASS: the comment-claim check can say yes and no')
+    return 0
+
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
+    if '--comments' in argv:
+        return comment_main()
+    if '--comments-self-test' in argv:
+        return comments_self_test()
     missing, checked = scan()
     if missing is None:
         print('COULD-NOT-RUN: the workflows could not be read, so whether the paths they run exist was not measured')

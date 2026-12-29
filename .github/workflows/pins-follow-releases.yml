@@ -88,7 +88,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           # aethongroup/datumhq, because that is the tree the datum-dl door deploys: downloads-page.yml
-          # checks this repository out and runs its tools/deploy.sh against the datum-dl Pages project.
+          # checks this repository out and runs its tools/deploy.sh against the datum-dl Pages project. [elsewhere: datumhq]
           # On 2026-12-13 23:20 this checkout was moved to site-datum on the belief that the pins should
           # land "where the deploy reads" - and the deploy reads datumhq, so the change was wrong about its
           # own premise. The cost showed up on 2026-12-14: datumhq's install/versions.json could only be
@@ -103,7 +103,7 @@ jobs:
       # datumhq checkout, which does not carry it - the same exit 127 one step later.
       - name: Check out the site that serves datumhq.pages.dev
         # Two hosts read a pin table and there is one writer, so this run writes both. aethongroup/datumhq
-        # feeds the datum-dl door (downloads-page.yml runs its tools/deploy.sh against that project);
+        # feeds the datum-dl door (downloads-page.yml runs its tools/deploy.sh against that project); [elsewhere: datumhq]
         # aethongroup/site-datum feeds datumhq.pages.dev, and its deploy refuses a pins file whose last
         # writer is not this CI identity. One workflow, two commits, one reason line each - until each host
         # reads the feed at build time, which is the fix this stopgap stands in for.
