@@ -61,7 +61,11 @@ jobs:
           if [ "${{ github.event_name }}" = "push" ] && [ -f changed.txt ]; then
             if [ -s changed.txt ]; then
               echo "scoped to the $(wc -l < changed.txt) workflow file(s) this push changed"
-              xargs -r python3 tools/ci/check-workflows.py < changed.txt
+              # NOT xargs: it maps every failure of the command it runs to exit 123, so the step's annotation
+              # read "Process completed with exit code 123" and the checker's own exit 1 - the code that means
+              # "a file was refused" - never reached the run. Measured 2026-12-30 on the keystore-check refusal.
+              mapfile -t WF < changed.txt
+              python3 tools/ci/check-workflows.py "${WF[@]}"
             else
               echo "this push changed no workflow file, so there is nothing for this check to read"
             fi
@@ -79,6 +83,12 @@ jobs:
           bash tools/ci/expect-refusal.sh parse \
             "a joined '- name:' that GitHub would refuse" \
             -- python3 tools/ci/check-workflows.py "$tmp/planted.yml"
+      - name: A refusal reaches the run as an annotation, not only the log
+        # Measured 2026-12-30 on the keystore-check job: this checker refused a workflow and the run's only
+        # annotation was "Process completed with exit code 123" - the sentence that named the file and the rule
+        # never left the log. The fixture proves the annotation carries it, that a correct tree stays quiet, and
+        # that the retired list is read against the repository rather than the caller's directory.
+        run: bash tools/ci/check-workflows-annotates-its-refusal.test.sh
       - name: A placeholder a tool left behind can go red, and a real script cannot
         # Measured 2026-12-23: eon-android-build.yml carried a tool's own "[main frame content truncated ...]" line
         # inside a step's shell. GitHub refused the file, the run lasted 0.0 seconds and its only record was

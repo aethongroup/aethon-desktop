@@ -6,7 +6,8 @@ which reads exactly like a run still sitting in the queue. One was an indented c
 block; the other class this catches is a duplicate key, which PyYAML accepts silently and GitHub rejects.
 
   check-workflows.py [file ...]      no arguments: every .github/workflows/*.yml in this repository
-Exit 0 every file parses, 1 a file GitHub would refuse, 3 nothing to check.
+Exit 0 every file parses, 1 a file GitHub would refuse, 3 nothing to check or nothing that could carry the
+refusal to the run's annotation.
 
 Every refusal opens with `FAIL [<rule>] <file>: `, and the rule slug is stable. That slug is the whole
 point: a planted case that only asks "did it refuse" is satisfied by any rule that happens to fire first,
@@ -351,6 +352,31 @@ if not files:
     print("NOT RUN: no workflow files to check")
     sys.exit(3)
 
+refused_lines = []
+
+
+def fail(line):
+    """Print a refusal and remember it, so the run's annotation can carry the same sentence.
+
+    Every refusal in this file goes through here. A print that skipped it would be a refusal visible only in
+    the log, which is the shape this function exists to end.
+    """
+    print(line)
+    refused_lines.append(line)
+
+
+# THE ANNOTATION IS THE ONLY PART OF A REFUSAL THAT REACHES A PHONE, so the writer that makes it is imported
+# before the first file is judged. If it cannot be imported, this checker exits 3 with a named reason and prints
+# no verdict at all: a refusal that lands in a log and shows up on the run as "Process completed with exit code 1"
+# is the defect tools/ci/annotate.py exists to remove, and printing the verdict anyway would repeat it.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from annotate import error as annotate_error
+except Exception as _e:
+    print("CANNOT MEASURE: tools/ci/annotate.py could not be imported (%s), so a refusal here could not reach "
+          "the run's annotation. No verdict is reported." % _e)
+    sys.exit(3)
+
 bad = 0
 for f in files:
     # A PATH THAT IS NOT IN THE TREE IS ITS OWN FINDING, NOT A CRASH. A caller can hand this checker a list
@@ -360,32 +386,32 @@ for f in files:
     # it is now, and it says it once per path.
     if not os.path.exists(f):
         bad += 1
-        print("FAIL [absent] %s: listed but absent from the tree, so this checker was handed a path that is not a file" % f)
+        fail("FAIL [absent] %s: listed but absent from the tree, so this checker was handed a path that is not a file" % f)
         continue
     try:
         doc = yaml.load(open(f, encoding="utf-8"), Loader=Strict)
     except Exception as e:
         bad += 1
         msg = str(e).replace("\n", " ")
-        print("FAIL [parse] %s: %s" % (f, msg[:400]))
+        fail("FAIL [parse] %s: %s" % (f, msg[:400]))
         continue
     # A workflow with no jobs is refused by GitHub too, and it is the shape that produced the silent run.
     if not isinstance(doc, dict) or not doc.get("jobs"):
         bad += 1
-        print("FAIL [no-jobs] %s: no jobs block, so GitHub would accept the file and never run a job" % f)
+        fail("FAIL [no-jobs] %s: no jobs block, so GitHub would accept the file and never run a job" % f)
         continue
     placeholders = placeholder_text(doc)
     if placeholders:
         bad += 1
         for job_name, step_name, lineno, line, what in placeholders:
-            print("FAIL [placeholder] %s: job %s step \"%s\" line %d of its script is %s: %s"
+            fail("FAIL [placeholder] %s: job %s step \"%s\" line %d of its script is %s: %s"
                   % (f, job_name, step_name, lineno, what, line))
         continue
     misused = context_outside_its_place(doc)
     if misused:
         bad += 1
         for job_name, ctx, expr in misused:
-            print("FAIL [job-if-context] %s: job %s has a job-level if that reads the %s context (%s). GitHub does not offer %s to "
+            fail("FAIL [job-if-context] %s: job %s has a job-level if that reads the %s context (%s). GitHub does not offer %s to "
                   "jobs.<job_id>.if, so the file is refused when GitHub compiles it and every push produces a run "
                   "named after the path with no job in it - the 2026-12-21 sweep did exactly that five times. %s."
                   % (f, job_name, ctx, expr[:120], ctx, JOB_IF_FORBIDDEN.get(ctx, "move the test onto the step")))
@@ -394,7 +420,7 @@ for f in files:
     if mismatched:
         bad += 1
         for job_name, step_name, cond, read_cond in mismatched:
-            print("FAIL [secret-guard-broader-than-read] %s: job %s asserts a secret was read through the guard (\"%s\") with `if: %s`, while "
+            fail("FAIL [secret-guard-broader-than-read] %s: job %s asserts a secret was read through the guard (\"%s\") with `if: %s`, while "
                   "the read it asserts on runs %s. A run where that read is skipped - the proving run every "
                   "workflow is expected to offer - then executes the assertion with nothing to assert and no "
                   "checkout to run the script from, which is exit 127 on a build that passed everything. "
@@ -418,7 +444,7 @@ for f in files:
             continue
         bad += 1
         for job_name, call in scriptless:
-            print("FAIL [repo-script-without-checkout] %s: job %s runs `%s` but never checks the repository out, so the script is not in the "
+            fail("FAIL [repo-script-without-checkout] %s: job %s runs `%s` but never checks the repository out, so the script is not in the "
                   "workspace and the step dies at exit 127 with a message that reads like a missing file. "
                   "The FORGE publish job did exactly that on 2026-12-21 and left forge-desktop-v1.0.50 a draft. "
                   "Add actions/checkout@v4 as the FIRST step - before any artifact download, because the "
@@ -429,13 +455,13 @@ for f in files:
         bad += 1
         for job_name, kind, detail in graph:
             if kind == "unknown":
-                print("FAIL [needs-names-no-job] %s: job %s needs `%s`, and no job of that name exists in this file. "
+                fail("FAIL [needs-names-no-job] %s: job %s needs `%s`, and no job of that name exists in this file. "
                       "GitHub refuses the whole file rather than the job, so every run appears named after its path "
                       "with no job in it and a dispatch answers 422 - the shape that made i18n-fleet-sweep.yml "
                       "unloadable on 2026-12-25 after its mint job was removed and `needs: mint` stayed. Remove the "
                       "needs:, or restore the job it names." % (f, job_name, detail))
             else:
-                print("FAIL [needs-cycle] %s: jobs need each other in a cycle (%s). GitHub cannot order that graph and "
+                fail("FAIL [needs-cycle] %s: jobs need each other in a cycle (%s). GitHub cannot order that graph and "
                       "refuses the file, so no job in it ever runs. Break the cycle - a job that needs its own "
                       "descendant has to be split or merged." % (f, detail))
         continue
@@ -443,7 +469,7 @@ for f in files:
     if wipes:
         bad += 1
         for job_name, step_name, following in wipes:
-            print("FAIL [steps-after-tree-wipe] %s: job %s runs \"%s\", which empties the working tree, and %d step(s) follow it (%s). "
+            fail("FAIL [steps-after-tree-wipe] %s: job %s runs \"%s\", which empties the working tree, and %d step(s) follow it (%s). "
                   "Anything after that step runs in a tree that is not there any more - the CORTEX 5.87.7 "
                   "Windows job died at exit 127 that way with a finished installer. Move the wiping step to "
                   "the end of its job, or give it its own job."
@@ -454,11 +480,28 @@ for f in files:
 # A LIST ENTRY WITH NO FILE IS A LIST THAT OUTLIVED THE TREE IT DESCRIBES, and it would sit there quietly
 # excusing a name that no longer exists while a new file of the same name is judged normally - the two facts
 # never meeting. Refused, so the list is regenerated instead of trusted.
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 for rel in sorted(RETIRED):
-    if not os.path.exists(rel):
+    # MEASURED FROM THE REPOSITORY, NOT FROM WHEREVER THE CALLER STANDS. Measured 2026-12-30: run from a scratch
+    # directory with an absolute path, this loop named all 61 retired workflows as "not in the tree" and refused a
+    # correct tree - a gate red on a correct commit, which is a defect in the gate.
+    if not os.path.exists(os.path.join(REPO_ROOT, rel)):
         bad += 1
-        print("FAIL [retired-list-stale] %s: on the retired list and not in the tree, so the list is older than "
+        fail("FAIL [retired-list-stale] %s: on the retired list and not in the tree, so the list is older than "
               "the files it describes. Run tools/ci/retire-workflows.py and commit what it writes." % rel)
 
+# THE ANNOTATION CARRIES THE SENTENCE. Measured 2026-12-30 on the keystore-check job: the run's only annotation
+# was "Process completed with exit code 123" - xargs maps any failure to 123 - so the one line that named the
+# refused file and the rule sat 623 lines into a log nobody opens to find it. GitHub renders a line beginning
+# with ::error:: as an annotation on the run, so the refusal is printed twice on purpose: once as the log line
+# the fixtures grep by slug, and once as the annotation a person sees without opening anything.
+for line in refused_lines:
+    # `FAIL [<rule>] <file>: <sentence>` - the rule becomes the annotation's title so a phone shows which gate
+    # spoke, and the file plus sentence become its message, which is the part that used to stay in the log.
+    rule, _, rest = line.partition("] ")
+    rule = rule.replace("FAIL [", "").strip() or "workflow-refused"
+    annotate_error(rule, rest or line)
+# The count line stays the log's LAST line: an annotation printed after it would become the tail a reader's eye
+# lands on, and the count is the one line that says how much of the tree was judged.
 print("%d file(s) checked, %d refused" % (len(files), bad))
 sys.exit(1 if bad else 0)
