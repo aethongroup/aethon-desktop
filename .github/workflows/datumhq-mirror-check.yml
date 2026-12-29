@@ -1,0 +1,53 @@
+name: datumhq mirror check (runs here because datumhq cannot run Actions)
+
+# WHY THIS LIVES IN A PUBLIC REPO AND NOT IN THE REPO IT CHECKS.
+#
+# aethongroup/datumhq carries a copy of eight files whose home is aethongroup/site-datum, and its own
+# tools/check-mirror.mjs is the instrument that compares them. That check was switched off by hand on
+# 2026-12-18T03:58:40+02:00, four minutes after its fifth consecutive failing run (50206446908,
+# 50208932800, 50212918734, 50215994662, 50219946133 - all 2026-12-18, all failure). It stayed off for
+# ten days, and in that time six of the eight files drifted from the home - datum-account.js,
+# datum-oauth.v1.js, functions/api/auth/_lib.js, tools/clients/apps.js, tools/clients/verify-clients.mjs
+# and tools/clients/gen-auth-lists.mjs - including an auth library and a client verifier.
+#
+# Re-enabling it does not work: aethongroup/datumhq is private, this account cannot pay for private-repo
+# Actions minutes, and every job there stops at setup with zero steps and the annotation "The job was not
+# started because recent account payments have failed or your spending limit needs to be increased".
+# Measured 2026-12-29 on run 52485430197, the first run after the check was re-enabled: conclusion failure,
+# one job, steps=0. The same wall switched off aethongroup/forge's daily sweep and web-artifact workflows on
+# 2026-12-12 (commit e15c871fb4), with the same annotation.
+#
+# A check that lives where its minutes are refused is disabled with extra steps, and it looks on. So the job
+# moves here: a public repository's runner checks out the private tree with a token and runs the SAME
+# instrument, unchanged. The history above is kept in this header because it is the only thing that stops
+# the next person concluding the check was off for no reason.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/datumhq-mirror-check.yml'
+      - 'tools/release/datumhq-mirror-check.sh'
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: The private tree this check reads
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/datumhq
+          token: ${{ secrets.SITE_READ_TOKEN }}
+          path: datumhq
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: This copy is the file site-datum serves
+        env:
+          GITHUB_TOKEN: ${{ secrets.SITE_READ_TOKEN }}
+        working-directory: datumhq
+        run: node tools/check-mirror.mjs
