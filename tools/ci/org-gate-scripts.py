@@ -354,6 +354,26 @@ def jobs_of(text):
         yield name, body[pos:end], base + body[:pos].count('\n')
 
 
+def force_moves_a_tag(line):
+    """Whether this LINE moves a tag, read from the line rather than from the job it sits in.
+
+    Measured 2026-12-29: prism-desk-1060.yml and prism-desk-1061.yml force-push an evidence BRANCH
+    (`git push -f origin prism1060-evidence-PRISM`) inside a job that also reads `refs/tags/$REF_TAG` to find a
+    reference commit, and the rule reported both as tag moves - five runs over three days of a red that named the
+    wrong thing. A rule that reads the whole job cannot tell the line that moves a tag from the line that merely
+    mentions one, which is the same fault as matching a token instead of reading what it is set to: this file has
+    fixed that twice already, for --clobber=false and for --force-with-lease.
+    """
+    if TAG_DELETE.search(line):
+        return True
+    if not TAG_FORCE.search(line):
+        return False
+    # `git tag -f <name>` is a tag by construction, whatever else the line says.
+    if re.search(r'git\s+tag\s+-f\b', line):
+        return True
+    return bool(TAG_REF.search(line))
+
+
 def release_mutations(path, text):
     """Two rules about a published release and its tag, narrowed to what actually mutates them.
 
@@ -390,7 +410,7 @@ def release_mutations(path, text):
                               'rule': 'release-mutation-without-guard',
                               'text': 'job %s deletes or overwrites the release and then creates it again, with no guard asking first' % name})
         for n, ln in enumerate(lines, 1):
-            if (TAG_FORCE.search(ln) and TAG_REF.search(job)) or TAG_DELETE.search(ln):
+            if force_moves_a_tag(ln):
                 window = '\n'.join(lines[max(0, n - 4):n])
                 mark = MUTATION_MARK.search(window)
                 if mark and len(mark.group(2).strip(' -:')) > 0:
@@ -618,6 +638,18 @@ def self_test():
     if [(f['repo'], f['path']) for f in got] != [('aethongroup/wf', '.github/workflows/pub.yml')]:
         print('  planted token  scan() reported %r, wanted the one workflow that writes on github.token'
               % ([(f['repo'], f['path']) for f in got],)); ok = False
+    # THE TAG RULE READS THE LINE, NOT THE JOB. A force-push to a branch, in a job that also reads refs/tags to
+    # find a reference commit, is not a tag move; the same push to a tag is, and so is `git tag -f`.
+    branch_wf = ('jobs:\n  ev:\n    steps:\n      - run: git rev-parse "refs/tags/$T^{commit}"\n'
+                 '      - run: git push -f origin prism1060-evidence-PRISM\n')
+    tag_wf = 'jobs:\n  ev:\n    steps:\n      - run: git push -f origin refs/tags/$T\n'
+    tagcmd_wf = 'jobs:\n  ev:\n    steps:\n      - run: git tag -f v1.2.3 && git push origin v1.2.3\n'
+    if [f['rule'] for f in release_mutations('.github/workflows/x.yml', branch_wf)]:
+        print('  tag rule  a force-push to a branch was reported as a tag move'); ok = False
+    if [f['rule'] for f in release_mutations('.github/workflows/x.yml', tag_wf)] != ['tag-ref-force-moved']:
+        print('  tag rule  a force-push to a tag ref was not reported'); ok = False
+    if [f['rule'] for f in release_mutations('.github/workflows/x.yml', tagcmd_wf)] != ['tag-ref-force-moved']:
+        print('  tag rule  git tag -f was not reported'); ok = False
     print('self-test: %s' % ('the copy, the exit 1 and the guard that claims a verdict are found, the clean, '
                              'exit-3, helper-exit-3, message-only and three-phrasing trees are not, and a '
                              'release write on github.token is found while the same write on RELEASE_TOKEN is not, and scan() '
