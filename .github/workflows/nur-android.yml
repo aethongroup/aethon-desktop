@@ -560,6 +560,21 @@ jobs:
           test -s "$OUT" || { echo "FAIL: the build wrote no APK to $OUT"; exit 1; }
           echo "APK=$OUT" >> "$GITHUB_ENV"
           echo "the steps below read $OUT ($(stat -c%s "$OUT") bytes)"
+      # THE BUILD MAY NOT CHANGE THE ICONS THIS COMMIT CARRIES. The generator above writes into a tracked res
+      # directory, so the committed file is a build output the build overwrites: the package then cannot be rebuilt
+      # from its commit, and the icon gate below would compare the APK against whatever the generator just wrote
+      # rather than against a committed fact. This refuses that, naming the files (tools/release/icon-tree-clean.sh).
+      - name: The generator produced the icons this commit carries
+        shell: bash
+        run: |
+          set -uo pipefail
+          out=$(bash tools/release/icon-tree-clean.sh nur-android-src/app/src/main/res 2>&1); rc=$?
+          printf '%s\n' "$out"
+          case "$rc" in
+            0) echo "PASS: the build did not change the icons this commit carries" ;;
+            1) echo "::error title=The build changed the icons this commit carries::$(printf '%s' "$out" | sed -n 2p)" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+            *) echo "::error title=The icon check could not run::$(printf '%s' "$out" | head -1)" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+          esac
       - name: The launcher icon inside the built APK is the product's mark (a difference fails this job; a cut that could not measure does not)
         # A GATE, AND ITS NAME SAYS WHAT IT GATES. This step fails the job when the icon inside the
         # built APK is not the product's mark. It does not fail the job when it could not measure: the

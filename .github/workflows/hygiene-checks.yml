@@ -405,6 +405,16 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash tools/ci/icon-gate-step-fixture.sh
 
+      # THE SAME LESSON, APPLIED TO THE NEW REFUSING STEP. Five builds generate their icons into a tracked
+      # res directory, so tools/release/icon-tree-clean.sh refuses a build that would ship an icon the commit
+      # does not carry. That refusal is worth nothing if it cannot fail, so its fixture runs each of the five
+      # workflow's own step body three times: a clean tree passes, a rewritten committed icon fails by name
+      # with ::error, and a checkout without the res directory is could-not-run rather than a pass. The five
+      # are named, so a product that loses the step fails here and a sixth that gains it has to be added.
+      - name: The icon-tree refusal still fails a rewritten icon, and still passes a clean tree
+        if: ${{ !cancelled() }}
+        run: bash tools/ci/icon-tree-clean-step-fixture.sh
+
       # A MODE FLAG THAT IS SEARCHED FOR IS NOT A PARSED ARGUMENT. On 2026-12-29 a release script took
       # --selftest and quietly ran its LIVE check for --self-test, the spelling used everywhere else in the
       # tree: a misspelling produced an AGREE that read like a passing selftest. The shape is
