@@ -64,7 +64,17 @@ export function classifyCarriedLong(entries, answeredRoutes) {
    generation, which is right, and then offered two wrong ways out: re-walk the door that is refusing us,
    or publish a feed saying ident has no comparable shape. The shape exists; nobody looked.
    So the last published comparison is carried, and it says when it was measured. */
-export const COMPARISON_FIELDS = ['notComparable', 'behind', 'aheadOfSite'];
+/* `sameBuildAsSite` BELONGS IN THIS LIST, AND ITS ABSENCE FROM IT FROZE THE FEED ON 2026-12-29.
+   0635fb1 made the field conditional - it is written only for a row that would otherwise be called behind, so
+   a row that comes LEVEL with its site correctly carries nothing - and this guard read that absence as a lost
+   fact. Both callers refused: the release tools guard's dry generation and the page job, the second of them
+   leaving the served document at its 05:37:18.939Z generation while every drift row, freshness check and
+   router read waited on a generation that could not run.
+   The distinction is the same one this list already draws for `behind`: the block is a measurement of the
+   product's own site, and a generation that read the site decides it in both directions. Read, and the block
+   is gone because the row caught up - a row claiming MORE. Not read, and the block is carried with the date
+   it was measured, and a carried one past the limit still stops the run. */
+export const COMPARISON_FIELDS = ['notComparable', 'behind', 'aheadOfSite', 'sameBuildAsSite'];
 
 export function carryComparison(prevField, siteDeclaredThisRun, fallbackMeasuredAt = null) {
   if (!prevField) return null;

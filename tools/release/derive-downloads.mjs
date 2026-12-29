@@ -2228,6 +2228,29 @@ if (process.argv.includes('--self-test')) {
     if (staleComparisons([{ lastMeasured: '2026-12-21T10:00:00.000Z' }], nowMs, 24).length !== 1) failures.push('a comparison carried past the limit was not flagged, so an unmeasured row can sit in the feed for ever');
     if (staleComparisons([{ lastMeasured: '2026-12-22T10:00:00.000Z' }], nowMs, 24).length !== 0) failures.push('a comparison carried inside the limit was flagged as stale');
     if (staleComparisons([{ lastMeasured: null }], nowMs, 24).length !== 1) failures.push('a carried comparison with no date was treated as fresh, which is the way to never look again');
+    /* sameBuildAsSite IS A COMPARISON TOO. 0635fb1 made it conditional - written only for a row that would
+       otherwise be called behind - so a row that comes level with its site correctly carries nothing. On
+       2026-12-29 that absence refused both callers and froze the feed at 05:37:18.939Z, because the document
+       it replaced still carried the block on eon/web and ident/web from the first generation after the rule
+       landed. Three cases, one for each shape. */
+    if (!COMPARISON_FIELDS.includes('sameBuildAsSite')) {
+      failures.push('sameBuildAsSite is not a comparison field, so a row that comes level with its site is read as a dropped fact instead of a row claiming more');
+    }
+    const sameBuildPrev = { build: 'v0382ae90a8fe', rowVersion: '2.2.100', siteVersion: '2.2.100',
+      readFrom: 'https://ident-web.pages.dev/version.json', measuredAt: '2026-12-29T05:37:18.000Z' };
+    // 1. the site WAS read: the generation decides in both directions, and the absence is a row that caught up.
+    if (carryComparison(sameBuildPrev, true, null)) {
+      failures.push('a sameBuildAsSite block was carried even though the site WAS read, so a level row would keep a block saying it is behind');
+    }
+    // 2. the site was NOT read: the block is carried with the date it was measured, never dropped silently.
+    const carriedSame = carryComparison(sameBuildPrev, false, '2026-12-29T05:37:18.000Z');
+    if (!carriedSame || carriedSame.measuredAt !== '2026-12-29T05:37:18.000Z') {
+      failures.push('a sameBuildAsSite block the site could not re-measure was dropped instead of carried');
+    }
+    // 3. and a carried block past the limit still stops the run: the refusal is preserved, not traded away.
+    if (staleComparisons([{ lastMeasured: '2026-12-28T05:00:00.000Z' }], Date.parse('2026-12-29T06:00:00.000Z'), 24).length !== 1) {
+      failures.push('a sameBuildAsSite carried past the limit was not flagged, so an unmeasured row can sit in the feed for ever');
+    }
   }
 
   // A WEB ROW'S VERSION COMES FROM ITS TAG OR ITS FILE NAME, NEVER FROM ITS BYTES. main's rule, 2026-12-23
