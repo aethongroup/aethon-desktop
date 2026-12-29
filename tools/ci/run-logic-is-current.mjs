@@ -43,6 +43,12 @@ function token() {
 /* THE DECISION IS PURE, so the self-test exercises the same code the run does. `head` and `newest` are commit
    shas; `ancestor` is whether head is an ancestor of newest, read from the compare API. */
 export function judge({ head, newest, ancestor, path, newestSubject }) {
+  // THE EQUAL CASE COMES FIRST. Found by using the tool on desk-card-tap on 2026-12-29: the caller skips the
+  // compare API when head and newest are the same sha, so ancestor stayed null and this function answered
+  // COULD-NOT-RUN about a run that was trivially current. A guard placed before the case it protects hides it.
+  if (head && newest && head === newest) {
+    return { code: 0, line: `CURRENT: ${path}: the run's head ${head.slice(0, 9)} is the newest commit that touched it` };
+  }
   if (!head || !newest || ancestor === null) {
     return { code: 3, line: `COULD-NOT-RUN: ${path}: head ${head || "unread"} or newest ${newest || "unread"} could not be read, so whether this run executed the current logic is unknown` };
   }
@@ -61,12 +67,13 @@ if (SELFTEST) {
     console.log(`${ok ? "PASS" : "FAIL"}  ${label}${ok ? "" : ` -> got ${got.code}: ${got.line}`}`);
     if (!ok) failed++;
   };
+  want({ head: "a", newest: "a", ancestor: null, path: "p" }, 0, "is the newest commit", "head equal to the newest commit is CURRENT even when no comparison was made");
   want({ head: "a", newest: "a", ancestor: false, path: "p" }, 0, "is the newest commit", "head equal to the newest commit is CURRENT");
   want({ head: "a", newest: "b", ancestor: true, path: "p", newestSubject: "the fix" }, 1, "executed the older logic", "a head that is an ancestor of a later fix is STALE, naming the fix");
   want({ head: "b", newest: "a", ancestor: false, path: "p" }, 0, "already carries it", "a head that already contains the newest commit is CURRENT");
   want({ head: "", newest: "a", ancestor: false, path: "p" }, 3, "could not be read", "an unread head is COULD-NOT-RUN, not a pass");
   want({ head: "a", newest: "b", ancestor: null, path: "p" }, 3, "could not be read", "an unread comparison is COULD-NOT-RUN, not a pass");
-  console.log(failed ? `FAIL self-test: ${failed} case(s)` : "self-test: five cases - equal head, stale head naming the fix, head already carrying it, an unread head, and an unread comparison");
+  console.log(failed ? `FAIL self-test: ${failed} case(s)` : "self-test: six cases - equal head with no comparison, equal head, stale head naming the fix, head already carrying it, an unread head, and an unread comparison");
   process.exit(failed ? 1 : 0);
 }
 
