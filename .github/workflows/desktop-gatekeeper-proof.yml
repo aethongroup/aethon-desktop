@@ -113,7 +113,7 @@ jobs:
             0) printf 'PASS\n' > ev/verdict.txt ;;
             3) printf 'COULD-NOT-RUN: %s\n' "$(grep -m1 'COULD-NOT-RUN' /tmp/gate.txt | cut -c1-200)" > ev/verdict.txt ;;
             126|127) printf 'COULD-NOT-RUN: the gate script could not be run (exit %s), so nothing about this dmg was measured\n' "$rc" > ev/verdict.txt ;;
-            *) printf 'FAIL: %s\n' "$(grep -m1 '^FAIL' /tmp/gate.txt | cut -c1-200)" > ev/verdict.txt ;;
+            *) v=$(grep -m1 '^FAIL' /tmp/gate.txt | cut -c1-200); if [ -n "$v" ]; then printf '%s\n' "$v" > ev/verdict.txt; else printf 'FAIL: the gate exited %s without a line beginning FAIL, so the cause is in the log above\n' "$rc" > ev/verdict.txt; fi ;;
           esac
           { echo "### $LABEL - can a person open this dmg"; echo; echo '```'; cat /tmp/gate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           # THIS STEP RECORDS; IT DOES NOT DECIDE. The word goes to ev/verdict.txt and the sweep's summary job turns

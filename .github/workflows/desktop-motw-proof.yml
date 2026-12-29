@@ -94,9 +94,34 @@ jobs:
           WANT: ${{ inputs.sha256 }}
         run: |
           set -uo pipefail
-          got=$(sha256sum "$FILE" | cut -d' ' -f1)
+          # A DIGEST READ MUST NOT DEPEND ON HOW THE NAME IS SPELLED. GNU sha256sum prefixes its line with a
+          # backslash whenever the name it is handed contains one, and on a windows runner $FILE is a path with
+          # backslashes in it: measured on run 52531696638, step 6 refused the correct 88,480,350 bytes because
+          # the read answered "\a97c6e7d..." against a97c6e7d.... The escape is sha256sum's, not the file's, so
+          # it is stripped here rather than compared. cut -c1-64 would keep it, because the escaped line is 65.
+          got=$(sha256sum "$FILE" | awk '{print $1}' | tr -d '\\')
+          if [ "${#got}" -ne 64 ] || printf '%s' "$got" | grep -q '[^0-9a-f]'; then
+            echo "::error::COULD-NOT-RUN: the digest of the downloaded file read as \"$got\", which is not a sha256, so nothing is claimed about these bytes"
+            exit 3
+          fi
           echo "sha256 $got"
           if [ "$got" != "$WANT" ]; then
+            # SHOW THE DIFFERENCE, NOT TWO HEX STRINGS. A refusal that prints both digests and leaves the reader
+            # to find the difference is how a correct pair cost twenty minutes: on run 52531696638 the two lines
+            # differed by one leading character and read as identical at a glance. Lengths and the first position
+            # that differs are printed, so "identical except the first character" is a sentence in the log.
+            n=${#got}; m=${#WANT}; i=0; d=-1
+            while [ "$i" -lt "$n" ] && [ "$i" -lt "$m" ]; do
+              if [ "${got:$i:1}" != "${WANT:$i:1}" ]; then d=$i; break; fi
+              i=$((i+1))
+            done
+            echo "  served : $got (${n} character(s))"
+            echo "  release: $WANT (${m} character(s))"
+            if [ "$d" -ge 0 ]; then
+              echo "  first difference at character $((d+1)): served '${got:$d:1}', release '${WANT:$d:1}'"
+            else
+              echo "  the first ${i} character(s) are identical; the two differ in length only"
+            fi
             echo "::error::FAIL: the door served $got but the release records $WANT, so these are not the published bytes and no install verdict about them is about ${{ inputs.label }}"
             exit 1
           fi
