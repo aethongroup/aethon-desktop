@@ -39,7 +39,12 @@ jobs:
           # refused a package for not carrying a file the site does not serve. derive-list.mjs reads the site's
           # manifest-files.json, so a file the site adds cannot be missing from the package and a file it drops
           # cannot be demanded of it; cortex.extra.list carries only what the app needs and the manifest omits.
-          node tools/live-web/derive-list.mjs https://cortex-datum.pages.dev tools/live-web/cortex.extra.list > /tmp/cortex.list
+          # THE HARNESS IS THE CURRENT TREE; THE WORKSPACE ROOT IS THE ARCHIVED ONE. The first checkout below is
+          # ref gate-cortex-android-5162 - the tree this APK was built from - and derive-list.mjs did not exist
+          # then, so `node tools/live-web/derive-list.mjs` answered "Cannot find module" (measured on run
+          # 52633836388) and the step died before comparing anything. The list and the tool come from harness/,
+          # which is this commit; the puller is in both trees, so it keeps its root path.
+          node harness/tools/live-web/derive-list.mjs https://cortex-datum.pages.dev harness/tools/live-web/cortex.extra.list > /tmp/cortex.list
           bash tools/pull-live-web.sh https://cortex-datum.pages.dev /tmp/live-cortex /tmp/cortex.list --strict
           rm -rf /tmp/apk-assets && mkdir -p /tmp/apk-assets
           unzip -q -o cx5162/CORTEX-Android-5.16.2.apk 'assets/*' -d /tmp/apk-assets
