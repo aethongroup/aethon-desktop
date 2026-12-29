@@ -745,11 +745,25 @@ if [ "$UPGRADE_PROOF" = 0 ]; then
   adb install -r "$APK" || fatal "this build will not install"
 else
   : "${GITHUB_REPOSITORY:?this gate needs GITHUB_REPOSITORY - the repository whose releases hold the previous build}"
-  PREV_VER=${PREV_VER:?this gate needs PREV_VER - the published version the upgrade path installs first, named by the caller}
-  PREV_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/almahdy-android-v${PREV_VER}/Almahdy-Android-${PREV_VER}-release.apk"
+  PREV_VER=${PREV_VER:-}
   PREV_APK=/tmp/almahdy-prev-release.apk
-  echo "upgrade path: fetching the previous release $PREV_VER"
-  curl -fsSL --max-time 180 -o "$PREV_APK" "$PREV_URL" || fatal "could not fetch the previous release from $PREV_URL"
+  # ONE DOWNLOAD, ONE SOURCE, AND THE FEED IS THE SOURCE. Measured 2026-12-30 on run 52623306778: the workflow
+  # fetched the previous release from the feed for its opening-gap row - /tmp/prev-release.apk, 1283985 bytes,
+  # the build the feed names - and this gate then fetched the same release again, from a URL composed out of a
+  # caller-named version, and the dispatch had named 1.0.49, which nobody ever published. So the run died at
+  # "could not fetch the previous release from .../almahdy-android-v1.0.49/..." with the file it needed already
+  # on disk. Two fetches from two sources for one fact is the defect; the second fetch is gone. The file the
+  # workflow downloaded IS the previous published release, which is what this row's own sentence says it
+  # installs, and the versionCode comparison below still refuses a candidate that is not higher than it.
+  if [ -s /tmp/prev-release.apk ]; then
+    cp /tmp/prev-release.apk "$PREV_APK"
+    echo "upgrade path: using the previous release this run already downloaded from the feed ($(stat -c%s "$PREV_APK") bytes)${PREV_VER:+; the caller named $PREV_VER and it is not fetched a second time}"
+  else
+    [ -n "$PREV_VER" ] || fatal "this gate needs PREV_VER - the published version the upgrade path installs first - when the workflow did not already download the feed's own previous release"
+    PREV_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/almahdy-android-v${PREV_VER}/Almahdy-Android-${PREV_VER}-release.apk"
+    echo "upgrade path: no previous release was downloaded earlier in this run, so fetching $PREV_VER"
+    curl -fsSL --max-time 180 -o "$PREV_APK" "$PREV_URL" || fatal "could not fetch the previous release from $PREV_URL"
+  fi
   echo "upgrade path: previous release is $(stat -c%s "$PREV_APK") bytes"
   adb install -r "$PREV_APK" || fatal "the previous release $PREV_VER would not install on this device"
   BEFORE=$(adb shell dumpsys package "$PKG" 2>/dev/null | tr -d '\r' | sed -nE 's/.*versionCode=([0-9]+).*/\1/p' | head -1)
