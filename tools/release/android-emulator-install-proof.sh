@@ -225,6 +225,19 @@ if [ "${SCREEN_READ:-0}" -gt 0 ] 2>/dev/null; then
     python3 "$HERE/android-screen-text.py" /tmp/ui.xml
     echo "--- end screen text ---"
     echo "screen node count: $(grep -o '<node' /tmp/ui.xml | wc -l)"
+    # EVERY NODE, AS READ, BEFORE ANYTHING IS CONCLUDED. Run 52298749350 said "no node with the text Sign in"
+    # with 7 nodes read and a screenshot of the control on the screen, and nothing in the log could say whether
+    # the page exposed nothing, the control had no name at that moment, or the dump was of another window. The
+    # table answers all three: how many nodes carried a text and a content-desc, which package each came from,
+    # and how many windows the dump held. It costs a few lines in a log and it is the difference between a
+    # finding and a guess.
+    echo "--- every node, as read (text, content-desc, package, window) ---"
+    python3 "$HERE/android-screen-text.py" /tmp/ui.xml --table
+    echo "--- end every node ---"
+    # WHAT THIS DUMP IS, BEFORE ANYONE READS IT AS A FACT ABOUT A CONTROL. "No node carries Sign in" and "the
+    # WebView exposed nothing" are different sentences with different owners, and only one of them is a defect
+    # in the app.
+    echo "screen shape: $(python3 "$HERE/android-screen-text.py" /tmp/ui.xml --shape)"
     # FRAME ONE, BEFORE ANYTHING IS TAPPED. A proof of what the first launch shows needs the picture taken
     # before the tap, not after it: the room's permission question is only worth anything if the screen that
     # preceded it was the app itself.
@@ -237,9 +250,15 @@ if [ "${SCREEN_READ:-0}" -gt 0 ] 2>/dev/null; then
     # ever answer "neither the refusal nor an address field". The tap is at the node's own bounds, and what it
     # opens is printed under its own markers.
     if [ -n "$TAP_TEXT" ]; then
-      COORD=$(python3 "$HERE/android-screen-text.py" /tmp/ui.xml --tap-center "$TAP_TEXT" 2>/dev/null || true)
+      TAP_ERR=$(mktemp)
+      COORD=$(python3 "$HERE/android-screen-text.py" /tmp/ui.xml --tap-center "$TAP_TEXT" 2>"$TAP_ERR" || true)
       if [ -z "$COORD" ]; then
-        echo "COULD-NOT-RUN: the screen carries no node with the text \"$TAP_TEXT\", so it was not tapped and what is behind it was not read"
+        # THE MISS CARRIES ITS EVIDENCE. The reader printed the whole table to stderr; it goes in the log here,
+        # so the sentence below is a finding about this screen rather than a conclusion with nothing under it.
+        echo "--- what the tap target search actually saw ---"
+        cat "$TAP_ERR"
+        echo "--- end tap target search ---"
+        echo "COULD-NOT-RUN: no node in this dump carried \"$TAP_TEXT\" in text= or content-desc=, across $(grep -o '<node' /tmp/ui.xml | wc -l) node(s) in $(python3 "$HERE/android-screen-text.py" /tmp/ui.xml --table | sed -n 's/^windows in the dump: //p') window(s), so it was not tapped and what is behind it was not read"
       else
         echo "tapping \"$TAP_TEXT\" at $COORD"
         "$ADB" -s emulator-5554 shell input tap $COORD >/dev/null 2>&1 || true
@@ -254,6 +273,11 @@ if [ "${SCREEN_READ:-0}" -gt 0 ] 2>/dev/null; then
           echo "--- screen text after tapping (verbatim) ---"
           python3 "$HERE/android-screen-text.py" /tmp/ui2.xml || echo "COULD-NOT-RUN: the screen after the tap could not be read"
           echo "--- end screen text after tapping ---"
+          # The sheet's own table too: this is the screen the gate was built to read, and the same three
+          # questions apply to it as to the screen behind it.
+          echo "--- every node on the sheet, as read ---"
+          python3 "$HERE/android-screen-text.py" /tmp/ui2.xml --table
+          echo "--- end every node on the sheet ---"
           if [ -n "${SHOT:-}" ]; then
             SHOT2="${SHOT%.png}-after.png"
             "$ADB" -s emulator-5554 exec-out screencap -p > "$SHOT2" 2>/dev/null || true
