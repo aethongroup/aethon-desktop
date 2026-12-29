@@ -471,8 +471,10 @@ jobs:
           # generations were in flight. The step now asks the run list too, so a feed with a generation
           # running is a WAIT naming the run, and the red is kept for a feed nobody is regenerating - or a
           # run that has been in flight past the 45 minutes one generation can possibly take.
+          # THE WINDOW IS NOT PASSED HERE. It lives in feed-names-release.mjs's BOUND_MINUTES, beside the
+          # measurement it is sized from, so the number has one home and a caller cannot drift from it.
           node tools/release/feed-names-release.mjs --live /tmp/live-versions.json --want downloads/versions.json \
-            --max-age-minutes 30 --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml
+            --repo "$GITHUB_REPOSITORY" --workflow downloads-page.yml
 
       - name: Is the edge serving the newest release at all?
         # Freshness, not a second read-back. The read-back answers "did this deploy land", and it only

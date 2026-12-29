@@ -25,15 +25,26 @@
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
-/* THIRTY MINUTES, NOT FIFTEEN, AND THE NUMBER IS A MEASUREMENT.
+/* THIRTY MINUTES, AND THE NUMBER IS A MEASUREMENT OF THE MACHINE THAT HAS TO MEET IT.
  *
- * Measured 2026-12-25: one generation of this feed takes about twelve minutes (downloads-page.yml run
- * 51815339658, job "page", 16:34:28 -> 16:46:33) before its deploy even starts, and the deploys serialise
- * behind each other. A bound of fifteen minutes was therefore shorter than the machine that has to meet it,
- * so a healthy pipeline reded: lucid-web-v1.10.164 was published at 16:21:08 and the edge was still serving
- * the 16:16:59 generation at 16:52 - a real staleness, but one the pipeline was already working on. A check
- * whose healthy path fails teaches people to scroll past it. The in-flight answer below is what tells
- * "waiting" from "broken"; this bound only decides when a release is old enough to be asked about at all. */
+ * The window has to be generation duration plus queue, because the document's own `generated` stamp is the
+ * generate step's START (derive-downloads.mjs: `const generated = new Date().toISOString()` at process
+ * start), not its finish. A generation that lands therefore already reads as old as it took, and a bound
+ * sized against "how long since a document was written" is really a bound on the machine.
+ *
+ * Measured 2026-12-29 on run 52437167669 (main e98adb4704, the batched router re-read): decide 02:58:03 ->
+ * 02:59:26 (1m23), page 02:59:44 -> 03:06:10 (6m26), deploy starting 03:07:31 - about ten minutes end to
+ * end for one generation. Two more generations may be queued behind it on the downloads-generate group, so
+ * ten more, and five of slack: thirty.
+ *
+ * THE SAME NIGHT, THE SAME FEED, THE OLD CODE TOOK 31 MINUTES: run 52430499429's page job 02:16:35 ->
+ * 02:47:44 in the generate step alone, because the router's 20-second re-read wait was paid once per row.
+ * A 30-minute bound was therefore SHORTER THAN THE MACHINE, and a healthy pipeline could red on it. The
+ * batching fixed the machine; this number was sized against the machine, not the other way round.
+ *
+ * The in-flight answer below is what tells "waiting" from "broken"; this bound only decides when a release
+ * is old enough to be asked about at all. It is the one place the number lives - the caller in
+ * feed-freshness.yml passes no override, so a second copy cannot drift from this one. */
 const BOUND_MINUTES = 30;
 
 /* HOW LONG ONE GENERATION CAN POSSIBLY TAKE. Past this, an in-flight run is not a wait, it is a stall, and a
