@@ -59,6 +59,27 @@ def page_build(assets):
     return m.group(1)
 
 
+def payload_width():
+    """The payload id's width, from the one declaration (tools/release/content-id.json).
+
+    This function typed 7 until 2026-12-29, which is a second declaration of a fact the fleet keeps in one
+    file. The cost of a typed width is on the record that morning: payload-check.sh typed 8 hex and refused
+    EON's correct 12-hex stamp, so a correct artifact was refused for agreeing with the record. A
+    declaration that cannot be read is a refusal here, not a guess."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'content-id.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except Exception as e:
+        raise SystemExit('FAIL: %s could not be read (%s), so the payload id\'s width is unknown and this '
+                         'document would carry an id nothing declares' % (path, e))
+    width = (doc.get('payload_products') or {}).get('ident', doc.get('payload_hex'))
+    if not isinstance(width, int) or width < 4:
+        raise SystemExit('FAIL: tools/release/content-id.json declares no usable payload width for ident '
+                         '(got %r), so the payload id cannot be built' % (width,))
+    return width
+
+
 def payload_id(assets):
     """A hash of the payload's own bytes: every file, sorted, with version.json left out (it is this
     document, and a document that hashed itself could not be written)."""
@@ -70,7 +91,7 @@ def payload_id(assets):
         h.update(rel.encode('utf-8') + b'\0')
         with open(p, 'rb') as f:
             h.update(hashlib.sha256(f.read()).hexdigest().encode('ascii') + b'\0')
-    return 'p' + h.hexdigest()[:7]
+    return 'p' + h.hexdigest()[:payload_width()]
 
 
 def main():

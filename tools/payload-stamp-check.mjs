@@ -31,7 +31,42 @@ import { fileURLToPath } from 'node:url';
    module rather than beside the CLI, because the self-test runs before the CLI block and a const in its
    temporal dead zone is a ReferenceError that reads like a bug in the check. */
 const CONTENT_ID_FILE = fileURLToPath(new URL('./release/content-id.json', import.meta.url));
-const CONTENT_ID_HEX = JSON.parse(fs.readFileSync(CONTENT_ID_FILE, 'utf8')).hex;
+const DECLARATION = JSON.parse(fs.readFileSync(CONTENT_ID_FILE, 'utf8'));
+const CONTENT_ID_HEX = DECLARATION.hex;
+
+/* THE OTHER TWO WIDTHS COME FROM THE SAME FILE, for the same reason. A label matcher that only recognises
+   one width does not fail on another width - it matches nothing, the label is never seen, and the file it
+   names is neither checked nor counted as a hole. That is an unmeasured thing reading as fine, which is the
+   shape this fleet spent 2026-12-29 on: a typed 8 refused EON's correct 12-hex content id, and the same
+   typed 8 here would have walked past a 12-hex label in silence. */
+const LABEL_HEX = (() => {
+  const n = DECLARATION.label_hex;
+  if (!Number.isInteger(n) || n < 4) {
+    throw new Error(`${CONTENT_ID_FILE} declares no usable label_hex (got ${JSON.stringify(n)}), so a ?v= label's width is unknown and this check would have to guess it`);
+  }
+  return n;
+})();
+const PAYLOAD_HEX = DECLARATION.payload_hex;
+const PAYLOAD_PRODUCTS = DECLARATION.payload_products || {};
+
+/* THE PAYLOAD ID'S WIDTH, READ RATHER THAN TYPED. The payload id ('p' + hex over a payload's own bytes) is a
+   different identity from the content id, and it has its own width in the same file. widthOverride exists so a
+   fixture can build the reader that typed the other number and show it refusing a correct payload: a check
+   that has never been seen refusing the right thing has not been seen working. */
+export function payloadWidthProblem(payload, product, { widthOverride } = {}) {
+  const want = widthOverride !== undefined ? widthOverride : (PAYLOAD_PRODUCTS[product] !== undefined ? PAYLOAD_PRODUCTS[product] : PAYLOAD_HEX);
+  if (!Number.isInteger(want) || want < 4) {
+    return `${CONTENT_ID_FILE} declares no usable payload width for ${product} (got ${JSON.stringify(want)}), so the payload id could not be judged`;
+  }
+  if (typeof payload !== 'string' || !/^p?[0-9a-f]+$/.test(payload)) {
+    return `the payload id ${JSON.stringify(payload)} is not hex, so it is not a payload id at all`;
+  }
+  const hex = payload.replace(/^p/, '');
+  if (hex.length !== want) {
+    return `the payload id ${payload} is ${hex.length} hex, and ${CONTENT_ID_FILE} declares ${want} for ${product}`;
+  }
+  return '';
+}
 
 
 const CACHE_RE = /var CACHE = '([^']*)'/;
@@ -132,7 +167,13 @@ export function labelAudit(dir, side) {
       continue; // a missing file is the file comparison's finding, not this one's
     }
     const seen = new Map();
-    for (const m of text.matchAll(/([A-Za-z0-9_][A-Za-z0-9_./-]*)\?v=([0-9a-fA-F]{8})\b/g)) {
+    for (const m of text.matchAll(/([A-Za-z0-9_][A-Za-z0-9_./-]*)\?v=([0-9a-fA-F]+)\b/g)) {
+      if (m[2].length !== LABEL_HEX) {
+        // NOT A SKIP. A label this check cannot match is a label nobody checked, and reporting it as nothing
+        // at all is how an unmeasured thing comes to read as fine.
+        problems.push(`${side} labels ${m[1]}?v=${m[2]}, which is ${m[2].length} hex, and ${CONTENT_ID_FILE} declares ${LABEL_HEX} for a ?v= label - a label this check cannot match is not a label it checked`);
+        continue;
+      }
       seen.set(m[1], m[2].toLowerCase());
     }
     for (const [name, label] of seen) {
@@ -154,7 +195,7 @@ export function labelAudit(dir, side) {
         unverifiable.push(`${side} labels ${name}?v=${label} and ${name} is not in ${side}, so the label could not be checked`);
         continue;
       }
-      const actual = createHash('sha256').update(buf).digest('hex').slice(0, 8);
+      const actual = createHash('sha256').update(buf).digest('hex').slice(0, LABEL_HEX);
       if (actual !== label) {
         problems.push(`${side} is stale: ${rel} labels ${name}?v=${label}, and ${name} in ${side} hashes to ${actual}`);
       }

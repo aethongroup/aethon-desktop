@@ -36,6 +36,27 @@ sha, or an assets directory that does not exist all stop the build.
 import argparse, hashlib, json, os, re, sys
 
 
+def payload_width():
+    """The payload id's width, from the one declaration (tools/release/content-id.json).
+
+    Typed 7 until 2026-12-29. A width carried in a writer is a second declaration of a fact the fleet keeps
+    in one file, and the day the two disagree a correct artifact is refused for agreeing with the record -
+    measured that morning on EON, where a reader typed 8 and the declaration said 12. A declaration that
+    cannot be read is a refusal here, not a guess."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'content-id.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except Exception as e:
+        raise SystemExit('FAIL: %s could not be read (%s), so the payload id\'s width is unknown and this '
+                         'document would carry an id nothing declares' % (path, e))
+    width = (doc.get('payload_products') or {}).get('stash', doc.get('payload_hex'))
+    if not isinstance(width, int) or width < 4:
+        raise SystemExit('FAIL: tools/release/content-id.json declares no usable payload width for stash '
+                         '(got %r), so the payload id cannot be built' % (width,))
+    return width
+
+
 def payload_id(assets):
     """A hash of the payload's own bytes: every file, sorted, with version.json left out (it is this
     document, and a document that hashed itself could not be written)."""
@@ -47,7 +68,7 @@ def payload_id(assets):
         h.update(rel.encode('utf-8') + b'\0')
         with open(p, 'rb') as f:
             h.update(hashlib.sha256(f.read()).hexdigest().encode('ascii') + b'\0')
-    return 'p' + h.hexdigest()[:7]
+    return 'p' + h.hexdigest()[:payload_width()]
 
 
 def main():

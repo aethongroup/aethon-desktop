@@ -16,6 +16,7 @@
  * Exit: 0 clean, 1 a mixed pair read as two builds or a reader types a width, 3 could not measure.
  */
 import { readFileSync, existsSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,13 +52,18 @@ ok('every declared product width is at least seven', tooNarrow.length === 0, JSO
  * reader - and it is narrow enough that a commit SHA, a colour and a UUID are not this shape.
  *
  * REVIEWED AND LEFT, 2026-12-28, because their width is a different id's and not a content id's:
- *   tools/payload-stamp-check.mjs  the ?v= cache-busting value, which is the payload's own eight-hex hash
  *   tools/sync-builds.mjs          a legacy eon cache name; the v-form alternative beside it accepts any width
  *   .github/workflows/eon-android-build.yml  the ?v= values and a meta pattern whose [^"]* already absorbs 12
  *   tools/release/like-with-like.mjs         a table that names widths as kinds (fingerprint8, fingerprint16)
  *   tools/release/build-id.py      a planted-edit token inside a self-test
  * A reader whose width is wrong for a different id is a different finding; sweeping it in here would make this
- * fixture about every hex in the repository and it would stop being read. */
+ * fixture about every hex in the repository and it would stop being read.
+ *
+ * THE ?v= LABEL WAS ON THAT LIST AND CAME OFF IT ON 2026-12-29, on main's order, because being a different id's
+ * width was not the whole story: tools/payload-stamp-check.mjs matched ?v=([0-9a-fA-F]{8}) and computed the
+ * expected label with slice(0, 8), so a twelve-hex label matched NOTHING and the file it named was neither
+ * checked nor counted as a hole - an unmeasured thing reading as fine. The label width is now declared
+ * (label_hex) and read, and a label of any other width is a REFUSAL naming it. Part 3 below holds that. */
 const BOUNDED = /v\??\[0-9a-f\]\{(\d+)(?:,(\d+))?\}/g;
 const ALLOW = new Map([
   ['tools/release/build-id.py', 'a planted-edit token inside a self-test: it is the shape the fixture feeds the normaliser to prove the audit still covers it, not a reader'],
@@ -109,6 +115,63 @@ for (const d of DIRS) {
 }
 if (!scanned) { console.log('COULD-NOT-MEASURE: no reader files were found, so nothing was swept'); process.exit(3); }
 ok(`every reader accepts the declared width (${scanned} files swept)`, offenders.length === 0, '\n  ' + offenders.join('\n  '));
+
+/* ---- 3. THE OTHER TWO IDENTITIES -------------------------------------------------------------------------
+ * The content id was the first identity in this fleet to get a declaration. Two more were typed by hand until
+ * 2026-12-29: the payload id ('p' + hex over a payload's own bytes) and the ?v= cache-buster label. Both now
+ * read the same file, and both are proved here the way main asked: the reader that typed the other number must
+ * REFUSE today's correct value, and the reader that reads the declaration must ACCEPT it. A check that has only
+ * ever been seen passing has not been seen working. */
+import { payloadWidthProblem, labelAudit } from '../tools/payload-stamp-check.mjs';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
+
+const PAYLOAD_HEX = declaration.payload_hex;
+const LABEL_HEX = declaration.label_hex;
+ok(`the declaration names a payload width (${PAYLOAD_HEX}) and a label width (${LABEL_HEX})`,
+  Number.isInteger(PAYLOAD_HEX) && Number.isInteger(LABEL_HEX), JSON.stringify({ PAYLOAD_HEX, LABEL_HEX }));
+
+/* today's ident payload, built by the writer that makes it, not typed here */
+const identPayload = execFileSync('python3', ['-c', `
+import importlib.util, os, tempfile
+spec = importlib.util.spec_from_file_location('ips', 'tools/release/ident-payload-stamp.py')
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = tempfile.mkdtemp(); open(os.path.join(d, 'a.js'), 'w').write('x')
+print(m.payload_id(d))
+`], { cwd: ROOT, encoding: 'utf8' }).trim();
+const identHex = identPayload.replace(/^p/, '');
+ok(`the ident writer publishes a ${PAYLOAD_HEX}-hex payload (${identPayload})`,
+  /^p[0-9a-f]+$/.test(identPayload) && identHex.length === PAYLOAD_HEX, identPayload);
+ok('the declaration-driven reader ACCEPTS today\'s ident payload',
+  payloadWidthProblem(identPayload, 'ident') === '', payloadWidthProblem(identPayload, 'ident'));
+const typedTwelve = payloadWidthProblem(identPayload, 'ident', { widthOverride: 12 });
+ok('a reader that typed twelve REFUSES today\'s ident payload, naming both widths',
+  typedTwelve.includes('7 hex') && typedTwelve.includes('12'), typedTwelve);
+ok('a payload of the wrong width is refused by the declaration-driven reader too',
+  payloadWidthProblem('p' + 'a'.repeat(PAYLOAD_HEX + 1), 'ident') !== '');
+
+/* the label, both ways */
+const labelDir = (label) => {
+  const d = mkdtempSync(join(tmpdir(), 'label-'));
+  const js = 'console.log(1);\n';
+  writeFileSync(join(d, 'a.js'), js);
+  writeFileSync(join(d, 'index.html'), `<script src="a.js?v=${label}"></script>\n`);
+  writeFileSync(join(d, 'sw.js'), `Promise.all(['a.js?v=${label}']);\n`);
+  return { dir: d, hash: createHash('sha256').update(js).digest('hex') };
+};
+const good = labelDir('');
+const goodHash = good.hash.slice(0, LABEL_HEX);
+rmSync(good.dir, { recursive: true, force: true });
+const g = labelDir(goodHash);
+const gAudit = labelAudit(g.dir, 'the tree');
+ok(`a ${LABEL_HEX}-hex label that matches its file passes`, gAudit.problems.length === 0, JSON.stringify(gAudit.problems));
+rmSync(g.dir, { recursive: true, force: true });
+const wide = labelDir(good.hash.slice(0, LABEL_HEX + 4));
+const wAudit = labelAudit(wide.dir, 'the tree');
+ok('a label of another width is REFUSED by name, not skipped',
+  wAudit.problems.some((p) => p.includes('?v=') && p.includes(String(LABEL_HEX))), JSON.stringify(wAudit.problems));
+rmSync(wide.dir, { recursive: true, force: true });
 
 console.log(fail ? `BUILD-NAME-WIDTH FAIL (${fail})` : 'BUILD-NAME-WIDTH PASS');
 process.exit(fail ? 1 : 0);

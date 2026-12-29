@@ -24,6 +24,27 @@ import sys
 FIELDS = ("product", "version", "build", "commit", "payload")
 
 
+def payload_width():
+    """The payload id's width, from the one declaration (tools/release/content-id.json).
+
+    The fallback payload below was "v" + commit[:7] with the 7 typed until 2026-12-29: a writer carrying a
+    width is a second declaration of a fact the fleet keeps in one file, and the morning's cost of that is
+    on the record - payload-check.sh typed 8 hex and refused EON's correct 12-hex stamp. A declaration that
+    cannot be read is a refusal here, not a guess."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'content-id.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except Exception as e:
+        raise SystemExit('FAIL: %s could not be read (%s), so the payload id\'s width is unknown and this '
+                         'document would carry an id nothing declares' % (path, e))
+    width = doc.get('payload_hex')
+    if not isinstance(width, int) or width < 4:
+        raise SystemExit('FAIL: tools/release/content-id.json declares no usable payload width (got %r), so '
+                         'the document cannot name a payload' % (width,))
+    return width
+
+
 def build_doc(product, version, build, commit, payload=None, note=None, version_code=None):
     """The document, or a refusal that names the field it cannot fill."""
     if not product:
@@ -45,7 +66,7 @@ def build_doc(product, version, build, commit, payload=None, note=None, version_
         "version": version,
         "build": build,
         "commit": commit,
-        "payload": payload if payload is not None else "v" + commit[:7],
+        "payload": payload if payload is not None else "v" + commit[:payload_width()],
     }
     if note:
         doc["note"] = note

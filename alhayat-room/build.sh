@@ -141,7 +141,15 @@ node ../build/version-scripts.mjs deploy/public/index.html
 # The service worker names the same build, from the same file. A cache name typed by hand is how the
 # room once shipped a new page behind a worker that still said alhayat-1.5.11: the browser had no
 # reason to install it, and the cache-first handler kept serving the old shell.
-WEB_ID="$WEB_ID" node -e '
+# THE LABEL WIDTH COMES FROM THE ONE DECLARATION, not from this line. It was 8 typed here until
+# 2026-12-29, while tools/payload-stamp-check.mjs typed the same 8 in its matcher - writer and reader
+# agreeing by luck rather than by a rule, and the day one moved the other would have gone on matching
+# nothing in silence.
+LABEL_HEX=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1], encoding="utf-8")); print(d.get("label_hex", ""))' ../tools/release/content-id.json)
+case "$LABEL_HEX" in
+  ''|*[!0-9]*) echo "FAIL: tools/release/content-id.json declares no usable label_hex, so the worker cache name cannot carry a label width" >&2; exit 1 ;;
+esac
+WEB_ID="$WEB_ID" LABEL_HEX="$LABEL_HEX" node -e '
 const fs = require("fs");
 const ahDoc = JSON.parse(fs.readFileSync("app/version.json", "utf8"));
 // `version` is what an APK can prove: it names the file the pointer serves, so it only moves when that
@@ -170,7 +178,9 @@ for (const f of ["index.html", "app.js", "styles.css", "i18n.js"]) {
 // the check-worker-stamp question, and the fleet reads a page naming an id against a worker naming only a
 // version as a disagreement. The payload hash stays: the id is derived from the committed tree, and a generated
 // file that changed without the tree moving would otherwise leave a phone holding the old shell.
-const stamp = v + "-" + (process.env.WEB_ID || "") + "-" + h.digest("hex").slice(0, 8);
+const w = Number(process.env.LABEL_HEX);
+if (!Number.isInteger(w) || w < 4) throw new Error("the label width is " + JSON.stringify(process.env.LABEL_HEX) + ", not a width read from tools/release/content-id.json");
+const stamp = v + "-" + (process.env.WEB_ID || "") + "-" + h.digest("hex").slice(0, w);
 fs.writeFileSync(out, s.replace(line, "const VERSION = \"" + stamp + "\";"));
 console.log("service worker cache: alhayat-" + stamp);
 '
