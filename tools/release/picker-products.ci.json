@@ -1,0 +1,109 @@
+[
+ {
+  "name": "ident-web",
+  "kind": "codes-list",
+  "root": ".",
+  "picker": "ident-web/i18n/index.json",
+  "packs_dir": "ident-web/i18n",
+  "ext": ".json",
+  "metadata": [
+   "index"
+  ],
+  "always_offered": [
+   "en",
+   "ar"
+  ],
+  "source_codes": [
+   "ar"
+  ]
+ },
+ {
+  "name": "eon-web",
+  "kind": "js-array",
+  "root": ".",
+  "picker": "eon-web/i18n/index.js",
+  "var": "EONLANGS",
+  "packs_dir": "eon-web/i18n",
+  "ext": ".js",
+  "metadata": [
+   "index",
+   "provenance"
+  ],
+  "source_codes": [
+   "en"
+  ]
+ },
+ {
+  "name": "lucid-web",
+  "kind": "js-array",
+  "root": ".",
+  "picker": "lucid-web/i18n.js",
+  "var": "LUCID_LANGS",
+  "packs_dir": "lucid-web/i18n",
+  "ext": ".js",
+  "metadata": [
+   "README",
+   "origin"
+  ],
+  "aliases": {
+   "en-US": "en"
+  },
+  "source_codes": [
+   "en-US"
+  ]
+ },
+ {
+  "name": "orion-web",
+  "kind": "endonym-map",
+  "root": "_peers/orion-web",
+  "picker": "tools/lang-endonyms.json",
+  "packs_dir": "lang",
+  "metadata": [
+   "index"
+  ]
+ },
+ {
+  "name": "overdrive",
+  "kind": "pack-derived",
+  "root": "_peers/overdrive",
+  "picker": "src/ui/i18n-data.js"
+ },
+ {
+  "name": "nur",
+  "kind": "served-registry",
+  "index_url": "https://nur-bpc.pages.dev/i18n/index.json",
+  "manifest_url": "https://nur-bpc.pages.dev/nur-files.json",
+  "pack_prefix": "i18n/",
+  "metadata": [
+   "index",
+   "census",
+   "chrome-keys"
+  ],
+  "exceptions": {
+   "fy": {
+    "reason": "offered by i18n/index.json with no pack; the fix is a registry change in nur-web, which is private and not granted to this lane",
+    "since": "2026-12-29"
+   },
+   "haw": {
+    "reason": "same: registry offers it, no pack; nur-web grant pending",
+    "since": "2026-12-29"
+   },
+   "ny": {
+    "reason": "same: registry offers it, no pack; nur-web grant pending",
+    "since": "2026-12-29"
+   },
+   "sm": {
+    "reason": "same: registry offers it, no pack; nur-web grant pending",
+    "since": "2026-12-29"
+   },
+   "sn": {
+    "reason": "same: registry offers it, no pack; nur-web grant pending",
+    "since": "2026-12-29"
+   },
+   "yi": {
+    "reason": "same: registry offers it, no pack; nur-web grant pending",
+    "since": "2026-12-29"
+   }
+  }
+ }
+]

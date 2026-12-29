@@ -1,0 +1,92 @@
+name: Picker offers no language the product cannot render
+
+# WHAT THIS ENFORCES, and where the rule came from. NUR's picker offered six languages with no pack
+# (fy, haw, ny, sm, sn, yi). Choosing Frysk set lang="fy", /i18n/fy.json answered 404, and the page
+# rendered the Arabic source with English fragments under an fy label - a reader who picked Frisian got
+# neither Frisian nor English. LUCID had already written the rule for itself: "a picker that offers
+# Hawaiian and renders English is the exact thing that rule forbids". This workflow is that sentence,
+# applied to every product instead of the one that happened to say it.
+#
+# THE CHECK: tools/release/picker-vs-pack.py. It reads each product's picker from the product's own
+# declaration - a registry, an endonym map, a JS array, a flat code list, a picker built from the packs,
+# or a served deployment - and compares it against what the product can actually render.
+#
+# TWO THINGS IT REFUSES TO GET WRONG, both learned the hard way:
+#   - THE SOURCE LANGUAGE IS NOT A MISSING PACK. Arabic in NUR and in ident-web is the hand-written
+#     source and renders inline; lucid-web offers en-US and maps it to en. Each product DECLARES this and
+#     the check reads the declaration, because a checker that counted a missing file would have redded
+#     three products that are right.
+#   - COULD-NOT-MEASURE IS NOT CLEAN. A product that cannot be read - a fetch that fails, a checkout that
+#     is missing - makes the run exit 3 and fail, rather than passing a product nobody looked at. That is
+#     the same rule as every other gate in this tree: a green that measured nothing is worse than a red.
+on:
+  push:
+    paths:
+      - 'tools/release/picker-vs-pack.py'
+      - 'tools/release/picker-products.ci.json'
+      - '.github/workflows/picker-vs-pack.yml'
+      - 'ident-web/**'
+      - 'eon-web/**'
+      - 'lucid-web/**'
+  pull_request:
+    paths:
+      - 'tools/release/picker-vs-pack.py'
+      - 'tools/release/picker-products.ci.json'
+      - 'ident-web/**'
+      - 'eon-web/**'
+      - 'lucid-web/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: picker-vs-pack
+  cancel-in-progress: false
+
+jobs:
+  self-test:
+    name: The check can fail (5 planted cases)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      # The self-test comes first and on its own: a checker whose own failure cases are broken would
+      # report clean on everything, which is the one outcome that must never look green.
+      - name: Every rule has a case that fails it
+        run: python3 tools/release/picker-vs-pack.py --self-test
+
+  measure:
+    name: Every product's picker against what it can render
+    needs: self-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # The two products whose pickers live in their own repositories. The same RELEASE_TOKEN the
+      # datum-tr deploy already uses; nur-web holds no secrets and neither do these.
+      - name: The peer trees this check reads
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p _peers
+          for r in orion-web overdrive; do
+            if ! git clone --depth 1 "https://x-access-token:${RELEASE_TOKEN}@github.com/aethongroup/${r}.git" "_peers/${r}"; then
+              echo "COULD-NOT-MEASURE: could not clone aethongroup/${r}, so its picker was not checked"
+              exit 3
+            fi
+          done
+          echo "peers: $(ls _peers | tr '\n' ' ')"
+
+      # No --continue-on-error and no default: a red here is a product offering a language it cannot
+      # speak, and exit 3 is a product nobody could read. Both fail the job, for different reasons.
+      - name: Measure
+        run: python3 tools/release/picker-vs-pack.py --config tools/release/picker-products.ci.json
