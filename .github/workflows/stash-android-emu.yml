@@ -390,9 +390,14 @@ jobs:
       # hand them to him - and nowhere else. This step never decides the run's verdict: a delivery it could
       # not make is reported as NOT DELIVERED with the reason, and the gate's rows stand as they were.
       - name: Hand the frames to the private repository, where they can be fetched
-        if: steps.couldnot.outputs.skip != '1'
+        # BOTH CONDITIONS IN ONE KEY. `always()` is what lets the delivery happen when the emulator failed -
+        # this step's own comment above says it never decides the verdict, it reports NOT DELIVERED - and the
+        # skip is what stops it when the guard recorded that an earlier row could not be measured. On
+        # 2026-12-29 09:29 these were written as two `if:` keys on the same step, which GitHub refuses
+        # outright: the workflow did not load, and every push produced a zero-job 0.0-second run named by its
+        # path instead of by the workflow. A parser keeps the last key and says nothing; GitHub does not.
+        if: always() && steps.couldnot.outputs.skip != '1'
         continue-on-error: false
-        if: always()
         shell: bash
         env:
           TOKEN_PRIMARY: ${{ secrets.PRIVATE_EVIDENCE_TOKEN }}
