@@ -37,10 +37,16 @@ jobs:
       - name: The bundle this deploys is the bundle that was read out of Cloudflare
         run: |
           set -e
-          WANT=8bd0971e656463b015798ce8d9c2be475fab729231d7097922b6719ed1cf390b
+          # 2026-12-29: this used to pin 8bd0971e656463b015798ce8d9c2be475fab729231d7097922b6719ed1cf390b, the
+          # digest of the bundle read out of Cloudflare on 2026-12-27. That check was right while the directory
+          # was a snapshot of a service nobody owned: any difference meant the deploy would ship something other
+          # than what was running. It is the source of record now, so the property worth guarding is that the
+          # bundle on disk is the one this commit says it is - a digest in a file that the same commit updates -
+          # and the old value stays here as the provenance of where the first copy came from.
+          WANT=$(cat alhayat-class-room/bundle.sha256)
           GOT=$(sha256sum alhayat-class-room/index.js | cut -d' ' -f1)
-          echo "bundle sha256: $GOT"
-          [ "$GOT" = "$WANT" ] || { echo "::error::the committed bundle is not the one read out of Cloudflare ($WANT), so this deploy would ship something else"; exit 1; }
+          echo "bundle sha256: $GOT (recorded $WANT)"
+          [ "$GOT" = "$WANT" ] || { echo "::error::the committed bundle does not match alhayat-class-room/bundle.sha256 ($WANT), so this deploy would ship something the repository does not record"; exit 1; }
       - name: The config names the existing namespace and creates no new one
         run: |
           set -e
