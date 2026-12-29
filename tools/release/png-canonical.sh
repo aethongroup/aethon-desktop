@@ -39,6 +39,11 @@ mode=fix
 # printed all three date: properties afterwards. The chunk stream is the thing that travels, so the chunk
 # stream is what is read.
 #
+# READING THE CHUNKS IS THE MEASUREMENT; ASKING THE READER WHAT IT THINKS IS THE GUESS. The next person to
+# touch this file will reach for `identify` again, because it is one line and it is already imported here -
+# and it will answer about its own properties every time. The same reason is why the encoder below is chosen
+# from the file's own channels rather than assumed: both are the file's facts, not the tool's opinion of it.
+#
 # 0 the file carries a tIME chunk or a date text chunk; 1 it does not; 3 the file could not be read as a PNG.
 stamped() { # <file>
   python3 - "$1" <<'PYCHUNKS'
