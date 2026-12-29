@@ -218,6 +218,34 @@ Windows.
 The same family as the wiring entry above: a signal that never reaches the thing that decides. A step that prints
 its verdict and a step that exits with it are different steps, and only the first survives the platform.
 
+## The lesson, the fix, and the mechanism that keeps the fix honest - all three in one file
+
+This entry sits beside the exit-code entries above on purpose: they are one family, and this is the only case found
+so far where all three parts are present in one file instead of scattered across a workflow, a comment and a habit.
+
+android/e2e/run.sh in aethongroup/overdrive met the "found it by its words" defect on 10 December and wrote the
+post-mortem into the script itself, above the helper that replaced it:
+
+    # Tapping by the control's own id, not by its words. On 10 Dec this script looked for "Overlay style", "Overlay
+    # refresh" and "Show overlay" while it was sitting on the Monitor screen; all three live on the FPS tab, so every
+    # lookup came back empty, nothing was tapped, and the run photographed a launcher and reported it as the overlay.
+
+Three things in that one paragraph. The MEASUREMENT, with the date, naming what was searched for, where the controls
+actually were, and what the frame turned out to be. The FIX, which is a change of kind rather than of string:
+tap_id() matches `resource-id`, so the tap cannot be fooled by a translation, a rename or a screen the run was not
+on. And the MECHANISM, because the same file's last line makes a recorded problem a red run - "A run that recorded
+problems is a red run. Until now problems.txt was written and nothing read it, so a capture that found a defect (or
+could not reach a screen) finished green and the verdict lived in a text file nobody opened."
+
+The order matters. A fix without the mechanism decays, because the next edit can reintroduce the defect and nothing
+says so; a mechanism without the lesson becomes a rule nobody can argue with. This file has all three.
+
+What a sweep around it found (2026-12-29, eleven repos, workflow files read one by one): nobody types into an input
+found by text - that half of the defect does not exist in those repos. The label-tap half does, in PRISM (58
+`ui.py tap '<visible text>'` calls, seven of them carrying `|| true`) and in overdrive, where it is confined to style
+cells and every miss is recorded and red. So the shape to look for is not "a text match", it is a text match with
+nothing after it that can fail.
+
 ## A green on head N proves commits 1..N together, not each one
 
 2026-12-29: a commit that wired a check into gate-selftests.yml was pushed as
