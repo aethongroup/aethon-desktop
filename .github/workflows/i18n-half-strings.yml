@@ -58,11 +58,13 @@ jobs:
           - cortex/desk-src/app/i18n
           - prism/desk-src/app/i18n
           - lucid-web/i18n
-          - eon-android-src/www/i18n
-          # eon-android-src/android/app/src/main/assets/public/i18n used to be scanned here. It is capacitor's
-          # copy of www and is now gitignored as the build output it is, so in a checkout that path holds
-          # nothing; a scan of it was measuring a tree that never ships. www/i18n above is what the APK is
-          # built from, because the build copies it there before gradle runs.
+          # eon-android-src/www/i18n was a row here until 2026-12-29 and it never measured anything: the
+          # directory does not exist in the tree, so the row printed COULD-NOT-RUN and exited 3 every run.
+          # EON's packs are eon-web/i18n, 99 .js files that assign their own global, and pack-coverage.mjs
+          # reads .js by running it and taking window.LUCIDTR[code] - LUCID's shape. Pointing this row at
+          # EON today would swap one permanent COULD-NOT-RUN for another, so the row comes back when the
+          # reader learns EON's shape, not before. A matrix row that can never measure is the same shape as
+          # a quarantined fixture: honest, and easy to stop noticing.
     steps:
       - uses: actions/checkout@v4
         with:

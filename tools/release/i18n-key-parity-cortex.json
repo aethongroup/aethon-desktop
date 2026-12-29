@@ -35,10 +35,6 @@
    "packs": 102,
    "class": "keyset_drift"
   },
-  "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file": {
-   "packs": 100,
-   "class": "keyset_drift"
-  },
   "Press again to delete": {
    "packs": 83,
    "class": "keyset_drift"

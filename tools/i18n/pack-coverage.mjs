@@ -113,6 +113,58 @@ function readPacks(dir, shapeArg) {
   return out;
 }
 
+/* THE RECORD, NOT A CEILING.
+ *
+ * Until 2026-12-29 this file held one number per locale. A number can be lowered silently, it cannot say why it is
+ * there, and it cannot expire - so the day the cells arrive the allowance stays behind and hides the next gap.
+ * Measured that day: one English key that no code references grew the union by one, and 77 packs went from 11 to 12
+ * at once. 77 per-locale entries would have hidden the single fact that mattered, so debt can also be recorded
+ * against a KEY: while that key is asked for and a pack does not carry it, that pack's allowance is one higher, and
+ * the record says so in one line.
+ *
+ * Three shapes, all read here:
+ *   "de": 11                                            legacy number: compared, never printed, cannot be reasoned
+ *   "sv-SE": {allowed, reason, added, expires}          recorded per locale: printed every run, stale fails
+ *   "key_debt": [{key, reason, added, expires}]         recorded per key: printed every run, stale fails
+ * A recorded entry FAILS when the pack comes in under its number (the debt was paid, remove the entry), when it
+ * exceeds it, and when the date passes. A key entry fails when no pack owes the key any more or the key is gone
+ * from the union. That is the shape tools/i18n/release-waivers.json uses in the desktop tree.
+ */
+function compare(rows, base, today) {
+  const failures = [];
+  const lines = [];
+  const debt = Array.isArray(base.key_debt) ? base.key_debt : [];
+  const expired = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && d < today;
+  const asked = new Set(rows.flatMap((r) => r.missingKeys));
+  const owedBy = (key) => rows.filter((r) => r.missingKeys.includes(key)).length;
+  const legacy = Object.keys(base).filter((k) => k !== 'key_debt' && typeof base[k] === 'number').length;
+  for (const e of debt) {
+    const owed = owedBy(e.key);
+    if (!asked.has(e.key) || !owed) { failures.push(`stale key record: no pack is short of ${JSON.stringify(String(e.key).slice(0, 60))} any more - every pack carries it, or the program stopped asking - so remove it from the baseline`); continue; }
+    if (expired(e.expires)) { failures.push(`expired key record: ${JSON.stringify(String(e.key).slice(0, 60))} was due by ${e.expires} and ${owed} pack(s) still do not carry it`); continue; }
+    lines.push(`  RECORDED key debt: ${owed} pack(s) do not carry ${JSON.stringify(String(e.key).slice(0, 60))} - ${e.reason || 'no reason recorded'} (expires ${e.expires || 'not set'})`);
+  }
+  let worse = 0;
+  for (const r of rows) {
+    const v = base[r.locale];
+    let allowed = 0, recorded = null;
+    if (typeof v === 'number') allowed = v;
+    else if (v && typeof v === 'object') { recorded = v; allowed = Number(v.allowed) || 0; }
+    else { console.log(`  NEW PACK ${r.locale}: ${r.missing} missing, and it is not in the baseline`); worse++; continue; }
+    const bonus = debt.filter((e) => asked.has(e.key) && r.missingKeys.includes(e.key)).length;
+    const cap = allowed + bonus;
+    if (r.missing > cap) { console.log(`  WORSE ${r.locale}: ${r.missing} missing, baseline allowed ${cap}${bonus ? ` (${allowed} recorded + ${bonus} key debt)` : ''}`); worse++; continue; }
+    if (recorded) {
+      if (r.missing < allowed) { failures.push(`stale record for ${r.locale}: ${r.missing} missing, the record allows ${allowed} - the debt was paid, lower or remove the entry (recorded ${recorded.added || 'undated'}: ${recorded.reason || 'no reason'})`); continue; }
+      if (expired(recorded.expires)) { failures.push(`expired record for ${r.locale}: due by ${recorded.expires}, still ${r.missing} missing (recorded ${recorded.added || 'undated'}: ${recorded.reason || 'no reason'})`); continue; }
+      lines.push(`  RECORDED ${r.locale}: ${r.missing} of ${allowed} allowed - ${recorded.reason || 'no reason recorded'} (recorded ${recorded.added || 'undated'}, expires ${recorded.expires || 'not set'})`);
+    }
+  }
+  for (const l of lines) console.log(l);
+  if (legacy) console.log(`  baseline: ${legacy} legacy number(s) with no reason and no date; they are compared and never printed`);
+  return { failures, worse };
+}
+
 function selftest() {
   let pass = 0, fail = 0;
   const t = (name, got, want) => {
@@ -151,6 +203,28 @@ function selftest() {
   t('when both shapes are present the larger one is read', both && both.shape, 'js');
   const dNone = mk({ 'complete.json': '{}', 'README.md': 'x' });
   t('a directory with no pack in it measures nothing rather than counting a report as a locale', readPacks(dNone), null);
+  /* THE RECORD. Every rule above carries a case that must fail it, because a record that can be lowered, forgotten
+     or outlived is the thing this shape exists to prevent. */
+  const rowsOf = (packs) => coverage(packs).rows;
+  const u = new Set(['a', 'b', 'c']);
+  const rs = rowsOf({ aa: new Set(['a', 'b', 'c']), bb: new Set(['a', 'b']), cc: new Set(['a']) });
+  const day = '2026-12-29';
+  let r = compare(rs, { aa: 0, bb: 1, cc: 2 }, day);
+  t('legacy numbers still compare and a pack inside its number passes', r.worse + r.failures.length, 0);
+  r = compare(rs, { aa: 0, bb: 1, cc: 1 }, day);
+  t('a pack over its number is worse', r.worse, 1);
+  r = compare(rowsOf({ aa: new Set(['a', 'b']), bb: new Set(['a']) }), { aa: 0, bb: { allowed: 1, reason: 'r', added: day, expires: '2027-01-31' } }, day);
+  t('a recorded entry at its number passes and is printed', r.failures.length + r.worse, 0);
+  r = compare(rowsOf({ aa: new Set(['a', 'b', 'c']), bb: new Set(['a', 'b', 'c']) }), { aa: 0, bb: { allowed: 1, reason: 'r', added: day, expires: '2027-01-31' } }, day);
+  t('a recorded entry the pack came in under is stale', r.failures.length, 1);
+  r = compare(rowsOf({ aa: new Set(['a', 'b']), bb: new Set(['a']) }), { aa: 0, bb: { allowed: 1, reason: 'r', added: day, expires: '2026-12-01' } }, day);
+  t('an expired record fails', r.failures.length, 1);
+  r = compare(rowsOf({ aa: new Set(['a', 'b', 'c']), bb: new Set(['a', 'b']) }), { aa: 0, bb: 0, key_debt: [{ key: 'c', reason: 'r', added: day, expires: '2027-01-31' }] }, day);
+  t('a key record lifts the allowance of the packs that owe it', r.worse + r.failures.length, 0);
+  r = compare(rowsOf({ aa: new Set(['a', 'b', 'c']), bb: new Set(['a', 'b', 'c']) }), { aa: 0, bb: 0, key_debt: [{ key: 'c', reason: 'r', added: day, expires: '2027-01-31' }] }, day);
+  t('a key record nobody owes any more is stale', r.failures.length, 1);
+  r = compare(rowsOf({ aa: new Set(['a', 'b']), bb: new Set(['a', 'b']) }), { aa: 0, bb: 0, key_debt: [{ key: 'gone', reason: 'r', added: day, expires: '2027-01-31' }] }, day);
+  t('a key record for a key no pack asks for is stale', r.failures.length, 1);
   console.log('self-test: ' + pass + '/' + (pass + fail));
   return fail ? 1 : 0;
 }
@@ -182,11 +256,19 @@ if (baseFile) {
     console.error(`COULD-NOT-RUN: the baseline ${baseFile} could not be read (${e.message}), so nothing is compared`);
     process.exit(3);
   }
-  let worse = 0;
-  for (const r of rows) {
-    const allowed = Number(base[r.locale]);
-    if (!Number.isFinite(allowed)) { console.log(`  NEW PACK ${r.locale}: ${r.missing} missing, and it is not in the baseline`); worse++; continue; }
-    if (r.missing > allowed) { console.log(`  WORSE ${r.locale}: ${r.missing} missing, baseline allowed ${allowed}`); worse++; }
+  const today = new Date().toISOString().slice(0, 10);
+  /* ONE FILE, ONE SECTION PER PRODUCT. Measured 2026-12-29: four products share this file, and a locale code two
+     of them ship would share one allowance - lucid's "ar" would have been judged by cortex's number. A section
+     keyed by the pack directory keeps each product's record its own, and a directory with no section keeps reading
+     the flat file, so nothing that exists today changes meaning. */
+  const section = base[dir] && typeof base[dir] === 'object' && !Array.isArray(base[dir]) ? base[dir] : {};
+  const effective = { ...base, ...section };
+  delete effective[dir];
+  const { failures, worse } = compare(rows, effective, today);
+  if (failures.length) {
+    for (const f of failures) console.error(`FAIL ${f}`);
+    console.error(`FAIL: ${failures.length} recorded gap(s) in the baseline no longer describe the tree`);
+    process.exit(1);
   }
   if (worse) { console.error(`FAIL: ${worse} pack(s) carry more gaps than the baseline allows`); process.exit(1); }
   console.log('no pack carries more gaps than the baseline allows');
