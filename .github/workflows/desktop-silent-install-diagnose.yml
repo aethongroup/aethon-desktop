@@ -84,6 +84,10 @@ jobs:
                 cmd       = ($c.CommandLine -replace '\s+', ' ').Substring(0, [Math]::Min(140, ($c.CommandLine -replace '\s+', ' ').Length))
                 window    = if ($gp) { $gp.MainWindowTitle } else { '' }
                 has_window = if ($gp) { $gp.MainWindowHandle -ne 0 } else { $false }
+                # CPU SECONDS, because window-title-versus-no-window is binary and the question is not. A hang
+                # that waits on a handle or a service looks exactly like a long operation from titles alone; the
+                # difference is whether any process is accumulating processor time across the samples.
+                cpu_s     = if ($gp) { [math]::Round($gp.CPU, 1) } else { '' }
               }
             }
             $snapshots += $rows
@@ -103,8 +107,22 @@ jobs:
           # What did it install, if anything, while we watched.
           Write-Output "=== apps present under LOCALAPPDATA\Programs:"
           Get-ChildItem "$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue | Select-Object Name | Format-Table -AutoSize | Out-String | Write-Output
+          # THE THREE READINGS, NAMED SO THE LOG SAYS WHICH ONE THIS IS rather than leaving it to the reader:
+          # a window title on the installer or a child is a prompt /S does not skip; no window but CPU climbing
+          # across samples is a long operation; no window and CPU flat is a hang, waiting on something that will
+          # never come. Flat CPU with no window is the reading a 25-minute stall most looks like.
+          $windows = @($snapshots | Where-Object { $_.has_window } | Select-Object -ExpandProperty window -Unique)
+          $cpuFirst = ($snapshots | Select-Object -First 1).cpu_s
+          $cpuLast  = ($snapshots | Select-Object -Last 1).cpu_s
+          if ($windows.Count -gt 0) {
+            Write-Output "READING: a window appeared - '$($windows -join ''; '')' - so something is waiting for a person and /S did not skip it"
+          } elseif ($cpuLast -ne '' -and $cpuFirst -ne '' -and ($cpuLast - $cpuFirst) -ge 1) {
+            Write-Output "READING: no window, and CPU climbed from $cpuFirst to $cpuLast second(s) - a long operation, not a prompt"
+          } else {
+            Write-Output "READING: no window and CPU flat at $cpuLast second(s) - the installer is hung, waiting on something that will never come, not working"
+          }
           if (-not $p.HasExited) {
-            Write-Output "COULD-NOT-RUN: the installer had not exited after $wait seconds; the tree above says whether it was waiting on a window or working. Nothing is claimed about the install."
+            Write-Output "COULD-NOT-RUN: the installer had not exited after $wait seconds; the reading above and the tree say whether it was waiting on a window, working, or hung. Nothing is claimed about the install."
             try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { }
             exit 3
           }
