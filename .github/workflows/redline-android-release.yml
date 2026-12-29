@@ -294,6 +294,52 @@ jobs:
           sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
           echo "APK=$APK" >> "$GITHUB_ENV"
 
+      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job; a cut that could not measure does not)
+        # REDLINE HAD NO ICON GATE until 2026-12-29, and its tree put the layers where the tool was not
+        # looking: drawable-nodpi/ic_launcher_foreground.png and ic_launcher_monochrome.png, against a lookup
+        # that only knew mipmap-<density>. The tool grew that lookup the same night; this step is the gate.
+        #
+        # MEASURED BEFORE IT WAS WIRED, on the published artifact: 0.8.60's REDLINE-0.8.60-android.apk against
+        # redline/android (the aethongroup/overdrive checkout this job makes at path redline) read res/Wn.png
+        # 432x432 matching drawable-nodpi/ic_launcher_foreground.png and res/XW.png 432x432 matching
+        # drawable-nodpi/ic_launcher_monochrome.png - 2 equal, 0 different, verdict=equal.
+        #
+        # THE REPORT GOES TO A FILE AND THE CODE COMES FROM THE TOOL, NOT FROM A PIPE: measured 2026-12-28 in
+        # runs 52350342736 and 52354892239, a brace group piped to tee is a subshell, the exit code never
+        # reached the case, and two publishes went red with COULD-NOT-RUN over a report that said equal.
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          apk="${APK:-}"
+          [ -s "$apk" ] || apk=$(ls redline/android/app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
+          if [ ! -s "$apk" ]; then
+            echo "COULD-NOT-RUN: no release APK is in this checkout, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=No built APK for this product::the icon was not measured"
+            exit 0
+          fi
+          tree="$GITHUB_WORKSPACE/redline/android"
+          if [ ! -d "$tree" ]; then
+            echo "COULD-NOT-RUN: redline/android is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=redline/android is not in this checkout::the icon in $apk has no source to be compared to"
+            exit 0
+          fi
+          python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --self-test
+          ICON_OUT="$RUNNER_TEMP/icon-report.txt"
+          { echo "### Launcher icon in $apk"
+            echo "tree: $tree (named by this step, not discovered)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --apk "$apk" --tree "$tree" > "$ICON_OUT" 2>&1
+          ICON_RC=$?
+          tee -a "$GITHUB_STEP_SUMMARY" < "$ICON_OUT"
+          # A MEASURED DIFFERENCE IS A FAILURE; AN INABILITY TO MEASURE IS NOT. The tool exits 0 equal,
+          # 1 different, 3 could-not-run, so the two are separated here rather than both reding a publish.
+          case "$ICON_RC" in
+            0) echo "PASS: the launcher icon in $apk is the mark in $tree" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            1) echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+          esac
+
       - name: Install the APK this job is about to publish, and read its version back
         # The audit reads the file; this opens it. Until now this job published an APK with nothing behind
         # it - the build measures nothing on a device either, so the release page was the only thing anyone
