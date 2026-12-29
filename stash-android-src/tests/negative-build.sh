@@ -151,14 +151,21 @@ mktree() { # dest
   local d="$1"
   rm -rf "$d"; mkdir -p "$d/tools"
   cp -a "$SRC" "$d/stash-android-src"
-  cp -a "$(cd "$SRC/.." && pwd)/tools/release" "$d/tools/"
-  # tools/i18n TOO, BECAUSE THE BUILD'S OWN PREMISES NOW READ IT. Measured 2026-12-29: run 52562684473 on 72ad7de306
-  # failed K and K2 with "it did not name STASH_COMMIT" and "it did not name the missing stamp tool" - the build
-  # refused, but for the wrong reason, because premises.sh runs before the commit and stamp checks and its
-  # pack-provenance check died on "can't open file '/tmp/.../tools/i18n/pack-provenance.py'". A fixture tree that
-  # cannot get PAST the earlier stages cannot say anything about a later refusal: it reports the first thing that
-  # went wrong, which was the fixture's own incompleteness. The cases assert refusals the build makes after the
-  # premises, so the fixture tree has to carry everything the premises read.
+  # THE WHOLE tools/ TREE, NOT THE PART A PREMISE HAPPENED TO READ THAT DAY. It copied tools/release, which was what
+  # the premises read when the line was written; then a premise learned to read tools/i18n and the fixture tree
+  # could not run it. Measured 2026-12-29: run 52562684473 on 72ad7de306 failed K and K2 with "it did not name
+  # STASH_COMMIT" and "it did not name the missing stamp tool" - the build refused, but for the wrong reason, because
+  # premises.sh runs before the commit and stamp checks and its pack-provenance check died on "can't open file
+  # '/tmp/.../tools/i18n/pack-provenance.py'". A fixture tree that cannot get PAST the earlier stages cannot say
+  # anything about a later refusal: it reports the first thing that went wrong, which was the fixture's own
+  # incompleteness. A copy list that has to be updated every time the premises grow will be forgotten; copying the
+  # tree they all live in will not.
+  #
+  # WHAT MAKES THE WHOLE-TREE COPY SAFE: no case here asserts an ABSENCE inside tools/. They all assert the presence
+  # of a refusal and the sentence naming it. The nearest is K2, which removes the stamp tool with `rm -f` AFTER the
+  # copy - the case establishes its own absence instead of trusting the tree not to have it. A premise that ever
+  # asserts an absence inside tools/ must be written that way, because this copy cannot establish it.
+  cp -a "$(cd "$SRC/.." && pwd)/tools" "$d/tools-copy" && rm -rf "$d/tools" && mv "$d/tools-copy" "$d/tools"
   cp -a "$(cd "$SRC/.." && pwd)/.gitignore" "$d/" 2>/dev/null
   cp -a "$(cd "$SRC/.." && pwd)/.github" "$d/" 2>/dev/null
   rm -rf "$d/stash-android-src/out"
