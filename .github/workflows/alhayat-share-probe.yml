@@ -141,6 +141,45 @@ jobs:
             adb logcat -d 2>/dev/null | grep -i "native-session" | tail -5 || echo "note: no native-session line yet"
             echo "=== the shell's own port and session lines:"
             adb logcat -d 2>/dev/null | grep -E "AlHayatPort|AlHayatRoomSession" | tail -5 || true
+            # THE SHIPPED PAGE, DRIVEN OVER LOOPBACK, BECAUSE THE TREE CAN NEVER BE READ HERE. The app serves its
+            # own bundled page from 127.0.0.1:8731 (MainActivity: new ServerSocket(8731, 8, 127.0.0.1), with
+            # deliberately no fallback port because the origin carries the page's storage), so `adb forward` puts
+            # exactly that page on this machine. This measures THREE things and says which:
+            #   1. the page the APK carries answers over the forward, and it is the page with the sign-in form on it
+            #      (the two inputs the student types into, by the ids app.js gives them);
+            #   2. the base the page resolves for its room, read from the injected window.AH_ROOM_BASE, and the
+            #      sign-in endpoint that base names answers as data;
+            #   3. whether those credentials have an account - and if they do not, this step says so rather than
+            #      creating one, because a gate that registers accounts to test sign-in has changed the thing it
+            #      was measuring.
+            # WHAT IT DOES NOT MEASURE, and the sentence says so: the app's WebView rendering that page and wiring
+            # its form. That needs a browser or a devtools socket and is a separate row.
+            LOOPBACK_UNMEASURED=""
+            adb forward tcp:8731 tcp:8731 || echo "note: adb forward answered non-zero"
+            page=$(curl -sS -m 25 http://127.0.0.1:8731/ || true)
+            if [ -z "$page" ]; then
+              LOOPBACK_UNMEASURED="the app's own page did not answer on 127.0.0.1:8731 through adb forward, so nothing about the shipped sign-in form was measured"
+            else
+              echo "the shipped page answered over loopback: $(printf '%s' "$page" | wc -c) byte(s)"
+              script=$(curl -sS -m 25 http://127.0.0.1:8731/app.js || true)
+              for id in nameIn pinIn; do
+                if printf '%s' "$script" | grep -q "id=\"$id\""; then echo "the shipped page carries #$id"
+                else LOOPBACK_UNMEASURED="the shipped page carries no #$id, so the form this gate knows how to drive is not the form the app serves"; fi
+              done
+              base=$(printf '%s' "$page" | sed -n 's/.*window\.AH_ROOM_BASE="\([^"]*\)".*/\1/p' | head -1)
+              [ -n "$base" ] || base=$(printf '%s' "$script" | sed -n 's/.*AH_ROOM_BASE="\([^"]*\)".*/\1/p' | head -1)
+              echo "the page resolves its room base to: ${base:-NOT FOUND IN THE SERVED BYTES}"
+              if [ -n "$base" ]; then
+                ans=$(curl -sS -m 25 -X POST "$base/account" -H 'content-type: application/json' \
+                      --data "{\"name\":\"${{ inputs.account_name }}\",\"pin\":\"${{ inputs.account_pin }}\",\"mode\":\"login\"}" || true)
+                echo "the room's sign-in endpoint answered: $ans"
+                case "$ans" in
+                  *'"ok":true'*) echo "SIGN-IN MEASURED: the room accepted this account through the base the shipped page names, and returned a session. This is the page's own endpoint and the page's own base - not the app's WebView wiring it." ;;
+                  *no_account*) echo "NOT MEASURED AS A SIGN-IN: the room has no account by this name. This gate does not create one, so the sign-in itself is unproven here; the device path creates it when it types." ;;
+                  *) LOOPBACK_UNMEASURED="the room's sign-in endpoint answered something this step does not recognise, so nothing is concluded about signing in: $ans" ;;
+                esac
+              fi
+            fi
             ensure_app() {
               F=$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1)
               case "$F" in
@@ -309,6 +348,11 @@ jobs:
             fi
             timeout 60 adb logcat -d > out/logcat.txt || true
             ls -l out
+            # THE LOOPBACK MEASUREMENT FAILS THE RUN, AFTER THE SHARE EVIDENCE IS KEPT. It is checked here rather
+            # than where it happened so the share record still lands in the artifact, and it is a failure rather
+            # than a warning because a step that could not measure the shipped page has not concluded anything
+            # about it - the same rule as everywhere else tonight.
+            [ -z "$LOOPBACK_UNMEASURED" ] || { echo "COULD-NOT-RUN: $LOOPBACK_UNMEASURED"; exit 3; }
 
           logcat-declared: none
 
