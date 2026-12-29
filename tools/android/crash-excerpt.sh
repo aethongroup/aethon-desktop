@@ -75,6 +75,7 @@ LOG
   out=$(bash "$0" "$T/none.txt" 2>&1); rc=$?
   [ "$rc" = 3 ] || bad "a log with no crash did not answer 3 (rc=$rc)"
   case "$out" in *"no FATAL EXCEPTION"*) ok "the no-crash sentence says so";; *) bad "the no-crash sentence is missing";; esac
+  case "$out" in *"the log covers 12-29 16:49:01"*) ok "the no-crash answer says what the log covers";; *) bad "the no-crash answer does not say what the log covers";; esac
 
   # A missing file is not a pass.
   bash "$0" "$T/does-not-exist.txt" >/dev/null 2>&1; rc=$?
@@ -126,6 +127,13 @@ OTHER=$(grep -A2 'FATAL EXCEPTION' "$FILE" 2>/dev/null | grep -m1 'Process:' | s
 if [ -n "$OTHER" ]; then
   echo "no FATAL EXCEPTION for $PKG in $FILE, and the process still went away - the log carries a crash of $OTHER instead, which is not this app's crash. A process that disappears without a FATAL EXCEPTION was killed (low memory, a force-stop, or the launcher's own cleanup), which is a different finding from a crash."
 else
+  # WHETHER THE LOG COVERS THE DEATH AT ALL. A log that starts after the process died, or one the buffer
+  # truncated, answers "no crash" for a reason that has nothing to do with the app - and the reader must say
+  # which of the two it is looking at rather than assume the log is complete. The first and last timestamps
+  # are printed so a person can compare them with the moment the process was found gone.
+  FIRST=$(head -1 "$FILE" 2>/dev/null | cut -c1-18)
+  LAST=$(tail -1 "$FILE" 2>/dev/null | cut -c1-18)
   echo "no FATAL EXCEPTION for $PKG in $FILE, and no other process crashed either - so the process went away without a Java crash: killed, force-stopped, or the system reclaimed it. That is a different finding from a crash, and it points at the device or the launch, not at an exception."
+  echo "the log covers ${FIRST:-<no first line>} to ${LAST:-<no last line>} - if that ends well before the process was found gone, this log does not cover the death and its silence is not evidence about the app."
 fi
 exit 3
