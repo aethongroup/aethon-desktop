@@ -1,6 +1,61 @@
 {
- "why": "Known shortfall for STASH, measured by tools/release/i18n-key-parity.mjs in its properties shape: en.properties is the key space (126 keys) and the 97 .properties packs beside it are the packs. Measured 2026-12-16: 0 cells short, so every pack carries every key. That is not the same as every value being translated - the English values STASH still shows are a value gap, counted in tools/release/stash-label-table.json and the English-cell work, not here. Before this shape existed the instrument could not read a .properties tree at all, so STASH was the one product with no number rather than a number of zero.\n\n2026-12-19: lib.no_folder was the first key to break that zero - it landed with only en and ar carrying it, so 96 of the 98 packs never received it. It was recorded at 96 packs that day and filled in the same commit: 94 packs in their own language, and my and ti left with the English string because neither could be written with confidence here. The entry is gone because the shortfall is gone; a count that stayed at 96 after the fill would hide the next regression.",
- "measured": "2026-12-16T07:22:26.761Z, i18n-key-parity.mjs --web stash-android-src/app/assets over 97 pack(s) against 126 English key(s): 0 cell(s) short across 0 string(s). 2026-12-19, same shape over 97 pack(s) against 128 English key(s): 96 cell(s) short across 1 string (lib.no_folder), recorded. 2026-12-19 later the same day, after the fill: 0 cell(s) short across 0 string(s) in 97 pack(s).",
+ "why": "Known shortfall for STASH, measured by tools/release/i18n-key-parity.mjs in its properties shape: en.properties is the key space (126 keys) and the 97 .properties packs beside it are the packs. Measured 2026-12-16: 0 cells short, so every pack carries every key. That is not the same as every value being translated - the English values STASH still shows are a value gap, counted in tools/release/stash-label-table.json and the English-cell work, not here. Before this shape existed the instrument could not read a .properties tree at all, so STASH was the one product with no number rather than a number of zero.\n\n2026-12-19: lib.no_folder was the first key to break that zero - it landed with only en and ar carrying it, so 96 of the 98 packs never received it. It was recorded at 96 packs that day and filled in the same commit: 94 packs in their own language, and my and ti left with the English string because neither could be written with confidence here. The entry is gone because the shortfall is gone; a count that stayed at 96 after the fill would hide the next regression.\n\n2026-12-29: Phase 3 added nine keys in one commit - six for the diagnostic sentences (diag.host, diag.bytes, diag.truncated, diag.network, diag.space, diag.stopped) and three for a saved profile that no longer matches the build that made it (profile.stale, profile.unstamped, profile.unreadable). English and Arabic carry all nine; the other 96 packs have not received them, which is keyset drift and is counted here rather than left as nine keys quietly English on every other phone. Each entry says why it needs a person and when the debt expires.",
+ "measured": "2026-12-16T07:22:26.761Z, i18n-key-parity.mjs --web stash-android-src/app/assets over 97 pack(s) against 126 English key(s): 0 cell(s) short across 0 string(s). 2026-12-19, same shape over 97 pack(s) against 128 English key(s): 96 cell(s) short across 1 string (lib.no_folder), recorded. 2026-12-19 later the same day, after the fill: 0 cell(s) short across 0 string(s) in 97 pack(s). 2026-12-29, after Phase 3's nine new keys, over 97 pack(s) against 137 English key(s): 864 cell(s) short across 9 string(s) (keyset drift, recorded).",
  "owner": "the language lane",
- "entries": {}
+ "entries": {
+  "diag.host": {
+   "packs": 96,
+   "class": "keyset_drift",
+   "expires": "2027-02-12",
+   "why": "New in Phase 3 on 2026-12-29: diag.host ships in en.properties and ar.properties; the other 96 packs need it written in their language. Until then they read the English sentence, which is a gap and not a translation."
+  },
+  "diag.bytes": {
+   "packs": 96,
+   "class": "keyset_drift",
+   "expires": "2027-02-12",
+   "why": "New in Phase 3 on 2026-12-29: diag.bytes ships in en.properties and ar.properties; the other 96 packs need it written in their language. Until then they read the English sentence, which is a gap and not a translation."
+  },
+  "diag.truncated": {
+   "packs": 96,
+   "class": "keyset_drift",
+   "expires": "2027-02-12",
+   "why": "New in Phase 3 on 2026-12-29: diag.truncated ships in en.properties and ar.properties; the other 96 packs need it written in their language. Until then they read the English sentence, which is a gap and not a translation."
+  },
+  "diag.network": {
+   "packs": 96,
+   "class": "keyset_drift",
+   "expires": "2027-02-12",
+   "why": "New in Phase 3 on 2026-12-29: diag.network ships in en.properties and ar.properties; the other 96 packs need it written in their language. Until then they read the English sentence, which is a gap and not a translation."
+  },
+  "diag.space": {
+   "packs": 96,
+   "class": "keyset_drift",
+   "expires": "2027-02-12",
+   "why": "New in Phase 3 on 2026-12-29: diag.space ships in en.properties and ar.properties; the other 96 packs need it written in their language. Until then they read the English sentence, which is a gap and not a translation."
+  },
+  "diag.stopped": {
+   "packs": 96,
+   "class": "keyset_drift",
+   "expires": "2027-02-12",
+   "why": "New in Phase 3 on 2026-12-29: diag.stopped ships in en.properties and ar.properties; the other 96 packs need it written in their language. Until then they read the English sentence, which is a gap and not a translation."
+  },
+  "profile.stale": {
+   "packs": 96,
+   "class": "keyset_drift",
+   "expires": "2027-02-12",
+   "why": "New in Phase 3 on 2026-12-29: profile.stale ships in en.properties and ar.properties; the other 96 packs need it written in their language. Until then they read the English sentence, which is a gap and not a translation."
+  },
+  "profile.unstamped": {
+   "packs": 96,
+   "class": "keyset_drift",
+   "expires": "2027-02-12",
+   "why": "New in Phase 3 on 2026-12-29: profile.unstamped ships in en.properties and ar.properties; the other 96 packs need it written in their language. Until then they read the English sentence, which is a gap and not a translation."
+  },
+  "profile.unreadable": {
+   "packs": 96,
+   "class": "keyset_drift",
+   "expires": "2027-02-12",
+   "why": "New in Phase 3 on 2026-12-29: profile.unreadable ships in en.properties and ar.properties; the other 96 packs need it written in their language. Until then they read the English sentence, which is a gap and not a translation."
+  }
+ }
 }
