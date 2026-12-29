@@ -150,7 +150,19 @@ def findings_for(body, step_name):
     return out
 
 
-def run(root, explain, only=None):
+def uses_translator(path):
+    """Does this file call the fleet's single exit translator, tools/release/gate-exit.sh?
+
+    Two faults look identical in a count and are fixed differently. A file that never calls
+    gate-exit.sh has never had the contract applied to it: the branch is a gap. A file that calls
+    it and then hand-writes `exit 0` on a COULD-NOT-RUN has bypassed a contract it already knows:
+    the branch is a bypass. gate-exit.sh's own header names the second as the repair it forbids
+    ("copy this script into a local path and edit the branch").
+    """
+    return 'gate-exit.sh' in open(path, encoding='utf-8', errors='replace').read()
+
+
+def run(root, explain, only=None, triage=False):
     wf = os.path.join(root, '.github', 'workflows')
     if not os.path.isdir(wf):
         print(f'COULD-NOT-RUN: no .github/workflows under {root}', file=sys.stderr)
@@ -160,8 +172,10 @@ def run(root, explain, only=None):
         print(f'COULD-NOT-RUN: {wf} holds no workflow files', file=sys.stderr)
         return 3
     found, steps, branches = [], 0, 0
+    translator = {}
     for name in files:
         path = os.path.join(wf, name)
+        translator[name] = uses_translator(path)
         for step_name, body in read_steps(path):
             steps += 1
             branches += sum(1 for _, t in body
@@ -172,6 +186,16 @@ def run(root, explain, only=None):
                     continue
                 found.append((name, lineno, kind, sname, text, window))
     print(f'could-not-run-exits: {len(files)} workflow files, {steps} run steps, {branches} COULD-NOT-RUN branches')
+    if triage:
+        gap = bypass = 0
+        for name, lineno, kind, sname, text, window in found:
+            if kind != 'exit-zero':
+                continue
+            where = 'bypass' if translator.get(name) else 'gap'
+            gap += where == 'gap'
+            bypass += where == 'bypass'
+            print(f'{where:6s} {name}:{lineno}: [{sname}] {text[:150]}')
+        print(f'triage: exit-zero={gap + bypass} of which gap (the file never calls gate-exit.sh)={gap}, bypass (it does, and this branch ignores it)={bypass}')
     for name, lineno, kind, sname, text, window in found:
         print(f'{name}:{lineno}: {kind}: [{sname}] {text[:120]}')
         if explain:
@@ -220,11 +244,15 @@ def main():
     ap.add_argument('--root', default='.')
     ap.add_argument('--explain', action='store_true')
     ap.add_argument('--self-test', action='store_true')
+    ap.add_argument('--triage', action='store_true',
+                    help='for each exit-zero branch, say whether its file calls gate-exit.sh at all: '
+                         'gap (never) or bypass (it does, and this branch ignores it). Two faults that '
+                         'look alike in a count and are fixed differently.')
     ap.add_argument('--only', choices=['exit-zero', 'no-exit', 'unnamed'],
                     help='report one kind of finding, so a rule can be wired on its own '
                          'while the others are still being cleared. The full run is the default.')
     a = ap.parse_args()
-    return self_test() if a.self_test else run(a.root, a.explain, a.only)
+    return self_test() if a.self_test else run(a.root, a.explain, a.only, a.triage)
 
 
 if __name__ == '__main__':
