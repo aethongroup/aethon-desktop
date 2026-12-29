@@ -115,6 +115,16 @@ jobs:
             [ -n "$ACT" ] || { echo "COULD-NOT-RUN: no launchable activity for com.alhayat.room"; exit 3; }
             adb shell am start -n "$ACT"
             sleep 8
+            # UIAUTOMATOR WAITS FOR THE ACCESSIBILITY STREAM TO GO QUIET, AND A WEBVIEW WITH A RUNNING ANIMATION
+            # NEVER DOES. Measured 2026-12-29 on run 52571142435: three dump attempts, every one "ERROR: could not
+            # get idle state" and no file written, with the app in front the whole time. These three settings are
+            # the documented way to let a dump settle. If the dump reads afterwards, the tree-read wall was one
+            # settings command and the WebView was never the problem; if it still does not, the app's own rendering
+            # genuinely never settles, which is a finding about the app rather than the harness.
+            for sc in window_animation_scale transition_animation_scale animator_duration_scale; do
+              adb shell settings put global "$sc" 0 >/dev/null 2>&1 || echo "note: could not set $sc"
+            done
+            echo "animation scales: window=$(adb shell settings get global window_animation_scale) transition=$(adb shell settings get global transition_animation_scale) animator=$(adb shell settings get global animator_duration_scale)"
             # WHICH ROOM ADDRESS THE APP ACTUALLY HAS, MEASURED ON THE DEVICE. The page posts its sign-in to
             # ${ROOM}/account, and ROOM is decided in app.js from location.protocol: over http - which is how the
             # app loads its own page from 127.0.0.1:8731 - it is http://127.0.0.1:8100 unless NATIVE.room or a
