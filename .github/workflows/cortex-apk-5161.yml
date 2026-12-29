@@ -33,14 +33,21 @@ jobs:
           # An unavailable live site leaves this comparison unverified. Keep the independent
           # package/device checks, but do not fetch or compare the live bytes on that verdict.
           if [ "$rc" -ne 0 ]; then exit 0; fi
-          bash tools/pull-live-web.sh https://cortex-datum.pages.dev /tmp/live-cortex tools/live-web/cortex.list --strict
+          # THE LIST IS DERIVED FROM THE SITE'S OWN MANIFEST, NOT COPIED. Measured 2026-12-30 on run 52631805202:
+          # this step named tools/live-web/cortex.list, which its own header marks SUPERSEDED, and that file
+          # demands aethon-auth.js - a desktop-only credential file that is 404 on the host by design. The gate
+          # refused a package for not carrying a file the site does not serve. derive-list.mjs reads the site's
+          # manifest-files.json, so a file the site adds cannot be missing from the package and a file it drops
+          # cannot be demanded of it; cortex.extra.list carries only what the app needs and the manifest omits.
+          node tools/live-web/derive-list.mjs https://cortex-datum.pages.dev tools/live-web/cortex.extra.list > /tmp/cortex.list
+          bash tools/pull-live-web.sh https://cortex-datum.pages.dev /tmp/live-cortex /tmp/cortex.list --strict
           rm -rf /tmp/apk-assets && mkdir -p /tmp/apk-assets
           unzip -q -o cx5161/CORTEX-Android-5.16.1.apk 'assets/*' -d /tmp/apk-assets
           stale=0
           while IFS= read -r p; do
             [ -z "$p" ] && continue
             cmp -s "/tmp/live-cortex/$p" "/tmp/apk-assets/assets/$p" || { echo "STALE $p"; stale=1; }
-          done < tools/live-web/cortex.list
+          done < /tmp/cortex.list
           test "$stale" = "0"
           echo "APK assets match the live web byte for byte"
       - name: Package checks
