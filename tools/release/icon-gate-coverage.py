@@ -115,6 +115,15 @@ def check(rows, directory):
             out.append('COULD-NOT-RUN  %-12s %s' % (row['slug'], err_p or err_g))
             unreadable += 1
             continue
+        if gated is None or pubs is None:
+            # A ROW THAT CLAIMS COVERAGE OVER NOTHING MUST FAIL, NOT CRASH. Measured 2026-12-29 while planting a
+            # gap: a covered row naming "unnamed" reached `ICON_STEP not in gated` with gated None and died with
+            # a TypeError, so the job would have gone red on a traceback instead of on a sentence naming the row.
+            out.append('FAIL  %-12s claims covered, but there is no workflow file to point at (gated "%s", '
+                       'publishes "%s"), so this row is claiming a gate that cannot be read'
+                       % (row['slug'], row['gated'], row['publishes']))
+            wrong += 1
+            continue
         if ICON_STEP not in gated:
             out.append('FAIL  %-12s %s is the gated workflow and carries no %s step, so the bytes this row '
                        'calls covered were never measured' % (row['slug'], row['gated'], ICON_STEP))

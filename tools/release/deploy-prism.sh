@@ -1128,7 +1128,13 @@ printf '  GITHUB_SHA=%s GITHUB_REF=%s GITHUB_HEAD_REF=%s GITHUB_WORKSPACE=%s\n' 
 if git cat-file -e "${SC}^{commit}" 2>/dev/null; then
   printf '  the sha being sent is a commit in this clone\n'
 else
-  printf '  the sha being sent is NOT a commit in this clone, so this deploy is about to ask for a tree this repository cannot serve\n'
+  # A COMMIT THAT IS NOT REACHABLE IS NOT A REF, AND THIS SCRIPT SHOULD NOT HAND ONE TO A RELEASE. Measured
+  # 2026-12-29: prism-web-deploy run 52413652231 dispatched prism-web-release run 52414905283 with a sha that
+  # is in neither repository, and the failure surfaced two minutes later in the release's own checkout as
+  # "fatal: remote error: upload-pack: not our ref ..." - a different run, a different log, and no sentence
+  # saying which sha or which clone could not serve it. Refused here instead, by name, before anything is sent.
+  printf 'FAIL: this deploy is about to send %s as source_commit, and %s is not a commit in this clone (%s), so prism-web-release would be asked to check out a tree this repository cannot serve. Nothing was dispatched.\n' "$SC" "$SC" "$PWD"
+  exit 1
 fi
 gh workflow run prism-web-release.yml --repo "$REPO" -f build="$B" -f source_commit="$SC" \
   || { echo "FAIL: could not dispatch the web release workflow for $B"; exit 1; }
