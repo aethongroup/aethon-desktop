@@ -306,16 +306,12 @@ try {
   };
   for (const name of tracked) {
     if (files.has(name)) writeStage(name, files.get(name));
-    /* THE STAGE MUST CARRY A CARRIER, OR THE DERIVATION INVENTS A WIDTH. A fresh "{}" left this tree's only
-       id-shaped token the scratch placeholder below - seven hex, a width this tree does not use - so
-       build-id.py read seven from the stage and emitted a seven-hex id, and the shape check then refused its
-       own derivation with "build-id.py returned an invalid identity". On 2026-12-29 that refusal was the
-       whole of generated-copies-refuses.test.sh's first arm: the rule refused a clean tree, so it could not
-       be the thing that catches a stale one. The real version.json is blanked WHOLE by the derivation
-       (build-id.py's _normalise treats version.json as a document the stamp writes), so staging it changes
-       no hash - it gives the derivation the width this tree's own carriers hold, which is the fact the id is
-       supposed to follow. */
-    else if (name === 'version.json') writeStage(name, existsSync(versionPath) ? readFileSync(versionPath) : '{}\n');
+    /* AN EMPTY version.json IN THE STAGE, AND THE WIDTH FROM THE PLACEHOLDER. Staging the real one looked
+       right - it carries an id of this tree's width - but it put the version this run is about to change into
+       the hash, so the fixed point below broke the moment the number moved: 2.2.99 to 2.2.100 moved the id
+       from vb59f232f6385 to vb6dd2aadf04d and every bump threw. The width comes from the scratch placeholder
+       instead, which is written at this tree's width and is blanked out of the hash like any other id. */
+    else if (name === 'version.json') writeStage(name, '{}\n');
     else writeStage(name, readFileSync(join(here, name)));
   }
   const derive = (flag, ...args) => execFileSync('python3', [join(repo, 'tools/release/build-id.py'), 'ident', flag, ...args], { cwd: repo, encoding: 'utf8' }).trim();
