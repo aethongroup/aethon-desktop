@@ -80,7 +80,7 @@ jobs:
           # bundle carries a sentence no earlier bundle had, and the live host either answers it or does not.
           # A room is minted for the test, and nothing of anyone else's is touched.
           ROOM=c0ffee$(date +%s | tail -c 7)
-          CODE=ZZCI$ROOM
+          CODE=$(printf "ZZCI%s" "$ROOM" | tr "a-z" "A-Z")   # the worker normalises the code to A-Z0-9 before hashing it, so the test must too
           URL=https://alhayat-class-room.aethongroup.workers.dev
           BODY=$(printf '{"code":"%s"}' "$CODE")
           HASH=$(printf 'BENCH2|%s' "$CODE" | sha256sum | cut -d' ' -f1 | cut -c1-18)
