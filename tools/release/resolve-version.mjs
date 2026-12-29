@@ -261,10 +261,15 @@ if (pageUrl) {
     const r = await fetch(pageUrl, { headers: { 'cache-control': 'no-cache' } });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
-    /* THE PRODUCT'S NUMBER, NOT THE WEB BUILD'S. version.json carries both: `version` is the web build's
-     * number and the stamp moves it on every deploy, `product.version` is the newest published installer,
-     * resolved from the per-platform feeds. Reading the web number here is how the desktop came to be
-     * numbered from a page that had run ahead of anything downloadable. */
+    /* THE PRODUCT BLOCK IS AN OUTPUT OF A RELEASE, NEVER AN INPUT TO ONE. This used to read
+     * `product.version` as the number a cut counts from, and that made the desktop version its own history:
+     * the block is written BY the last desktop release, so reading it back means every cut numbers itself one
+     * above the previous cut and never reaches the number the product is actually on. Measured 2026-12-29 on
+     * ORION: the shell's version was 0.6.90 (the tree's VERSION-ORDER and the page's top-level `version` both
+     * said so) while the block still said 0.6.42 from the last desktop release, so a cut dispatched with no
+     * version input published 0.6.43 - a number nobody chose, 47 versions behind its own shell.
+     * The block's PRESENCE still decides whether this page is old enough to need the transition fallback; its
+     * VALUE is not read as an input. */
     const pv = j.product && j.product.version ? String(j.product.version).trim() : '';
     const state = productBlockState({ hasBlock: !!pv, stamp: j.stamp });
     if (!state.ok) {
@@ -275,7 +280,11 @@ if (pageUrl) {
       /* ONE DEPLOY WIDE, AND IT SAYS SO IN THE LOG. A fallback nobody can see is the same as no floor. */
       console.log(`TRANSITION: the page (stamp ${j.stamp || 'none'}) has no product block yet, so this cut reads the web version ${j.version} once; from stamp orion-web-v${PRODUCT_BLOCK_FLOOR_STAMP} onwards a page without the block is refused`);
     }
-    declared = pv || String(j.version || '').trim();
+    /* THE SHELL'S NUMBER IS THE PRODUCT'S. The top-level `version` moves with the shell, and the release writes
+     * `product.version` on the way out - so a cut publishes the shell's number UNCHANGED. That is not a no-op:
+     * it states that the shell has already moved past the last release, and a reader who does not know that
+     * will read the absence of a bump as a bug and add one back. */
+    declared = String(j.version || '').trim() || pv;
     if (!declared) throw new Error('the page version.json carries no version and no product version');
     declaredSource = pageUrl;
   } catch (e) {

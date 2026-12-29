@@ -71,13 +71,18 @@ jobs:
           # over; resolve-version accepts exactly that number and refuses anything else, including one
           # further, so the increment cannot drift by arithmetic nobody checked.
           page="https://orion-2t5.pages.dev/version.json?v=$(date +%s)"
-          product=$(curl -fsS "$page" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);process.stdout.write(String((j.product&&j.product.version)||j.version||""))})')
-          test -n "$product" || { echo "COULD-NOT-RUN: the page carries no product version and no version, so this cut has nothing to count from"; exit 3; }
-          next=$(node -e 'const m=/^(\d+)\.(\d+)\.(\d+)$/.exec(process.argv[1]||"");if(!m){console.error("COULD-NOT-RUN: the product version "+process.argv[1]+" is not ordered");process.exit(3)}process.stdout.write(m[1]+"."+m[2]+"."+(Number(m[3])+1))' "$product")
-          echo "the page's product version is $product, so this cut publishes $next"
-          # A person may still pass a version at dispatch; when they do it is handed over as-is and
-          # resolve-version refuses it unless it is exactly the number above the product's.
-          want="${INPUT_VERSION:-$next}"
+          # THE SHELL'S NUMBER IS THE PRODUCT'S NUMBER, AND THE CUT PUBLISHES IT UNCHANGED.
+          # This used to read the page's product block and add one, which made the desktop version its own
+          # history: the block is written BY the last desktop release, so every cut numbered itself one above
+          # the previous cut. Measured 2026-12-29: the shell was 0.6.90 - VERSION-ORDER and the page's
+          # top-level version both said so - while the block still said 0.6.42, and a cut dispatched with no
+          # version input published 0.6.43, a number nobody chose and 47 behind its own shell.
+          # "Publish unchanged" is not a no-op: it says the shell has already moved past the last release.
+          shellver=$(curl -fsS "$page" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);process.stdout.write(String(j.version||""))})')
+          test -n "$shellver" || { echo "COULD-NOT-RUN: the page carries no top-level version, so this cut has nothing to publish under"; exit 3; }
+          echo "the page's shell version is $shellver, which is the product's number, and this cut publishes it unchanged"
+          # A person may still pass a version at dispatch; resolve-version refuses it unless it agrees with the page.
+          want="${INPUT_VERSION:-$shellver}"
           out=$(node tools/release/resolve-version.mjs --product orion --family orion-desktop \
                   --from-page "$page" --version "$want")
           printf '%s\n' "$out"
