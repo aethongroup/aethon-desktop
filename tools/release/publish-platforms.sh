@@ -315,9 +315,17 @@ fi
 #                                             than a feed that is late.
 # The family is read, not string-matched by guesswork: the platform suffix is stripped and the result has to be
 # a product in products.json, or the step skips and says what it stripped to.
+# THE ROW BELONGS TO THE CHANNEL BUILD. Measured 2026-12-29 in ident-android run 52436349249: the STORE build at
+# 2.2.100 refused to publish because ident/android carried 2.2.97, the channel's number - "the feed carries ident
+# android-store at a version that is not 2.2.100 ... this stops". Both families map to one product+platform row,
+# and the row is what a person downloads from the site, which a store build is not. So a store publish is not
+# compared against the row at all; the channel publish keeps the check unchanged.
+ROW_OWNER=$(bash "$HERE/feed-row-owner.sh" "$FAMILY") || ROW_OWNER=channel
 FEED_TARGET=$(bash "$HERE/feed-target-for-family.sh" "$FAMILY") || FEED_RC_TARGET=$?
 FEED_RC_TARGET="${FEED_RC_TARGET:-0}"
-if [ "$FEED_RC_TARGET" != "0" ]; then
+if [ "$ROW_OWNER" = "store" ]; then
+  echo "feed: skipped - $FAMILY is a store family and the download row belongs to the channel build, so this publish is not compared against it (feed-row-owner.sh says store)"
+elif [ "$FEED_RC_TARGET" != "0" ]; then
   echo "feed: skipped - $FEED_TARGET"
 else
   FEED_PRODUCT="${FEED_TARGET% *}"
