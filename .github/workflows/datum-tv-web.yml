@@ -63,6 +63,18 @@ jobs:
           node tools/release/catchall-data-path.test.mjs --site datum-tv
           node tools/release/catchall-data-path.test.mjs --site datum-tv --selftest
 
+      - name: The build document is written from the version document, not committed
+        # THE SITE SERVED TWO ANSWERS TO "which build is this". /build.json said version 1.0.5, versionCode
+        # 10005, builtAt 2026-12-20 and carried no commit at all; /version.json said 1.0.9, builtAt 2026-12-27,
+        # source_commit 64e9640. build.json was a file in the tree that nobody regenerated, so it froze on the
+        # day it was committed while the site moved on for eleven days - and a reader that asked it first was
+        # told the live build was eleven days old (source-zip.mjs did exactly that until 2026-12-29).
+        # It is projected from version.json here, in the tree that is about to be uploaded, and it is no longer
+        # committed: a document written by the deploy cannot go stale between deploys, and one that is
+        # committed can. The projection refuses when version.json names no full commit, because a build
+        # document with no commit in it answers nothing.
+        run: node tools/release/build-doc.mjs --tree datum-tv/web
+
       - name: Publish
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -140,3 +152,11 @@ jobs:
           # disagree with itself on 2026-12-20, and only reading both off the host can see it.
           node tools/release/tv-page-agrees.mjs --base "$ALIAS"
           echo "the site is live at $ALIAS - asked, not assumed"
+          # THE TWO BUILD DOCUMENTS HAVE TO AGREE, AND THIS IS WHERE THAT CAN FAIL THE DEPLOY. Until
+          # 2026-12-29 this tree carried a committed build.json while the deploy wrote version.json, and they
+          # said different things: build.json 1.0.5 / 10005 / 2026-12-20 with no commit, version.json 1.0.9 /
+          # 2026-12-27 / source_commit 64e9640. Anything that read build.json first was told the live build was
+          # eleven days old. The committed file is gone and the deploy writes build.json from the tree it
+          # uploads, so one writer cannot disagree with itself - and this is the check that says so, at the end
+          # where it can stop a deploy rather than in a note somebody remembers to run.
+          node tools/release/build-doc.mjs --verify "$ALIAS"
