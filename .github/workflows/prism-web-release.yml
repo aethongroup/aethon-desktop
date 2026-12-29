@@ -59,6 +59,35 @@ jobs:
         run: ': "${DL_WORKER_HOST:?DL_WORKER_HOST is not set - set the repository variable before this workflow can build a download URL}"'
         env:
           DL_WORKER_HOST: ${{ vars.DL_WORKER_HOST }}
+      # A COMMIT THIS REPOSITORY DOES NOT HAVE IS NAMED HERE, NOT INSIDE actions/checkout. Measured
+      # 2026-12-29: run 52413652231 dispatched this workflow with source_commit 12a9465fda81f0469257ce3bac181ef869b5da2b,
+      # which is a commit in neither aethongroup/aethon-desktop nor aethongroup/prism (both answer 422 to
+      # /commits/<sha>), and the run died in actions/checkout after three retries with
+      # "fatal: remote error: upload-pack: not our ref 12a9465f..." - an exit 128 from git, printed as the
+      # release's own failure, which reads like a broken workflow rather than a dispatch that named a tree
+      # this repository cannot check out. The deploy that dispatches this passes its own HEAD
+      # (tools/release/deploy-prism.sh, "SC=$(git rev-parse HEAD)"), so this guard is what turns that into
+      # one sentence naming the sha and the repository.
+      - name: The commit this release must be cut from is a commit in this repository
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SC: ${{ inputs.source_commit }}
+        run: |
+          set -euo pipefail
+          case "$SC" in
+            *[!0-9a-f]*|'') echo "FAIL: source_commit '$SC' is not a full lower-case commit sha, so this release has no tree to cut"; exit 1 ;;
+          esac
+          [ ${#SC} -eq 40 ] || { echo "FAIL: source_commit '$SC' is ${#SC} characters and a commit sha is 40, so this release has no tree to cut"; exit 1; }
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+                   -H 'Accept: application/vnd.github+json' \
+                   "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/$SC")
+          case "$CODE" in
+            200) echo "the commit $SC is in $GITHUB_REPOSITORY" ;;
+            404|422) echo "FAIL: the deploy dispatched this release at commit $SC, and $GITHUB_REPOSITORY has no such commit (GitHub answered $CODE), so there is no tree here to cut a release from. The build the site is serving was deployed from a tree this repository does not hold; nothing was built or published."; exit 1 ;;
+            *) echo "COULD-NOT-RUN: could not read whether $GITHUB_REPOSITORY has commit $SC (GitHub answered $CODE), so nothing is claimed about it and nothing was built"; exit 3 ;;
+          esac
+
       # At the commit that deployed this build, not at main. The id is a hash of the tree, so a release
       # cut from a later main stamps a different id than the site serves and the build step correctly
       # refuses it: on 10 Dec the live build v54f09a4 was deployed from 1a9b7e0e, main had moved to
