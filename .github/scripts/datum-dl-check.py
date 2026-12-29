@@ -22,8 +22,9 @@ import urllib.parse
 import urllib.request
 
 BASE = (os.environ.get("DATUM_DL_BASE") or os.environ.get("DL_WORKER_HOST") or "").rstrip("/")
-if not BASE:
-    sys.exit("COULD-NOT-RUN: neither DATUM_DL_BASE nor DL_WORKER_HOST is set - refusing to guess the Worker host")
+# THE HOST REFUSAL BELONGS IN __main__, AFTER THE SELFTEST BRANCH. It used to sit here, at module level, so
+# `--self-test` exited on a missing host before reaching the selftest - a guard placed before the case it
+# protects, and the selftest was unreachable in exactly the environment it exists to work in.
 REPO = os.environ.get("DATUM_DL_REPO", "aethongroup/aethon-desktop")
 TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
 PRODUCTS = ["prism", "forge", "cortex", "lucid", "eon", "sentrix", "almahdy"]
@@ -743,6 +744,16 @@ def self_test():
 
 
 if __name__ == "__main__":
-    if "--self-test" in sys.argv:
+    # AN ARGUMENT THIS SCRIPT DOES NOT KNOW IS REFUSED, NOT IGNORED. On 2026-12-29 a script that took
+    # --self-test quietly ran its live check for --selftest, the spelling used elsewhere in the tree: a
+    # misspelling produced a green that read like a passing selftest. Both spellings are accepted here, and
+    # any other argument that starts with -- stops the script by name. A positional argument is left alone.
+    _unknown = [a for a in sys.argv[1:] if a.startswith('--') and a not in ('--self-test', '--selftest')]
+    if _unknown:
+        print(f'REFUSED: this script does not take {_unknown[0]!r}. It accepts --self-test (or --selftest), and nothing else.')
+        sys.exit(2)
+    if "--self-test" in sys.argv or "--selftest" in sys.argv:
         sys.exit(self_test())
+    if not BASE:
+        sys.exit("COULD-NOT-RUN: neither DATUM_DL_BASE nor DL_WORKER_HOST is set - refusing to guess the Worker host")
     sys.exit(main())

@@ -17,6 +17,20 @@ import vm from 'vm';
 import { eonAndroidPacks, eonTreeDir } from './eon-tree.mjs';
 import { placeholdersKept } from './i18n_roundtrip_prover.mjs';
 
+/* AN ARGUMENT THIS SCRIPT DOES NOT KNOW IS REFUSED, NOT IGNORED. On 2026-12-29 a script that took
+   --selftest quietly ran its live check for --self-test, the spelling used everywhere else in the tree: a
+   misspelling produced a green that read like a passing selftest. Both spellings are accepted here, and any
+   other argument that starts with -- stops the script by name. A positional argument is left alone. */
+const MODE_ARGV = process.argv.slice(2);
+const SELFTEST_FLAG = MODE_ARGV.some((a) => a === '--self-test' || a === '--selftest');
+{
+  const unknown = MODE_ARGV.find((a) => a.startsWith('--') && a !== '--self-test' && a !== '--selftest');
+  if (unknown) {
+    console.log(`REFUSED: this script does not take ${JSON.stringify(unknown)}. It accepts --self-test (or --selftest), and nothing else.`);
+    process.exit(2);
+  }
+}
+
 const INSTRUCTION_LINE = /^\s*(should be|should read|means|meaning|translate|translation|do not|don't|instead of|note that|note:|i\.e\.|e\.g\.|use |keep )/i;
 const OPTIONS_ARTIFACT = /\n\s*@@/;
 
@@ -100,7 +114,7 @@ function packs(dir, kind) {
 // Only scan when this file is the program being run. Imported for check() by the fill, it must not
 // run the whole fleet scan and exit the importer - that is what a module-level main does.
 const isMain = process.argv[1] && process.argv[1].endsWith('i18n_fragment_lint.mjs');
-const selfTest = isMain && process.argv.includes('--self-test');
+const selfTest = isMain && SELFTEST_FLAG;
 if (!isMain) { /* imported: check() only */ }
 else {
 if (selfTest) {

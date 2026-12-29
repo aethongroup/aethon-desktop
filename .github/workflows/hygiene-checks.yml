@@ -395,6 +395,19 @@ jobs:
       - name: Every release trigger is gated to its own tags, or says it is any-product
         run: python3 tools/ci/lint-release-triggers.py
 
+      # A MODE FLAG THAT IS SEARCHED FOR IS NOT A PARSED ARGUMENT. On 2026-12-29 a release script took
+      # --selftest and quietly ran its LIVE check for --self-test, the spelling used everywhere else in the
+      # tree: a misspelling produced an AGREE that read like a passing selftest. The shape is
+      # process.argv.includes('--self-test') or '--self-test' in sys.argv, where every other argument is
+      # silently ignored. The baseline is debt with an owner and a date per entry, and it can only shrink:
+      # a script that is fixed and still listed fails here.
+      - name: The mode-flag lint still catches a script that searches argv
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/lint-mode-flag-refusal.py --self-test
+      - name: Every script a workflow invokes with a mode flag parses it, or is named as debt
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/lint-mode-flag-refusal.py
+
       # LUCID's web tree exists twice and only one of them ships. The copy (aethongroup/lucid/lucid-web) is
       # private and nothing deploys from it, so reading it needs a token that can see it: RELEASE_TOKEN, the
       # same one the release lanes use. The check fails when the copy moves, and prints how far behind the

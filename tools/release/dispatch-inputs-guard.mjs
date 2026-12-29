@@ -18,6 +18,20 @@ import { readdirSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
+/* AN ARGUMENT THIS SCRIPT DOES NOT KNOW IS REFUSED, NOT IGNORED. On 2026-12-29 a script that took
+   --selftest quietly ran its live check for --self-test, the spelling used everywhere else in the tree: a
+   misspelling produced a green that read like a passing selftest. Both spellings are accepted here, and any
+   other argument that starts with -- stops the script by name. A positional argument is left alone. */
+const MODE_ARGV = process.argv.slice(2);
+const SELFTEST_FLAG = MODE_ARGV.some((a) => a === '--self-test' || a === '--selftest');
+{
+  const unknown = MODE_ARGV.find((a) => a.startsWith('--') && a !== '--self-test' && a !== '--selftest');
+  if (unknown) {
+    console.log(`REFUSED: this script does not take ${JSON.stringify(unknown)}. It accepts --self-test (or --selftest), and nothing else.`);
+    process.exit(2);
+  }
+}
+
 const LIMIT = 25;
 
 /* Count the inputs of every `workflow_dispatch:` block in one workflow file.
@@ -60,7 +74,7 @@ function scan(dir) {
   return { files: files.length, findings };
 }
 
-if (process.argv.includes('--self-test')) {
+if (SELFTEST_FLAG) {
   const dir = mkdtempSync(join(tmpdir(), 'dispatch-inputs-'));
   const make = (n) => {
     const names = Array.from({ length: n }, (_, i) => `input_${i}`);

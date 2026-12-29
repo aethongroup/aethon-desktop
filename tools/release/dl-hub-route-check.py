@@ -1388,4 +1388,12 @@ Digests (sha256):
 
 
 if __name__ == "__main__":
-    sys.exit(self_test() if "--self-test" in sys.argv else main())
+    # AN ARGUMENT THIS SCRIPT DOES NOT KNOW IS REFUSED, NOT IGNORED. On 2026-12-29 a script that took
+    # --self-test quietly ran its live check for --selftest, the spelling used elsewhere in the tree: a
+    # misspelling produced a green that read like a passing selftest. Both spellings are accepted here, and
+    # any other argument that starts with -- stops the script by name. A positional argument is left alone.
+    _unknown = [a for a in sys.argv[1:] if a.startswith('--') and a not in ('--self-test', '--selftest')]
+    if _unknown:
+        print(f'REFUSED: this script does not take {_unknown[0]!r}. It accepts --self-test (or --selftest), and nothing else.')
+        sys.exit(2)
+    sys.exit(self_test() if "--self-test" in sys.argv or "--selftest" in sys.argv else main())

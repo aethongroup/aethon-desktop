@@ -9,6 +9,20 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+/* AN ARGUMENT THIS SCRIPT DOES NOT KNOW IS REFUSED, NOT IGNORED. On 2026-12-29 a script that took
+   --selftest quietly ran its live check for --self-test, the spelling used everywhere else in the tree: a
+   misspelling produced a green that read like a passing selftest. Both spellings are accepted here, and any
+   other argument that starts with -- stops the script by name. A positional argument is left alone. */
+const MODE_ARGV = process.argv.slice(2);
+const SELFTEST_FLAG = MODE_ARGV.some((a) => a === '--self-test' || a === '--selftest');
+{
+  const unknown = MODE_ARGV.find((a) => a.startsWith('--') && a !== '--self-test' && a !== '--selftest');
+  if (unknown) {
+    console.log(`REFUSED: this script does not take ${JSON.stringify(unknown)}. It accepts --self-test (or --selftest), and nothing else.`);
+    process.exit(2);
+  }
+}
+
 /** true = the tree holds a full read, false = a windowed one, null = nothing to go on. */
 export function depthFromTreeDir(dir) {
   try {
@@ -56,7 +70,7 @@ export function effectiveFullRead(callerAsked, treeDepth) {
    had to be seen failing - the run reported "8 of 8 cases as expected" and never reached the caller's
    header line. Two workflows run that command, so the generator's own proof was vacuous. */
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
-if (process.argv.includes('--self-test') && IS_PROGRAM) {
+if (SELFTEST_FLAG && IS_PROGRAM) {
   const { mkdtempSync, writeFileSync, mkdirSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const root = mkdtempSync(join(tmpdir(), 'depth-'));

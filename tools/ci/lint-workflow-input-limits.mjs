@@ -21,6 +21,20 @@
 import { readFileSync, readdirSync, existsSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+/* AN ARGUMENT THIS SCRIPT DOES NOT KNOW IS REFUSED, NOT IGNORED. On 2026-12-29 a script that took
+   --selftest quietly ran its live check for --self-test, the spelling used everywhere else in the tree: a
+   misspelling produced a green that read like a passing selftest. Both spellings are accepted here, and any
+   other argument that starts with -- stops the script by name. A positional argument is left alone. */
+const MODE_ARGV = process.argv.slice(2);
+const SELFTEST_FLAG = MODE_ARGV.some((a) => a === '--self-test' || a === '--selftest');
+{
+  const unknown = MODE_ARGV.find((a) => a.startsWith('--') && a !== '--self-test' && a !== '--selftest');
+  if (unknown) {
+    console.log(`REFUSED: this script does not take ${JSON.stringify(unknown)}. It accepts --self-test (or --selftest), and nothing else.`);
+    process.exit(2);
+  }
+}
+
 const DISPATCH_LIMIT = 25;
 /* THE OTHER LOAD-TIME REFUSAL, AND IT IS THE SAME SHAPE. GitHub answers a dispatch whose expression is over 21,000
    characters with "failed to parse workflow: Exceeded max expression length 21000" - printed at line 1, on a file
@@ -118,7 +132,7 @@ function selfTest() {
   return bad === 0 ? 0 : 1;
 }
 
-if (process.argv.includes('--self-test')) process.exit(selfTest());
+if (SELFTEST_FLAG) process.exit(selfTest());
 
 const root = process.argv[2] || '.github/workflows';
 if (!existsSync(root)) { console.error(`FAIL: ${root} is not there, so no workflow was read`); process.exit(1); }

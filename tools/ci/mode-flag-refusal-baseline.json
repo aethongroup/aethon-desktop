@@ -1,0 +1,529 @@
+{
+  "_what": "Debt, not a decision. Each entry is a script a workflow invokes with a self-test flag that finds the flag by searching argv, so an argument it does not recognise is silently ignored and a misspelling runs the live check. The fix is one small edit each: parse the mode flag, accept --self-test and --selftest, refuse any other flag by name, then run the script's own selftest and a misspelling. Measured 2026-12-29, when 26 such scripts were fixed this way and these were left.",
+  "_added": "2026-12-29",
+  "_owner_rule": "by area: tools/ci, tests and .github/scripts to the ci-gates lane; tools/release, tools/android and tools/desktop to the release lane; product gate directories to the lanes that own those gates.",
+  "entries": [
+    {
+      "script": "alhayat-android-gate/update-answer.sh",
+      "owner": "product gate lanes",
+      "due": "2027-01-07",
+      "why": "the catch-all arm runs the live path"
+    },
+    {
+      "script": "almahdy-android-src/gate/airplane.sh",
+      "owner": "product gate lanes",
+      "due": "2027-01-07",
+      "why": "the catch-all arm runs the live path"
+    },
+    {
+      "script": "almahdy-android-src/gate/frames.py",
+      "owner": "product gate lanes",
+      "due": "2027-01-07",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "almahdy-android-src/gate/lint-raw-verdicts.mjs",
+      "owner": "product gate lanes",
+      "due": "2027-01-07",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "eon-android-src/gate/payload-check.sh",
+      "owner": "product gate lanes",
+      "due": "2027-01-07",
+      "why": "dispatches on $1 with no catch-all, so an unmatched argument runs nothing and exits 0"
+    },
+    {
+      "script": "forge-android-src/gate/run.sh",
+      "owner": "product gate lanes",
+      "due": "2027-01-07",
+      "why": "the catch-all arm runs the live path"
+    },
+    {
+      "script": "gate-common/release-notes.sh",
+      "owner": "product gate lanes",
+      "due": "2027-01-07",
+      "why": "the catch-all arm runs the live path"
+    },
+    {
+      "script": "tests/publisher-call-sites.mjs",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/android/content-fetch-report.sh",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "dispatches on $1 with no catch-all, so an unmatched argument runs nothing and exits 0"
+    },
+    {
+      "script": "tools/catalogue/build.mjs",
+      "owner": "ci-gates lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/catalogue/check.mjs",
+      "owner": "ci-gates lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/catalogue/import.mjs",
+      "owner": "ci-gates lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/checks/positional-rules.mjs",
+      "owner": "ci-gates lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/credential-ledger.mjs",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/hash-guarded-files-are-binary.mjs",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-asset-names-from-tags.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-baseline-keys.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-body-writers.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-direct-publishes.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-finding-shape.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-gate-adapter.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-gate-exit-bypass.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-gate-exit-unadopted.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-id-def-record.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-job-permissions.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-job-timeouts.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-pipefail-empty.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-publish-gate.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-release-atomicity.mjs",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-secret-guards.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-workflow-parse.mjs",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/lint-workflow-shape.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/look-pins.mjs",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/provenance-check.mjs",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/push-paths-name-branches.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/record-full-runs.sh",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "dispatches on $1 with no catch-all, so an unmatched argument runs nothing and exits 0"
+    },
+    {
+      "script": "tools/ci/status-after-pipe.mjs",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/ci/zero-job-runs.py",
+      "owner": "ci-gates lane",
+      "due": "2027-01-02",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/desktop-parity-check.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/desktop/assemble.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/account-control-name.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/assert-published.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/asset-baseline.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/build-refusal-fixture.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/carrier-audit.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/check-apk-pointer.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/check-cut-specs.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/check-download-links.py",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/check-identity-writers.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/check-version-agreement.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/check-version-docs.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/check-worker-stamp.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/console-drift.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/eon-web-mirror.py",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/feed-behind.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/feed-names-release.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/feed-reask.sh",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "dispatches on $1 with no catch-all, so an unmatched argument runs nothing and exits 0"
+    },
+    {
+      "script": "tools/release/forge-desk-source-gate.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/gate-trigger-coverage.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/gate/prism-parity-judge.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/i18n-door-clients.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/i18n-fallback-scan.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/i18n-key-identity.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/i18n-placeholders.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/i18n-resolver-gate.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/i18n-two-sided-sweep.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/i18n_pack_reach.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/id-def-ratchet.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/ident-webview.py",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/latest-rules-agree.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/latest-version-window.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/no-has-selector.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/page-integrity.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/payload-release.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/press-outranked.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/products-removal-guard.py",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/release-body-commit.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/route-watch.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/row-bytes-agree.py",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag ('--self-test' in sys.argv) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/served-vs-committed.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/stamp-identity.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/stamp-message.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/verify-site.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/version-parity.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/release/web-payload-gate.sh",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "the catch-all arm runs the live path"
+    },
+    {
+      "script": "tools/release/workflow-shell-syntax.mjs",
+      "owner": "release lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    },
+    {
+      "script": "tools/translation-worker/assert-deployed-names.mjs",
+      "owner": "ci-gates lane",
+      "due": "2027-01-05",
+      "why": "searches argv for the mode flag (argv.includes / indexOf / some / find) and refuses nothing it does not know"
+    }
+  ]
+}
