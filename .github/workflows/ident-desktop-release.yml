@@ -977,6 +977,14 @@ jobs:
             "- signatures: $(($sig | ForEach-Object { "$($_.Name) x$($_.Count)" }) -join '; ')",
             "- criterion: the payload alone accounts for the fault if it faults at least 1 of $n with the baseline signature payload.exe|System.dll|0x00001581|0xc0000005; the host is implicated if 0 of $n",
             "- verdict: $verdict") | Add-Content $env:GITHUB_STEP_SUMMARY
+          # BOTH BRANCHES ARE FINDINGS; ONLY ONE OF THEM IS A RELEASE. A download that does not download is not
+          # something to ship and record - the summary above still carries the whole measurement either way, and
+          # the job reds when the payload faulted even once driven the way the host drives it. Ordered 2026-12-29:
+          # if the thing a user will click does not work, the run is red.
+          if ($fails -ge 1) {
+            Write-Output "::error::FAIL: the payload faulted $fails of $n attempts driven directly, so the download a person gets does not run on its own; the signatures above name which fault"
+            exit 1
+          }
           [pscustomobject]@{
             attempts = $n
             faulted = $fails

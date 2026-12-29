@@ -8,6 +8,13 @@ reader is not in it. Measured that afternoon: run 52533114000 was COMPLETED SUCC
 "FAIL: refused on: signature gatekeeper notarization". A green job carrying a FAIL artifact is worse than the
 red it replaced, because the red at least told the truth.
 
+A THIRD CORRECT SHAPE, found while fixing the two workflows this rule first reded on, and worth keeping
+because the next person will meet it: an upload whose own `if:` names the caller records only when this workflow
+is CALLED, so a direct dispatch records nothing at all and needs no refusal. hygiene-checks.yml does exactly that
+with its four gate-rules receipts. The rule sees it (case "an upload limited to a called run needs no refusal");
+without it the lint would red on a workflow that is already right, and the fix someone would reach for - adding a
+refusal to a job that cannot record anything - would be noise dressed as safety.
+
 Two rules, both of which need a fixture that makes them fail:
 
   1. A workflow that uploads an artifact named verdict-... must contain a step in the same file that downloads
