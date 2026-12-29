@@ -256,6 +256,17 @@ jobs:
             bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 device-abi "adb is not on this runner, so the device's ABI could not be read and whether this APK can install here was not measured. Nothing is claimed about the APK."
             exit 0
           fi
+          # AN EMULATOR THAT IS STILL COMING UP IS NOT AN EMULATOR THAT IS NOT THERE. Measured 2026-12-29: run
+          # 52555344708 had this read answer, and run 52556892351 on the same tree did not - the device was simply not
+          # up yet, and a step that reads once and gives up turns a slow boot into "could not measure". So the read
+          # waits, bounded, and the ceiling is named in the sentence that reports a real timeout.
+          ABI_WAIT_SECONDS=90
+          adb start-server >/dev/null 2>&1 || true
+          waited=0
+          while [ "$waited" -lt "$ABI_WAIT_SECONDS" ]; do
+            if [ -n "$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' | tail -1 || true)" ]; then break; fi
+            sleep 3; waited=$((waited + 3))
+          done
           # A READ THAT CAN FAIL MUST NOT KILL THE STEP. Measured 2026-12-29, run 52554707794: adb WAS on the runner
           # (so the tool guard above passed) and no device was attached, so `adb shell` exited 1 - and under
           # `set -euo pipefail` that killed the assignment and the whole step with exit 1, printing nothing after the
@@ -267,7 +278,7 @@ jobs:
           echo "the APK carries: ${APK_ABIS:-<none>}"
           echo "the device is:   ${DEV_ABI:-<unreadable>}"
           if [ -z "${DEV_ABI:-}" ]; then
-            bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 device-abi "the device did not report its ABI, so whether this APK can install on it was not measured. Nothing here is a verdict about the app."
+            bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 device-abi "the device did not answer within ${ABI_WAIT_SECONDS}s, so whether this APK can install on it was not measured. Nothing here is a verdict about the app - a device that never came up and an APK that cannot install are different findings."
             exit 0
           fi
           case " $APK_ABIS " in
