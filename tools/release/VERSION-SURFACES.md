@@ -8,10 +8,29 @@ and IDENT's sixth kind of surface was found by a cut that refused with "CHANGELO
 A row here is what a release has to make agree. Cells marked **not measured** were not read on 2026-12-23 and are
 not guesses - read them before cutting, and replace the cell with what the file says.
 
+## When the surfaces disagree, which number wins
+
+Measured 2026-12-30 on Forge's cut 52631802452: `aethongroup/forge` VERSION.json said 1.0.58 / 10058, aethon-desktop's
+`forge-android-src/AndroidManifest.xml` said 1.0.59 / 10059, and the plain `VERSION` said 1.0.60 - while
+`https://aethonforge.pages.dev/version.json` answered `"version": "1.0.60"` on build `v6ffe8ed` from source `385be7d`.
+
+Three numbers, and the rule is mechanical, in this order:
+
+1. **The number the product actually serves wins.** A live document is a witness; a file is a claim. 1.0.60 was the
+   only one of the three anybody could look at.
+2. **Then the highest.** With no live witness, the higher number is the one somebody started; a cut that walks a
+   product backwards is worse than one that walks it forward.
+3. **A number no tag carries is evidence of a mistake, not a version.** The tags stopped at `forge-desktop-v1.0.59`;
+   1.0.59 on the manifest was a version begun and never cut.
+
+Reconcile every surface to that number in one change, and have the commit say **which file was wrong** - the next
+reader should not have to work it out from three numbers. And when the served version has no tag, tag it, so the
+served number and the record agree.
+
 | product | surface | repo | what it carries | verified |
 | --- | --- | --- | --- | --- |
 | FORGE | `VERSION` | aethongroup/forge | the plain string the web deploy reads | yes |
-| FORGE | `VERSION.json` | aethongroup/forge | `version` and `versionCode` (1.0.59 / 10059); the APK cut refuses when aethon-desktop's manifest disagrees | yes |
+| FORGE | `VERSION.json` | aethongroup/forge | `version` and `versionCode` (1.0.60 / 10060); the APK cut refuses when aethon-desktop's manifest disagrees | yes |
 | FORGE | `public/version.json` | aethongroup/forge | the document the deploy publishes; compared to the derived `build.json` and refused when they differ | yes |
 | FORGE | `forge-desk-src/package.json` | aethon-desktop | the desktop version; `forge-desktop2.yml` derives the cut from it and refuses unless the site serves the same number | yes |
 | FORGE | `forge-android-src/AndroidManifest.xml` | aethon-desktop | `versionName` and `versionCode`, must equal `VERSION.json` | yes |

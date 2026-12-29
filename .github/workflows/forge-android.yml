@@ -159,7 +159,11 @@ jobs:
             PJ_V=$(printf '%s' "$VJ" | jq -r '.version // ""'); PJ_C=$(printf '%s' "$VJ" | jq -r '.versionCode // ""')
             echo "product repo says: version=$PJ_V versionCode=$PJ_C (aethongroup/forge VERSION.json)"
             if [ "$PJ_V" != "$VN" ] || [ "$PJ_C" != "$VC" ]; then
-              echo "FAIL: aethongroup/forge VERSION.json says $PJ_V / $PJ_C and $MAN says $VN / $VC. One of the two is wrong, and a cut that picks one silently is how a version stops meaning anything. Bump both in the same change."
+              # WHEN THE SURFACES DISAGREE, THE NUMBER WITH A LIVE WITNESS WINS, THEN THE HIGHEST, AND A NUMBER NO TAG
+              # CARRIES IS EVIDENCE OF A MISTAKE RATHER THAN A VERSION - tools/release/VERSION-SURFACES.md states it in
+              # full, with the 2026-12-30 case that produced it (VERSION.json 1.0.58, manifest 1.0.59, VERSION and the
+              # live site 1.0.60). Read that before reconciling; do not re-derive it here.
+              echo "FAIL: aethongroup/forge VERSION.json says $PJ_V / $PJ_C and $MAN says $VN / $VC. One of the two is wrong, and a cut that picks one silently is how a version stops meaning anything. Bump both in the same change, to the number the product serves - see tools/release/VERSION-SURFACES.md for which number wins."
               exit 1
             fi
             echo "the product repository and this tree state the same version and versionCode"
