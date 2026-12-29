@@ -9786,7 +9786,7 @@
   "Could not check for updates: ": "ʻAʻole hiki ke nānā i nā mea hou:",
   "Close": "Pani"
  },
- "zh-TW": {
+ "zh-TW": {"_provenance": "MACHINE TRANSLATION, UNREVIEWED", 
   "account_disabled": "帳戶已停用",
   " failed in 24h": "24小時內失敗",
   " or press New for an empty workflow.": "或按新建建立空工作流程。",
@@ -18060,7 +18060,7 @@
   "Could not check for updates: ": "Жаңыртууларды текшерүү мүмкүн болбой калды: ",
   "Close": "Жакын"
  },
- "la": {
+ "la": {"_provenance": "MACHINE TRANSLATION, UNREVIEWED", 
   " failed in 24h": "defecit in 24h *",
   " or press New for an empty workflow.": "or press New for inanis workflow.",
   " tab.": "tab.",
@@ -21068,7 +21068,7 @@
   "Could not check for updates: ": "Hindi ma-check ang mga update: ",
   "Close": "Isara"
  },
- "zh-CN": {
+ "zh-CN": {"_provenance": "MACHINE TRANSLATION, UNREVIEWED", 
   "account_disabled": "账户已停用",
   " failed in 24h": "24小时内失败",
   " or press New for an empty workflow.": "或按新建创建空工作流程。",
@@ -34229,7 +34229,7 @@
   "Could not check for updates: ": "Უსპარავი ვერ მოხერხდა განახლებების შემოწმება: ",
   "Close": "დახურვა"
  },
- "eo": {
+ "eo": {"_provenance": "MACHINE TRANSLATION, UNREVIEWED", 
   " failed in 24h": "malsukcesis en 24h",
   " or press New for an empty workflow.": "aŭ premu Novan por malplena laborfluo.",
   " tab.": "langeto.",
