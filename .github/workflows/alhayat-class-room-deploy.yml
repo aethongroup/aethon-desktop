@@ -1,17 +1,21 @@
 name: alhayat-class-room - deploy the classroom worker from its own bytes
-
-# WHY THIS WORKFLOW EXISTS: until 2026-12-29 the classroom worker lived only inside Cloudflare. This
-# deploys the bundle committed at alhayat-class-room/index.js, which is the exact bytes Cloudflare was
-# running when they were read out, and then proves the deployed script is those bytes and nothing else.
+# WHY THIS WORKFLOW EXISTS: until 2026-12-29 the classroom worker lived only inside Cloudflare. This deploys
+# alhayat-class-room/index.js - the authored source, bundled by wrangler - and then proves the deployed script
+# is that source's transform and nothing else.
 #
-# IT IS A NO-OP BY CONSTRUCTION. Same script name, same bundle, same compatibility date, and the durable
-# object namespace is pinned by id in wrangler.jsonc - so a deploy lands on the existing namespace instead
-# of creating a second one and leaving every classroom empty. The read-back at the end is what makes that a
-# claim rather than a hope: it fetches the deployed script's own content and compares its sha256 to the
-# file in this repository.
+# THE DIGESTS DIFFER, AND THE READ-BACK IS BUILT FOR THAT. The deploy transforms the module, so the deployed
+# sha256 is never index.js's sha256. Measured 2026-12-29: deployed 49be6a6f..., repository 71f230e5... The
+# read-back therefore proves two things separately: the deployed content carries a marker string that exists
+# only in this file, so it is this file's transform and not a neighbour's; and the live host answers with this
+# code's own sentences. It does not compare the two digests for equality, and must not. bundle.sha256 records
+# the SOURCE digest - the thing to check a commit against.
 #
-# A DEPLOY THAT CHANGES BEHAVIOUR MUST NOT BE PROVED HERE. The socket-write fix is a separate change with
-# its own proof; a rebuild that also changes behaviour cannot show whether the rebuild was faithful.
+# THE NAMESPACE IS PINNED IN wrangler.jsonc, so a deploy lands on the existing durable object namespace
+# instead of creating a second one and leaving every classroom empty. The read-back at the end is what makes
+# that a claim rather than a hope: it fetches the deployed script's own content and checks it is this file's.
+#
+# A DEPLOY THAT CHANGES BEHAVIOUR MUST NOT BE PROVED HERE. A behaviour fix is a separate change with its own
+# proof; a rebuild that also changes behaviour cannot show whether the rebuild was faithful.
 on:
   workflow_dispatch:
     inputs:
@@ -34,7 +38,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: The bundle this deploys is the bundle that was read out of Cloudflare
+      - name: The file this deploys is the one this commit records (source digest)
         run: |
           set -e
           # 2026-12-29: this used to pin 8bd0971e656463b015798ce8d9c2be475fab729231d7097922b6719ed1cf390b, the

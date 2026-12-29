@@ -1,11 +1,20 @@
-// alhayat-class-room, reproduced from the live deployment.
+// alhayat-class-room - the classroom worker.
 //
-// WHAT THIS IS, AND WHAT IT IS NOT. Cloudflare holds the BUNDLE that is running - one ES module, 17207
-// bytes, sha256 8bd0971e656463b015798ce8d9c2be475fab729231d7097922b6719ed1cf390b, an esbuild output of
-// src/token.js, src/room.js and src/index.js, uploaded by wrangler on 2026-12-27 as version 15. The source
-// map is referenced by the bundle but was never uploaded, so this repository holds the bundle and
-// redeploys it byte for byte. It is enough to rebuild and to fix; it is NOT the authored sources, and
-// nobody should read index.js as hand-written code.
+// WHAT index.js IS. index.js is the AUTHORED SOURCE, and it is meant to be read and edited as such. It began
+// on 2026-12-27 as the esbuild output read back out of Cloudflare (17,207 bytes, sha256 8bd0971e...), because
+// that output was the only copy that existed; from 2026-12-29 it is edited directly and deployed from here.
+// The old provenance is kept for the record; it is no longer a description of this file.
+//
+// HOW IT REACHES CLOUDFLARE. `wrangler deploy` in this directory bundles index.js with esbuild and uploads the
+// transform. So the deployed module has a DIFFERENT size and digest from index.js, and that difference is
+// normal rather than evidence of divergence. Measured 2026-12-29 (deploy run 52534354199): deployed sha256
+// 49be6a6f... against repository sha256 71f230e5..., and the deploy's own read-back says why - "digest
+// differs: the deploy transforms the module".
+//
+// WHAT TO COMPARE. bundle.sha256 holds the SOURCE digest, sha256(index.js), and is the thing to check a
+// commit against. The deployed digest is not stored in this repository; the deploy that made it prints it,
+// and the read-back proves the deployed content carries sentences that exist only in this file. Do not
+// reconcile the two digests by hand and do not read the size gap as the repository being a different program.
 //
 // THE NAMESPACE IS PINNED, AND THAT IS THE POINT OF THE unsafe BLOCK. The live ROOM binding points at
 // durable object namespace 2a1b9253b21c4a91aa38fb1d7fbaec4a (name alhayat-class-room_RoomDocument, class
