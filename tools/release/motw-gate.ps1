@@ -54,7 +54,21 @@ Write-Output "=== authenticode: $($sig.Status) - $($sig.StatusMessage)"
 if ($sig.SignerCertificate) { Write-Output "=== signer: $($sig.SignerCertificate.Subject)" }
 
 # 3. Run it with NOTHING unblocked. /S is electron-builder's silent switch; the mark is still on the file.
-$proc = Start-Process -FilePath $Installer -ArgumentList '/S' -Wait -PassThru
+# BOUNDED, AND THE BOUND IS MEASURED RATHER THAN GUESSED. `Start-Process -Wait` waits forever, so a silent
+# installer that never returns is killed by the job's own 25-minute timeout with no sentence of its own - a run
+# that says nothing is worse than one that says it could not measure. 20 minutes is early enough to write that
+# sentence and late enough that a genuinely slow install still finishes; how long it actually took is printed
+# every run so the bound stops being a guess.
+$boundSeconds = 1200
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+$proc = Start-Process -FilePath $Installer -ArgumentList '/S' -PassThru
+if (-not $proc.WaitForExit($boundSeconds * 1000)) {
+  Write-Output "COULD-NOT-RUN: the installer had not exited after $([int]($boundSeconds / 60)) minutes, so nothing is claimed about the install - a slow install and a hung one look the same from here"
+  try { $proc.Kill() } catch { }
+  exit 3
+}
+$sw.Stop()
+Write-Output "=== installer took $([int]$sw.Elapsed.TotalSeconds) second(s) to exit"
 Write-Output "=== installer exit code: $($proc.ExitCode)"
 if ($proc.ExitCode -ne 0) {
   Write-Output "FAIL: the installer exited $($proc.ExitCode) with the mark in place and no unblock step (authenticode: $($sig.Status))"

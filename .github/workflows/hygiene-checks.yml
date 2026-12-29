@@ -408,6 +408,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-mode-flag-refusal.py
 
+      - name: Every recorded verdict has a reader, and a called gate refuses to run alone
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/lint-verdict-consumers.py --self-test
+      - name: Every workflow that records a verdict has a consumer, or refuses to run without it
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/lint-verdict-consumers.py
+
       # LUCID's web tree exists twice and only one of them ships. The copy (aethongroup/lucid/lucid-web) is
       # private and nothing deploys from it, so reading it needs a token that can see it: RELEASE_TOKEN, the
       # same one the release lanes use. The check fails when the copy moves, and prints how far behind the
@@ -426,7 +433,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gate-rules-receipt"
           echo "gate-rules-a finished" > "$RUNNER_TEMP/gate-rules-receipt/gate-rules-a.txt"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        # ONLY WHEN THIS RUN IS CALLED. The receipt is read by hygiene-full's record job, which is the run that
+        # calls this workflow. On a push, a schedule or a direct dispatch there is no such job in the run, so the
+        # artifact is uploaded where nothing reads it - and a receipt nobody reads is how a green tick over a
+        # broken rule happens. The rules above still fail directly in every run; only the receipt is conditional.
+        if: ${{ !cancelled() && github.workflow != 'Hygiene checks' }}
         with:
           name: gate-rules-a-verdict
           path: ${{ runner.temp }}/gate-rules-receipt/gate-rules-a.txt
@@ -583,7 +594,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gate-rules-receipt"
           echo "gate-rules-b finished" > "$RUNNER_TEMP/gate-rules-receipt/gate-rules-b.txt"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        # ONLY WHEN THIS RUN IS CALLED - see gate-rules-a: the receipt is read by hygiene-full's record job,
+        # and a push, schedule or direct dispatch has no such job in its run.
+        if: ${{ !cancelled() && github.workflow != 'Hygiene checks' }}
         with:
           name: gate-rules-b-verdict
           path: ${{ runner.temp }}/gate-rules-receipt/gate-rules-b.txt
@@ -739,7 +752,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gate-rules-receipt"
           echo "gate-rules-c finished" > "$RUNNER_TEMP/gate-rules-receipt/gate-rules-c.txt"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        # ONLY WHEN THIS RUN IS CALLED - see gate-rules-a: the receipt is read by hygiene-full's record job,
+        # and a push, schedule or direct dispatch has no such job in its run.
+        if: ${{ !cancelled() && github.workflow != 'Hygiene checks' }}
         with:
           name: gate-rules-c-verdict
           path: ${{ runner.temp }}/gate-rules-receipt/gate-rules-c.txt
@@ -984,7 +999,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gate-rules-receipt"
           echo "gate-rules-d finished" > "$RUNNER_TEMP/gate-rules-receipt/gate-rules-d.txt"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        # ONLY WHEN THIS RUN IS CALLED - see gate-rules-a: the receipt is read by hygiene-full's record job,
+        # and a push, schedule or direct dispatch has no such job in its run.
+        if: ${{ !cancelled() && github.workflow != 'Hygiene checks' }}
         with:
           name: gate-rules-d-verdict
           path: ${{ runner.temp }}/gate-rules-receipt/gate-rules-d.txt

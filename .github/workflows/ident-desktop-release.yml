@@ -987,14 +987,11 @@ jobs:
             criterion = "the payload alone accounts for the fault if it faults at least 1 of $n with the baseline signature payload.exe|System.dll|0x00001581|0xc0000005; the host is implicated if 0 of $n"
             verdict = $verdict
           } | ConvertTo-Json -Depth 5 | Set-Content "$env:RUNNER_TEMP\direct-probe-verdict.json" -Encoding utf8
-      - name: Keep the direct-probe verdict
-        if: always() && inputs.direct_probe_attempts != '0'
-        uses: actions/upload-artifact@v4
-        with:
-          name: direct-probe-verdict
-          path: ${{ runner.temp }}/direct-probe-verdict.json
-          if-no-files-found: warn
-          retention-days: 7
+      # THE ARTIFACT IS GONE ON PURPOSE. This probe's record is the run summary written above - the counts, the
+      # signatures and the verdict - which is where a person reads it. The JSON artefact had no consumer anywhere
+      # in the tree, and an artefact nobody reads is a receipt for a decision nobody made; the rule the gate
+      # rules now carry is that a recorded verdict needs a reader, and the honest fix here is to stop recording
+      # one. The measurement itself is unchanged.
       - name: Run the setup three times
         if: inputs.flake_only != 'true'
         shell: pwsh

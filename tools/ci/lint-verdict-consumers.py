@@ -55,7 +55,13 @@ def declares_dispatch(doc):
 
 
 def uploads_verdict(doc):
-    names = []
+    """Every verdict artifact this file uploads, and whether each upload is already limited to a called run.
+
+    A THIRD CORRECT SHAPE, learned the same afternoon: an upload whose own `if:` names the caller records only
+    when this workflow is called, so a direct dispatch records nothing and needs no refusal. hygiene-checks.yml
+    does exactly that with its receipt, and the rule has to see it or it reds on a workflow that is already right.
+    """
+    found = []
     for _, step in steps_of(doc):
         uses = str(step.get("uses") or "")
         if "upload-artifact" not in uses:
@@ -63,8 +69,9 @@ def uploads_verdict(doc):
         with_ = step.get("with") or {}
         name = str(with_.get("name") or "")
         if "verdict" in name:
-            names.append(name)
-    return names
+            cond = str(step.get("if") or "")
+            found.append((name, "github.workflow" in cond))
+    return found
 
 
 def has_consumer(doc):
@@ -105,6 +112,11 @@ def findings_for(doc, label, workflows=(), path=None):
     uploads = uploads_verdict(doc)
     if not uploads:
         return out
+    names_up = [n for n, _ in uploads]
+    # A THIRD CORRECT SHAPE: an upload whose own `if:` names the caller records only when this workflow is
+    # called, so a direct dispatch records nothing and needs no refusal. hygiene-checks.yml does that with its
+    # receipt. Without this the rule reds on a workflow that is already right, which teaches people to ignore it.
+    limited_to_caller = all(cond for _, cond in uploads)
     # THE CONSUMER MAY BE IN THE CALLER. A reusable workflow cannot see the run's other jobs, so the job that
     # downloads verdict-* lives in proof-sweep.yml, which calls these gates. A consumer in a caller counts; a
     # consumer nowhere does not.
@@ -120,13 +132,13 @@ def findings_for(doc, label, workflows=(), path=None):
             consumer_in_caller.append(c)
     if not consumer_here and not consumer_in_caller:
         out.append(
-            f"{label}: uploads {uploads[0]!r} but no step in this file downloads verdict-*, so the recorded "
+            f"{label}: uploads {names_up[0]!r} but no step in this file downloads verdict-*, so the recorded "
             "verdict has no reader and this job must fail directly instead of recording"
         )
     # ONLY WHEN THE CONSUMER IS IN A CALLER. If the consumer is a job in this same file, a standalone dispatch
     # carries its own reader and refusing it would be wrong - the hole is the workflow whose decider lives in the
     # workflow that calls it, because a direct dispatch then uploads a verdict into a run without that job.
-    if declares_dispatch(doc) and consumer_in_caller and not consumer_here and not has_refusal(doc):
+    if declares_dispatch(doc) and consumer_in_caller and not consumer_here and not limited_to_caller and not has_refusal(doc):
         out.append(
             f"{label}: can be dispatched on its own and records a verdict, but has no step refusing to run "
             "outside the run that decides it, so a direct dispatch uploads a verdict nobody reads and reports green"
@@ -205,6 +217,11 @@ def self_test():
     run("a called gate with no refusal is refused", GATE_HEAD + DISPATCH + UPLOAD, True, {"caller.yml": caller})
     run("a called gate with the refusal passes", GATE_HEAD + DISPATCH + UPLOAD + REFUSAL, False, {"caller.yml": caller})
     run("a self-contained gate that carries its own consumer needs no refusal", GATE_HEAD + DISPATCH + UPLOAD + CONSUMER, False)
+    limited = GATE_HEAD + DISPATCH + UPLOAD.replace(
+        "      - uses: actions/upload-artifact@v4\n",
+        "      - uses: actions/upload-artifact@v4\n        if: ${{ github.workflow != 'a gate' }}\n",
+    )
+    run("an upload limited to a called run needs no refusal", limited, False, {"caller.yml": caller})
     run(
         "a workflow with no verdict artifact is left alone",
         "name: plain\non:\n  push:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n",
