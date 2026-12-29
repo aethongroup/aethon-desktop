@@ -569,7 +569,14 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          out=$(bash tools/release/icon-tree-clean.sh nur-android-src/app/src/main/res 2>&1); rc=$?
+          # THE RUNNER'S -e KILLS THE STEP BEFORE ITS OWN SENTENCE. Measured 2026-12-29 on run 52620340745:
+          # `out=$(bash ...); rc=$?` under `bash -e` aborts the shell at the assignment when the tool exits 1,
+          # so rc, the printf and the case below never ran and the step died with "##[error]Process completed
+          # with exit code 1." and nothing else. The tool's own line - which names the icons that differ - is
+          # the only thing that makes this red actionable, and it was thrown away. Same shape as the icon gate
+          # one step later, which was fixed by reading the code from the tool rather than the pipe.
+          rc=0
+          out=$(bash tools/release/icon-tree-clean.sh nur-android-src/app/src/main/res 2>&1) || rc=$?
           printf '%s\n' "$out"
           case "$rc" in
             0) echo "PASS: the build did not change the icons this commit carries" ;;
