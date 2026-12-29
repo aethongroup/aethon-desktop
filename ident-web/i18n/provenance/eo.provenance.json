@@ -2,11 +2,14 @@
  "locale": "eo",
  "pack": "eo.json",
  "reviewed": false,
- "keys": 374,
- "translated": 358,
+ "keys": 375,
+ "translated": 359,
  "echoed": 16,
  "origin": {},
  "reviewed_keys": [],
- "pack_sha256": "f9094205875798c62a3bd1b5ca9cf87c698b53abe850b2e28828ca425f73af2b",
- "pack_bytes": 19635
+ "pack_sha256": "0bffcb7d32a8e24d6f43c7f6c989c3d72721407731287b3f593bd2c002595c2c",
+ "pack_bytes": 19683,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

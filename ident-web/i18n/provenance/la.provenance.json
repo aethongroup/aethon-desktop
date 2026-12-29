@@ -2,11 +2,14 @@
  "locale": "la",
  "pack": "la.json",
  "reviewed": false,
- "keys": 374,
- "translated": 289,
+ "keys": 375,
+ "translated": 290,
  "echoed": 85,
  "origin": {},
  "reviewed_keys": [],
- "pack_sha256": "f7200f80ede88568f975352c9f02e32b7ef19ae07abadbe1f35f5ff3baefa005",
- "pack_bytes": 18677
+ "pack_sha256": "a57d99d3beb6fb6528f3b191d1803a99bf1cfdb5dac27accce43e0c060ba8cf4",
+ "pack_bytes": 18725,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }

@@ -2,11 +2,14 @@
  "locale": "zh-CN",
  "pack": "zh-CN.json",
  "reviewed": false,
- "keys": 375,
- "translated": 370,
+ "keys": 376,
+ "translated": 371,
  "echoed": 5,
  "origin": {},
  "reviewed_keys": [],
- "pack_sha256": "3a9034fce4e2be2a37dd905aac412b1f65f2b7260c84677a5c8ed0f6fb832e47",
- "pack_bytes": 19049
+ "pack_sha256": "48e3c74fda32bd22eae64fbe2a4dfc8b4bea56419940830e1b3e368e4e6ff04c",
+ "pack_bytes": 19097,
+ "source": "machine",
+ "evidence": "the pack's own header comment",
+ "origin_default": "machine"
 }
