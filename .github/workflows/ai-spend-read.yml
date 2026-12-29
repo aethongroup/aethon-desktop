@@ -1,0 +1,141 @@
+name: Workers AI spend, read on demand
+
+# WHAT THIS IS FOR, AND WHY IT IS A WORKFLOW AND NOT A LOGIN.
+# On 2026-12-29 the account's Workers AI allocation was spent and nothing could say by whom. The read was
+# ordered through a browser login, and it came back empty - not blocked, empty - because the login opens
+# account a219dfe2... (subdomain aethontechgroup) while every product deploys to 958e5017e0e74e6858938ea978382ae9
+# (subdomain aethongroup). The analytics were never unreachable; they were on the other account.
+#
+# This workflow uses the credential the repository already holds for exactly this account, in CI, where
+# secrets belong: CF_API_TOKEN is the token datum-tr-deploy-from-source.yml already deploys with, and
+# CLOUDFLARE_ACCOUNT_ID is the same account. Nothing here invents a credential, writes one down, or asks
+# anyone to sign in anywhere.
+#
+# WHAT IT PRINTS.
+#   1. Neurons per model per hour for the window (default: since 00:00Z yesterday), by model, with calls
+#      and neurons per call. That is tools/release/ai-account-spend.mjs, the reader the fleet already has.
+#   2. Calls per request for the door, when a script is named - the reader's second fact.
+#   3. tr_requests, the door's own Analytics Engine datapoint, as raw tuples. AI-SPEND.md's rule is that a
+#      model call cannot name its caller and only a worker that writes its own datapoint can; datum-tr does.
+#      WHICH BLOB IS WHICH IS NOT GUESSED HERE: the order comes from datum-tr's own writeDataPoint call in
+#      aethongroup/majlis (datum-tr/), and this step prints the tuples unlabelled rather than inventing a
+#      label for a column. Label them against that source, once, in this comment.
+#
+# WHAT IT WILL SAY IF IT CANNOT.
+# The reader exits non-zero and prints one sentence when the token is refused - 403 means the token cannot
+# read analytics (the inference token), which is a scope to ask for, not a reason to go looking for a login.
+# The tr_requests step is allowed to fail on its own: a token without Analytics Engine read is a different
+# fact from an account with no datapoints, and the run must say which one it hit.
+on:
+  workflow_dispatch:
+    inputs:
+      since:
+        description: 'ISO instant to read from (UTC). Empty means 00:00Z yesterday.'
+        required: false
+        default: ''
+      until:
+        description: 'ISO instant to read to (UTC). Empty means now.'
+        required: false
+        default: ''
+      script:
+        description: 'Worker script name for calls-per-request (empty: skip)'
+        required: false
+        default: 'datum-tr'
+
+permissions:
+  contents: read
+concurrency:
+  group: ai-spend-read
+  cancel-in-progress: false
+
+env:
+  ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # The reader takes the token from a FILE and from nowhere else, on purpose: a token in argv lands in
+      # the process listing and a token in the environment lands in the log of a crash. This file lives in
+      # the runner's temp dir, is 0600, and is removed in an always() step below.
+      - name: Put the token where the reader will take it, and nowhere else
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "${CF_API_TOKEN:-}" || { echo "FAIL: no CF_API_TOKEN in this repository's secrets, so nothing can be read"; exit 1; }
+          umask 077
+          printf '%s' "$CF_API_TOKEN" > "$RUNNER_TEMP/cf-token"
+          echo "token file written to \$RUNNER_TEMP/cf-token ($(wc -c < "$RUNNER_TEMP/cf-token") bytes)"
+
+      - name: Which window this reads
+        id: win
+        run: |
+          set -euo pipefail
+          SINCE="${{ inputs.since }}"
+          UNTIL="${{ inputs.until }}"
+          if [ -z "$SINCE" ]; then SINCE="$(date -u -d 'yesterday 00:00' +%Y-%m-%dT%H:%M:%SZ)"; fi
+          echo "since=$SINCE" >> "$GITHUB_OUTPUT"
+          echo "until=$UNTIL" >> "$GITHUB_OUTPUT"
+          echo "reading $ACCOUNT from $SINCE${UNTIL:+ to $UNTIL}"
+
+      # Today and yesterday, per model per hour. The hour column is UTC, so the two days are separable in
+      # the output without a second run.
+      - name: Neurons per model per hour
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          ARGS=(--account "$ACCOUNT" --token-file "$RUNNER_TEMP/cf-token" --since "${{ steps.win.outputs.since }}")
+          if [ -n "${{ steps.win.outputs.until }}" ]; then ARGS+=(--until "${{ steps.win.outputs.until }}"); fi
+          if [ -n "${{ inputs.script }}" ]; then ARGS+=(--script "${{ inputs.script }}"); fi
+          node tools/release/ai-account-spend.mjs "${ARGS[@]}"
+
+      # The door's own datapoint. Unlabelled tuples on purpose: the blob order is datum-tr's, and naming a
+      # column here that the worker does not write would be the same mistake as reading a name instead of a
+      # measurement. A refusal here is reported as a refusal, not as an empty account.
+      - name: tr_requests, the door's own per-caller datapoint
+        id: tr
+        continue-on-error: true
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          Q="SELECT blob1, blob2, blob3, blob4, blob5, blob6, blob7, blob8, count() AS n
+             FROM tr_requests
+             WHERE timestamp > NOW() - INTERVAL '2' DAY
+             GROUP BY blob1, blob2, blob3, blob4, blob5, blob6, blob7, blob8
+             ORDER BY n DESC
+             LIMIT 25
+             FORMAT JSON"
+          code=$(curl -sS -o "$RUNNER_TEMP/tr.json" -w '%{http_code}' \
+            -H "Authorization: Bearer $CF_API_TOKEN" \
+            -H 'content-type: text/plain' \
+            --data-binary "$Q" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/analytics_engine/sql")
+          echo "HTTP $code"
+          head -c 4000 "$RUNNER_TEMP/tr.json"
+          echo
+          if [ "$code" != "200" ]; then
+            echo "FAIL: the token cannot query tr_requests (HTTP $code). That is a scope to ask for on this account, not an empty dataset, and not a reason to sign in anywhere."
+            exit 1
+          fi
+          echo "tr_requests read: the tuples above are the callers, in the worker's own blob order."
+
+      - name: Say which step refused, in one line
+        if: always()
+        run: |
+          if [ "${{ steps.tr.outcome }}" != "success" ]; then
+            echo "one line: the model-spend read above is the answer to 'which model'; tr_requests refused, so 'which caller' is still unproven for this run."
+          fi
+
+      - name: Remove the token file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cf-token" && echo "token file removed"
