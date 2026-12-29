@@ -46,6 +46,8 @@ const { ghJson } = await import('./gh-budget.mjs');
  * release or to a published release with no assets at all.
  *
  *   node tools/release/asset-baseline.mjs --self-test   # prove the rules against planted cases
+ *   node tools/release/asset-baseline.mjs --write --record-empty <tag>   # record a release a person has
+ *       checked and found to hold nothing; without the name an empty published release is still refused
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -66,6 +68,18 @@ const REPO = process.env.GITHUB_REPOSITORY || 'aethongroup/aethon-desktop';
 const TOKEN = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
 const WRITE = process.argv.includes('--write');
 const SELF_TEST = (IS_PROGRAM && process.argv.includes('--self-test'));
+/* AN EMPTY PUBLISHED RELEASE IS TWO DIFFERENT FACTS, AND ONLY ONE OF THEM IS ABOUT OUR RELEASES.
+   A read that failed and a release that really holds nothing both arrive here as an empty asset list, and
+   this file used to treat them as one thing and refuse both. On 2026-12-29 that refusal blocked the refresh
+   over three releases that were checked against the API and do hold nothing - so the record stayed three
+   weeks stale, which is the defect the refresh exists to end. The vocabulary it was missing is a name: a
+   tag is recorded as holding nothing only when a person names it, one tag at a time, and the writer says so
+   in its own output. Naming one tag does not excuse another, and a name for a tag the listing never returned
+   is refused - an unread release cannot be recorded as empty, which is what keeps a failed read a failure. */
+const RECORD_EMPTY = [];
+process.argv.forEach((v, i) => {
+  if (v === '--record-empty' && process.argv[i + 1] && !process.argv[i + 1].startsWith('--')) RECORD_EMPTY.push(process.argv[i + 1]);
+});
 /* THE BOUND COMES FROM THE LISTING, NOT FROM A NUMBER WRITTEN DOWN HERE. This was 20 pages of a hundred, which
    was enough until the repository passed 2,000 releases - and the same shape in the LUCID lane on 2026-12-24 hit
    its cap on a full page, refused to count, and a release that was built and uploaded never published. A ceiling
@@ -210,12 +224,15 @@ function compare(base, live, repl, duplicates = []) {
     const was = base[tag];
     if (!was) { newTags.push(tag); continue; }
     const emptyRecord = Object.keys(was.assets || {}).length === 0 && Object.keys(now.assets).length > 0;
+    const recordedEmpty = was.empty === true;
     for (const [name, a] of Object.entries(now.assets)) {
       checked++;
       const b = (was.assets || {})[name];
       const rec = repl.byKey.get(`${tag}\u0000${name}`);
       if (!b) {
-        if (emptyRecord) {
+        if (recordedEmpty) {
+          fail.push(`${tag} ${name} is on a release the baseline records as PUBLISHED AND HOLDING NOTHING - so either that record was written from a read that failed, or a file was added to a published release after it was recorded. Both are defects and this is the tag: a published release's files are immutable, and a release that holds nothing is not a release that gained one`);
+        } else if (emptyRecord) {
           fail.push(`${tag} ${name} is on the release and the baseline records that release with NO assets at all - a published release never has none, so the recorded state was a read that failed, not a release that changed. Re-record that one entry from the release itself (its own .sha256 files are the evidence); do not re-baseline the tree`);
         } else if (rec) {
           fail.push(`${tag} ${name} is not in the baseline and a replacement record claims it was: a replacement is of a recorded asset, and a new file on a published release is a new tag`);
@@ -262,6 +279,19 @@ function compare(base, live, repl, duplicates = []) {
   return { fail, used, checked, newTags };
 }
 
+/* The write path's decision, as a function, so --self-test can hold it to planted cases: which empty
+   published releases are refused, which are recorded because a person named them, and which names could
+   not be honoured because the listing never returned that tag. */
+function emptyDecision(emptyTags, namedTags, liveTags) {
+  const named = new Set(namedTags);
+  const live = new Set(liveTags);
+  return {
+    refuse: emptyTags.filter((t) => !named.has(t)),
+    record: emptyTags.filter((t) => named.has(t)),
+    unreadable: namedTags.filter((t) => !live.has(t))
+  };
+}
+
 function selfTest() {
   const rel = (assets) => ({ published: '2026-12-01T00:00:00Z', assets });
   const a = (sha, size, created = '2026-12-01T00:01:00Z') => ({ sha256: sha, size, created });
@@ -301,6 +331,30 @@ function selfTest() {
     console.log('FAIL the empty-record failure does not say what went wrong');
     bad++;
   }
+  /* A RECORDED-EMPTY RELEASE AND A RECORD-WRITTEN-FROM-A-FAILED-READ ARE NOT THE SAME SENTENCE. The first
+     says a person looked and the release holds nothing; the second says the record is wrong. A check that
+     says the first when it means the second sends the next reader to the wrong place. */
+  const recordedEmptyNamed = compare({ t1: { published: '2026-12-01T00:00:00Z', assets: {}, empty: true } }, { t1: rel({ 'f.exe': a('aa', 10) }) }, repl([])).fail.join(' ');
+  if (recordedEmptyNamed.includes('PUBLISHED AND HOLDING NOTHING')) {
+    console.log('ok   a file on a release recorded as holding nothing says so, and does not blame a failed read');
+  } else {
+    console.log('FAIL a release recorded as holding nothing is not named as such when a file appears on it');
+    bad++;
+  }
+  /* THE WRITE PATH'S DECISION, against planted cases. The three facts it has to keep apart: an empty release
+     nobody named, an empty release a person named, and a name for a tag the listing never returned. */
+  const decisions = [
+    ['an empty published release nobody named is refused', emptyDecision(['t1'], [], ['t1']), { refuse: ['t1'], record: [], unreadable: [] }],
+    ['an empty published release a person named is recorded', emptyDecision(['t1'], ['t1'], ['t1']), { refuse: [], record: ['t1'], unreadable: [] }],
+    ['naming one empty release does not excuse another', emptyDecision(['t1', 't2'], ['t1'], ['t1', 't2']), { refuse: ['t2'], record: ['t1'], unreadable: [] }],
+    ['a name for a tag the listing never returned is refused, so a failed read cannot be recorded as empty', emptyDecision([], ['t1'], []), { refuse: [], record: [], unreadable: ['t1'] }],
+    ['a name for a tag the listing did return, on a release that holds files, records nothing and refuses nothing', emptyDecision([], ['t1'], ['t1']), { refuse: [], record: [], unreadable: [] }]
+  ];
+  for (const [name, got, want] of decisions) {
+    const same = JSON.stringify(got) === JSON.stringify(want);
+    if (same) console.log(`ok   ${name}`);
+    else { console.log(`FAIL ${name} - got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`); bad++; }
+  }
   const files = [
     ['a record with no reason is not read', rec({ reason: 'x' }), true],
     ['a record with no date is not read', rec({ on: '' }), true],
@@ -335,14 +389,29 @@ if (WRITE) {
     process.exit(3);
   }
   const empty = Object.entries(live).filter(([, r]) => Object.keys(r.assets).length === 0).map(([t]) => t);
-  if (empty.length) {
-    console.log(`REFUSED: ${empty.length} published release(s) came back with no assets at all (${empty.slice(0, 6).join(', ')}${empty.length > 6 ? ', ...' : ''}). A published release has files; an empty list is a read that failed. Nothing was written - run it again, and if it still comes back empty, that release needs looking at by hand.`);
+  const decision = emptyDecision(empty, RECORD_EMPTY, Object.keys(live));
+  if (decision.unreadable.length) {
+    console.log(`REFUSED: ${decision.unreadable.length} tag(s) were named with --record-empty and the listing never returned them (${decision.unreadable.join(', ')}). A name for a release that was not read is not a fact about it: an unread release cannot be recorded as holding nothing, and that is what keeps a failed read a failure. Nothing was written - check the tag name, and re-run once the listing returns it.`);
+    process.exit(3);
+  }
+  if (decision.refuse.length) {
+    console.log(`REFUSED: ${decision.refuse.length} published release(s) came back with no assets at all (${decision.refuse.slice(0, 6).join(', ')}${decision.refuse.length > 6 ? ', ...' : ''}). A published release has files; an empty list is a read that failed. Nothing was written - run it again, and if it still comes back empty, look at the release by hand and then name it with --record-empty <tag> so the record says it holds nothing rather than skipping it.`);
     process.exit(3);
   }
   const ordered = Object.fromEntries(Object.entries(live).sort(([a], [b]) => a.localeCompare(b)));
+  const recordedEmpty = [];
+  for (const t of decision.record) {
+    ordered[t] = { ...ordered[t], empty: true };
+    recordedEmpty.push(t);
+  }
   fs.writeFileSync(BASELINE, JSON.stringify(ordered, null, 2) + '\n');
   const n = Object.values(ordered).reduce((k, r) => k + Object.keys(r.assets).length, 0);
   console.log(`asset baseline written: ${Object.keys(ordered).length} published release(s), ${n} asset(s) -> ${path.relative(root, BASELINE)}`);
+  /* NAMED, NOT ABSORBED. A release recorded as holding nothing is the one entry a reader must be able to
+     find without reading the whole file, so the write says each one out loud. */
+  if (recordedEmpty.length) {
+    console.log(`RECORDED AS PUBLISHED AND HOLDING NOTHING (${recordedEmpty.length}): ${recordedEmpty.join(', ')}. Each was named with --record-empty; a file appearing on one of them is still a failure.`);
+  }
   process.exit(0);
 }
 
@@ -362,6 +431,10 @@ for (const u of used) console.log('recorded replacement: ' + u);
 
 if (newTags.length) {
   console.log(`note: ${newTags.length} published release(s) are newer than the baseline (${newTags.slice(0, 6).join(', ')}${newTags.length > 6 ? ', ...' : ''}) - run with --write to record them; not a failure`);
+}
+const recordedEmptyTags = Object.keys(base).filter((t) => base[t] && base[t].empty === true);
+if (recordedEmptyTags.length) {
+  console.log(`note: ${recordedEmptyTags.length} published release(s) are recorded as holding nothing (${recordedEmptyTags.slice(0, 6).join(', ')}${recordedEmptyTags.length > 6 ? ', ...' : ''}) - recorded on purpose, not absorbed: a file appearing on one of them is still a failure`);
 }
 const missing = Object.keys(base).filter((t) => !live[t]);
 if (missing.length) console.log(`note: ${missing.length} recorded release(s) are not in the API listing any more (${missing.slice(0, 4).join(', ')}${missing.length > 4 ? ', ...' : ''})`);
