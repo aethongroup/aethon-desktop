@@ -226,15 +226,23 @@ jobs:
             esac
           fi
 
-      - name: The device this gate got can install the APK it was given
-        # STASH ships arm64-v8a and armeabi-v7a, and this gate runs on an x86_64 emulator, so a shipping APK
-        # cannot be installed here at all: run 49835777431 died with INSTALL_FAILED_NO_MATCHING_ABIS and the
-        # sentence it printed read like the app's fault. The ABIs are in the APK itself, so they are read out
-        # of it and compared with the device before anything is installed, and a mismatch is COULD-NOT-RUN
-        # naming both - the instrument's own limit, never a verdict about the app.
+      - name: Read the ABIs out of the APK this gate was given
+        # STASH ships arm64-v8a and armeabi-v7a and this gate runs on an x86_64 emulator, so a shipping APK cannot be
+        # installed here at all: run 49835777431 died with INSTALL_FAILED_NO_MATCHING_ABIS and the sentence it printed
+        # read like the app's fault. The ABIs are in the APK itself, so they are read out of it here and written down
+        # for the comparison that happens once a device exists.
+        #
+        # THE COMPARISON MOVED TO THE EMULATOR STEP, and it moved because it was never possible here: the device this
+        # gate reads is started by the emulator action in the step below, so at this point in the job there is nothing
+        # to read. Measured 2026-12-29: run 52555344708 answered only because a device happened to be present on that
+        # runner already, run 52556892351 did not, and a 90-second bounded wait in this step (e9a99d804f) hit its
+        # ceiling every time - not because the device was slow, but because it did not exist yet. A check that grades
+        # a device before the device is started can only say no or lie, so it grades the device the emulator action
+        # actually started, in the step that runs after boot.
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p /tmp/ci-build
           # The build writes what it packed into stash-abis.txt, and that is the first thing read: it is the
           # build's own statement, not an inference from the artifact. A release asset has no such file, so
           # the APK's own lib/ directories are the fallback, and the line below says which one answered.
@@ -245,47 +253,20 @@ jobs:
           else
             # unzip is not on this runner: the first real run of this workflow (50983679454, 2026-12-22) died here
             # with exit 127 and printed nothing about ABIs. python3 is on the image and reads a zip without it.
-            APK_ABIS=$(python3 -c "import zipfile;print(' '.join(sorted({n.split('/')[1] for n in zipfile.ZipFile('stash.apk').namelist() if n.startswith('lib/') and n.count('/')>=2})))")
+            # || true, and then the empty check below says what happened: a read that cannot open the APK must not
+            # kill the step under `set -e` and leave a traceback where a sentence belongs.
+            APK_ABIS=$(python3 -c "import zipfile;print(' '.join(sorted({n.split('/')[1] for n in zipfile.ZipFile('stash.apk').namelist() if n.startswith('lib/') and n.count('/')>=2})))" 2>/dev/null || true)
             echo "no stash-abis.txt in the artifact, so the ABIs were read out of the APK itself"
           fi
-          # A TOOL THAT IS NOT HERE MUST SAY SO, NOT EXIT 127. Measured 2026-12-22, runs 50983679454 and 50984163044:
-          # this step reached the ABI read and died with exit 127 and no line naming adb - the second missing tool on
-          # this workflow's first two real runs (unzip was the first). The check cannot look without adb, so it says
-          # that rather than letting a shell error stand in for a verdict about the app.
-          if ! command -v adb >/dev/null 2>&1; then
-            bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 device-abi "adb is not on this runner, so the device's ABI could not be read and whether this APK can install here was not measured. Nothing is claimed about the APK."
-            exit 0
-          fi
-          # AN EMULATOR THAT IS STILL COMING UP IS NOT AN EMULATOR THAT IS NOT THERE. Measured 2026-12-29: run
-          # 52555344708 had this read answer, and run 52556892351 on the same tree did not - the device was simply not
-          # up yet, and a step that reads once and gives up turns a slow boot into "could not measure". So the read
-          # waits, bounded, and the ceiling is named in the sentence that reports a real timeout.
-          ABI_WAIT_SECONDS=90
-          adb start-server >/dev/null 2>&1 || true
-          waited=0
-          while [ "$waited" -lt "$ABI_WAIT_SECONDS" ]; do
-            if [ -n "$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' | tail -1 || true)" ]; then break; fi
-            sleep 3; waited=$((waited + 3))
-          done
-          # A READ THAT CAN FAIL MUST NOT KILL THE STEP. Measured 2026-12-29, run 52554707794: adb WAS on the runner
-          # (so the tool guard above passed) and no device was attached, so `adb shell` exited 1 - and under
-          # `set -euo pipefail` that killed the assignment and the whole step with exit 1, printing nothing after the
-          # ABI line and recording no verdict. The harness then said the honest thing ("no row recorded a verdict ...
-          # that is not a pass") about a step that had died without saying why. So the read is allowed to fail and the
-          # empty answer falls through to the verdict below, which is the sentence a reader needs: the device did not
-          # report its ABI, so nothing here is a verdict about the app.
-          DEV_ABI=$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' | tail -1 || true)
           echo "the APK carries: ${APK_ABIS:-<none>}"
-          echo "the device is:   ${DEV_ABI:-<unreadable>}"
-          if [ -z "${DEV_ABI:-}" ]; then
-            bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 device-abi "the device did not answer within ${ABI_WAIT_SECONDS}s, so whether this APK can install on it was not measured. Nothing here is a verdict about the app - a device that never came up and an APK that cannot install are different findings."
+          # A read that answers nothing must not become "the APK carries nothing": an empty list would make every
+          # device a mismatch and the sentence would blame the device for a failed read. It is recorded as the
+          # unmeasured thing it is.
+          if [ -z "${APK_ABIS:-}" ]; then
+            bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 device-abi "the ABIs could not be read out of stash.apk (neither stash-abis.txt nor the APK's lib/ directories answered), so whether this device can install it was not measured. Nothing here is a verdict about the app."
             exit 0
           fi
-          case " $APK_ABIS " in
-            *" $DEV_ABI "*) echo "PASS: the device's $DEV_ABI is one of the APK's ABIs" ;;
-            *) bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 device-abi "the APK carries $APK_ABIS and this emulator is $DEV_ABI, so the install cannot succeed on this device. That is this gate's device class, not the app: build the gate APK with the device's ABI in ABIS (stash-build.yml takes a space-separated abis input) or give the gate a device the app ships for."
-               exit 0 ;;
-          esac
+          printf '%s\n' "$APK_ABIS" > /tmp/ci-build/apk-abis.txt
 
       - name: Fetch the published app, so the update path can be asked about
         shell: bash
@@ -391,7 +372,7 @@ jobs:
           # block carries a trailing newline that splits that line in two - the shell then gets an `if`
           # with no `fi` and the gate dies before it runs a single row (run 49253121726, 2026-12-14).
           script: >-
-            export STASH_VIDEO_URL="${{ inputs.video_url }}"; bash stash-android-gate/run.sh; RC=$?; SC=0; if [ -n "${{ inputs.styles_dir }}" ]; then bash stash-android-gate/style-shots.sh "${{ inputs.styles_dir }}" || SC=$?; fi; if [ "$RC" -ne 0 ]; then exit "$RC"; fi; exit "$SC"
+            export STASH_VIDEO_URL="${{ inputs.video_url }}"; APK_ABIS=$(cat /tmp/ci-build/apk-abis.txt 2>/dev/null || true); if ! command -v adb >/dev/null 2>&1; then bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 device-abi "adb is not on this runner, so the device's ABI could not be read and whether this APK can install here was not measured. Nothing is claimed about the APK."; exit 0; fi; DEV_ABI=$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' | tail -1 || true); echo "the device the emulator started is: ${DEV_ABI:-<unreadable>}"; echo "the APK carries: ${APK_ABIS:-<none>}"; if [ -z "${DEV_ABI:-}" ]; then bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 device-abi "the emulator the action started did not report its ABI, so whether this APK can install on it was not measured. Nothing here is a verdict about the app - an emulator that came up unreadable and an APK that cannot install are different findings."; exit 0; fi; case " $APK_ABIS " in *" $DEV_ABI "*) echo "PASS: the device the emulator started is $DEV_ABI, which is one of the APK's ABIs" ;; *) bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 device-abi "the APK carries $APK_ABIS and the emulator this action started is $DEV_ABI, so the install cannot succeed on this device. That is this gate's device class, not the app: build the gate APK with the device's ABI in ABIS (stash-build.yml takes a space-separated abis input) or give the gate a device the app ships for."; exit 0 ;; esac; bash stash-android-gate/run.sh; RC=$?; SC=0; if [ -n "${{ inputs.styles_dir }}" ]; then bash stash-android-gate/style-shots.sh "${{ inputs.styles_dir }}" || SC=$?; fi; if [ "$RC" -ne 0 ]; then exit "$RC"; fi; exit "$SC"
           api-level: '33'
           # 360x640 pixels at 160dpi: the same frame size as the other products' captures (Nur's and
           # Al-Mahdi's capture.sh both set wm size 360x640) and 360dp wide at the same time, so a frame
