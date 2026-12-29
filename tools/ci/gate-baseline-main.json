@@ -1,5 +1,5 @@
 {
-  "_commit": "dd8464b0ea79f71acd3a6bc5379627eef444cc16",
+  "_commit": "64f0d356555ad3fd5ae19b78db39d7d54b2abbb0",
   "_commit_note": "the tree this baseline was taken on - a measurement, not a key: the rows name rules, and a rule keeps its name when the tree moves under it",
   "_checkout": "full",
   "_unmeasured_here": {
@@ -11,7 +11,8 @@
   },
   "rules": {
     "build-id": [
-      "13824a319828"
+      "13824a319828",
+      "6d84a8c679a5"
     ],
     "generator-loads": [
       "11584c500908"
@@ -24,9 +25,6 @@
     ],
     "tool-absence": [
       "b0d746f3d57d"
-    ],
-    "workflow-shell": [
-      "e5445e2f353a"
     ]
   }
 }
