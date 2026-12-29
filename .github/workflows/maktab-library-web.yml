@@ -1,0 +1,168 @@
+name: Library web page
+
+# maktab-library.pages.dev - one document, built here from two files the tree holds.
+#
+# The tree: maktab-library/web/index.html is the source of record, the bytes the host served when they were
+# captured (PROVENANCE.json names the fetch, the hash and the build id). maktab-library/web/app.lang.js is the
+# language layer. maktab-library/build.mjs swaps script block 2 in the source for the layer and emits
+# dist/index.html, refusing if the source is not the document PROVENANCE describes, if the block it replaces is
+# not the one PROVENANCE recorded, or if anything outside that block moved.
+#
+# What it needs: a Cloudflare Pages token that can publish the maktab-library project. MAKTAB_PAGES_TOKEN is
+# preferred and is the token this account should hold for this project alone (Pages:Edit, nothing else);
+# CLOUDFLARE_API_TOKEN is the shared fallback and is used only if the first is empty. The account id is
+# MAKTAB_CF_ACCOUNT_ID, falling back to CLOUDFLARE_ACCOUNT_ID. If the token cannot see the project, the run says
+# which of those it was and stops at 3 rather than pretending it measured something.
+#
+# What it does NOT do: it does not run on push. A commit that changes the page must not become a deploy by itself,
+# because the page is one document and a half-landed change replaces the whole site. A person dispatches this.
+#
+# The read-back is the point: after publishing, the run fetches the live page with a cache-buster and compares
+# BOTH the sha256 of the bytes the host serves and the <meta name="build"> it carries against dist/build.json.
+# A mismatch is a failure with both numbers named. A host that could not be read is exit 3 - a could-not-measure,
+# which is not a pass and must never be reported as one.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'true publishes; false builds, verifies and uploads nothing, and the last step says so'
+        required: false
+        default: 'true'
+        type: string
+      note:
+        description: 'what this deploy is for, recorded in the run log'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maktab-library-web
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    name: Build the document, publish it, then read back what the host serves
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the tree
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: The credentials this needs are present
+        id: creds
+        env:
+          MAKTAB: ${{ secrets.MAKTAB_PAGES_TOKEN }}
+          SHARED: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACC_MAKTAB: ${{ secrets.MAKTAB_CF_ACCOUNT_ID }}
+          ACC_SHARED: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -e
+          umask 077
+          if [ -n "$MAKTAB" ]; then
+            echo "token: MAKTAB_PAGES_TOKEN"; printf '%s' "$MAKTAB" > "$RUNNER_TEMP/cf-token"
+          elif [ -n "$SHARED" ]; then
+            echo "token: CLOUDFLARE_API_TOKEN (shared fallback - MAKTAB_PAGES_TOKEN is not set)"
+            printf '%s' "$SHARED" > "$RUNNER_TEMP/cf-token"
+          else
+            echo "COULD-NOT-MEASURE: no Pages token is present (MAKTAB_PAGES_TOKEN and CLOUDFLARE_API_TOKEN are both empty)."; exit 3
+          fi
+          if [ -n "$ACC_MAKTAB" ]; then ACC="$ACC_MAKTAB"; elif [ -n "$ACC_SHARED" ]; then ACC="$ACC_SHARED"; else
+            echo "COULD-NOT-MEASURE: no account id is present (MAKTAB_CF_ACCOUNT_ID and CLOUDFLARE_ACCOUNT_ID are both empty)."; exit 3
+          fi
+          echo "account: $ACC"
+          echo "account=$ACC" >> "$GITHUB_OUTPUT"
+
+      - name: The token can see the project
+        env:
+          ACC: ${{ steps.creds.outputs.account }}
+        run: |
+          set -e
+          T=$(cat "$RUNNER_TEMP/cf-token")
+          code=$(curl -s -o "$RUNNER_TEMP/project.json" -w '%{http_code}' \
+            -H "Authorization: Bearer $T" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACC/pages/projects/maktab-library")
+          echo "GET pages/projects/maktab-library -> HTTP $code"
+          case "$code" in
+            200) echo "the project is on this account" ;;
+            403|401) echo "COULD-NOT-MEASURE: the token cannot read Pages on this account (HTTP $code). It is a scope answer, not a missing project."; exit 3 ;;
+            404) echo "COULD-NOT-MEASURE: no project named maktab-library on account $ACC (HTTP 404). The site exists, so this is the wrong account id or the wrong token's account."; exit 3 ;;
+            429) echo "COULD-NOT-MEASURE: rate limited (HTTP 429). Not retried."; exit 3 ;;
+            *) echo "COULD-NOT-MEASURE: the project read answered HTTP $code."; exit 3 ;;
+          esac
+
+      - name: Build the document
+        run: |
+          set -e
+          node maktab-library/build.mjs | tee "$RUNNER_TEMP/build.log"
+          cp maktab-library/dist/build.json "$RUNNER_TEMP/build.json"
+          grep -q '^BUILT ' "$RUNNER_TEMP/build.log" || { echo "the build produced no BUILT line"; exit 2; }
+
+      - name: Publish to production
+        if: ${{ inputs.publish == 'true' }}
+        working-directory: maktab-library
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.MAKTAB_PAGES_TOKEN != '' && secrets.MAKTAB_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.creds.outputs.account }}
+        run: |
+          set -e
+          # dist/ holds exactly two files: the document and the record of how it was made. The project serves one
+          # document, so publishing dist/ replaces it and nothing else - there are no other assets on the host
+          # (every other path answers with this same document).
+          npx --yes wrangler@3 pages deploy dist --project-name maktab-library --branch main --commit-dirty=true
+
+      - name: Read back what the host serves
+        id: readback
+        env:
+          PUBLISHED: ${{ inputs.publish == 'true' && 'yes' || 'no' }}
+        run: |
+          set -e
+          B=$(cat "$RUNNER_TEMP/build.json")
+          WANT_SHA=$(jq -r .sha256 "$RUNNER_TEMP/build.json")
+          WANT_BYTES=$(jq -r .bytes "$RUNNER_TEMP/build.json")
+          WANT_ID=$(jq -r .build_id "$RUNNER_TEMP/build.json")
+          echo "built: $WANT_BYTES bytes sha256 $WANT_SHA build $WANT_ID"
+          if [ "$PUBLISHED" != "yes" ]; then
+            echo "NOT PUBLISHED: publish=false, so the host was not read against this build. This run did not deploy."
+            echo "verdict=not-published" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # A deploy that lands nowhere looks exactly like one that worked, so the live page is read with a
+          # cache-buster and compared byte for byte against the document the build emitted.
+          URL="https://maktab-library.pages.dev/?cb=$(date +%s)"
+          code=$(curl -s -o "$RUNNER_TEMP/served.html" -w '%{http_code}' -H 'cache-control: no-cache' "$URL" || true)
+          if [ -z "$code" ] || [ "$code" = "000" ]; then
+            echo "COULD-NOT-MEASURE: the host did not answer ($URL). This is not a pass: nothing here says the deploy landed."; echo "verdict=could-not-measure" >> "$GITHUB_OUTPUT"; exit 3
+          fi
+          case "$code" in
+            200) : ;;
+            429) echo "COULD-NOT-MEASURE: the host rate limited the read-back (HTTP 429). Not retried."; echo "verdict=could-not-measure" >> "$GITHUB_OUTPUT"; exit 3 ;;
+            *) echo "COULD-NOT-MEASURE: the host answered HTTP $code to the read-back."; echo "verdict=could-not-measure" >> "$GITHUB_OUTPUT"; exit 3 ;;
+          esac
+          GOT_SHA=$(sha256sum "$RUNNER_TEMP/served.html" | cut -d' ' -f1)
+          GOT_BYTES=$(wc -c < "$RUNNER_TEMP/served.html" | tr -d ' ')
+          GOT_ID=$(grep -o '<meta name="build" content="[^"]*"' "$RUNNER_TEMP/served.html" | sed 's/.*content="//;s/"//' | head -1)
+          echo "served: $GOT_BYTES bytes sha256 $GOT_SHA build ${GOT_ID:-<none>}"
+          bad=0
+          [ "$GOT_SHA" = "$WANT_SHA" ] || { echo "MISMATCH sha256: host serves $GOT_SHA, build emitted $WANT_SHA"; bad=1; }
+          [ "$GOT_BYTES" = "$WANT_BYTES" ] || { echo "MISMATCH bytes: host serves $GOT_BYTES, build emitted $WANT_BYTES"; bad=1; }
+          [ "$GOT_ID" = "$WANT_ID" ] || { echo "MISMATCH build id: host serves ${GOT_ID:-<none>}, build emitted $WANT_ID"; bad=1; }
+          if [ "$bad" = "1" ]; then
+            echo "The deploy did not land, or a cache is serving an older document. Nothing here is a pass."
+            echo "verdict=mismatch" >> "$GITHUB_OUTPUT"; exit 1
+          fi
+          echo "MATCH: the host serves the bytes this run built, and names the same build id."
+          echo "verdict=match" >> "$GITHUB_OUTPUT"
+
+      - name: Say what happened
+        if: always()
+        run: |
+          echo "publish=${{ inputs.publish }} note=${{ inputs.note }}"
+          echo "verdict=${{ steps.readback.outputs.verdict }}"
+          if [ "${{ steps.readback.outputs.verdict }}" = "could-not-measure" ]; then
+            echo "This run could not measure the deploy. That is not a success and must not be reported as one."
+          fi

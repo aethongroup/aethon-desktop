@@ -1,0 +1,25 @@
+{
+  "document": "maktab-library.pages.dev, the library app as the host serves it",
+  "source_url": "https://maktab-library.pages.dev/",
+  "fetched_at": "2026-12-29T12:33:50+02:00",
+  "fetched_with": "a cache-buster query, read whole (no fetch-tool cap)",
+  "bytes": 4593659,
+  "sha256": "a9b84be711d114db11dc7800352bb48c7709a554ef47dc0416ae9992704184d0",
+  "build_id": "6f7146867e7b",
+  "served_since": "measured unchanged at 2026-12-28T19:33 EET and 2026-12-29T12:29 EET: seventeen hours, same bytes, same build id",
+  "why_this_is_the_source": [
+    "Nothing in this repository builds this document. alhayat-room/maktab builds a Worker (the message desk), and alhayat-room-android-src/bundle-page.py builds the Al-Hayat ROOM page (title الحياة, 5,769,530 bytes, no window.DL) - measured at 6f7f57bbf, and neither is this app.",
+    "The nearest artifact we hold is maktab-android-src/app/src/main/assets/app.html (4,136,828 bytes, title المكتبة, window.LIB 5, window.DL 0): the same app, one build behind the site, with no downloads panel and no build id.",
+    "So these bytes are the only copy of the current build. Declaring them the source of record is what makes the next change repeatable instead of hand-made."
+  ],
+  "rule_for_a_future_source": "If the original assembler is ever found, it must produce AT LEAST what this document produces - same content, same language layer, nothing lost. It replaces this file by producing a superset in a commit that proves the superset; it does not overwrite it silently, and it does not get to ship a smaller page.",
+  "what_it_is": "One self-contained document: 4 metas, no external link, no external script, no img src. 3 script blocks (window.LIB book data 3,990,957 bytes; window.DL downloads 919 bytes; the app 23,191 bytes), 13 style blocks (the first 578,172 bytes carries 11 @font-face and 10 base64 woff2 fonts), html lang=\"ar\" dir=\"rtl\" data-theme=\"day\".",
+  "language_state": "Arabic only, by construction: the app script carries 48 Arabic UI strings and no language machinery at all - no documentElement.lang, no setAttribute('lang'), no 'ar'/'en' constants. localStorage keys are lib-last and lib-theme. The book data already carries an \"en\" title per book.",
+  "not_a_language_layer": "The escaped <html lang=\"en\"> inside the document is ARTICLE CONTENT - a code sample in one of the books - not app markup. It is not a half-built language layer and flipping it would change nothing a person sees.",
+  "app_script": {
+    "where": "script block 2 of index.html (chars 3106739-3128020)",
+    "bytes": 23191,
+    "sha256": "c6d6fb959f0a2fa84595f97fc85c489391658611be82afe2c642047def37d3de",
+    "note": "the block build.mjs replaces with web/app.lang.js; recorded so the build refuses if the block it is about to replace is not this one"
+  }
+}
