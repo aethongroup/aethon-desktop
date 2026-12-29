@@ -139,8 +139,13 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y -qq $missing
           fi
-          command -v unzip >/dev/null || { echo "COULD-NOT-RUN: unzip is not installed and could not be, so the APK's ABIs cannot be read"; exit 3; }
-          command -v adb   >/dev/null || { echo "COULD-NOT-RUN: adb is not installed and could not be, so no device can be driven"; exit 3; }
+          # EACH ROW RECORDS WHAT IT FOUND, AND THE JOB'S VERDICT IS DECIDED FROM THAT RECORD AT THE END.
+          # Measured 2026-12-28 in almahdy run 327: a row printed COULD-NOT-RUN and the runner turned its exit 3
+          # into "##[error]The process ... failed with exit code 3", so a reader of the conclusion could not tell
+          # an inability to measure from a finding. tools/ci/verdict.sh holds the rule and its own seven cases.
+          mkdir -p ev-gate
+          command -v unzip >/dev/null || bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 tools "unzip is not installed and could not be, so the APK's ABIs cannot be read"
+          command -v adb   >/dev/null || bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 tools "adb is not installed and could not be, so no device can be driven"
           echo "unzip and adb are present: $(unzip -v | head -1 | awk '{print $2}') / $(adb version | head -1)"
       - name: The token this job needs, read before it is used
         # A lane that cannot read its token must refuse, not report clean. tools/ci/require-secret.sh
@@ -192,8 +197,8 @@ jobs:
             # installation API budget answered "API rate limit exceeded ... (HTTP 403)" and this line
             # failed the job as if the build were at fault.
             if ! gh run download "$RUNID" -R "${{ github.repository }}" -n "${{ inputs.build_artifact }}" -D /tmp/ci-build 2>/tmp/fetch.err; then
-              echo "COULD-NOT-RUN: the APK for run $RUNID could not be fetched ($(tail -1 /tmp/fetch.err 2>/dev/null || echo no reason given)), so nothing was installed and nothing was measured."
-              exit 3
+              bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 apk-fetch "the APK for run $RUNID could not be fetched ($(tail -1 /tmp/fetch.err 2>/dev/null || echo no reason given)), so nothing was installed and nothing was measured"
+              exit 0
             fi
             APK=$(find /tmp/ci-build -name '*.apk' | head -1 || true)
             [ -n "$APK" ] || { echo "FAIL: run $RUNID carries no APK in artifact ${{ inputs.build_artifact }}"; find /tmp/ci-build -type f | head || true; exit 1; }
@@ -202,8 +207,8 @@ jobs:
           else
             if ! gh api -H "Accept: application/octet-stream" \
               "/repos/${{ github.repository }}/releases/assets/$ASSET" > stash.apk 2>/tmp/fetch.err; then
-              echo "COULD-NOT-RUN: release asset $ASSET could not be fetched ($(tail -1 /tmp/fetch.err 2>/dev/null || echo no reason given)), so nothing was installed and nothing was measured."
-              exit 3
+              bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 apk-fetch "release asset $ASSET could not be fetched ($(tail -1 /tmp/fetch.err 2>/dev/null || echo no reason given)), so nothing was installed and nothing was measured"
+              exit 0
             fi
           fi
           GOT=$(sha256sum stash.apk | cut -d' ' -f1)
@@ -248,20 +253,20 @@ jobs:
           # this workflow's first two real runs (unzip was the first). The check cannot look without adb, so it says
           # that rather than letting a shell error stand in for a verdict about the app.
           if ! command -v adb >/dev/null 2>&1; then
-            echo "COULD-NOT-RUN: adb is not on this runner, so the device's ABI could not be read and whether this APK can install here was not measured. Nothing is claimed about the APK."
-            exit 3
+            bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 device-abi "adb is not on this runner, so the device's ABI could not be read and whether this APK can install here was not measured. Nothing is claimed about the APK."
+            exit 0
           fi
           DEV_ABI=$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' | tail -1)
           echo "the APK carries: ${APK_ABIS:-<none>}"
           echo "the device is:   ${DEV_ABI:-<unreadable>}"
           if [ -z "${DEV_ABI:-}" ]; then
-            echo "COULD-NOT-RUN: the device did not report its ABI, so whether this APK can install on it was not measured. Nothing here is a verdict about the app."
-            exit 3
+            bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 device-abi "the device did not report its ABI, so whether this APK can install on it was not measured. Nothing here is a verdict about the app."
+            exit 0
           fi
           case " $APK_ABIS " in
             *" $DEV_ABI "*) echo "PASS: the device's $DEV_ABI is one of the APK's ABIs" ;;
-            *) echo "COULD-NOT-RUN: the APK carries $APK_ABIS and this emulator is $DEV_ABI, so the install cannot succeed on this device. That is this gate's device class, not the app: build the gate APK with the device's ABI in ABIS (stash-build.yml takes a space-separated abis input) or give the gate a device the app ships for."
-               exit 3 ;;
+            *) bash tools/ci/verdict.sh record ev-gate/verdict.txt 3 device-abi "the APK carries $APK_ABIS and this emulator is $DEV_ABI, so the install cannot succeed on this device. That is this gate's device class, not the app: build the gate APK with the device's ABI in ABIS (stash-build.yml takes a space-separated abis input) or give the gate a device the app ships for."
+               exit 0 ;;
           esac
 
       - name: Fetch the published app, so the update path can be asked about
@@ -328,7 +333,25 @@ jobs:
           fi
           echo "PASS: the readable set passes, so the check is not simply saying no"
 
+      - name: Stop here when an earlier row could not measure
+        # AN INABILITY TO MEASURE MUST NOT BECOME A RED THREE STEPS LATER. When the APK could not be fetched or
+        # the device could not be read, this job has nothing to install and nothing to photograph; without this
+        # guard the emulator action fails on a missing file and the run reads as a fault in the app. The rows
+        # are already recorded, and the verdict step at the end reports them as COULD-NOT-RUN.
+        id: couldnot
+        shell: bash
+        run: |
+          set -uo pipefail
+          if [ -s ev-gate/verdict.txt ]; then
+            echo "skipped: an earlier row could not be measured, so there is nothing to install or photograph:"
+            cat ev-gate/verdict.txt
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=0" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Install, launch, download and photograph on an emulator
+        if: steps.couldnot.outputs.skip != '1'
         uses: ./.github/actions/android-emu
         with:
           # CEILING 20 min: 2x this lane's last green run (no green run of its own; borrowed from the fastest comparable lane (prism-android-1060-gate, 3 min) and held at the 20-minute floor), rounded up, and a 20-minute
@@ -367,6 +390,8 @@ jobs:
       # hand them to him - and nowhere else. This step never decides the run's verdict: a delivery it could
       # not make is reported as NOT DELIVERED with the reason, and the gate's rows stand as they were.
       - name: Hand the frames to the private repository, where they can be fetched
+        if: steps.couldnot.outputs.skip != '1'
+        continue-on-error: false
         if: always()
         shell: bash
         env:
@@ -420,6 +445,15 @@ jobs:
   # at all, and does the APK the feed points to install and launch on it? It is a probe of the machine and
   # not a gate - it measures no product row, and a green here is only permission to move the gate onto this
   # machine. Nothing about STASH may be reported from it.
+
+      - name: What this gate measured, and what it could not
+        # THE JOB'S VERDICT, DECIDED FROM THE RECORD RATHER THAN BY THE FIRST NON-ZERO EXIT. A refusal (rc=1)
+        # fails here, naming the row; a row that could not measure (rc=3) is a warning and does not fail the
+        # job; no record at all is COULD-NOT-RUN, not a pass. Runs even when an earlier step failed, so the
+        # reason is printed in one place instead of being read out of several steps' logs.
+        if: always()
+        shell: bash
+        run: bash tools/ci/verdict.sh decide ev-gate/verdict.txt
 
       - name: Every secret this job needed was read through the guard
         if: always()
