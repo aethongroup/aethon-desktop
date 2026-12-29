@@ -262,19 +262,20 @@ jobs:
         shell: bash
         run: |
           set -e
-          # REGENERATE WHERE IT IS WRITTEN, THEN ASK. On 2026-12-28 run 52299147922 this step refused with
-          # "186 disagreement(s) between the census and the packs in this package", and its own sentence says
-          # what to do: regenerate the census where it is written rather than carrying one forward. The
-          # checker carries the writer (--write) and the packs in the package are the only input it needs, so
-          # the regeneration happens here and the check then reads the file it just wrote. A census carried
-          # forward from a deployment describes the deployment, which is what every other check in this job
-          # already compares the package against.
+          # VERIFY ONLY. THE WRITER LIVES IN nur-web. `node census_lang.js` there reads that tree's packs and
+          # writes its i18n/census.json, and nur-web's own gate requires the committed file to be what the
+          # generator produces - so the census arrives in this package already measured, and this step asks the
+          # one question nothing else asks: does the census describe the packs beside it in this package?
           #
-          # UNPROVEN IN THIS CHANGE: whether i18n/census.json is one of the files the manifest names. If it
-          # is, rewriting it after the manifest check leaves the package differing from the manifest it was
-          # verified against, and the writer then belongs before that check instead. This tree cannot answer
-          # that - the manifest is fetched by the job - so the next run is what says.
-          python3 tools/release/check-nur-census.py nur-android-src/app/src/main/assets/www --write
+          # IT MUST NOT ANSWER BY EDITING THE PACKAGE, and that is measured rather than argued. Run 52612270099
+          # ran a --write mode here: it corrected 93 rows, then exited 1 on the disagreements it had just
+          # replaced, so `set -e` stopped the step and the correction died with the runner. Run 52617301382
+          # fixed that and got one gate further - the correction made the package differ from the deployment it
+          # was pinned to, and the manifest check refused it: "NOT THE MANIFEST'S BYTES 1, first ten:
+          # i18n/census.json", "FAIL: the package is not the tree the manifest describes, so it is not signed".
+          # Both refusals were right. A package cannot both be the tree the manifest describes and carry a
+          # census that tree does not describe, so a disagreement here means the site is serving something the
+          # tree does not have, and the fix is a deploy - not a rewrite here.
           python3 tools/release/check-nur-census.py nur-android-src/app/src/main/assets/www
       - name: Build the icon and the opening mark from the site's own artwork
         shell: bash
