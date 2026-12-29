@@ -124,3 +124,7 @@ ferry-android	-	FERRY	NO-LANE-NAMED	the feed's own words: FERRY has no web build
 # words: "the page it serves runs on the phone itself". Nothing to compare; the row exists so the completeness
 # gate can see the family is accounted for rather than missing.
 hub-android	-	DATUM hub	NO-LANE-NAMED	the feed publishes no web platform for the hub - hub.web is null in the router's table and the feed withholds it - so there is no served build this gate could compare its APK against; the APK is the catalogue app, and whether it packages a page of its own is not something this row measures
+# maktab-library publishes an APK and maktab-library.pages.dev serves the page it packages, so this family
+# has something to compare and was simply never listed - the feed carried it and nothing watched it, which the
+# header calls NOT MEASURED. The site is the one this lane deployed on 2026-12-29 (build dd2d8591bdaf).
+maktab-library-android		https://maktab-library.pages.dev			LIBRARY	library lane (site), with the APK built by the APK and wrapper lane
