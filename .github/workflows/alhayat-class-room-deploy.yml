@@ -57,6 +57,14 @@ jobs:
             exit 1
           fi
           echo "namespace pinned, no migration declared"
+      # A PARSER CANNOT CLEAR A CHANGE THAT MOVES A VALUE. Measured 2026-12-29: a sentence collapsed into one constant
+      # also rewrote the constant's own value into a reference to itself; `node --check` passed it and it would have
+      # thrown on every request. This loads the module the way the runtime does, and refuses to deploy a file that
+      # cannot evaluate - with a planted-bug case so the check itself is known to be able to fail.
+      - name: The worker evaluates as a module, and the check can say no
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/tools/tests/module-loads-before-use.sh"
+
       - name: Validate the config without deploying
         working-directory: alhayat-class-room
         env:
