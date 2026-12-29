@@ -22,6 +22,49 @@ async function accountRoute({ env, request, url, method, seg, ws, principal, wor
     await env.DB.prepare("UPDATE users SET name = ? WHERE id = ?").bind(name, user.id).run();
     return jsonResponse(200, { id: user.id, name });
   }
+  /* A PERSON CAN LEAVE. The privacy page promises it ("You can delete your whole account from Settings"), the
+     Settings tab offers it (063-console_default.mjs: "Delete my account", which asks for the password and calls
+     DELETE /api/me), and until 2026-12-29 there was no route behind either: this file answered /api/me with GET
+     and PUT only, so the button got "method not allowed" and the only exit the policy offered was an email to a
+     Gmail address. A product that advertises a deletion in two places and cannot perform it is a product nobody
+     should trust with anything.
+     The rules, in the order a person meets them:
+       - only the member themselves, and only with the password (or the email, for a company-login account that
+         has no password of its own) typed at the moment of deletion;
+       - refused while they are the only active admin of a workspace, with the sentence the button already
+         carries, because deleting them would leave that workspace with nobody who can administer it;
+       - every membership row goes, the workspace goes if they were its last member, and then the user row. */
+  if (seg[0] === "me" && method === "DELETE") {
+    if (!user)
+      return jsonResponse(400, { error: "only signed-in users can delete their account" });
+    const b = await body();
+    const given = String(b.password || b.confirm || "");
+    if (!given)
+      return jsonResponse(400, { error: "type your password (or your email if you use company login) to confirm" });
+    const ok = user.hash ? same(await pbkdf2(given, user.salt), user.hash) : given.trim().toLowerCase() === String(user.email || "").toLowerCase();
+    if (!ok)
+      return jsonResponse(403, { error: "that is not your password, so nothing was deleted" });
+    const ms = await membershipsOf(env, user.id);
+    const lastAdmin = [];
+    for (const m of ms) {
+      if (m.role !== "admin") continue;
+      const admins = (await usersIn(env, m.ws_id)).filter((x) => x.role === "admin" && !x.disabled);
+      if (admins.length <= 1) lastAdmin.push(m.ws_id);
+    }
+    if (lastAdmin.length)
+      return jsonResponse(409, { error: "you are the only owner of a workspace: delete it or hand it over first" });
+    const removed = [];
+    for (const m of ms) {
+      await env.DB.prepare("DELETE FROM members WHERE user_id = ? AND ws_id = ?").bind(user.id, m.ws_id).run();
+      const left = await env.DB.prepare("SELECT COUNT(*) AS c FROM members WHERE ws_id = ?").bind(m.ws_id).first();
+      if (!left || Number(left.c) === 0) {
+        await deleteWorkspace(env, readDoc, writeDoc, m.ws_id);
+        removed.push(m.ws_id);
+      }
+    }
+    await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id).run();
+    return jsonResponse(200, { deleted: user.id, workspaces: removed });
+  }
   if (seg[0] === "version" && method === "GET")
     return jsonResponse(200, { version: VERSION2, schema: 6 });
   if (seg[0] === "changelog" && method === "GET")
