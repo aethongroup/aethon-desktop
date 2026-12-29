@@ -872,7 +872,9 @@
   "Update check failed": "2026-12-19",
   "AI captions are off right now: the shared AI allowance for today is used up. It comes back when that allowance resets, and the app is not told when that is. Your audio and captions were not changed.": "2026-12-19",
   "This project has {n} caption tracks. The export writes a separate .srt for each one and names each file after its track. If both speakers shared one file, a player would show them at the same time.": "2026-12-20",
-  "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": "2026-12-20"
+  "The caption you see is burned into the video itself. It is shown in cards of one to three words. The .srt file is for other players and editors, so it holds one cue for each spoken sentence.": "2026-12-20",
+  "Delete your only project? Its media files stay on this device, and a fresh empty project opens in its place.": "2026-12-29",
+  "Saved on this device, in this browser. Nothing syncs to your account, and clearing this site's data removes them. Tap a project to open it.": "2026-12-29"
  },
  "declared_window_days": 30,
  "regenerated": "2026-12-18",
