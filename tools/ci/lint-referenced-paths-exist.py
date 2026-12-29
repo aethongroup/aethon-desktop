@@ -15,6 +15,12 @@ and guessing about those is how a lint starts crying wolf and gets switched off.
 
 Exit: 0 every referenced path exists; 1 at least one does not, named with its workflow and line;
 3 nothing was measured (no workflows found, or a workflow could not be read).
+
+THE FIRST TWO REDS THIS CHECK EVER PRODUCED WERE FALSE, on 2026-12-29: prism/tools/release/* are checked out
+from another repository beside the tree, and the check did not know it - which is the crying-wolf failure this
+docstring warns about, committed by the check itself before it found one true red. Both are in KNOWN_ELSEWHERE
+now, with the checkout line and the run that shows the step succeeding. The next person to see this red should
+check the exception list before believing it.
 """
 import os
 import re
@@ -32,6 +38,13 @@ KNOWN_ELSEWHERE = {
         'eon-checks.yml checks out the shared repository at path: shared (line 78) and runs this out of it.',
     'tools/build-win.mjs':
         'lucid-island-verify.yml runs npm ci first, so the workspace is the lucid-island tree, not this one.',
+    # 2026-12-29: prism-android-build.yml checks out aethongroup/prism into path: prism (.github/workflows/
+    # prism-android-build.yml lines 84-86), so these exist when the step runs. TWO KINDS OF PROOF BESIDE EACH
+    # ENTRY: the static line that shows the checkout, and the run that shows the step succeeding - 52411413277
+    # (2026-12-28) has "The shell's string table must not lose a key in a shipped language" SUCCESS and the
+    # "Read the APK back" step SUCCESS. An exception with both is one nobody deletes in a hurry.
+    'prism/tools/release/i18n_surface_gate.mjs': 'prism-android-build.yml:84-86 checks aethongroup/prism out at path: prism; step SUCCESS in run 52411413277',
+    'prism/tools/release/debuggable-gate.sh': 'same checkout (prism-android-build.yml:84-86); the APK read-back step that runs it is SUCCESS in run 52411413277',
 }
 
 CALL = re.compile(r'(?:^|[\s;&|(])(?:' + '|'.join(re.escape(c) for c in COMMANDS) + r')\s+([^\s;&|()\'"]+)')
