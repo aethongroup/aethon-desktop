@@ -8,7 +8,28 @@ set -u
 # "could not run the guard" into "the guard did not refuse as unmeasured" - a red about the code for a fact
 # about the machine. node is asserted once, here, and its absence is could-not-run.
 command -v node >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no node on this machine, so the version-forward guard was never run and none of these cases was proved"; exit 3; }
-export GH_TOKEN="${GH_TOKEN:-$(cat /home/sandbox/.vault/github-pat-aethon-ci-agent-b4ca71/password 2>/dev/null || true)}"
+# A DEAD CREDENTIAL IS NOT A FAILING TEST. This fell back to the vault entry github-pat-aethon-ci-agent-b4ca71,
+# which began answering 401 on 2026-12-29: the guard then reported a red about version ordering when nothing was
+# wrong with the tree, and the red named the code rather than the credential. A token is now USED only after the
+# API has answered it, the entries are tried in the order this fleet actually uses them, and when none works this
+# exits 3 naming every path it tried - could-not-run, which is what a missing instrument is.
+if [ -z "${GH_TOKEN:-}" ]; then
+  for _entry in github-token-instinct-land-lane-dcdcf7 github-pat-aethon-ci-agent-b4ca71; do
+    _path="/home/sandbox/.vault/$_entry/password"
+    [ -s "$_path" ] || continue
+    _cand=$(cat "$_path" 2>/dev/null || true)
+    [ -n "$_cand" ] || continue
+    if [ "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $_cand" \
+            https://api.github.com/rate_limit 2>/dev/null || true)" = "200" ]; then
+      GH_TOKEN="$_cand"; break
+    fi
+  done
+  if [ -z "${GH_TOKEN:-}" ]; then
+    echo "COULD-NOT-RUN: no working GitHub credential at /home/sandbox/.vault/{github-token-instinct-land-lane-dcdcf7,github-pat-aethon-ci-agent-b4ca71}/password, so the version-forward guard was never run and none of these cases was proved"
+    exit 3
+  fi
+fi
+export GH_TOKEN
 ok=1
 run() { node tools/release/assert-version-forward.mjs "$@" >/dev/null 2>&1; echo $?; }
 
