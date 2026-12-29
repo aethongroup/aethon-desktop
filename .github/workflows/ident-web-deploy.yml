@@ -356,9 +356,12 @@ jobs:
           deadline=$(( $(date +%s) + WAIT )); attempt=0; RB=1
           while :; do
             attempt=$(( attempt + 1 ))
+            # THE CAPTURE GOES IN THE COMMAND'S OWN LINE. Under errexit a failing read-back killed the step
+            # before RB=$? ran, so the bounded wait below never looped once and a deployment that was merely not
+            # routable yet went red with no output - the exact failure this loop was written to prevent.
+            RB=0
             bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt \
-              --expect-functions no --probe /version.json > /tmp/readback-ident.txt 2>&1
-            RB=$?
+              --expect-functions no --probe /version.json > /tmp/readback-ident.txt 2>&1 || RB=$?
             [ "$RB" = 0 ] && break
             now=$(date +%s)
             [ "$now" -ge "$deadline" ] && break

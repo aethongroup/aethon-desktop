@@ -29,8 +29,12 @@ extract() {
 STEP=$(extract)
 [ -n "$STEP" ] || { echo "COULD-NOT-RUN: the Publish step could not be extracted from $WF, so nothing was proved"; exit 3; }
 
-STEP=${STEP//'${{ needs.version.outputs.tag }}'/hub-v1.1.21}
-STEP=${STEP//'${{ needs.version.outputs.version }}'/1.1.21}
+# The expressions are hoisted into variables so no apostrophe sits inside a ${...} expansion: the lint cannot
+# tell a paired pattern quote from an unpaired one, and a hoisted value keeps both the meaning and the rule.
+TAG_EXPR='${{ needs.version.outputs.tag }}'
+VER_EXPR='${{ needs.version.outputs.version }}'
+STEP=${STEP//"$TAG_EXPR"/hub-v1.1.21}
+STEP=${STEP//"$VER_EXPR"/1.1.21}
 
 T=$(mktemp -d); F=0
 mkdir -p "$T/bin" "$T/artifacts" "$T/datum-hub"

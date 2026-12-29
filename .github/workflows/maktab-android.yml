@@ -164,8 +164,11 @@ jobs:
           # the same shape the other fourteen use.
           ICON_OUT="$RUNNER_TEMP/icon-report.txt"
           echo "### Launcher icon" | tee -a "$GITHUB_STEP_SUMMARY"
-          python3 tools/release/apk-launcher-icon.py --apk "$APK" --tree maktab-android-src > "$ICON_OUT" 2>&1
-          ICON_RC=$?
+          # THE CODE IS CAPTURED ON THE COMMAND'S OWN LINE: this step runs under the runner's errexit, so a
+          # difference the tool measured killed the step before ICON_RC=$? ran and the report below never
+          # printed. Same family as the 28 release scripts on the lint's list.
+          ICON_RC=0
+          python3 tools/release/apk-launcher-icon.py --apk "$APK" --tree maktab-android-src > "$ICON_OUT" 2>&1 || ICON_RC=$?
           tee -a "$GITHUB_STEP_SUMMARY" < "$ICON_OUT"
           case "$ICON_RC" in
             0) echo "PASS: the launcher icon in $APK is the mark in maktab-android-src" | tee -a "$GITHUB_STEP_SUMMARY" ;;
