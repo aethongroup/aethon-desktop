@@ -9,6 +9,12 @@
 // This exists because a convention that lives only in a sweep is a convention that creeps back: the sweep fixed today's 66, and the
 // next workflow somebody writes would be 67. So the rule is a check, and it reads workflow files, which is cheap.
 //
+// WHAT THIS CANNOT SEE, said here so nobody believes the number is enforced: a declared value ABOVE the
+// repository's maximum retention is silently clamped by the platform. Measured 2026-12-29 in run 52591063842,
+// where stash-android-emu declared 7 and GitHub answered "Using 3 instead" - the step declared a week and the
+// artifact lived three days. A tree cannot know the repository's maximum, so this check verifies that a value
+// is DECLARED, not that it is honoured. If the maximum is raised, the declaration is where it shows.
+//
 // Usage: node tools/ci/check-artifact-retention.mjs [file...]   (default: every workflow)
 // Exit: 0 every upload-artifact step declares retention-days; 1 at least one does not, named; 2 nothing could be read.
 import { readFileSync, readdirSync } from 'node:fs';

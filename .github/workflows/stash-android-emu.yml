@@ -617,10 +617,14 @@ jobs:
         with:
           name: arm64-linux-probe-evidence
           path: ev-probe/
-          # A WEEK, because a probe log is read while one launch question is open and that question closes in
-          # days; the run that answers it is named in the note that cites the artifact. An artifact that
-          # needs longer than a week says so on itself, which is what an explicit value forces.
-          retention-days: 7
+          # THREE DAYS, WHICH IS THE REPOSITORY'S MAXIMUM, and a bigger number here would be a claim we do not
+          # get. Measured 2026-12-29 in run 52591063842, which declared 7 and was told by the platform:
+          # "Retention days cannot be greater than the maximum allowed retention set within the repository.
+          # Using 3 instead." So the declaration was nominal and the artifact lived three days either way - the
+          # same defect as a name that claims a build it does not hold. A probe log is read while one launch
+          # question is open and that question closes in days, so three days is enough; if the repository's
+          # maximum is ever raised, this is the line that shows it.
+          retention-days: 3
           if-no-files-found: warn
 
   # ---- the arm64 host that can actually run the emulator -------------------------------------------
@@ -715,8 +719,12 @@ jobs:
         with:
           name: arm64-mac-probe-evidence
           path: ev-probe/
-          # A WEEK, because a probe log is read while one launch question is open and that question closes in
-          # days; the run that answers it is named in the note that cites the artifact. An artifact that
-          # needs longer than a week says so on itself, which is what an explicit value forces.
-          retention-days: 7
+          # THREE DAYS, WHICH IS THE REPOSITORY'S MAXIMUM, and a bigger number here would be a claim we do not
+          # get. Measured 2026-12-29 in run 52591063842, which declared 7 and was told by the platform:
+          # "Retention days cannot be greater than the maximum allowed retention set within the repository.
+          # Using 3 instead." So the declaration was nominal and the artifact lived three days either way - the
+          # same defect as a name that claims a build it does not hold. A probe log is read while one launch
+          # question is open and that question closes in days, so three days is enough; if the repository's
+          # maximum is ever raised, this is the line that shows it.
+          retention-days: 3
           if-no-files-found: warn
