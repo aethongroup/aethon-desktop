@@ -4541,15 +4541,12 @@ function roomId(code) {
   return normalizeCode(raw);
 }
 
-/* The server, not a room. There is one place everyone who runs Al-Hayat is in, and it is named by
-   a constant in this page: no code to type, no link carrying a secret, nothing to create, nothing to
-   join. The consequence is stated here rather than hidden: because the server's name and the key
-   that scrambles its traffic both come from this page, anyone with the app can read the server. The
-   encryption is a wire format, not a secret, and the privacy page says so in both languages.
-   ROOM_CODE keeps its name so the many references below do not all have to move at once; what it
-   holds is the server. */
-const SERVER_ID = 'alhayat-server-v2';
-const ROOM_CODE = SERVER_ID;
+/* 2026-12-29: this page used to carry the shared server's own name and code as constants - SERVER_ID and
+   ROOM_CODE = SERVER_ID - which meant anyone holding the app could mint a token for the shared classroom and
+   read and write it. Measured on production: mint with the constant answered 200 with a token, and a read
+   with that token answered 200. Nothing in this file used the constant; it is removed rather than renamed,
+   because a code a person can read out of the app is not a code. A class is entered from the mentor's link,
+   which carries the room and the token, or by a code the mentor gives out - never by a constant here. */
 
 /* THE ROOM'S TOKEN. It arrives inside the mentor's link, comes back from the server's redirect as ?t=,
    and is the one thing that lets this device write into the room. Read once, kept for the session, and
