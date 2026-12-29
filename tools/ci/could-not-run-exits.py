@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""A step that prints COULD-NOT-RUN must fail the run it is in.
+
+COULD-NOT-RUN means the measurement did not happen. A run whose measurement did
+not happen has not concluded anything, so it may not conclude success. On
+2026-12-26 alhayat-room-files-column-frame.yml printed "COULD-NOT-RUN: the tree
+could not be read", photographed the sign-in screen, and concluded SUCCESS; the
+frame sat in the record as a picture of the room's files column until
+2026-12-29. This check is the rule that run needed.
+
+The shape to copy when a step reports a verdict it did not itself measure is
+alhayat-glass.yml: it reads GLASS_EXIT and has a separate arm for "the run's own
+exit code was not read". A verdict that cannot say where it came from is not a
+verdict - and naming a FILE is not naming a source, because a file can be written
+by any of three steps.
+
+Three kinds of finding, in the order they are reported:
+
+  exit-zero   the COULD-NOT-RUN branch ends in `exit 0` - it says "unmeasured"
+              and then says "fine". The worst of the three, because it is
+              deliberate: somebody wrote the exit.
+  no-exit     the branch reaches no non-zero exit at all, so the step falls
+              through to whatever the next command returns.
+  unnamed     a verdict-style step (a step whose name reports a conclusion)
+              prints COULD-NOT-RUN without naming the step whose exit it is
+              reporting. A verdict that echoes nothing is not a verdict.
+
+"Same statement" is read mechanically: the printing line and the three lines
+after it. That window is generous in one direction and stingy in the other - a
+branch that exits inside a `case` arm more than three lines down reads as
+no-exit, and a branch that exits for an unrelated reason three lines down reads
+as covered. Both errors are reported rather than hidden, because this check's
+job is to be re-read, not to be trusted blind. --explain prints the window it
+used for every finding so a reader can disagree with it.
+
+Usage:
+  could-not-run-exits.py [--root .] [--explain] [--self-test]
+Exit: 0 clean, 1 findings, 3 could not read the tree.
+"""
+import argparse, os, re, sys
+
+NONZERO = re.compile(r'(?:^|[;&|(\s])(?:exit|return)\s+([1-9][0-9]*)\b')
+EXITZERO = re.compile(r'(?:^|[;&|(\s])exit\s+0\b')
+VERDICT_NAME = re.compile(r'^\s*name:\s*.*(verdict|what the app said|what this run is evidence of|against the live)', re.I)
+
+
+def read_steps(path):
+    """Yield (step_name, [(lineno, text), ...]) for each step's run body.
+
+    Text scan rather than YAML: a workflow that will not parse is exactly the
+    tree this check must not fall over on, and the share of YAML we need is
+    small - the last `name:` seen above a `run: |` block owns it.
+    """
+    lines = open(path, encoding='utf-8', errors='replace').read().splitlines()
+    step_name, body, run_indent = '', [], None
+    for i, line in enumerate(lines, 1):
+        stripped = line.strip()
+        indent = len(line) - len(line.lstrip())
+        if run_indent is not None:
+            if stripped and indent <= run_indent:
+                yield step_name, body
+                step_name, body, run_indent = '', [], None
+            else:
+                body.append((i, line))
+                continue
+        if re.match(r'^\s*run:\s*[|>]', line):
+            run_indent = indent
+            continue
+        m = re.match(r'^\s*name:\s*(.+?)\s*$', line)
+        if m:
+            step_name = m.group(1).strip('"\'')
+    if run_indent is not None:
+        yield step_name, body
+
+
+def findings_for(body, step_name):
+    out = []
+    for idx, (lineno, line) in enumerate(body):
+        if 'COULD-NOT-RUN' not in line:
+            continue
+        if line.strip().startswith('#'):
+            continue  # a comment about the rule is not a branch of it
+        window = [t for _, t in body[idx:idx + 4]]
+        joined = '\n'.join(window)
+        if EXITZERO.search(joined) and not NONZERO.search(joined):
+            kind = 'exit-zero'
+        elif NONZERO.search(joined):
+            kind = 'ok'
+        else:
+            kind = 'no-exit'
+        if kind == 'ok' and VERDICT_NAME.search(step_name or ''):
+            # A verdict must name the STEP whose exit it reports, not a path: a file can be
+            # written by any of three steps and a reader cannot tell which. Searching the whole
+            # step body, not the window, because the naming is usually above the print.
+            whole = '\n'.join(t for _, t in body)
+            if not re.search(r'steps\.[\w-]+\.(outcome|conclusion)', whole):
+                kind = 'unnamed'
+        if kind != 'ok':
+            out.append((lineno, kind, (step_name or '(unnamed step)'), line.strip(), joined))
+    return out
+
+
+def run(root, explain):
+    wf = os.path.join(root, '.github', 'workflows')
+    if not os.path.isdir(wf):
+        print(f'COULD-NOT-RUN: no .github/workflows under {root}', file=sys.stderr)
+        return 3
+    files = sorted(f for f in os.listdir(wf) if f.endswith(('.yml', '.yaml')))
+    if not files:
+        print(f'COULD-NOT-RUN: {wf} holds no workflow files', file=sys.stderr)
+        return 3
+    found, steps, branches = [], 0, 0
+    for name in files:
+        path = os.path.join(wf, name)
+        for step_name, body in read_steps(path):
+            steps += 1
+            branches += sum(1 for _, t in body if 'COULD-NOT-RUN' in t and not t.strip().startswith('#'))
+            for lineno, kind, sname, text, window in findings_for(body, step_name):
+                found.append((name, lineno, kind, sname, text, window))
+    print(f'could-not-run-exits: {len(files)} workflow files, {steps} run steps, {branches} COULD-NOT-RUN branches')
+    for name, lineno, kind, sname, text, window in found:
+        print(f'{name}:{lineno}: {kind}: [{sname}] {text[:120]}')
+        if explain:
+            print('    window: ' + window.replace('\n', '\n            '))
+    by_kind = {}
+    for _, _, kind, _, _, _ in found:
+        by_kind[kind] = by_kind.get(kind, 0) + 1
+    print('findings: ' + ', '.join(f'{k}={v}' for k, v in sorted(by_kind.items())) if found else 'findings: none')
+    return 1 if found else 0
+
+
+SELFTEST_CASES = [
+    ('exit-zero is a finding', 'name: The verdict\n  run: |\n    echo "COULD-NOT-RUN: unmeasured"\n    exit 0\n', 'exit-zero'),
+    ('no exit is a finding', 'name: Collect\n  run: |\n    echo "COULD-NOT-RUN: no logcat" > f\n', 'no-exit'),
+    ('non-zero exit is clean', 'name: Collect\n  run: |\n    [ -s f ] || { echo "COULD-NOT-RUN: empty"; exit 3; }\n', None),
+    ('a comment is not a branch', 'name: Doc\n  run: |\n    # COULD-NOT-RUN used to be printed here\n    echo hi\n', None),
+    ('a verdict that names its source step is clean',
+     'name: The verdict, in a word\n  run: |\n    if [ "${{ steps.measure.outcome }}" != success ]; then\n      echo "COULD-NOT-RUN: the measure step did not conclude"; exit 3\n    fi\n', None),
+    ('a verdict that names nothing is a finding',
+     'name: The verdict, in a word the caller can read\n  run: |\n    echo "COULD-NOT-RUN: no verdict written"\n', 'no-exit'),
+]
+
+
+def self_test():
+    bad = 0
+    for label, text, want in SELFTEST_CASES:
+        body = [(i + 1, l) for i, l in enumerate(text.splitlines())]
+        name = text.splitlines()[0]
+        got = findings_for(body, name)
+        got_kind = got[0][1] if got else None
+        ok = got_kind == want
+        print(f'{"ok  " if ok else "FAIL"} {label}: want {want}, got {got_kind}')
+        bad += 0 if ok else 1
+    print(f'self-test: {len(SELFTEST_CASES) - bad}/{len(SELFTEST_CASES)}')
+    return 1 if bad else 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--root', default='.')
+    ap.add_argument('--explain', action='store_true')
+    ap.add_argument('--self-test', action='store_true')
+    a = ap.parse_args()
+    return self_test() if a.self_test else run(a.root, a.explain)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
