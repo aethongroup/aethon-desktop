@@ -409,7 +409,7 @@ jobs:
                 echo "COULD-NOT-RUN: next-above-tree.sh answered $GUARD_RC, which this guard does not recognise, so whether $NEXT is above the tree's versionName was not measured; nothing was dispatched"
                 echo "state=unmeasurable" >> "$GITHUB_OUTPUT"
                 echo "reason=next-above-tree.sh answered $GUARD_RC, which this guard does not recognise, so whether $NEXT is above the tree's versionName was not measured and nothing was dispatched" >> "$GITHUB_OUTPUT"
-                exit 0
+                exit 3
                 ;;
             esac
           fi

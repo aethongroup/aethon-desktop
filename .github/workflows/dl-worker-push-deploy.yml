@@ -1094,9 +1094,9 @@ jobs:
           if [ "$rc" -ne 0 ] || [ -z "$head" ]; then
             echo "git said (exit $rc):"
             sed -e 's/[A-Za-z0-9_-]\{20,\}/***/g' /tmp/lsremote.err | tail -5 | sed 's/^/  /'
-            echo "::warning title=main's head not read::the deploy landed and proved itself; only the question 'is main ahead of this deploy' was not answered, so no trailing run was asked for"
-            echo "COULD-NOT-RUN: main's head was not read, so whether a newer commit is waiting was not measured and no trailing run was asked for. This deploy deployed and proved itself - this is not a failure of the deploy, and the step stays green because the question it could not answer is about the next run, not about this one."
-            exit 0
+            echo "::error title=main's head not read::the deploy landed and proved itself; only the question 'is main ahead of this deploy' was not answered, so no trailing run was asked for"
+            echo "COULD-NOT-RUN: main's head was not read, so whether a newer commit is waiting was not measured and no trailing run was asked for. This deploy deployed and proved itself - this is not a failure of the deploy, and the step stops because the question it exists to answer was not answered: a green here would read as "main is not ahead of this deploy", which is exactly what nobody measured."
+            exit 3
           fi
           if [ "$head" = "$PINNED" ]; then
             echo "main is still ${PINNED:0:9}, the commit this run deployed, so nothing is waiting behind this deploy"

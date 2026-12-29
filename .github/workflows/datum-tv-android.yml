@@ -97,7 +97,7 @@ jobs:
             echo "present=false" >> "$GITHUB_OUTPUT"
             echo "COULD-NOT-RUN: no DATUMTV_KEYSTORE_B64 in this repository's secrets, so no signed package was built."
             echo "                The debug gate above is a real gate on the shell and the site; it is not a releasable package."
-            exit 0
+            exit 3
           fi
           echo "present=true" >> "$GITHUB_OUTPUT"
         env:

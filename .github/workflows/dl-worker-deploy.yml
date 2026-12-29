@@ -522,7 +522,7 @@ jobs:
               # compared, because the regeneration was still running, and the page run's own gates carry it.
               echo "COULD-NOT-RUN: the page and feed regeneration ($id) had not concluded when this step's wait budget ran out ($(left)s left of ${STEP_BUDGET}s), so whether the two stores agree was not measured. This is a wait that ran out, not the publisher failing and not the door failing."
               echo "::notice title=Two stores not compared - the door deploys anyway::the page and feed regeneration ($id) was still running when this step's wait budget ran out. The worker deploys on its own gates; the cross-store comparison did not run, and the page run's own gates carry it. Nothing here is a verdict on the door."
-              exit 0
+              exit 3
             fi
             # The read gets its own ceiling. A `gh` call with no timeout is the other way this step can hang:
             # the loop below counts forty tries, but a single try that never returns never reaches the count.
@@ -566,7 +566,7 @@ jobs:
           if [ "$CONCLUDED" != 1 ]; then
             echo "COULD-NOT-RUN: the page and feed regeneration ($id) had not concluded after the whole wait budget, so whether the two stores agree was not measured. Nothing here is a verdict on the door."
             echo "::notice title=Two stores not compared - the door deploys anyway::the page and feed regeneration ($id) never concluded inside this step's budget. The worker deploys on its own gates; the cross-store comparison did not run, and the page run's own gates carry it."
-            exit 0
+            exit 3
           fi
           python3 - <<'PY'
           import json, sys, time, urllib.request

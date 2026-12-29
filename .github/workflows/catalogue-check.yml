@@ -68,7 +68,7 @@ jobs:
           bash tools/release/gate-exit.sh "the catalogue build" "$rc" /tmp/catalogue-build.log
           if [ ! -f tools/catalogue/dist/catalogue.json ]; then
             echo "COULD-NOT-RUN: the catalogue build exited $rc and left no document, so the checks below had nothing to read"
-            exit 0
+            exit 3
           fi
           # The same comparison on real data, so the gate is not only proven on fixtures: a copy of the built
           # document with one app removed must fail, and must name the app.

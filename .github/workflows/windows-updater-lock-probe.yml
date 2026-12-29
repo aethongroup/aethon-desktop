@@ -231,7 +231,7 @@ jobs:
           if (-not $asar -and -not (Test-Path $unpacked)) {
             Write-Host "COULD-NOT-RUN: the install has neither resources\app.asar nor resources\app, so whether this app logs its update was not measured."
             "present=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-            exit 0
+            exit 3
           }
           # The pre-fetch line as it appears in the shipped shell source. Matched literally, because it is a
           # source line and not a message: a build that writes it asked its feed and can say which host it

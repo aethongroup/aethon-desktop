@@ -116,7 +116,7 @@ jobs:
           if [ -z "${MKT_KEYSTORE_B64:-}" ]; then
             echo "COULD-NOT-RUN: no MKT_KEYSTORE_B64 in this repository's secrets, so no signed package can be built. MAKTAB has no key of its own yet and will not borrow another product's - see .github/workflows/mkt-key-mint.yml."
             echo "have_key=no" >> "$GITHUB_OUTPUT"
-            exit 0
+            exit 3
           fi
           printf '%s' "$MKT_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/maktab.keystore"
           echo "have_key=yes" >> "$GITHUB_OUTPUT"

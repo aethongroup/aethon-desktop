@@ -2037,7 +2037,7 @@ jobs:
           done
           if [ "$id" = "0" ]; then
             echo "COULD-NOT-RUN: the pin move was asked for and no run appeared within three minutes, so whether the pins are current is unknown. The site job's own gate decides whether they are; this line is why it may stop."
-            exit 0
+            exit 3
           fi
           echo "pin move run $id"
           # Fifteen minutes, not three. The pins job's own timeout is ten, and on a busy runner queue the
@@ -2594,7 +2594,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -uo pipefail
-          test -f downloads/versions.json || { echo "COULD-NOT-RUN: no downloads/versions.json to converge"; exit 0; }
+          test -f downloads/versions.json || { echo "COULD-NOT-RUN: no downloads/versions.json to converge"; exit 3; }
           for round in 1 2 3; do
             if node tools/release/feed-newest-assert.mjs --feed downloads/versions.json --families tools/release/router-families.json > /tmp/converge.txt 2>&1; then
               echo "round $round: every row names the newest published release that can serve it"
@@ -3448,7 +3448,7 @@ jobs:
             done
             set -e
             echo "COULD-NOT-RUN: $url did not answer after two attempts (curl -A "$UA" exit $rc), so whether this deployment's rules are live was not measured"
-            exit 0
+            exit 3
           }
           fn=$(ask "$SITE/versions/" -o /tmp/fn-versions.out -L --max-redirs 5 -w '%{http_code}')
           test "$fn" = 200 || {
@@ -3590,7 +3590,7 @@ jobs:
           trap 'rc=$?; case "$rc" in
                   28|7|35|52|56)
                     echo "COULD-NOT-RUN: the readback stopped on a read that could not complete (exit $rc), so the rest of it was not judged. The door is not measured red here; re-run this workflow to measure it."
-                    exit 0 ;;
+                    exit 3 ;;
                 esac' EXIT
           # Wait for the edge to serve the commit we just deployed, before judging anything else.
           # A stale read is a stale read, not a defect: tonight two assertions called the previous

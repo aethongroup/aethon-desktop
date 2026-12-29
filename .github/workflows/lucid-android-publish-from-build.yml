@@ -194,7 +194,7 @@ jobs:
           set -euo pipefail
           if [ -z "${DL_WORKER_HOST:-}" ]; then
             echo "COULD-NOT-RUN: DL_WORKER_HOST is not set, so the feed was not asked to rebuild; it will catch up on its own schedule and this line is the reason nobody should read the feed as current yet"
-            exit 0
+            exit 3
           fi
-          gh workflow run "Download page and update feeds" --repo ${{ github.repository }} || { echo "COULD-NOT-RUN: the feed rebuild could not be dispatched"; exit 0; }
+          gh workflow run "Download page and update feeds" --repo ${{ github.repository }} || { echo "COULD-NOT-RUN: the feed rebuild could not be dispatched"; exit 3; }
           echo "asked the feed to rebuild"
