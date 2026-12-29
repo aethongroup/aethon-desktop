@@ -758,6 +758,7 @@ jobs:
           echo "deployed $BRANCH; the steps below read $SITE"
 
       - name: The deployed site answers its API as data, not with the shell page
+        id: api_site
         if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1' && env.WAITING_FOR_PAYLOAD == ''
         # A COULD-NOT-MEASURE MUST NOT TAKE THE REST OF THE DEPLOY WITH IT. Measured twice on 2026-12-22
         # (51193324311 at 23:04Z and 51148185932 at 19:23Z): the account answered no Pages Function at all,
@@ -835,6 +836,7 @@ jobs:
           echo "the 404 at /auth is gone: it answers 200 with the shell, and the shell loads the handler"
 
       - name: The API still answers as an API (no Functions bundle means the shell page answers /api/*)
+        id: api_voice
         if: env.ALREADY_COVERED != '1' && env.GATES_ONLY != '1' && env.WAITING_FOR_PAYLOAD == ''
         # THE SAME STAND-DOWN AS THE STEP ABOVE, for the same two runs (51193324311, 51148185932). This is
         # the second of the job's two API measurements and it was behind the same wall: exiting 3 skipped the
@@ -1450,7 +1452,7 @@ jobs:
             exit 1
           fi
           if [ "$worst" = 3 ]; then
-            echo "COULD-NOT-RUN: the account is not answering Pages Functions, so /api/health was not measured on this deploy and nothing about the API is concluded. The deploy, the publish, the router ask and the record above are what this run produced; grade the API again once the account answers as data."
+            echo "COULD-NOT-RUN: the account is not answering Pages Functions, so /api/health was not measured on this deploy and nothing about the API is concluded. The deploy, the publish, the router ask and the record above are what this run produced; grade the API again once the account answers as data. (reported from steps: api_site and api_voice, whose outcomes were ${{ steps.api_site.outcome }} and ${{ steps.api_voice.outcome }}; the measurement file names which of the two was silent)"
             exit 3
           fi
           echo "the deployed site answered its API as data, measured by every step that asked"

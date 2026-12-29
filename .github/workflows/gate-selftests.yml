@@ -32,3 +32,15 @@ jobs:
         run: bash tools/ci/test-compare-mirror.sh
       - name: The FORGE host verdict's ten cases, including the two could-not-measure ones
         run: bash tools/tests/forge-host-verdict-cases.sh
+      - name: A verdict step that cannot say which step it reports is refused
+        # Rule three of tools/ci/could-not-run-exits.py, wired on its own while the other two
+        # are still being cleared (exit-zero=55, no-exit=181 on 2026-12-29). It is wired at ZERO
+        # findings, and its plant is in the record: a verdict step with a COULD-NOT-RUN, `exit 3`
+        # and no source step was appended to alhayat-bidi-ime.yml, the rule named it, the file was
+        # reverted. A rule wired at one finding needs a baseline entry or a false green; neither
+        # is worth the green. The self-test runs first so a broken rule cannot pass by finding
+        # nothing: rule three reported unnamed=0 for a day because it could not fire at all.
+        run: |
+          set -euo pipefail
+          python3 tools/ci/could-not-run-exits.py --self-test
+          python3 tools/ci/could-not-run-exits.py --only unnamed

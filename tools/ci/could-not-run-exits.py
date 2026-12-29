@@ -32,6 +32,21 @@ no-exit, and a branch that exits for an unrelated reason three lines down reads
 as covered. Both errors are reported rather than hidden, because this check's
 job is to be re-read, not to be trusted blind.
 
+A FOURTH CLASS THIS CHECK CANNOT SEE, and it must not be mistaken for a clean tree
+when the three rules are at zero: A STEP CAN BE RIGHT AND THE WRAPPER CAN EAT IT.
+apk-in-app-update.yml records it - run 48986895847, 2026-12-12: the script said
+COULD-NOT-RUN and exited 3, and the job went green, because the emulator action does
+not pass on the exit code of the script it runs. The exit is there, it is correct,
+and something above it swallowed it. No static read of the file can see that. The
+detectors are a run whose log shows the script's exit and the job's conclusion
+disagreeing, and a step id read through ${{ steps.<id>.outcome }} - which is why the
+id on that emulator step is not decoration, it is the only read-out of the real
+outcome through an action that does not propagate it.
+
+A rule is wired when it has ZERO findings and its plant is in the record. Wiring at
+one finding means either a baseline entry or a false green, and neither is worth the
+green.
+
 All three rules have been seen to fire on a real workflow file, not only in the
 self-test. Rule three had to be repaired first: as written it anchored on `name:`
 and compared against a step name that already had the prefix stripped, and it
@@ -120,7 +135,7 @@ def findings_for(body, step_name):
     return out
 
 
-def run(root, explain):
+def run(root, explain, only=None):
     wf = os.path.join(root, '.github', 'workflows')
     if not os.path.isdir(wf):
         print(f'COULD-NOT-RUN: no .github/workflows under {root}', file=sys.stderr)
@@ -136,6 +151,8 @@ def run(root, explain):
             steps += 1
             branches += sum(1 for _, t in body if 'COULD-NOT-RUN' in t and not t.strip().startswith('#'))
             for lineno, kind, sname, text, window in findings_for(body, step_name):
+                if only and kind != only:
+                    continue
                 found.append((name, lineno, kind, sname, text, window))
     print(f'could-not-run-exits: {len(files)} workflow files, {steps} run steps, {branches} COULD-NOT-RUN branches')
     for name, lineno, kind, sname, text, window in found:
@@ -180,8 +197,11 @@ def main():
     ap.add_argument('--root', default='.')
     ap.add_argument('--explain', action='store_true')
     ap.add_argument('--self-test', action='store_true')
+    ap.add_argument('--only', choices=['exit-zero', 'no-exit', 'unnamed'],
+                    help='report one kind of finding, so a rule can be wired on its own '
+                         'while the others are still being cleared. The full run is the default.')
     a = ap.parse_args()
-    return self_test() if a.self_test else run(a.root, a.explain)
+    return self_test() if a.self_test else run(a.root, a.explain, a.only)
 
 
 if __name__ == '__main__':
