@@ -22,6 +22,16 @@ on:
       commit:
         description: 'The nur-web commit to deploy - a full 40-character sha, printed in the run before and after the upload'
         required: true
+      accept_shrink:
+        # EMPTY MEANS NO ALLOWANCE, and it is per dispatch, so no later deploy inherits it. The guard in
+        # nur-web/deploy_guards.py refuses a served file that loses more than a quarter of itself and more than
+        # 4 KB, which is the right rule for a truncated file and the wrong one for a file that legitimately got
+        # smaller: the regenerated census is 70.8% smaller (114705 -> 33503 bytes) because each row's `missing`
+        # list used to be counted against a key list the packs were never asked for. The guard prints the file
+        # and its delta beside the acceptance, so the run records what it allowed.
+        description: 'Set to 1 to let a single served file legitimately shrink by more than the per-file floor (the guard prints the file and its delta). Empty = no allowance.'
+        required: false
+        default: ''
 permissions:
   # NOTHING IN THIS RUN USES THIS REPOSITORY'S OWN TOKEN. The checkout of nur-web and the push of the stamp it
   # publishes are both authenticated with RELEASE_TOKEN, and the upload with CLOUDFLARE_API_TOKEN; the run's
@@ -72,6 +82,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           NUR_DEPLOY_DETACHED: '1'
+          NUR_DEPLOY_ACCEPT_SHRINK: ${{ inputs.accept_shrink }}
         run: |
           # The deploy pushes the stamp it published back to nur-web. That push needs the same token the checkout
           # used, because the run's own GITHUB_TOKEN is scoped to this repository and cannot write there.
