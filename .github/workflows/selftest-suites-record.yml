@@ -1,0 +1,123 @@
+name: The self-test record is written by the runner that can run every suite
+
+# tools/ci/selftest-suites.json is generated and CI only READ it: hygiene-full.yml runs
+# `selftest-suites.py --self-test` and gate-vs-base over the file, and nothing in the repository wrote
+# it. On 2026-12-29 the record named 367 scripts in runs while discovery found 648, so 272 scripts were
+# in no bucket - and the check that exists to notice exactly that has been red on main since before that
+# run (hygiene-full 52582361892, 18:08Z: 43 failing jobs, this one among them). A generated record with
+# no writer in CI drifts until somebody hand-edits it, and then it stops being a record.
+#
+# THE WRITER IS tools/ci/selftest-suites-record.py, NOT `selftest-suites.py --write`. That one is a
+# bootstrap: its own docstring says "Reads nothing, runs nothing: it says what the buckets are, and a
+# human edits them", and measured on 2026-12-29 it turned runs 367 -> 0, skip 7 -> 0, unread_named
+# 0 -> 647 and dropped how_measured, nocase, unread_skip, unread_note and unread_purpose. This job
+# would have committed that.
+#
+# LOOP PROTECTION, and the two mechanisms rejected: the job commits only the record, and the trigger
+# below does not fire on a push that touches only the record - so the loop cannot close. A guard step
+# repeats that check on the triggering commit's own diff, which covers a manual dispatch and a squash
+# that arrives carrying the record beside other work.
+#   REJECTED, skipping on the commit author: the job's commit is authored by github-actions[bot], and so
+#   are the verdict commits and every dependabot branch - it would skip real work, and a squash rewrites
+#   the author anyway.
+#   REJECTED, the diff guard alone: it would still start a runner on every record-only push, and a
+#   re-run of this job after a failure would fire it again with nothing to do.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/**'
+      - '.github/workflows/**'
+      - '!tools/ci/selftest-suites.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: selftest-suites-record
+  cancel-in-progress: false
+
+jobs:
+  record:
+    name: The record names every script, and every word a person wrote in it is still there
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # A pull request from a fork cannot reach this job: the only triggers are a push to main and a
+    # manual dispatch, and the token it writes with is the repository's own.
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    steps:
+      - name: The tree this run writes
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: The writer keeps every word a person wrote, and names what it finds
+        run: python3 tools/ci/selftest-suites-record.py --self-test
+
+      - name: What the triggering commit changed
+        id: shape
+        run: |
+          set -uo pipefail
+          if [ "${{ github.event_name }}" != "push" ]; then
+            echo "only_record=false" >> "$GITHUB_OUTPUT"
+            echo "a manual dispatch writes whatever the tree needs"
+            exit 0
+          fi
+          changed=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)
+          echo "this push changed:"; printf '%s\n' "$changed" | sed 's/^/  /'
+          if [ -n "$changed" ] && [ "$(printf '%s\n' "$changed" | grep -vx 'tools/ci/selftest-suites.json' | wc -l)" -eq 0 ]; then
+            echo "only_record=true" >> "$GITHUB_OUTPUT"
+            echo "the only path this push changed is the record itself, so this job has nothing to write"
+          else
+            echo "only_record=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Write the record, only if the bytes change
+        if: steps.shape.outputs.only_record != 'true'
+        id: write
+        run: |
+          set -uo pipefail
+          before=$(git status --porcelain tools/ci/selftest-suites.json)
+          python3 tools/ci/selftest-suites-record.py --write | tee /tmp/write.txt
+          if [ "$before" = "$(git status --porcelain tools/ci/selftest-suites.json)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "the record already described this tree; nothing to commit"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: The record still describes the tree it was written from
+        if: steps.write.outputs.changed == 'true'
+        run: |
+          set -uo pipefail
+          python3 tools/ci/selftest-suites-record.py --check && echo "the writer agrees with what it wrote"
+          python3 - <<'PY'
+          import json
+          before = json.load(open('tools/ci/selftest-suites.json', encoding='utf-8'))
+          for key in ('skip', 'unread_skip', 'nocase', 'how_measured', 'why'):
+              if key not in before:
+                  raise SystemExit('FAIL: the written record lost %r, which a person wrote' % key)
+          print('the written record still carries skip (%d), unread_skip (%d), nocase and the prose'
+                % (len(before['skip']), len(before.get('unread_skip') or {})))
+          PY
+
+      - name: Commit the record, naming what moved
+        if: steps.write.outputs.changed == 'true'
+        run: |
+          set -uo pipefail
+          git config user.name  'selftest-suites-record'
+          git config user.email 'selftest-suites-record@aethongroup.dev'
+          # THE NUMBER GOES IN THE COMMIT, not only in the job log: a record that grows by 272 names has to
+          # say so where a reader meets it, or the growth is the quiet rewrite this job exists to prevent.
+          {
+            printf 'the self-test record names every script discovery finds\n\n'
+            sed 's/^/  /' /tmp/write.txt
+            printf '\nWritten by tools/ci/selftest-suites-record.py on a runner that can read the whole tree.\n'
+            printf 'Membership is derived; every word a person wrote in this record - the skip reasons, the\n'
+            printf 'unread_skip reasons, the nocase baseline and the prose - is preserved verbatim, and runs is\n'
+            printf 'kept as declared and trimmed to what exists. Nothing here is a claim that a suite ran.\n'
+          } > /tmp/msg.txt
+          git add tools/ci/selftest-suites.json
+          git commit -q -F /tmp/msg.txt
+          git push origin HEAD:main
