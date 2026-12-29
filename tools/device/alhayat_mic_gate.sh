@@ -22,8 +22,11 @@
 #        record press raised nothing; 3 nothing could be measured (no adb, no apk, no dump).
 set -uo pipefail
 
-PKG=com.datum.alhayat
-ACT="$PKG/.MainActivity"
+# The package is a parameter, not a constant: the dialog that started this question was met in the ROOM app
+# (com.alhayat.room, settled from run 52008532412's own log on 2026-12-29), while the classroom app is
+# com.datum.alhayat. A gate hard-wired to one of them measures the wrong app on the day it matters.
+PKG="${PKG:-com.datum.alhayat}"
+ACT="${ACT:-$PKG/.MainActivity}"
 APK="${APK:-}"
 EV="${EV:-ev}"
 SELFTEST=0
