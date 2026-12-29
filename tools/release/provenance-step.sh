@@ -34,6 +34,30 @@ set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)
 VERIFY=${PROVENANCE_VERIFY:-$HERE/verify-release-exact.sh}
 
+# A TIMESTAMP PARSER THAT ONLY WORKS ON ONE PLATFORM IS NOT A PARSER. This was `date -u -d`, which is GNU:
+# macOS ships BSD date, where -d means something else and fails, and the two legs that run on macOS and
+# Windows could never satisfy the freshness test - so the guard refused every object they were given and
+# called it "predates this run". Measured 2026-12-29 on lucid-desktop-v1.10.183: the mac leg refused an
+# object created at the same second its own commit landed (exit 5), the win leg answered "could not look",
+# and only linux, the one leg on a GNU userland, passed. The arithmetic is done here instead, so the three
+# platforms answer the same question the same way.
+epoch_iso() {
+  case "${1:-}" in
+    [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]*) ;;
+    *) return 1 ;;
+  esac
+  printf '%s' "$1" | awk '{
+    y = substr($0,1,4)+0; mo = substr($0,6,2)+0; d = substr($0,9,2)+0
+    h = substr($0,12,2)+0; mi = substr($0,15,2)+0; s = substr($0,18,2)+0
+    yy = (mo <= 2) ? y - 1 : y
+    era = int((yy >= 0 ? yy : yy - 399) / 400)
+    yoe = yy - era * 400
+    doy = int((153 * ((mo + 9) % 12) + 2) / 5) + d - 1
+    doe = yoe * 365 + int(yoe / 4) - int(yoe / 100) + doy
+    printf "%d", (era * 146097 + doe - 719468) * 86400 + h * 3600 + mi * 60 + s
+  }'
+}
+
 map_rc() {  # map_rc <code> <reason> ; prints the annotation the job needs and returns the job's code
   local rc=$1 reason=$2
   case $rc in
@@ -47,9 +71,13 @@ map_rc() {  # map_rc <code> <reason> ; prints the annotation the job needs and r
        # which is an ordinary Tuesday rather than an exotic condition, turned a real disagreement into a green.
        # The only way to pass is to have made the comparison, so this ending fails, and the caller does not
        # publish. The retry in the main flow below absorbs a blip before it gets here.
-       echo "COULD NOT LOOK: $reason"
-       echo "::error::the provenance check could not look, so nothing about this release was measured - and a check that could not look has not passed. Nothing was published on the strength of it."
-       return 1 ;;
+       # IT FAILS AS A COULD-NOT-RUN, WHICH IS ITS OWN VERDICT. Measured 2026-12-29: the win leg answered this
+       # ending and exited 1, so a summary counting reds read an unmeasured release as a broken one. Exit 3
+       # with the words COULD-NOT-RUN is the fleet's code for "this check did not look", and it still fails the
+       # step: nothing about the release is measured, so nothing publishes on the strength of it.
+       echo "COULD-NOT-RUN: $reason"
+       echo "::error::COULD-NOT-RUN: the provenance check could not look, so nothing about this release was measured - and a check that could not look has not passed. Nothing was published on the strength of it."
+       return 3 ;;
     4) # The check has nothing to read here, and it is not this build's fault. One line, no annotation, and
        # nothing about the release is called unproven: a desktop release carries no APK by design.
        echo "NOT APPLICABLE: $reason"
@@ -135,7 +163,7 @@ object_and_run_note() {
   esac
   committime=""
   [ -n "$commit" ] && committime=$("$GH_BIN" api "repos/$REPO/commits/$commit" --jq .commit.committer.date 2>/dev/null || true)
-  epoch() { date -u -d "${1:-}" +%s 2>/dev/null || true; }
+  epoch() { epoch_iso "${1:-}"; }
   own=0
   if [ -n "$commit" ] && [ -n "${target:-}" ]; then case "$commit" in "$target"*) own=1 ;; esac; fi
   fresh=0
@@ -224,9 +252,16 @@ self_test() {
   [ $rc -eq 1 ] || { echo "self-test FAILED: a disagreeing release did not fail the job (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q '::error::' || { echo "self-test FAILED: a disagreeing release did not annotate an error"; fails=$((fails+1)); }
   out=$(PROVENANCE_RETRY_SLEEP=0 GH_TOKEN=stub PROVENANCE_VERIFY="$d/stub3.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
-  [ $rc -eq 1 ] || { echo "self-test FAILED: a check that could not look passed the job (rc=$rc) - the only way to pass is to have made the comparison"; fails=$((fails+1)); }
+  [ $rc -eq 3 ] || { echo "self-test FAILED: a check that could not look did not exit 3 as a could-not-run (rc=$rc) - the only way to pass is to have made the comparison"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q '::error::' || { echo "self-test FAILED: a check that could not look did not annotate an error"; fails=$((fails+1)); }
-  printf '%s' "$out" | grep -q 'COULD NOT LOOK' || { echo "self-test FAILED: the log does not say COULD NOT LOOK in words"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'COULD-NOT-RUN' || { echo "self-test FAILED: the log does not say COULD-NOT-RUN in words"; fails=$((fails+1)); }
+  # THE TIMESTAMP PARSER MUST ANSWER THE SAME ON EVERY RUNNER. It used to be GNU `date -d`, which macOS does
+  # not have, so the freshness test could never pass on the mac leg and that leg refused every object it was
+  # given. The arithmetic is in awk now; these three cases hold it to stamps whose seconds are known.
+  [ "$(epoch_iso '2026-12-29T00:12:51Z')" = '1798503171' ] || { echo "self-test FAILED: the timestamp parser read 2026-12-29T00:12:51Z as '$(epoch_iso '2026-12-29T00:12:51Z')'"; fails=$((fails+1)); }
+  [ "$(epoch_iso '2026-12-29T00:13:51Z')" = '1798503231' ] || { echo "self-test FAILED: the timestamp parser read 2026-12-29T00:13:51Z as '$(epoch_iso '2026-12-29T00:13:51Z')"; fails=$((fails+1)); }
+  [ "$(( $(epoch_iso '2026-12-29T00:13:51Z') - $(epoch_iso '2026-12-29T00:12:51Z') ))" = '60' ] || { echo "self-test FAILED: the timestamp parser does not read a minute as sixty seconds"; fails=$((fails+1)); }
+  epoch_iso '' >/dev/null 2>&1 && { echo "self-test FAILED: the timestamp parser answered for an empty stamp, so a missing time would compare as a real one"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'retrying once' || { echo "self-test FAILED: the step did not say it retried before failing"; fails=$((fails+1)); }
   # THE RETRY IS A SECOND ATTEMPT, NOT A SOFTER ANSWER. A stub that could not look once and agrees on the second
   # call must pass, and it must have been called exactly twice - otherwise "retry" is a word in a log.
@@ -414,7 +449,7 @@ G
   [ $rc -eq 0 ] || { echo "self-test FAILED: the preflight refused this build's own pre-created object (rc=$rc) - the 1.5.326 shape"; fails=$((fails+1)); }
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 fails after one retry with COULD NOT LOOK, a retry that agrees on the second attempt passes, 4 publishes green with NOT APPLICABLE and no accusation, and no ending writes the release body"
+  echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 fails after one retry as COULD-NOT-RUN, a retry that agrees on the second attempt passes, 4 publishes green with NOT APPLICABLE and no accusation, 5 refuses an object that is not this build's in four shapes, the timestamp parser answers the same on every runner, and no ending writes the release body"
   return 0
 }
 
