@@ -116,6 +116,19 @@ jobs:
       - name: The cap is 21,000 characters, and the checker names the largest value it saw
         shell: bash
         run: python3 tools/ci/workflow-expression-cap.py
+      # A WORKFLOW THAT DECIDES MUST HAVE SOMETHING THAT RECORDS, AND IT MUST RECORD THE GATE'S OWN OUTCOME.
+      # Run 52587165304, 2026-12-29: stash-android-emu ran its gate, printed eight PASS rows and recorded none
+      # of them, so the decide step read a missing file and answered COULD-NOT-RUN. The first version of this
+      # check accepted any `verdict.sh record` in the workflow and passed the very file that caused it, because
+      # all six of its records were pre-gate refusals. Both halves are here: the rule and the fixture that makes
+      # it fire, including the case where nothing is recorded and decide must still say COULD-NOT-RUN.
+      - name: A workflow that decides has something that records the gate, and the recorder keeps the gate's code
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/lint-verdict-recorder.py --self-test
+          python3 tools/ci/lint-verdict-recorder.py
+          bash tools/release/device-verdict-run.test.sh
   version-literal-defaults:
     name: No proof-shaped workflow offers a version as a dispatch default
     # WHY THIS EXISTS. On 2026-12-28 the alhayat-room desktop update proof went red with "FAIL: no offer of 1.5.329"
