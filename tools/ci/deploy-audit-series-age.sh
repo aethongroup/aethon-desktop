@@ -18,6 +18,17 @@
 # either: a file that is absent, an API that refuses, or a line carrying no parseable timestamp are all exit 3, and
 # each says which of those it was.
 #
+# THE THIRD TIME THIS SHAPE APPEARED, WRITTEN HERE SO IT IS NOT REBUILT. A watcher that exists to break a
+# silence must not be driven by the same silence. On 2026-12-29 that shape showed up three times in one night:
+# feed-due's */5 cron stopped firing and the mark job's nudge was what kept the feed moving; this audit's own
+# hourly cron stopped firing, so its inherited-gap guard had nothing to measure; and this watcher - built to
+# notice the second one - is itself a cron, so its fires were absent for exactly the same reason (its whole
+# recent history was one run, 2026-12-28T23:05:22Z, while the series advanced only when a person dispatched by
+# hand and when one schedule run happened to land). The cure is not a better cron: it is to host the check in
+# something that fires for another reason. This script therefore runs from two hosts - its own workflow and a
+# job inside aethon-desktop's hourly Hygiene full run - and the two are allowed to disagree, because their
+# disagreement is a fact about the scheduler.
+#
 # usage: deploy-audit-series-age.sh [--repo owner/name] [--path path] [--bound-minutes N] [--now ISO]
 #                                   [--series-file F] [--commit LABEL]
 # exit:  0 the newest line is inside the bound, 1 it is older than the bound, 3 nothing could be measured

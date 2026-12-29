@@ -175,6 +175,41 @@ jobs:
       - name: Every covered row names a gate that exists, and every gap is counted rather than failed
         run: python3 tools/release/icon-gate-coverage.py
 
+  deploy-audit-series:
+    # A WATCHER THAT EXISTS TO BREAK A SILENCE MUST NOT BE DRIVEN BY THE SAME SILENCE. Measured 2026-12-29, three
+    # times in one night: feed-due's */5 cron stopped firing and the mark job's nudge was what kept the feed
+    # moving; orion-web's deploy-audit hourly cron stopped firing, so the gap guard inside it had no run to
+    # measure; and deploy-audit-series-age.yml - the watcher built to notice that - is itself a cron, and its
+    # fires were absent for the same reason (one run in its whole recent history, 2026-12-28T23:05:22Z, while the
+    # series advanced only on a hand dispatch at 02:03Z and a schedule run that happened to land at 03:42Z).
+    #
+    # So the same check is hosted here, in the one workflow in this tree that reliably fires, and it runs the
+    # same script: one implementation, two hosts. When the newest line is older than the bound it dispatches
+    # orion-web's deploy-audit, says in its own output that it did and at what time, and still goes red - a
+    # watcher that silently healed would hide a scheduler that keeps dropping hours. The aethon-desktop watcher
+    # stays as it is: two readers of one fact, and the disagreement between them is worth knowing.
+    #
+    # It holds one write, to ask orion-web to run its own audit, which is why its name says dispatch rather than
+    # check. The dispatch lands in the writer's own concurrency bucket, so an arrival cannot supersede it.
+    name: Dispatch the deployment audit when its series has stopped
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: The watcher's own cases
+        # The three arms - older than the bound, inside it, and a series that cannot be read - in the shape the
+        # next step runs in. A watcher whose own cases have not been seen fail is a watcher nobody has seen work.
+        run: bash tools/ci/deploy-audit-series-age.test.sh
+      - name: The series is not older than the bound, and the writer is woken when it is
+        env:
+          # orion-web is public, so the default token can read it; RELEASE_TOKEN is used when it is set, for the
+          # rate limit rather than for access.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: bash tools/ci/deploy-audit-series-age.sh
+
   record:
     name: The commit this measured says what it measured
     needs: [publish-per-push-receipts, sweep]
