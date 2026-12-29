@@ -217,7 +217,12 @@ jobs:
           # this pass runs one emulator, so a second physical device is out of scope and says so.
           SCOPE: single-device
         with:
-          script: bash alhayat-android-gate/device.sh
+          # THE GATE RECORDS; ONE STEP DECIDES. Its exit code used to be the job's conclusion, so a 3 (nothing
+          # measured) read as "##[error] ... failed with exit code 3" and an inability to measure was
+          # indistinguishable from a finding. tools/release/alhayat-device-verdict.sh runs the gate, records
+          # what it found with its own last sentence, and exits 0; the step below turns that record into the
+          # colour. One line, because this action runs a script: value a line at a time.
+          script: bash tools/release/device-verdict-run.sh alhayat-android-gate/device.sh ev
           api-level: '33'
           # THE DIALOG IS THE HARNESS, NOT THE APP. The composite action pre-grants every permission the package
           # declares, but only when it is given the app id - and this caller never passed one, so the grant loop ran
@@ -242,6 +247,14 @@ jobs:
       # measurement is the only record of what the shipped app did on a device. So the bundle is encrypted to a
       # key whose public half is in this repository and whose private half is held outside it, and the encrypted
       # blob is uploaded. Anyone can download a file they cannot open; the lane can decrypt it and look.
+      # THE ONE DECISION. A row that could not measure warns and does not fail the job; a row that refused fails
+      # it, naming the row and its sentence; no record at all is COULD-NOT-RUN rather than a pass. The rule and
+      # its seven cases live in tools/ci/verdict.sh, so this step carries no copy of it.
+      - name: Decide the colour from what the gate recorded
+        if: always()
+        shell: bash
+        run: bash tools/ci/verdict.sh decide ev/verdict.txt
+
       - name: Encrypt what was captured and upload it
         if: always()
         shell: bash

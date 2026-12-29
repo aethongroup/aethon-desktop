@@ -141,7 +141,19 @@ jobs:
           cores: 4
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -memory 6144 -no-boot-anim -no-metrics
-          script: bash tools/release/majlis-rooms-rows.sh
+          # THE GATE RECORDS; ONE STEP DECIDES. Its exit code used to be the job's conclusion, so a 3 read as
+          # "##[error] ... failed with exit code 3" and an inability to measure was indistinguishable from a
+          # finding. device-verdict-run.sh runs the gate, records the row with the gate's own last sentence and
+          # exits 0; the step below turns that record into the colour. One line, because this action runs a
+          # script: value a line at a time.
+          script: bash tools/release/device-verdict-run.sh tools/release/majlis-rooms-rows.sh ev
+      # THE ONE DECISION. A row that could not measure warns and does not fail the job; a row that refused fails
+      # it, naming the row and its sentence; no record at all is COULD-NOT-RUN rather than a pass.
+      - name: Decide the colour from what the gate recorded
+        if: always()
+        shell: bash
+        run: bash tools/ci/verdict.sh decide ev/verdict.txt
+
       - name: The evidence the run wrote
         if: always()
         uses: actions/upload-artifact@v4
