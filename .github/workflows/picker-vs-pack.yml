@@ -21,6 +21,12 @@ name: Picker offers no language the product cannot render
 #     the same rule as every other gate in this tree: a green that measured nothing is worse than a red.
 on:
   push:
+    # BRANCHES, NOT TAGS. A push trigger with paths and no branches fires on every tag whose commit touches one of
+    # those paths - the shape that made a CI handoff tag start twelve workflows on 2026-12-27, and the rule
+    # tools/ci/push-paths-name-branches.py exists to catch. This one landed without it and redded hygiene-checks
+    # step 8 on run 52545096894; the paths are still watched, only branch pushes watch them.
+    branches:
+      - main
     paths:
       - 'tools/release/picker-vs-pack.py'
       - 'tools/release/picker-products.ci.json'
