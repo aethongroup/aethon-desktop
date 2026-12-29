@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Proves the ten launcher-icon steps behave as gates, in the shape they are actually written.
+# Proves every launcher-icon step behaves as a gate, in the shape it is actually written.
 #
 # Three things are checked against each workflow's own step body, not against a copy:
 #   1. the body is valid shell - the first version of this step carried a stray "} | tee" and never ran;
@@ -10,12 +10,26 @@
 # Measured 2026-12-28: runs 52350342736 and 52354892239 went red with "COULD-NOT-RUN" over a report that
 # said verdict=equal, because the tool's exit code was set inside a brace group piped to tee. A fixture
 # that only reads the YAML text would have passed that step. This one runs it.
+#
+# MEASURED 2026-12-29: this fixture was itself red on main and nobody knew, because nothing ran it. It read
+# one shape of the step's APK line (apk="$GITHUB_WORKSPACE/<path>") and four products had since moved to
+# another (apk="${APK:-}" with the path set earlier in the job, or apk=$(ls "$GITHUB_WORKSPACE"/X-*.apk)),
+# and it counted ten steps when the fleet had grown to fourteen. A fixture that pins the shape of a line it
+# does not own goes red for a rename and green for a lost check, which is backwards. So it now reads the
+# three shapes the fleet actually uses, and the set of steps it must see is NAMED below rather than counted:
+# a workflow that loses its step fails, and a workflow that gains one has to be added here deliberately.
 set -u
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 1
 fail=0
 n=0
 say() { printf '%s\n' "$*"; }
+
+# Every workflow that ships an APK and must gate its icon. A step missing from this list fails; a step that
+# exists and is not listed fails too, with the sentence saying to add it.
+REQUIRED="alhayat-android-publish alhayat-room-android-publish almahdy-android cortex-android-build
+datum-tv-android eon-android-build ferry-android-release forge-android ident-android lucid-build-android
+nur-android orion-android prism-android-build redline-android-release"
 
 extract() { # $1 = workflow file; prints the icon step's run body, dedented by 10 spaces
   python3 - "$1" <<'PY'
@@ -56,28 +70,81 @@ exit "${STUB_RC:?}"
 PY
 chmod +x "$stubdir/python3"
 
+listed() { case " $(echo $REQUIRED) " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+
 for wf in .github/workflows/*.yml; do
+  base=$(basename "$wf" .yml)
   grep -q 'launcher icon inside the built APK' "$wf" || continue
   n=$((n + 1))
   body="$work/step.sh"
   extract "$wf" > "$body" || { say "FAIL $wf: the step body could not be extracted"; fail=1; continue; }
 
+  # GITHUB EXPRESSIONS ARE RESOLVED HERE, because bash is not GitHub. A step that names its APK with
+  # ${{ inputs.version }} is substituted before bash ever sees it in a real run; run raw, bash answers
+  # "bad substitution" and the step dies for a reason that has nothing to do with the icon gate. Measured
+  # 2026-12-29 on ident-android and prism-android-build, which is why this line exists.
+  python3 - "$body" <<'PY'
+import re, sys
+p = sys.argv[1]
+t = open(p).read()
+open(p, 'w').write(re.sub(r'\$\{\{[^}]*\}\}', 'X', t))
+PY
+
   if ! bash -n "$body"; then
     say "FAIL $wf: the step body is not valid shell"; fail=1; continue
   fi
+  if ! listed "$base"; then
+    say "FAIL $wf: this workflow carries the icon gate and is not in this fixture's REQUIRED list - add it, so a lost step is caught here"
+    fail=1; continue
+  fi
 
   tree_rel=$(sed -n 's/^tree="\$GITHUB_WORKSPACE\/\(.*\)"$/\1/p' "$body" | head -1)
-  apk_rel=$(sed -n 's/^apk="\$GITHUB_WORKSPACE"\/\(.*\)$/\1/p' "$body" | head -1)
-  if [ -z "$tree_rel" ] || [ -z "$apk_rel" ]; then
-    say "FAIL $wf: the step no longer names its own tree and APK in the shape this fixture reads"; fail=1; continue
+  if [ -z "$tree_rel" ]; then
+    say "FAIL $wf: the step does not name its tree as tree=\"\$GITHUB_WORKSPACE/<path>\" - the shape this fixture reads"
+    fail=1; continue
   fi
+
+  # THE APK, AS THIS STEP ITSELF COMPUTES IT. Four shapes are in use across the fleet - a literal path in
+  # the step, ${APK:-} set earlier in the job, ${APK:-<default>}, and a glob over the workspace root - and a
+  # fixture that pattern-matches them goes red for a rename and green for a lost check. So the body is run
+  # once with the tool stubbed and its own trace is read: the last apk= assignment it made is the path the
+  # rest of the step will use, whatever shape produced it. An empty file is not enough either: several
+  # steps test [ -s "$apk" ], and to them an empty file is a cut that was not measured.
+  planted="$work/ws/apk-under-test.apk"
+  mkdir -p "$work/ws/$tree_rel" "$work/tmp" "$(dirname "$planted")"
+  printf 'x' > "$planted"
+  # A STEP THAT FINDS ITS APK BY GLOB gets a file matching its own glob, read from its own line: the
+  # workspace root is where the android jobs copy the built APK to, and a glob with nothing to match is a
+  # cut the step correctly refuses to measure.
+  for g in $(grep -o 'ls "\$GITHUB_WORKSPACE"/[^" ]*' "$body" | sed 's#.*GITHUB_WORKSPACE" /##; s#.*GITHUB_WORKSPACE"/##' | sort -u); do
+    rel=${g//\*/1}
+    mkdir -p "$(dirname "$work/ws/$rel")"
+    printf 'x' > "$work/ws/$rel"
+  done
+  : > "$work/summary"
+  ( cd "$work/ws" && env PATH="$stubdir:$PATH" GITHUB_WORKSPACE="$work/ws" GITHUB_STEP_SUMMARY="$work/summary" \
+      RUNNER_TEMP="$work/tmp" STUB_RC=3 STUB_VERDICT=could-not-run STUB_TREE="$work/ws/$tree_rel" \
+      APK="$planted" bash -x "$body" > /dev/null 2> "$work/trace" )
+  apk_abs=$(grep -o '^+ apk=.*' "$work/trace" | tail -1 | sed 's/^+ apk=//')
+  apk_rel=""
+  case "$apk_abs" in
+    "$work/ws/"*) apk_rel=${apk_abs#"$work/ws/"} ;;
+  esac
+  if [ -z "$apk_rel" ]; then
+    say "FAIL $wf: the step's own trace named no APK inside the workspace, so this fixture cannot plant one"
+    sed -n '1,6p' "$work/trace"
+    fail=1; continue
+  fi
+  mkdir -p "$(dirname "$work/ws/$apk_rel")"
+  printf 'x' > "$work/ws/$apk_rel"
 
   run_case() { # $1 = tool exit, $2 = verdict word, $3 = expected step exit, $4 = a word the summary must hold
     rm -rf "$work/ws"; mkdir -p "$work/ws/$tree_rel" "$(dirname "$work/ws/$apk_rel")" "$work/tmp"
-    : > "$work/ws/$apk_rel"
+    printf 'x' > "$work/ws/$apk_rel"
     : > "$work/summary"
     ( cd "$work/ws" && env PATH="$stubdir:$PATH" GITHUB_WORKSPACE="$work/ws" GITHUB_STEP_SUMMARY="$work/summary" \
         RUNNER_TEMP="$work/tmp" STUB_RC="$1" STUB_VERDICT="$2" STUB_TREE="$work/ws/$tree_rel" \
+        APK="$work/ws/$apk_rel" \
         bash "$body" > "$work/out" 2>&1 )
     rc=$?
     if [ "$rc" != "$3" ]; then
@@ -92,13 +159,18 @@ for wf in .github/workflows/*.yml; do
   run_case 0 equal 0 PASS || { fail=1; continue; }
   run_case 1 different 1 'FAIL: the launcher icon' || { fail=1; continue; }
   run_case 3 could-not-run 0 'COULD-NOT-RUN' || { fail=1; continue; }
-  say "ok $wf: equal passes, a difference fails, a could-not-run does not"
+  say "ok $wf (apk $apk_rel): equal passes, a difference fails, a could-not-run does not"
 done
 
-if [ "$n" != 10 ]; then
-  say "FAIL: $n launcher-icon steps were found, not 10 - the fleet's ten products each have one"
-  fail=1
-fi
+# A WORKFLOW THAT LOST ITS STEP IS THE THING THIS CATCHES. Named, not counted: the count was 10 when the
+# fleet had 10 and said nothing when it had 14.
+for want in $REQUIRED; do
+  if ! grep -q 'launcher icon inside the built APK' ".github/workflows/$want.yml" 2>/dev/null; then
+    say "FAIL .github/workflows/$want.yml: the icon gate is gone from a workflow that must have one"
+    fail=1
+  fi
+done
+
 rm -rf "$stubdir" "$work"
 [ "$fail" = 0 ] && say "icon gate fixture: all $n steps behave - a difference fails, a cut that could not measure does not"
 exit "$fail"

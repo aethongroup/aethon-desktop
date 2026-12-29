@@ -395,6 +395,16 @@ jobs:
       - name: Every release trigger is gated to its own tags, or says it is any-product
         run: python3 tools/ci/lint-release-triggers.py
 
+      # A FIXTURE NOBODY RUNS IS A FIXTURE THAT GOES RED UNSEEN. tools/ci/icon-gate-step-fixture.sh was
+      # written on 2026-12-28 to prove the ten launcher-icon steps behave as gates, and by 2026-12-29 it was
+      # red on main and nothing said so: it read one shape of the APK line and four products had moved to
+      # another, and it counted ten steps when the fleet had fourteen. It now reads the APK each step itself
+      # computes, names the workflows that must carry the gate, and runs here so the next drift is a red in
+      # CI rather than a green nobody earned.
+      - name: Every launcher-icon step still fails a difference and still does not fail a cut that could not measure
+        if: ${{ !cancelled() }}
+        run: bash tools/ci/icon-gate-step-fixture.sh
+
       # A MODE FLAG THAT IS SEARCHED FOR IS NOT A PARSED ARGUMENT. On 2026-12-29 a release script took
       # --selftest and quietly ran its LIVE check for --self-test, the spelling used everywhere else in the
       # tree: a misspelling produced an AGREE that read like a passing selftest. The shape is
