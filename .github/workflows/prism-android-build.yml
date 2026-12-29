@@ -451,7 +451,7 @@ jobs:
       # tools/ so the checkers come from the harness commit rather than from the tree under test; without this
       # checkout it refuses by name and measures nothing (run 52175607101: "this workspace has no harness/tools
       # ... Nothing was measured.").
-      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job; a cut that could not measure does not)
+      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job, and so does a cut that could not measure)
         # PRISM HAD NO ICON GATE AT ALL until 2026-12-29, and the ten products that got one earlier the same
         # night got it because a cut printed a reading. This is the same gate, with PRISM's own paths: the
         # product's tree is a separate repository checked out at prism/, and the build writes

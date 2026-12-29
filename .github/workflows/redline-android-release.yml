@@ -294,7 +294,7 @@ jobs:
           sha256sum "$APK" | awk '{print $1}' > "$APK.sha256"
           echo "APK=$APK" >> "$GITHUB_ENV"
 
-      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job; a cut that could not measure does not)
+      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job, and so does a cut that could not measure)
         # REDLINE HAD NO ICON GATE until 2026-12-29, and its tree put the layers where the tool was not
         # looking: drawable-nodpi/ic_launcher_foreground.png and ic_launcher_monochrome.png, against a lookup
         # that only knew mipmap-<density>. The tool grew that lookup the same night; this step is the gate.

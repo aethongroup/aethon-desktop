@@ -450,7 +450,7 @@ jobs:
       # another, and it counted ten steps when the fleet had fourteen. It now reads the APK each step itself
       # computes, names the workflows that must carry the gate, and runs here so the next drift is a red in
       # CI rather than a green nobody earned.
-      - name: Every launcher-icon step still fails a difference and still does not fail a cut that could not measure
+      - name: Every launcher-icon step still fails a difference, and a cut that could not measure fails it too and says so
         if: ${{ !cancelled() }}
         run: bash tools/ci/icon-gate-step-fixture.sh
 

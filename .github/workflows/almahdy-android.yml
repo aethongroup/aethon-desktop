@@ -848,7 +848,7 @@ jobs:
           echo "APK=$OUT" >> "$GITHUB_ENV"
           echo "the steps below read $OUT ($(stat -c%s "$OUT") bytes)"
 
-      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job; a cut that could not measure does not)
+      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job, and so does a cut that could not measure)
         # A GATE, AND ITS NAME SAYS WHAT IT GATES. This step fails the job when the icon inside the
         # built APK is not the product's mark. It does not fail the job when it could not measure: the
         # tool exits 0 equal, 1 different, 3 could-not-run, and only 1 is a defect in the product.

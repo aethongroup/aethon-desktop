@@ -220,7 +220,7 @@ jobs:
           print('the package carries the site, the identity document and the install permission')
           PY
 
-      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job; a cut that could not measure does not)
+      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job, and so does a cut that could not measure)
         # DATUM-TV HAD NO ICON GATE until 2026-12-29, and when it was wired its mark turned out to be a
         # VECTOR - res/BW.xml resolving to a drawable background and foreground, no PNG in the tree at all -
         # which the pixel arm could not compare. The tool grew a vector arm the same night; this step is the

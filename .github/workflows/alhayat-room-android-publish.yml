@@ -340,7 +340,7 @@ jobs:
           echo "build identity inside the APK:"; cat /tmp/inapk-identity.json
           echo "PASS: the packaged page carries content id $TREE_CID, $OUT, and the credit line"
 
-      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job; a cut that could not measure does not)
+      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job, and so does a cut that could not measure)
         # A GATE, AND ITS NAME SAYS WHAT IT GATES. This step fails the job when the icon inside the
         # built APK is not the product's mark. It does not fail the job when it could not measure: the
         # tool exits 0 equal, 1 different, 3 could-not-run, and only 1 is a defect in the product.

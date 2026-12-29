@@ -274,7 +274,7 @@ jobs:
       # WebSocket to the WebView's devtools socket. websocket-client is not in the runner image, so a
       # missing package would read as every assertion failing rather than as the dependency it is.
       # A CHECK THAT READS THE APK RUNS AFTER THE APK IS BUILT. This step sat before Build the APK, so it opened a file that could not exist yet: on 2026-12-28 run 52299151270 it exited 3 with no AlHayat-*.apk in the build output, every step after it was skipped including the build, and the cut produced nothing. It was honest and in the wrong place. Its logic is unchanged; only its position is.
-      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job; a cut that could not measure does not)
+      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job, and so does a cut that could not measure)
         # A GATE, AND ITS NAME SAYS WHAT IT GATES. This step fails the job when the icon inside the
         # built APK is not the product's mark. It does not fail the job when it could not measure: the
         # tool exits 0 equal, 1 different, 3 could-not-run, and only 1 is a defect in the product.

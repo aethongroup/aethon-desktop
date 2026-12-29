@@ -4,8 +4,10 @@
 # Three things are checked against each workflow's own step body, not against a copy:
 #   1. the body is valid shell - the first version of this step carried a stray "} | tee" and never ran;
 #   2. a measured difference (tool exit 1) FAILS the step;
-#   3. a could-not-run (tool exit 3) exits 0 and prints COULD-NOT-RUN, and an equal report (exit 0)
-#      exits 0 and prints PASS.
+#   3. a could-not-run (tool exit 3) exits 3 and prints COULD-NOT-RUN, and an equal report (exit 0)
+#      exits 0 and prints PASS. A cut that could not measure must not read as green: the step fails, and
+#      the line it leaves says why. Measured 2026-12-30 on run 330, where the icon step exited 3 and the
+#      job went red - the behaviour was right and the step's own name said the opposite.
 #
 # Measured 2026-12-28: runs 52350342736 and 52354892239 went red with "COULD-NOT-RUN" over a report that
 # said verdict=equal, because the tool's exit code was set inside a brace group piped to tee. A fixture
@@ -158,8 +160,8 @@ PY
 
   run_case 0 equal 0 PASS || { fail=1; continue; }
   run_case 1 different 1 'FAIL: the launcher icon' || { fail=1; continue; }
-  run_case 3 could-not-run 0 'COULD-NOT-RUN' || { fail=1; continue; }
-  say "ok $wf (apk $apk_rel): equal passes, a difference fails, a could-not-run does not"
+  run_case 3 could-not-run 3 'COULD-NOT-RUN' || { fail=1; continue; }
+  say "ok $wf (apk $apk_rel): equal passes, a difference fails, a could-not-run fails too and says so"
 done
 
 # A WORKFLOW THAT LOST ITS STEP IS THE THING THIS CATCHES. Named, not counted: the count was 10 when the
