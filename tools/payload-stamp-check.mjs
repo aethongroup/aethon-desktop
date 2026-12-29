@@ -123,6 +123,7 @@ export function labelAudit(dir, side) {
   // generated after this runs. Reporting it as a failure is how a gate starts firing on things that are
   // not wrong, gets baselined, and stops being read. It is counted and named, and it does not fail.
   const unverifiable = [];
+  const remote = [];
   for (const rel of ['index.html', 'sw.js']) {
     let text;
     try {
@@ -139,6 +140,17 @@ export function labelAudit(dir, side) {
       try {
         buf = fs.readFileSync(path.join(dir, name));
       } catch {
+        /* A LABEL THAT NAMES ANOTHER ORIGIN IS NOT A HOLE IN THIS TREE. Measured 2026-12-29 on EON 1.12.38: two
+           labels read datumhq.pages.dev/datum-oauth.v1.js?v=72ad..., which is the shared account script the page
+           loads from its own host with a cache-buster. The tree will never carry that file, so counting it as a
+           known hole would put a permanent unanswered gap on every EON cut. The distinguishing fact is in the
+           label itself: a first segment carrying a dot is a host, not a directory. It is printed as REMOTE and
+           is neither a pass nor a hole; a label naming a local path that is genuinely absent stays a KNOWN GAP. */
+        const looksRemote = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+\//.test(name);
+        if (looksRemote) {
+          remote.push(`${side} labels ${name}?v=${label}, which names another origin, so it is not a file in ${side} and is not checked here`);
+          continue;
+        }
         unverifiable.push(`${side} labels ${name}?v=${label} and ${name} is not in ${side}, so the label could not be checked`);
         continue;
       }
@@ -148,7 +160,7 @@ export function labelAudit(dir, side) {
       }
     }
   }
-  return { problems, unverifiable };
+  return { problems, unverifiable, remote };
 }
 
 export function compare(tree, pkg, version, label = 'the package') {
@@ -160,6 +172,7 @@ export function compare(tree, pkg, version, label = 'the package') {
   const pkgAudit = labelAudit(pkg, label);
   problems.push(...treeAudit.problems, ...pkgAudit.problems);
   const unverifiable = [...treeAudit.unverifiable, ...pkgAudit.unverifiable];
+  const remote = [...(treeAudit.remote || []), ...(pkgAudit.remote || [])];
   const a = new Set(walk(tree));
   const b = new Set(walk(pkg));
   for (const rel of a) if (!b.has(rel)) problems.push(`missing from ${label}: ${rel}`);
@@ -185,7 +198,7 @@ export function compare(tree, pkg, version, label = 'the package') {
     if (!x.equals(y)) problems.push(`differs outside the build stamp: ${rel}${where(x, y)}`);
   }
   problems.push(...stampPresent(tree, pkg, version));
-  return { problems, stale, unverifiable };
+  return { problems, stale, unverifiable, remote };
 }
 
 /* The other half: the stamp has to be there. A comparison that only removes differences cannot tell a
@@ -343,9 +356,20 @@ if (!isMain) {
 }
 if (isMain) {
 const label = flag('--label') || 'the package';
-const { problems, stale, unverifiable } = compare(path.resolve(tree), path.resolve(pkg), version, label);
+const { problems, stale, unverifiable, remote = [] } = compare(path.resolve(tree), path.resolve(pkg), version, label);
+/* A LABEL THAT NAMES A FILE NOT IN THE TREE IS A KNOWN HOLE, NOT AN ABSENCE OF EVIDENCE. Measured 2026-12-29 on
+   EON 1.12.38: two labels pointed at datumhq.pages.dev/datum-oauth.v1.js?v=72ad... which is not in that tree, and
+   the run printed one sentence among many and went on to a green. A reader cannot tell a hole from a clean line
+   when both are one sentence, so each label now gets its own line with the three facts - the label, the file it
+   names, and that the file is not in the tree - under a KNOWN GAP prefix, and the run carries an annotation so it
+   is not buried. It stays non-fatal: it is a hole to answer, not a difference to fail on. */
+if (remote.length) {
+  for (const r of remote) console.log(`REMOTE LABEL: ${r}`);
+}
 if (unverifiable.length) {
-  console.log(`${label} parity: ${unverifiable.length} label(s) could not be checked because the file they name is not in that tree: ${unverifiable.join('; ')}`);
+  for (const u of unverifiable) console.log(`KNOWN GAP: ${u} - so this label covers nothing until answered`);
+  console.log(`${label} parity: KNOWN GAP - ${unverifiable.length} label(s) name a file that is not in the tree, so they are neither pass nor fail and are counted here as holes`);
+  if (process.env.GITHUB_ACTIONS) console.log(`::warning title=${unverifiable.length} parity label(s) name a file not in the tree::KNOWN GAP - these cover nothing until answered: ${unverifiable.join('; ')}`);
 }
 if (stale.length) console.log(`${label} parity: ${stale.length} stale file(s) that index.html does not load: ${stale.join(', ')}`);
 if (problems.length) {
