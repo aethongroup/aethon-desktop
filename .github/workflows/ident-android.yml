@@ -335,6 +335,11 @@ jobs:
 
       - name: Build the store APK, then the channel APK
         shell: bash
+        # gh reads the release with this token. Without it, run 52442795201's existence check failed
+        # unauthenticated and a swallowed error was read as "no such release", so the store APK was
+        # rebuilt and the digest backstop refused it (04f1fb41d852 against the published 871a61867f26).
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p apk
@@ -347,7 +352,18 @@ jobs:
           # refusal stays as the backstop for anyone who does rebuild. Before skipping, this reads the published
           # APK's own badging and requires it to name the version and versionCode this dispatch asked for - a skip
           # that cannot name what it skipped could hide a mismatch.
-          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$STORE_TAG" >/dev/null 2>&1; then
+          test -n "${GH_TOKEN:-}" || { echo "COULD-NOT-RUN: RELEASE_TOKEN is not set, so whether $STORE_TAG is already public cannot be read; no APK was built and nothing was published"; exit 3; }
+          # A failure to READ is not an absent release. gh exits 1 for a 404 and for an auth or network
+          # failure alike, so the body decides: only an explicit 404 means the release is not there.
+          LOOK=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$STORE_TAG" 2>&1) && LOOK_RC=0 || LOOK_RC=$?
+          case "$LOOK_RC" in
+            0) PUBLISHED=1 ;;
+            *) case "$LOOK" in
+                 *"HTTP 404"*) PUBLISHED=0 ;;
+                 *) echo "COULD-NOT-RUN: could not read whether $STORE_TAG exists - $(printf '%s' "$LOOK" | head -1); the store APK was neither reused nor rebuilt and nothing was published"; exit 3 ;;
+               esac ;;
+          esac
+          if [ "$PUBLISHED" = 1 ]; then
             gh release download "$STORE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "IDENT-Android-$VN-store.apk" --dir "$GITHUB_WORKSPACE/apk" --clobber
             AAPT="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | tail -1)"
             test -n "$AAPT" || { echo "COULD-NOT-RUN: no aapt2 under $ANDROID_HOME/build-tools, so the published store APK's identity could not be read and the skip is not taken"; exit 3; }
