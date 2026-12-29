@@ -29,6 +29,7 @@ BOUND=180
 NOW=""
 SERIES_FILE=""
 COMMIT_LABEL=""
+DISPATCH=yes
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -38,6 +39,7 @@ while [ "$#" -gt 0 ]; do
     --now) NOW="${2:-}"; shift 2 ;;
     --series-file) SERIES_FILE="${2:-}"; shift 2 ;;
     --commit) COMMIT_LABEL="${2:-}"; shift 2 ;;
+    --no-dispatch) DISPATCH=no; shift ;;
     -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "usage: deploy-audit-series-age.sh [--repo owner/name] [--path path] [--bound-minutes N] [--now ISO] [--series-file F] [--commit LABEL]" >&2; exit 2 ;;
   esac
@@ -96,7 +98,23 @@ echo "newest line: $STAMP ($AGE_M minutes old against a ${BOUND}-minute bound, a
 printf '  %s\n' "$(printf '%s' "$LAST" | cut -c1-200)"
 
 if [ "$AGE_M" -gt "$BOUND" ]; then
-  echo "STALE: the deployment audit's series has not moved for ${AGE_M} minutes, so the audit that writes it has stopped. Nothing inside that workflow can say so - it measures the gap it inherits, and a workflow that never runs inherits nothing. Look at aethongroup/orion-web's deploy-audit.yml: its schedule is '17 * * * *', its runs are in its Actions tab, and one audit-only workflow_dispatch (which writes a series line and publishes nothing) resumes it."
+  echo "STALE: the deployment audit's series has not moved for ${AGE_M} minutes, so the audit that writes it has stopped. Nothing inside that workflow can say so - it measures the gap it inherits, and a workflow that never runs inherits nothing."
+  # THE THING THAT NOTICES THE SILENCE IS THE THING THAT BREAKS IT. A watcher that only reds leaves the series stopped
+  # until a person reads the alarm, and an alarm nobody reads is the state this repository spent tonight fixing. The
+  # dispatch is audit-only: it writes one series line and publishes nothing. It lands in the writer's own concurrency
+  # bucket, so an arrival cannot supersede it.
+  ASKED=""
+  if [ "$DISPATCH" = yes ]; then
+    if [ -z "${GH_TOKEN:-}" ]; then
+      ASKED="NOT DISPATCHED: GH_TOKEN is not set here, so nobody was woken and the series stays stopped until a person reads this."
+    elif _out=$(gh workflow run deploy-audit.yml --repo "$REPO" --ref main 2>&1); then
+      ASKED="DISPATCHED the audit: asked $REPO to run deploy-audit.yml at $(date -u +%Y-%m-%dT%H:%M:%SZ). This watcher woke the writer, and the run it asked for writes its own line."
+    else
+      ASKED="NOT DISPATCHED: asking $REPO to run deploy-audit.yml failed ($(printf '%s' "$_out" | tail -1)). Nobody was woken and the series stays stopped until a person reads this."
+    fi
+    echo "$ASKED"
+  fi
+  echo "FAIL: the series is stale, and this red is about the scheduler that stopped writing it, not about the series itself. ${ASKED:-The dispatch was turned off for this run (--no-dispatch), so nobody was woken.} What to do: read aethongroup/orion-web's deploy-audit.yml - its schedule is '17 * * * *' - and check its Actions tab for the hours that produced no run at all."
   exit 1
 fi
 echo "FRESH: the series moved ${AGE_M} minutes ago, inside the ${BOUND}-minute bound"

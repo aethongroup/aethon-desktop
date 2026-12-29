@@ -13,6 +13,12 @@ name: The deployment audit's series is still moving
 # 13:14, 14:20, 15:57, 16:59, 17:54, 18:59, 19:54 and 20:51Z, each later than the hour before it - so a tighter bound
 # cries about lateness rather than silence. Three hours catches a stopped writer before a working day starts.
 #
+# AND IT BREAKS THE SILENCE, rather than only reporting it. When the newest line is older than the bound this step
+# asks orion-web to run deploy-audit.yml, says in its own output that it did and at what time, and still fails: a
+# watcher that silently healed would hide a scheduler that keeps dropping hours. The red now says which of the two it
+# is - the series stopped, and the watcher did or did not manage to wake it. The dispatched run lands in the writer's
+# own concurrency bucket, so an arrival cannot supersede the run the watcher asked for.
+#
 # A LINE IT CANNOT READ IS COULD-NOT-RUN: an absent file, a refused API, or a line with no parseable timestamp all
 # exit 3 with a sentence saying which. And every fire prints what it read - the line's own timestamp, its age against
 # the bound, and the commit the file was read at - so a green here is a measurement and not an absence of one.
@@ -25,6 +31,9 @@ on:
 
 permissions:
   contents: read
+  # To ask orion-web to run its own audit when the series has stopped. This workflow holds one write and it is that
+  # one, which is why its job is named for what it dispatches rather than for what it reads.
+  actions: write
 
 concurrency:
   group: deploy-audit-series-age
@@ -32,7 +41,7 @@ concurrency:
 
 jobs:
   age:
-    name: Read orion-web's series and say how old its newest line is
+    name: Read orion-web's series, and dispatch the audit when it has stopped
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

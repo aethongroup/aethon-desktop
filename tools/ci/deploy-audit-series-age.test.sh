@@ -58,5 +58,34 @@ has 'the no-timestamp arm names the field it could not parse' "$OUT" "not a time
 OUT=$(env -u GH_TOKEN bash tools/ci/deploy-audit-series-age.sh --now "$NOW" 2>&1); rc=$?
 ok 'no token is could-not-run' "$rc" "3"
 
+# 7. THE WATCHER WAKES THE WRITER. A stale series must dispatch the audit and say in its own output that it did, so
+#    the record shows who woke the writer. A stub gh stands where the real one runs and records the command.
+mkdir -p "$T/bin"
+cat > "$T/bin/gh" <<STUB
+#!/usr/bin/env bash
+echo "\$*" >> "$T/gh-calls"
+[ -n "\${GH_STUB_FAIL:-}" ] && { echo "HTTP 403: Resource not accessible by integration" >&2; exit 1; }
+exit 0
+STUB
+chmod +x "$T/bin/gh"
+: > "$T/gh-calls"
+OUT=$(PATH="$T/bin:$PATH" GH_TOKEN=stub bash tools/ci/deploy-audit-series-age.sh --series-file "$T/stale.txt" --now "$NOW" --commit abc1234 2>&1); rc=$?
+ok 'a stale series still reds after dispatching' "$rc" "1"
+has 'the stale arm says it dispatched the audit' "$OUT" "DISPATCHED the audit: asked aethongroup/orion-web to run deploy-audit.yml"
+has 'the stale arm says the red is about the scheduler' "$OUT" "this red is about the scheduler that stopped writing it, not about the series itself"
+has 'the dispatch names the workflow and the branch' "$(cat "$T/gh-calls")" "workflow run deploy-audit.yml --repo aethongroup/orion-web --ref main"
+# AND A FRESH SERIES DISPATCHES NOTHING: a watcher that wakes the writer on a late fire is a watcher that doubles the
+# audit's own load every hour.
+: > "$T/gh-calls"
+OUT=$(PATH="$T/bin:$PATH" GH_TOKEN=stub bash tools/ci/deploy-audit-series-age.sh --series-file "$T/fresh.txt" --now "$NOW" --commit abc1234 2>&1); rc=$?
+ok 'a fresh series passes' "$rc" "0"
+ok 'a fresh series dispatches nothing' "$(wc -c < "$T/gh-calls" | tr -d ' ')" "0"
+# 8. A DISPATCH THAT FAILS IS SAID OUT LOUD, AND THE RED STANDS. Nobody was woken, and a reader must not think the
+#    series will move because the watcher said so.
+: > "$T/gh-calls"
+OUT=$(PATH="$T/bin:$PATH" GH_STUB_FAIL=1 GH_TOKEN=stub bash tools/ci/deploy-audit-series-age.sh --series-file "$T/stale.txt" --now "$NOW" --commit abc1234 2>&1); rc=$?
+ok 'a refused dispatch still reds' "$rc" "1"
+has 'a refused dispatch says nobody was woken' "$OUT" "NOT DISPATCHED: asking aethongroup/orion-web to run deploy-audit.yml failed"
+
 if [ "$bad" = 0 ]; then echo "deploy-audit-series-age self-test: $n passed"; exit 0; fi
 echo "deploy-audit-series-age self-test: FAILED ($bad of $n)"; exit 1
