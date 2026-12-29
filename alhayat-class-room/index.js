@@ -337,6 +337,11 @@ async function gateRequest({ secret, method, path, token }) {
   /* 2026-12-29: a read needed no token, so anyone who could name the room could read the class. A socket is
      the one exception and it is not a hole: the upgrade carries no document, and every message on it is
      refused until the socket authenticates with a token it sends itself. */
+  /* mint and end authenticate themselves: the body carries the room's own code, which is checked against the
+     room before anything happens. Requiring a room token to mint one is a door that locks itself - measured
+     2026-12-29 on the first deploy of this gate: mint answered 403 and no room could be created at all. */
+  if (/\/(mint|end)$/.test(String(path || "")))
+    return { allow: true, write, authed: false, why: "mint and end check the code themselves" };
   if (/\/ws$/.test(String(path || "")))
     return { allow: true, write, authed: false, why: "socket authenticates itself" };
   if (!write) {
