@@ -148,8 +148,17 @@ jobs:
             # failure - the distinction the whole fleet uses to tell "nothing was measured" from "the thing is
             # broken". $LASTEXITCODE is set and printed here so the next run says which number the step chose and
             # which number the host recorded, rather than leaving it to be inferred from an annotation.
-            $global:LASTEXITCODE = 3
-            Write-Output "=== exiting 3 (could-not-run), LASTEXITCODE=$LASTEXITCODE"
+            # THE EXIT CODE IS NOT THE CARRIER ON THIS PLATFORM. Measured twice on windows-2022: run 52540296705 and
+            # run 52540936467 both printed "=== exiting 3 (could-not-run), LASTEXITCODE=3" and the runner recorded
+            # "Process completed with exit code 1". So a pwsh step's exit 3 does not survive to the annotation, and
+            # the distinction between could-not-run and failure has to travel in the verdict instead - the same way
+            # the motw gate carries it, where the step reads $LASTEXITCODE itself and writes ev/verdict.txt.
+            New-Item -ItemType Directory -Force -Path ev | Out-Null
+            "COULD-NOT-RUN: the child had not exited when the $($env:WAIT)s window closed, so nothing is claimed about it" |
+              Set-Content -Path ev/verdict.txt
+            "### $($env:LABEL) - why /S does not return" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            Get-Content ev/verdict.txt | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            Write-Output "=== verdict: $(Get-Content ev/verdict.txt) (exit 3 becomes 1 on this runner; the verdict carries it)"
             exit 3
           }
           Write-Output "=== exited $($p.ExitCode) after $([int]$sw.Elapsed.TotalSeconds)s"
