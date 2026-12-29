@@ -6511,3 +6511,21 @@ file for it. It was re-applied from a saved copy and both branches proved proper
   park an edit as a patch file (`git diff > /tmp/name.patch`) when the tree has to be clean for a fixture, not as
   a stash. A stash is invisible state that a reset can eat, and when it goes the loss is silent; a patch file is
   a thing you can see, re-apply, and check by line count. A proof is only about the code if the code is there.
+
+## A commit that moves a content-addressed file must move the record that names it
+
+The commit was titled "a pack keeps its own serialisation, so a fill no longer moves bytes it did not touch". It
+moved 8,678 bytes, by re-serialising `lang/ar.json` from one line to pretty-printed indent 1: 1,329 keys in both
+files, 0 added, 0 removed, 0 values changed. Nothing was wrong with the pack and nothing was wrong with the
+intent - the record was the part it forgot.
+
+`SHELL-PROVENANCE.json` went on naming `c0dcbbec...` at 86,668 bytes while the file was `7c9e6a76...` at 95,346,
+so the ISO build refused with "SHELL PROVENANCE FAILED: lang/ar.json is 7c9e6a7669ff4bbd, recorded
+c0dcbbec70824e6b" - a red that reads as a broken translation and is a stale receipt. The same file stopped the
+re-vendor for the same reason on the same day, which is what a forgotten record looks like from the outside: two
+unrelated failures with one cause.
+
+Two rules follow, and the second is the one that keeps being missed:
+- a commit that touches a file whose hash is recorded must touch the record in the same commit; and
+- a refusal that prints two hashes must print the path, both sizes, and which of the two is the file on disk, or
+  the reader has to guess which of 1,746 files moved.
