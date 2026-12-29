@@ -31,6 +31,35 @@ What to do instead: plant the failure. Make the change that should trip the gate
 fix. When the gate's own trigger is what you are fixing, the push that adds the trigger is the proof - it
 fires the run, and that run executing the step is the evidence, in the same act.
 
+## A screen's fields are found by what they are, not by what they say - and nothing is typed when there is no box
+
+Three rules that cost a day between them, all learned inside one script and then relearned by a workflow that
+never read it.
+
+1. FIND A FIELD BY ITS KIND. `alhayat-room-behaviours-drive.sh` records the history: the 1.5.248 drive looked
+   for `field:name`, `field:pin` and `ادخل الغرفة` - "labels this page has never carried" - so its first tap
+   failed, the text went wherever focus already was, and every step after it was aimed at a screen nobody had
+   entered. The 1.5.251 drive then looked for `اكتب اسمك`, which that page had stopped saying. What works is
+   uiautomator's EditText nodes, taken in order (`tools/android/edit-field.py`), because that is a fact about
+   the screen rather than about a version of the page.
+
+2. NOTHING IS TYPED WHEN THERE IS NO BOX. `adb shell input text` goes to whatever holds focus. Measured
+   2026-12-29 on run 52559485239: the share-probe workflow still tapped the two labels, the taps missed, and
+   the account name, the PIN and the share file name all went into the same field - the frames read
+   "khtibar2631730918" and then "khtibar2631730918share.tx", with the first keystroke lost to a field that did
+   not have focus yet. A missing box is COULD-NOT-RUN with its own sentence, never a verdict about the app.
+
+3. A DOWNSTREAM ABSENCE IS NOT A FINDING WHEN THE UPSTREAM STATE WAS NEVER REACHED. That same run ended
+   "no share control on any file row, so nothing was shared" - true, and pointing at the app, while the harness
+   had never left the entry screen. So a gate that signs in must ASSERT it is past the sign-in screen (no
+   editable box remains, or the screen it expects is there) before it says anything about what comes after.
+   The most expensive wrong answer is the one that reads as a finding about the product.
+
+AND THE REASON THESE HAD TO BE WRITTEN DOWN TWICE: the lesson existed, in a comment inside one drive script,
+and the workflow that needed it never opened that file. A rule that lives only where it was learned is a rule
+that gets relearned at the cost of a day. If a gate does something a comment had to explain once, the comment
+belongs here.
+
 ## A counting grep is a failing command, not a query
 
 `grep -c` exits 1 when the count is zero. Under `set -e` bash stops on that line, and pwsh 7 turns a native
