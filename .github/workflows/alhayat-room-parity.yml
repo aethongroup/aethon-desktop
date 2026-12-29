@@ -54,12 +54,25 @@ jobs:
         # the warning above says the verdict was taken after waiting rather than in the race.
         run: |
           set -uo pipefail
-          v=""; w=""
+          . tools/ci/could-not-run.sh
+          v=""; w=""; unread=0
           for i in $(seq 1 40); do
             doc=$(curl -sS -m 20 https://alhayat-room.aethongroup.workers.dev/version.json || true)
             w=$(printf '%s' "$doc" | jq -r '.version // empty' 2>/dev/null || true)
             v=$(printf '%s' "$doc" | jq -r '.versionName // empty' 2>/dev/null || true)
             echo "wait $i: page $w / app $v"
+            if [ -z "$w" ] && [ -z "$v" ]; then
+              unread=$((unread + 1))
+              # FIVE EMPTY READS IS AN OUTAGE, NOT A RACE. A deploy does not take the document away - the worker
+              # serves it - so a document that answers nothing five times over two and a half minutes is a wrong
+              # address or an outage. Twenty minutes of waiting on it measured nothing and then said "the app has
+              # not caught up", which is a statement about the app drawn from a document nobody read.
+              if [ "$unread" -ge 5 ]; then
+                could_not_run "the site's own document could not be read on five consecutive attempts over two and a half minutes (version.json answered nothing), so this wait measured nothing and neither version is known"
+              fi
+            else
+              unread=0
+            fi
             if [ -n "$v" ] && [ -n "$w" ] && [ "$v" = "$w" ]; then
               echo "the app has caught up: page and app are both $w"
               exit 0
@@ -68,39 +81,118 @@ jobs:
           done
           echo "::warning title=The app has not caught up::after 20 minutes the site serves page $w and the APK it points at is $v. The check below judges that state, not the race."
           exit 0
-      - name: The published APK against the live room
-        # EXIT 3 IS UNMEASURED, NOT A MISMATCH. The check returns 3 when it could not read one of its two sides
-        # (a download route that answered with something that is not an APK, a site that refused). Under set -e
-        # that exit became a red step, and a red here reads as "the published app does not match the site" -
-        # the opposite of what happened. So 3 is passed through as a warning, a COULD-NOT-RUN block in the job
-        # summary says nothing was decided, and the step stays green because nothing was found wrong.
+      - name: Read the site's own document, and run the check on the artifact it names
+        id: measure
+        # CONTINUE ON ERROR IS WHAT LETS THE STEP BELOW SAY WHAT HAPPENED. Without it a measure step that dies
+        # (a curl that hangs past its timeout, a node that is not there) reds the job with GitHub's own line and
+        # no sentence about what was not measured. With it, the verdict step reads this step's outcome first and
+        # refuses in words - the shape alhayat-glass.yml uses, and the reason the exit is passed as a value
+        # rather than as the step's fate.
+        continue-on-error: true
+        # THIS STEP MEASURES AND NOTHING ELSE. It records what it read and what the check said in its outputs, and
+        # the step below decides. Two reasons, both measured. The old step did the reading, the downloading and the
+        # verdict in one shell, so when it reported a conclusion there was no id a reader could point at as its
+        # source - and tools/ci/could-not-run.sh exists because a verdict that cannot say where it came from is not
+        # a verdict. And the check's own exit is three different facts (0 in parity, 1 drift, 3 could not read a
+        # side); collapsing them in the same step that reads the document is how exit 3 came to end in `exit 0`.
+        #
+        # THE APK IS READ WHERE THE SITE POINTS AT IT, NOT THROUGH THE MIRROR. This step used the download feed's
+        # /latest route, and that feed is rebuilt from the release list on its own cadence - measured 2026-12-24:
+        # the release alhayat-room-android-v1.5.169 published at 07:20:32Z, the site served 1.5.169 from 07:13Z,
+        # and the feed still said android 1.5.167 at 07:27Z with a generated stamp of 07:10:29Z and staleAfter
+        # 08:40Z. So for up to ninety minutes after every deploy the check compared the live site with a mirror
+        # that had not caught up yet and called the gap DRIFT. The site's own document names the artifact a phone
+        # actually updates from, and it moves within minutes of the release; that is the thing to measure.
         run: |
           set -uo pipefail
-          rc=0
-          # THE APK IS READ WHERE THE SITE POINTS AT IT, NOT THROUGH THE MIRROR. This step used the download feed's
-          # /latest route, and that feed is rebuilt from the release list on its own cadence - measured 2026-12-24:
-          # the release alhayat-room-android-v1.5.169 published at 07:20:32Z, the site served 1.5.169 from 07:13Z,
-          # and the feed still said android 1.5.167 at 07:27Z with a generated stamp of 07:10:29Z and staleAfter
-          # 08:40Z. So for up to ninety minutes after every deploy the check compared the live site with a mirror
-          # that had not caught up yet and called the gap DRIFT. The site's own document names the artifact a phone
-          # actually updates from, and it moves within minutes of the release; that is the thing to measure.
-          apk=$(curl -sS -m 30 https://alhayat-room.aethongroup.workers.dev/version.json | jq -r '.apk // empty')
+          out() { printf '%s=%s\n' "$1" "$2" >> "$GITHUB_OUTPUT"; }
+          out state unreadable; out page ""; out app ""; out rc ""
+          doc=$(curl -sS -m 30 https://alhayat-room.aethongroup.workers.dev/version.json || true)
+          w=$(printf '%s' "$doc" | jq -r '.version // empty' 2>/dev/null || true)
+          v=$(printf '%s' "$doc" | jq -r '.versionName // empty' 2>/dev/null || true)
+          apk=$(printf '%s' "$doc" | jq -r '.apk // empty' 2>/dev/null || true)
+          echo "the site's own document: page ${w:-(none)} / app ${v:-(none)} / apk ${apk:-(none)}"
+          if [ -z "$w" ] && [ -z "$v" ] && [ -z "$apk" ]; then
+            echo "the document answered nothing that reads as a version"
+            exit 0
+          fi
+          out state compared; out page "$w"; out app "$v"
           if [ -z "$apk" ]; then
-            echo "::warning title=COULD-NOT-RUN::the site's own document names no APK, so there was nothing to compare with it."
+            out state no-apk
+            echo "the document names no APK, so there is no published artifact to compare"
             exit 0
           fi
           echo "measuring the artifact the site points at: $apk"
+          rc=0
           node tools/release/room-parity-check.mjs \
             --apk-url "$apk" \
             --site https://alhayat-room.aethongroup.workers.dev || rc=$?
-          if [ "$rc" = 3 ]; then
-            echo "::warning title=COULD-NOT-RUN::the check could not read one side, so it decided nothing about the app. This is unmeasured, not a mismatch."
-            {
-              echo "### COULD-NOT-RUN"
-              echo
-              echo "The check could not read one of its two sides (the published APK or the live site), so it decided nothing about the app."
-              echo "This is unmeasured. It is not evidence that the app and the site disagree."
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+          out rc "$rc"
+          echo "the check's own exit: $rc"
+          exit 0
+      - name: The published APK against the live room
+        # THREE STATES, THREE DIFFERENT FACTS, AND TWO OF THEM ARE NOT "FINE".
+        #   (a) the site's own document could not be read at all - nothing is known about the page or the app.
+        #       COULD-NOT-RUN, exit 3.
+        #   (b) the document was read, it states the same version for the page and for the APK it points at, and
+        #       it names no APK at all - there is no published app to compare, and saying so is the verdict.
+        #       NOT PUBLISHED YET, exit 0, naming the two facts it read.
+        #   (c) both sides exist and the check could not read one of them - COULD-NOT-RUN, exit 3.
+        # Until 2026-12-29 all three ended in `exit 0` with a warning, on the reasoning that a red here reads as
+        # "the published app does not match the site". That reasoning was wrong in the way that matters: a green
+        # here reads as "the published app carries what the site carries", which is the one thing a run that
+        # measured nothing cannot say. An unmeasured run may not conclude success (tools/ci/could-not-run.sh), so
+        # the warning stays and the exit now carries it.
+        run: |
+          set -uo pipefail
+          . tools/ci/could-not-run.sh
+          state='${{ steps.measure.outputs.state }}'
+          page='${{ steps.measure.outputs.page }}'
+          app='${{ steps.measure.outputs.app }}'
+          rc='${{ steps.measure.outputs.rc }}'
+          echo "read from the measure step: state '$state' / page '$page' / app '$app' / check exit '$rc'"
+          if [ '${{ steps.measure.outcome }}' != 'success' ]; then
+            could_not_run "the measure step did not finish (its outcome was '${{ steps.measure.outcome }}'), so this run has no reading to judge" steps.measure
           fi
-          exit "$rc"
+          case "$state" in
+            unreadable)
+              could_not_run "the site's own document could not be read, so neither the page version nor the app version is known and there was nothing to compare" steps.measure
+              ;;
+            '')
+              could_not_run "the measure step wrote no state, so this run does not know whether the document was read at all" steps.measure
+              ;;
+            no-apk)
+              if [ -n "$page" ] && [ "$page" = "$app" ]; then
+                echo "NOT PUBLISHED YET: the site's own document reads page $page and app $app - the two agree - and names no APK, so there is no published app to compare with the site."
+                printf '### NOT PUBLISHED YET\n\nThe site\x27s own document reads page `%s` and app `%s`, and the two agree. It names no APK, so there is no published app to compare with the site. Nothing is wrong here; there is nothing yet.\n' "$page" "$app" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+              echo "::error title=The site is ahead of the app::the document reads page ${page:-(none)} and app ${app:-(none)}, they do not agree, and it names no APK - so the site serves a page that no published app carries."
+              exit 1
+              ;;
+            compared)
+              case "$rc" in
+                0)
+                  echo "the published app carries what the room site carries"
+                  exit 0
+                  ;;
+                1)
+                  echo "::error title=DRIFT::the check read both sides and they disagree - the DRIFT lines above say where. The next cut from the current tree is what fixes it; this check re-cuts nothing."
+                  exit 1
+                  ;;
+                3)
+                  could_not_run "the check could not read one of its two sides (the published APK or the live site), so it decided nothing about the app. This is unmeasured, not a mismatch." steps.measure
+                  ;;
+                '')
+                  could_not_run "the check's exit code was not read from the measure step, so this run does not know what the check said" steps.measure
+                  ;;
+                *)
+                  echo "::error title=The check exited with a code it does not define::it exited $rc"
+                  exit 1
+                  ;;
+              esac
+              ;;
+            *)
+              could_not_run "the measure step wrote a state this step does not know ('$state'), so nothing was decided" steps.measure
+              ;;
+          esac
