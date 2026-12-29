@@ -1,0 +1,5 @@
+CLEAN: cleared com.alhayat.room's data and permission state before the launch, so every prompt this run sees is one the app raised
+PERM: no permission dialog in dump 1, and the dump is of 
+PERM: answered 0 dialog(s) in this pass; verdict no-dialog; the dump's package is now 
+PROBE: dialog diagnostic only - the behaviours are not judged in this run
+PROBE: COULD-NOT-RUN no permission dialog appeared in the first pass, so which of the three cases this is was not measured
