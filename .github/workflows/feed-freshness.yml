@@ -493,6 +493,13 @@ jobs:
         if: always() && steps.gate.outputs.skip != 'true'
         env:
           SITE: https://datum-dl.pages.dev
+          # THE LISTING IS READ WITH A TOKEN, BECAUSE AN ANONYMOUS ONE IS A DIFFERENT CHECK. Measured
+          # 2026-12-29: this step asked the release list for the family behind the newest row, the anonymous
+          # request came back empty, and the step printed "COULD-NOT-RUN: the release list answered nothing for
+          # the family prism-android" and then carried on to the edge comparison and finished green - while
+          # prism-android-v1.0.159 had been published at 23:53:20Z and the document still named 1.0.158. An
+          # unreadable list is not a family without releases, and it is not a note.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           # What the edge says it is serving, said before anything about it is judged. Two failures on
@@ -552,11 +559,21 @@ jobs:
             echo "the row's tag $row_tag carries no -v<build> suffix, so no family prefix could be derived from it; the edge comparison below is the only reading this run has"
           else
             NEWEST=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --paginate \
-                      --jq "[.[] | select(.draft == false) | select(.tag_name | startswith(\"${FAMILY}-v\"))] | sort_by(.published_at) | .[-1] | \"\(.tag_name)|\(.published_at)\"" 2>/dev/null || true)
+                      --jq "[.[] | select(.draft == false) | select(.tag_name | startswith(\"${FAMILY}-v\"))] | sort_by(.published_at) | .[-1] | \"\(.tag_name)|\(.published_at)\"" 2>/tmp/releases-family.err) || ghrc=$?
+            ghrc=${ghrc:-0}
+            if [ "$ghrc" != 0 ]; then
+              echo "COULD-NOT-RUN: the release list could not be read for the family $FAMILY ($(tail -1 /tmp/releases-family.err 2>/dev/null || echo no reason)), so whether this document names its newest release was not measured. A list that could not be read is not a family with no releases."
+              exit 3
+            fi
             NEW_TAG=${NEWEST%%|*}; NEW_AT=${NEWEST#*|}
             if [ -z "$NEW_TAG" ] || [ "$NEW_TAG" = "null" ]; then
-              echo "COULD-NOT-RUN: the release list answered nothing for the family $FAMILY, so whether the document names its newest release was not measured"
-            elif [ "$NEW_TAG" = "$row_tag" ]; then
+              # A FAMILY THE DOCUMENT NAMES A RELEASE IN CANNOT HAVE NO RELEASES. The read succeeded and still
+              # answered nothing, so it did not see what the document already carries - that is a red about the
+              # read, not a note, and it must not leave this step green.
+              echo "FAIL: the release list answered nothing for the family $FAMILY, and this document names $row_tag in it. An empty answer for a family the document carries a release in is a read that did not see the releases, not a family without them."
+              exit 1
+            fi
+            if [ "$NEW_TAG" = "$row_tag" ]; then
               echo "the document names the newest release of $FAMILY ($NEW_TAG, published $NEW_AT), so it is not behind the release list"
             elif [ "$NEW_AT" \> "$rel_at" ]; then
               echo "FAIL: $FAMILY has a newer published release than the one this document names."
