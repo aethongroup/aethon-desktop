@@ -9,7 +9,8 @@
     "sha256 fields are written by the gate from the bytes it read: served_sha256 from the bytes the server sends, never from a normalised copy. A null hash is COULD-NOT-CHECK until the gate writes it.",
     "products is the list of products whose look must be pinned. A declared product with no pin row is printed by name, because a file that declares only what is already pinned cannot tell 'not yet pinned' from 'nothing to check'.",
     "An exists row is answered by one line: does the shipped build still carry it. Its measure names the file, the served url and the marks that must all be present; a row the gate cannot read is COULD-NOT-MEASURE, never a pass, and a row whose evidence is our own measurement says so rather than reading like something he asked for.",
-    "A pin whose subject carries its own build stamp is held to that stamp against the version the same host serves, not to a hash of its bytes: a page that stamps itself moves on every deploy, so a hash there is a pin on a moving target. The row says which it is - served.stamp or served.sha256 - and a row that names neither is could-not-check."
+    "A pin whose subject carries its own build stamp is held to that stamp against the version the same host serves, not to a hash of its bytes: a page that stamps itself moves on every deploy, so a hash there is a pin on a moving target. The row says which it is - served.stamp or served.sha256 - and a row that names neither is could-not-check.",
+    "A line number in a defaults row's source_of_truth is INFORMATION, not a pin: it decays with any edit above the constant and identifies nothing about the value. The pattern and the token are what identify the constant, and the gate prints the line it actually read. A row whose line has moved is not a finding; a row whose pattern or token moved is. Written 2026-12-29, when the maktab-library row said src/app.js:560 and the constant was at :663."
   ],
   "products": [
     "alhayat-room",

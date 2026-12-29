@@ -422,7 +422,12 @@ async function checkDefaultRow(row, pinsPath, { cannot, fail, lines }) {
     fail(`${pinsPath}: ${who} ${src.file}:${line} carries ${JSON.stringify(found)}, and the pinned default is ${JSON.stringify(tok)}`);
     return;
   }
-  lines.push(`ok ${who}: the fallback is ${JSON.stringify(tok)} at ${src.file}:${line}${line !== src.line ? ` (the row says :${src.line}, so the constant moved - re-pin it deliberately rather than editing the number)` : ''}`);
+  // THE LINE NUMBER IS INFORMATION, NOT A PIN. It decays with any edit above the constant - it identifies nothing about
+  // the value - and a check that follows it either commits on every unrelated edit or tells a person to re-pin a number
+  // that means nothing. The pattern and the token identify the constant; the line is printed so a reader can go to it.
+  // Measured 2026-12-29: the maktab-library row said src/app.js:560 and the constant was at :663, the same constant, and
+  // the only thing wrong was the number in the record.
+  lines.push(`ok ${who}: the fallback is ${JSON.stringify(tok)} at ${src.file}:${line}`);
   for (const must of (row.gate && row.gate.must_contain) || []) {
     if (!text.includes(must.text)) fail(`${pinsPath}: ${who} ${src.file} no longer carries ${JSON.stringify(must.text)}, and that line is what makes ${must.why}`);
     else lines.push(`ok ${who}: ${must.why}`);
@@ -789,6 +794,8 @@ async function selfTest() {
     if (opts.noPick) l[5] = '    /* the pick is gone */';
     if (opts.noRoom) l[7] = '    /* the room branch is gone */';
     if (opts.duplicate) l.push('    if (s === "auto") { return m === "" ? "6" : String(m); }');
+    // AN EDIT ABOVE THE CONSTANT, which is the whole reason a line number in a row cannot be evidence.
+    if (opts.pad) return ('// a header the product grew\n'.repeat(opts.pad)) + l.join('\n') + '\n';
     return l.join('\n') + '\n';
   };
   const defaultsDoc = () => ({
@@ -826,6 +833,14 @@ async function selfTest() {
   r = await run(defaultsDoc());
   case_('a duplicated constant is could-not-check and names both lines',
     r.code === 3 && r.lines.some((l) => /matches 2 times in .*\(lines 9, 12\)/.test(l)));
+  // A LINE NUMBER IN THE ROW IS INFORMATION, AND THE ROW'S NUMBER IS WRONG ON PURPOSE HERE: an edit above the constant
+  // moved it from 9 to 19, which is not a finding about the constant. Green, naming 19, and never telling anyone to
+  // re-pin a number.
+  writeFileSync(roomFile, roomSrc('6', { pad: 10 }));
+  r = await run(defaultsDoc());
+  case_('a constant moved down ten lines is green and names the line it found, not the number the row carries',
+    r.code === 0 && r.lines.some((l) => /the fallback is "6" at .*library\.js:19/.test(l)) && !r.lines.some((l) => /re-pin it deliberately/.test(l)));
+
   writeFileSync(roomFile, roomSrc('6'));
 
   r = await run(defaultsDoc());
