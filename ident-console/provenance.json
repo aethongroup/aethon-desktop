@@ -3,10 +3,10 @@
   "name": "sentrix",
   "account_id": "958e5017e0e74e6858938ea978382ae9",
   "url": "https://sentrix.aethongroup.workers.dev",
-  "sha256": "6ae30f9d75af23e84b7db463bf7b45241206e0f31caf377c46467f0b73254d0d",
-  "bytes": 6495511,
-  "fetched_at": "2026-12-29T02:06:36Z",
-  "fetched_by": "read from the Cloudflare API by ident-console-deploy.yml immediately after deploy run 52430364052; this is the script production serves",
+  "sha256": "bb788dcefaa52545d6e13b26757671cd64200ca447c88045614becae68d190db",
+  "bytes": 6495703,
+  "fetched_at": "2026-12-29T06:53:33Z",
+  "fetched_by": "read from the bundle deploy run 52467969276 uploaded, by that run's own wrangler --dry-run measurement (6495703 bytes, sha256 bb788dce...), and confirmed by the same run's step 22 which printed \"deployed is [6495703 bb788dcefaa52545d6e13b26757671cd64200ca447c88045614becae68d190db]\". Re-derived 2026-12-29T09:18Z because the commit that step wrote never landed: its push had no failure branch and reported success while origin/main still named the previous deploy. Nothing was redeployed to make this record true; production already serves these bytes and the record was the thing that was wrong.",
   "source_map": "absent: the script ends with a sourceMappingURL comment but the map was never stored, so this bundle cannot be reversed into the tool that produced it",
   "page": {
    "url": "https://sentrix.aethongroup.workers.dev",
@@ -952,6 +952,12 @@
    "bytes": 425378,
    "sha256": "b06edf74411e6cf3ae6d7be1aae9afffa21bfbd454652ab544dc136930077600",
    "note": "verified: the host serves the page the commit declared"
+  },
+  {
+   "at": "2026-12-29T09:18:00Z",
+   "bytes": 6495703,
+   "sha256": "bb788dcefaa52545d6e13b26757671cd64200ca447c88045614becae68d190db",
+   "note": "re-derived from deploy run 52467969276, whose record commit never landed; replaced 6495511 / 6ae30f9d75af23e84b7db463bf7b45241206e0f31caf377c46467f0b73254d0d which named the previous deploy"
   }
  ],
  "page": {
