@@ -226,23 +226,23 @@ jobs:
         run: |
           node tools/no-native-dialogs.mjs --selftest
           node tools/checkout-completeness.mjs --selftest
-  gate-rules:
-    name: The gate rules live in one file, and a lane that keeps its own copy says so
+  gate-rules-a:
+    name: The gate rules live in one file, and a lane that keeps its own copy says so (1 of 4)
     concurrency:
-      # Never cancels. It used to supersede itself on a push, on the argument that the newest tree covers
-      # every earlier commit - true, and still not a verdict on the earlier commit. Measured 2026-12-15:
-      # on a repository taking a push every couple of minutes every push-triggered run of this workflow
-      # died cancelled, so the per-push gate never reported anything while looking like it did. A push no
-      # longer runs this job at all (the hourly full run and pull requests do), and the group keeps its
-      # no-cancel intent for the runs that remain.
-      group: gate-rules-${{ github.ref }}-${{ github.event_name }}
+      group: gate-rules-a-${{ github.ref }}-${{ github.event_name }}
       cancel-in-progress: false
-    # Whole-tree lints, so a push does not run them: a push run reads the files it changed. The hourly
-    # full run is the gate over the whole tree, and a pull request is where a whole-tree answer belongs.
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
+    # A JOB THAT HOLDS SEVENTY CHECKS BEHIND ONE BUDGET CAN CANCEL THIRTY-SIX OF THEM AND REPORT NOTHING.
+    # Measured 2026-12-29 on run 52404046931: this job's ceiling was five minutes, one step took 4m37s, the
+    # job was cancelled at 23:04:45 mid-step, and steps 33 to 70 - the shell parse, the apostrophe rule, the
+    # adapter bypass, the gate-exit codes, the body gate, the expression budget, the duplicate-key sweep, the
+    # secret guard - never ran. Nothing said so. The checks are now four groups, each with a budget sized to
+    # its own slowest step, so a group that runs out of time loses only itself; and each group writes a
+    # receipt, which the full run's record job reads so a group that never finished is NAMED rather than
+    # silently absent. A check that did not run is never nothing.
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -250,6 +250,21 @@ jobs:
       # build stays green. REDLINE shipped a frame limiter that answered "missing" on every install that way, and
       # LUCID built a dmg with no agent in it (run 48662044820). A path that is absent from the checkout is allowed
       # only when a recorded build step copies it AND asserts the copy landed, and that citation is re-checked here.
+      - name: The tree is the commit this run was created for
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD) || { echo "COULD-NOT-RUN: the tree's commit could not be read (git rev-parse HEAD failed), so whether this tree is the commit the run was created for was not measured"; exit 3; }
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      # THE ONE FILE EVERY LANE WRITES AND NOBODY OWNS. tools/release/products.json lost 679 lines twice in one
+      # hour on 2026-12-23, both times because a commit carried an older branch's copy of it, and both times a
+      # person reading the diff caught it rather than a check. The pre-push guard refuses that on a push from a
+      # clone; this step is the same rule on the path a push takes when it comes from the API or the web UI,
+      # where no hook runs. Its subject is tools/release/products.json, and tools/** is in the paths above.
       - name: Every path a package names is in the tree, or copied there by a build that says it landed
         if: ${{ !cancelled() }}
         shell: bash
@@ -286,21 +301,6 @@ jobs:
           refuse --tree $F/tree --producers $F/producers-stale.json
           refuse --dir $F/tree/a
           echo "PASS: the packaged-path gate refuses a missing path and a producer that no longer copies it, and accepts the producer that does"
-      - name: The tree is the commit this run was created for
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          HEAD_SHA=$(git rev-parse HEAD) || { echo "COULD-NOT-RUN: the tree's commit could not be read (git rev-parse HEAD failed), so whether this tree is the commit the run was created for was not measured"; exit 3; }
-          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
-            exit 1
-          fi
-          echo "building $GITHUB_SHA, which is what the run record says"
-      # THE ONE FILE EVERY LANE WRITES AND NOBODY OWNS. tools/release/products.json lost 679 lines twice in one
-      # hour on 2026-12-23, both times because a commit carried an older branch's copy of it, and both times a
-      # person reading the diff caught it rather than a check. The pre-push guard refuses that on a push from a
-      # clone; this step is the same rule on the path a push takes when it comes from the API or the web UI,
-      # where no hook runs. Its subject is tools/release/products.json, and tools/** is in the paths above.
       - name: A push to main may not quietly delete what products.json carries
         if: ${{ !cancelled() }}
         shell: bash
@@ -400,6 +400,56 @@ jobs:
       # same one the release lanes use. The check fails when the copy moves, and prints how far behind the
       # source it is as information - the copy is behind by design until it is vendored or removed, and a
       # check that reds daily for a fact nobody disputes is one people learn to ignore.
+      - name: This group finished, so the run can tell a budget red from a silent skip
+        if: ${{ !cancelled() }}
+        # The receipt the full run's record job reads. It is written only when this group reaches
+        # its end: a group cancelled at its ceiling leaves no receipt, and the record job names the
+        # group that did not finish instead of counting its checks as green.
+        # NOT always(): GitHub re-evaluates a step's condition during cancellation and runs the ones
+        # that still say true, inside a five-minute window (Workflow cancellation reference, step 3).
+        # An always() receipt would therefore be written for the cancelled group too, and the record
+        # job would print PASS for the one case it exists to catch. !cancelled() is false there.
+        run: |
+          mkdir -p "$RUNNER_TEMP/gate-rules-receipt"
+          echo "gate-rules-a finished" > "$RUNNER_TEMP/gate-rules-receipt/gate-rules-a.txt"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: gate-rules-a-verdict
+          path: ${{ runner.temp }}/gate-rules-receipt/gate-rules-a.txt
+          if-no-files-found: error
+          retention-days: 1
+  gate-rules-b:
+    name: The gate rules live in one file, and a lane that keeps its own copy says so (2 of 4)
+    concurrency:
+      group: gate-rules-b-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: false
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      # electron-builder does not fail on a missing extraResources source: it warns, packages without it, and the
+      # build stays green. REDLINE shipped a frame limiter that answered "missing" on every install that way, and
+      # LUCID built a dmg with no agent in it (run 48662044820). A path that is absent from the checkout is allowed
+      # only when a recorded build step copies it AND asserts the copy landed, and that citation is re-checked here.
+      - name: The tree is the commit this run was created for
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD) || { echo "COULD-NOT-RUN: the tree's commit could not be read (git rev-parse HEAD failed), so whether this tree is the commit the run was created for was not measured"; exit 3; }
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      # THE ONE FILE EVERY LANE WRITES AND NOBODY OWNS. tools/release/products.json lost 679 lines twice in one
+      # hour on 2026-12-23, both times because a commit carried an older branch's copy of it, and both times a
+      # person reading the diff caught it rather than a check. The pre-push guard refuses that on a push from a
+      # clone; this step is the same rule on the path a push takes when it comes from the API or the web UI,
+      # where no hook runs. Its subject is tools/release/products.json, and tools/** is in the paths above.
       - name: The copy-drift check still fails when a copy of the shipped tree moves
         run: node tools/ci/lucid-web-copy-drift.mjs --self-test
       - name: LUCID's second web tree is a copy, says so, and has not moved
@@ -507,6 +557,56 @@ jobs:
         # cancelled by the next push - eleven in a row, none completed. The escape is a dispatch run, which the
         # group's event key keeps out of the push group's way. This fails any workflow that cancels without one.
         run: python3 tools/ci/lint-cancel-dispatch.py
+      - name: This group finished, so the run can tell a budget red from a silent skip
+        if: ${{ !cancelled() }}
+        # The receipt the full run's record job reads. It is written only when this group reaches
+        # its end: a group cancelled at its ceiling leaves no receipt, and the record job names the
+        # group that did not finish instead of counting its checks as green.
+        # NOT always(): GitHub re-evaluates a step's condition during cancellation and runs the ones
+        # that still say true, inside a five-minute window (Workflow cancellation reference, step 3).
+        # An always() receipt would therefore be written for the cancelled group too, and the record
+        # job would print PASS for the one case it exists to catch. !cancelled() is false there.
+        run: |
+          mkdir -p "$RUNNER_TEMP/gate-rules-receipt"
+          echo "gate-rules-b finished" > "$RUNNER_TEMP/gate-rules-receipt/gate-rules-b.txt"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: gate-rules-b-verdict
+          path: ${{ runner.temp }}/gate-rules-receipt/gate-rules-b.txt
+          if-no-files-found: error
+          retention-days: 1
+  gate-rules-c:
+    name: The gate rules live in one file, and a lane that keeps its own copy says so (3 of 4)
+    concurrency:
+      group: gate-rules-c-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: false
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      # electron-builder does not fail on a missing extraResources source: it warns, packages without it, and the
+      # build stays green. REDLINE shipped a frame limiter that answered "missing" on every install that way, and
+      # LUCID built a dmg with no agent in it (run 48662044820). A path that is absent from the checkout is allowed
+      # only when a recorded build step copies it AND asserts the copy landed, and that citation is re-checked here.
+      - name: The tree is the commit this run was created for
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD) || { echo "COULD-NOT-RUN: the tree's commit could not be read (git rev-parse HEAD failed), so whether this tree is the commit the run was created for was not measured"; exit 3; }
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      # THE ONE FILE EVERY LANE WRITES AND NOBODY OWNS. tools/release/products.json lost 679 lines twice in one
+      # hour on 2026-12-23, both times because a commit carried an older branch's copy of it, and both times a
+      # person reading the diff caught it rather than a check. The pre-push guard refuses that on a push from a
+      # clone; this step is the same rule on the path a push takes when it comes from the API or the web UI,
+      # where no hook runs. Its subject is tools/release/products.json, and tools/** is in the paths above.
       - name: The cancel/dispatch lint itself has been seen to fail on a planted workflow
         if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-cancel-dispatch.py --self-test
@@ -601,6 +701,56 @@ jobs:
       - name: The direct-publish lint still catches a lane that publishes a release itself, and a record that has gone stale
         if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-direct-publishes.py --self-test
+      - name: This group finished, so the run can tell a budget red from a silent skip
+        if: ${{ !cancelled() }}
+        # The receipt the full run's record job reads. It is written only when this group reaches
+        # its end: a group cancelled at its ceiling leaves no receipt, and the record job names the
+        # group that did not finish instead of counting its checks as green.
+        # NOT always(): GitHub re-evaluates a step's condition during cancellation and runs the ones
+        # that still say true, inside a five-minute window (Workflow cancellation reference, step 3).
+        # An always() receipt would therefore be written for the cancelled group too, and the record
+        # job would print PASS for the one case it exists to catch. !cancelled() is false there.
+        run: |
+          mkdir -p "$RUNNER_TEMP/gate-rules-receipt"
+          echo "gate-rules-c finished" > "$RUNNER_TEMP/gate-rules-receipt/gate-rules-c.txt"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: gate-rules-c-verdict
+          path: ${{ runner.temp }}/gate-rules-receipt/gate-rules-c.txt
+          if-no-files-found: error
+          retention-days: 1
+  gate-rules-d:
+    name: The gate rules live in one file, and a lane that keeps its own copy says so (4 of 4)
+    concurrency:
+      group: gate-rules-d-${{ github.ref }}-${{ github.event_name }}
+      cancel-in-progress: false
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      # electron-builder does not fail on a missing extraResources source: it warns, packages without it, and the
+      # build stays green. REDLINE shipped a frame limiter that answered "missing" on every install that way, and
+      # LUCID built a dmg with no agent in it (run 48662044820). A path that is absent from the checkout is allowed
+      # only when a recorded build step copies it AND asserts the copy landed, and that citation is re-checked here.
+      - name: The tree is the commit this run was created for
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD) || { echo "COULD-NOT-RUN: the tree's commit could not be read (git rev-parse HEAD failed), so whether this tree is the commit the run was created for was not measured"; exit 3; }
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      # THE ONE FILE EVERY LANE WRITES AND NOBODY OWNS. tools/release/products.json lost 679 lines twice in one
+      # hour on 2026-12-23, both times because a commit carried an older branch's copy of it, and both times a
+      # person reading the diff caught it rather than a check. The pre-push guard refuses that on a push from a
+      # clone; this step is the same rule on the path a push takes when it comes from the API or the web UI,
+      # where no hook runs. Its subject is tools/release/products.json, and tools/** is in the paths above.
       - name: The duplicate-key lint has been seen to fail on the defect that produced two zero-job runs
         if: ${{ !cancelled() }}
         # A duplicate key is the one failure no other parser in the chain reports: safe_load keeps the last of
@@ -796,6 +946,25 @@ jobs:
         # covered the day it lands rather than the day somebody remembers to add it to a list.
         run: node tools/release/desk-requires-resolve.mjs
 
+      - name: This group finished, so the run can tell a budget red from a silent skip
+        if: ${{ !cancelled() }}
+        # The receipt the full run's record job reads. It is written only when this group reaches
+        # its end: a group cancelled at its ceiling leaves no receipt, and the record job names the
+        # group that did not finish instead of counting its checks as green.
+        # NOT always(): GitHub re-evaluates a step's condition during cancellation and runs the ones
+        # that still say true, inside a five-minute window (Workflow cancellation reference, step 3).
+        # An always() receipt would therefore be written for the cancelled group too, and the record
+        # job would print PASS for the one case it exists to catch. !cancelled() is false there.
+        run: |
+          mkdir -p "$RUNNER_TEMP/gate-rules-receipt"
+          echo "gate-rules-d finished" > "$RUNNER_TEMP/gate-rules-receipt/gate-rules-d.txt"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: gate-rules-d-verdict
+          path: ${{ runner.temp }}/gate-rules-receipt/gate-rules-d.txt
+          if-no-files-found: error
+          retention-days: 1
   touched:
     name: The files this push changed, through the lints that read them
     concurrency:
@@ -1415,7 +1584,7 @@ jobs:
     # hash-guarded-binary, dialog-gate and desk-copy - so a red in any of them was reported to nobody; the run
     # on 2026-12-26 23:24Z failed in expression-cap and this job never ran. tools/ci/check-reporter-needs.mjs
     # now runs in the touched job above, so the next job added without being listed here is a red in this file.
-    needs: [expression-cap, rule-fixtures, hash-guarded-binary, dialog-gate, gate-rules, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints, version-literal-defaults]
+    needs: [expression-cap, rule-fixtures, hash-guarded-binary, dialog-gate, gate-rules-a, gate-rules-b, gate-rules-c, gate-rules-d, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints, version-literal-defaults]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
@@ -1434,7 +1603,7 @@ jobs:
     # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
     # says the run measured nothing instead of listing failures it did not have.
     if: cancelled()
-    needs: [expression-cap, rule-fixtures, hash-guarded-binary, dialog-gate, gate-rules, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints, version-literal-defaults]
+    needs: [expression-cap, rule-fixtures, hash-guarded-binary, dialog-gate, gate-rules-a, gate-rules-b, gate-rules-c, gate-rules-d, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints, version-literal-defaults]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}

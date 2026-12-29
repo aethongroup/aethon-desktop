@@ -176,6 +176,36 @@ jobs:
             exit 1
           fi
           echo "recording $GITHUB_SHA, which is what the run record says"
+      # A GROUP THAT NEVER FINISHED CANNOT REPORT THAT IT NEVER FINISHED, which is why this is here and not in
+      # the group. Each gate-rules group writes a receipt when it reaches its end; a group cancelled at its
+      # budget leaves none, and this job is the one place that sees all four. Measured 2026-12-29: the single
+      # gate-rules job was cancelled at its five-minute ceiling and thirty-six of its checks simply were not in
+      # the run - no red, no skip, nothing. A cancelled group is a red about the budget, and it names the group.
+      - uses: actions/download-artifact@v4
+        if: always()
+        with:
+          pattern: gate-rules-*-verdict
+          path: /tmp/gate-rules-verdicts
+          merge-multiple: true
+      - name: Every gate-rules group finished inside its budget, or this run says which one did not
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          missing=0
+          for g in a b c d; do
+            if [ -f "/tmp/gate-rules-verdicts/gate-rules-$g.txt" ]; then
+              echo "PASS  gate-rules-$g finished inside its budget"
+            else
+              echo "FAIL  gate-rules-$g did not finish inside its budget: it was cancelled at its ceiling, so every check in it is unmeasured"
+              missing=$((missing + 1))
+            fi
+          done
+          if [ "$missing" -gt 0 ]; then
+            echo "FAIL: $missing of 4 gate-rules group(s) never finished. A cancelled group is a red about the budget, not a silent skip, and the checks it holds are unmeasured rather than green."
+            exit 1
+          fi
+          echo "all four gate-rules groups finished inside their budgets"
       - name: A run's conclusion maps to green, red or could-not-run, and a red inside a cancelled run survives
         run: bash tools/ci/run-verdict.sh --self-test
       - name: The record still refuses to call an unmeasured commit a pass
