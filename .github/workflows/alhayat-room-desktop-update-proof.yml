@@ -214,6 +214,7 @@ jobs:
           ls -l frames/ | awk '{print $5, $9}'
 
       - name: Read what the app did, and press the button it offered
+        id: press
         shell: bash
         env:
           EXPECT: ${{ inputs.expect_version }}
@@ -283,9 +284,14 @@ jobs:
               echo "FAIL: the download did not verify" > ev/verdict.txt; exit 1
             fi
           else
+            # A HALF THAT WAS NOT MEASURED IS NOT A PASS. Until 2026-12-30 this wrote "PASS: ... (the download
+            # half was not reached by this harness)" into the verdict, and the verdict step below read PASS and
+            # ended green - a green that says the update path answered the press over a download nobody
+            # attempted. WITNESS MODE IS THE EXCEPTION AND IT IS A REAL ONE: there the row measures the shell's
+            # own release path naming the expected version, and the download half was never that row's subject.
             echo "COULD-NOT-RUN: the offer was measured but the button press did not reach the dialog, so the download half of this path was not measured in this environment"
             if [ "$MODE" = witness ]; then echo "PASS: the shell's own release path named $EXPECT (mode witness)" > ev/verdict.txt
-            else echo "PASS: a person pressed Check for updates and the app offered $EXPECT (the download half was not reached by this harness)" > ev/verdict.txt; fi
+            else echo "COULD-NOT-RUN: the button press did not reach the dialog, so the download half was not measured in this environment" > ev/verdict.txt; fi
           fi
           cp "$LOG" ev/update.log || true
           echo "--- final log:"; cat "$LOG" || true
@@ -297,12 +303,25 @@ jobs:
           set -uo pipefail
           mkdir -p ev
           F=ev/verdict.txt
+          # THE VERDICT COMES FROM A STEP, AND A STEP THAT DID NOT FINISH HAS NO VERDICT TO READ. Without this
+          # the file on disk is whatever the last run of this workspace left, and a failed measure step would
+          # be graded from it. This is the source a reader can point at, which is what the verdict rule asks.
+          outcome='${{ steps.press.outcome }}'
+          if [ "$outcome" != "success" ]; then
+            echo "::error title=COULD-NOT-RUN::${{ inputs.label }} desktop update proof: the step that measures and writes the verdict did not finish (its outcome was '$outcome'), so there is no verdict from this run to read"
+            exit 3
+          fi
           [ -s "$F" ] || echo "COULD-NOT-RUN: the proof ended without writing a verdict, so it did not reach its own ending" > "$F"
           cat "$F"
+          # A VERDICT THE RUN DID NOT REACH IS NOT A PASS, AND A FAIL IS NOT A NOTE. Until 2026-12-30 this case
+          # printed a warning for anything that was not PASS - including the "the proof ended without writing a
+          # verdict" line written two lines above it - and ended green, and its FAIL arm printed an ::error and
+          # ended green too. Both are the shape this fleet spent the night removing: a colour standing in for a
+          # fact it does not carry.
           case "$(cut -d: -f1 "$F")" in
-            PASS) echo "the desktop update path answered the press" ;;
-            FAIL) echo "::error title=FAIL::${{ inputs.label }} desktop update proof: $(cat "$F")" ;;
-            *)    echo "::warning title=COULD-NOT-RUN::${{ inputs.label }} desktop update proof: $(cat "$F")" ;;
+            PASS) echo "the desktop update path answered the press"; exit 0 ;;
+            FAIL) echo "::error title=FAIL::${{ inputs.label }} desktop update proof: $(cat "$F")"; exit 1 ;;
+            *)    echo "::error title=COULD-NOT-RUN::${{ inputs.label }} desktop update proof: $(cat "$F")"; exit 3 ;;
           esac
 
       - uses: actions/upload-artifact@v4
