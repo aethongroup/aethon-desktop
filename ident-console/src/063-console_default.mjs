@@ -1294,11 +1294,16 @@ function visualEditor(graph,box,say){
    for(const[port,y]of outs(n)){G.append(mk('circle',{class:'port',cx:n.ui.x+NW,cy:n.ui.y+y,r:6,fill:(port==='false'||port==='rejected')?'#fb7185':(port==='true'||port==='approved')?'#34d399':'#9cc4ff','data-out':n.id,'data-port':port}));}
    svg.append(G)}
  }
- document.addEventListener('keydown',e=>{if(!box.isConnected||/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||''))return;const k=e.key,mod=e.ctrlKey||e.metaKey,sn=sel&&g.nodes.find(n=>n.id===sel);
-  if(mod&&k.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}
-  else if(mod&&k.toLowerCase()==='y'){e.preventDefault();redo()}
+ /* THE SHORTCUT IS THE KEY A PERSON PRESSES, NOT THE LETTER THE LAYOUT MAKES OF IT. On an Arabic layout
+    Ctrl+Z arrives as Ctrl+ئ and Ctrl+Y as Ctrl+غ, so every branch that compared e.key did nothing for a
+    person typing in their own language. e.code is the physical key and is the same in every layout; Escape,
+    Delete, Backspace and the arrows read the same either way, so only the three letters move. The input
+    guard stays first, so typing in a field still types. */
+ document.addEventListener('keydown',e=>{if(!box.isConnected||/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||''))return;const k=e.code||'',mod=e.ctrlKey||e.metaKey,sn=sel&&g.nodes.find(n=>n.id===sel);
+  if(mod&&k==='KeyZ'){e.preventDefault();e.shiftKey?redo():undo()}
+  else if(mod&&k==='KeyY'){e.preventDefault();redo()}
   else if((k==='Delete'||k==='Backspace')&&(sn||selE>=0)){e.preventDefault();snap();if(sn){g.nodes=g.nodes.filter(x=>x.id!==sn.id);g.edges=g.edges.filter(x=>x.from!==sn.id&&x.to!==sn.id);sel=null}else{g.edges.splice(selE,1);selE=-1}draw();panel()}
-  else if(mod&&k.toLowerCase()==='d'&&sn){e.preventDefault();snap();let i=2,id;do id=sn.id.replace(/-\\d+$/,'')+'-'+i++;while(g.nodes.some(n=>n.id===id));g.nodes.push({id,type:sn.type,params:JSON.parse(JSON.stringify(sn.params)),ui:{x:sn.ui.x+30,y:sn.ui.y+30}});sel=id;draw();panel();say('Node duplicated (links are not copied)')}
+  else if(mod&&k==='KeyD'&&sn){e.preventDefault();snap();let i=2,id;do id=sn.id.replace(/-\\d+$/,'')+'-'+i++;while(g.nodes.some(n=>n.id===id));g.nodes.push({id,type:sn.type,params:JSON.parse(JSON.stringify(sn.params)),ui:{x:sn.ui.x+30,y:sn.ui.y+30}});sel=id;draw();panel();say('Node duplicated (links are not copied)')}
   else if(k==='Escape'&&(sel||selE>=0)){sel=null;selE=-1;draw();panel()}
   else if(sn&&k.startsWith('Arrow')){e.preventDefault();snap();const d=e.shiftKey?50:10;if(k==='ArrowLeft')sn.ui.x=Math.max(0,sn.ui.x-d);if(k==='ArrowRight')sn.ui.x+=d;if(k==='ArrowUp')sn.ui.y=Math.max(0,sn.ui.y-d);if(k==='ArrowDown')sn.ui.y+=d;draw()}
  });
