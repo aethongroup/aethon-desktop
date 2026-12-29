@@ -277,7 +277,17 @@ fi
 if [ "${BH_MIC_GATE}" = "true" ]; then
   say "MIC: the microphone question - first launch, then the first record press"
   MIC_RC=0
-  PKG="$PKG" EV=ev bash "$GITHUB_WORKSPACE/tools/device/alhayat_mic_gate.sh" || MIC_RC=$?
+  # THE APK THIS DRIVE INSTALLED, NAMED. Run 52500604398 dispatched this block and the gate answered "FAIL: APK is
+  # not set - name the file this run installs": the hook passed the package and the evidence directory but not the
+  # file, and a gate that cannot name the bytes it is about must refuse rather than guess. The drive installs
+  # /tmp/apk/*.apk at line 215; exactly one file must be there, and more than one is a refusal, not a pick.
+  MIC_APK=$(ls /tmp/apk/*.apk 2>/dev/null | head -1)
+  MIC_N=$(ls /tmp/apk/*.apk 2>/dev/null | wc -l | tr -d ' ')
+  if [ "$MIC_N" != "1" ]; then
+    say "MIC: COULD-NOT-RUN $MIC_N apk file(s) in /tmp/apk, and the microphone gate needs exactly one to know which bytes it measured"
+    exit 3
+  fi
+  PKG="$PKG" EV=ev APK="$MIC_APK" bash "$GITHUB_WORKSPACE/tools/device/alhayat_mic_gate.sh" || MIC_RC=$?
   case "$MIC_RC" in
     0) say "MIC: PASS - see the frames and the dialog title above"; exit 0 ;;
     3) say "MIC: COULD-NOT-RUN - the gate named what it could not read above"; exit 3 ;;
