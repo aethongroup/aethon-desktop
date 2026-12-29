@@ -181,6 +181,15 @@ jobs:
             # did not have focus yet. uiautomator exposes the page's inputs as EditText nodes, which is a fact
             # about the screen rather than about a version of the page, and tools/android/edit-field.py is the
             # same tool the room's own behaviours drive uses for exactly this reason.
+            # MEASURED LIMITATION, NOT A HYPOTHESIS: THIS APP'S WEBVIEW NEVER REACHES IDLE, SO ITS
+            # ACCESSIBILITY TREE CANNOT BE READ AND NO SETTLE WAIT WILL CHANGE THAT. Two runs, 2026-12-29:
+            # 52571142435 (three attempts, "ERROR: could not get idle state", no file written, app in front)
+            # and 52573026751 (the same with window/transition/animator animation scales confirmed 0/0/0 before
+            # the dump). uiautomator waits for the accessibility event stream to go quiet; this WebView never
+            # does. Anything below that needs the tree is therefore unreachable here, and the honest route to
+            # this app's screen is the page itself over adb forward tcp:8731, not the tree. Written here so the
+            # next person does not spend the same three runs finding it out.
+            #
             # A COULD-NOT-RUN MUST CARRY ITS OWN REASON. Run 52563489790 (2026-12-29) spent 2m11s here and then
             # said "no tree could be read", which is a sentence about the sign-in boxes printed from a step that
             # only knows the dump came back empty. The two causes need opposite fixes - uiautomator refusing a
