@@ -18,7 +18,10 @@ Three kinds of finding, in the order they are reported:
 
   exit-zero   the COULD-NOT-RUN branch ends in `exit 0` - it says "unmeasured"
               and then says "fine". The worst of the three, because it is
-              deliberate: somebody wrote the exit.
+              deliberate: somebody wrote the exit. A call to
+              tools/ci/could-not-run.sh counts as a branch here too, and it is
+              an exit-zero finding only when its exit is discarded on the same
+              line (`could_not_run "..." || true`).
   no-exit     the branch reaches no non-zero exit at all, so the step falls
               through to whatever the next command returns.
   unnamed     a verdict-style step (a step whose name reports a conclusion)
@@ -64,6 +67,15 @@ import argparse, os, re, sys
 
 NONZERO = re.compile(r'(?:^|[;&|(\s])(?:exit|return)\s+([1-9][0-9]*)\b')
 EXITZERO = re.compile(r'(?:^|[;&|(\s])exit\s+0\b')
+# THE BRANCH HAS TWO SHAPES, AND THIS CHECK MUST SEE BOTH. A branch can print the
+# sentence itself, or it can call tools/ci/could-not-run.sh, which prints it and
+# exits 3. Only the first shape carries the literal string, so a tree that moves its
+# branches into the helper would report a falling count without one branch being
+# fixed - a number that came from the guard going blind, not from the work.
+# A helper call exits 3 by construction, so it is clean unless its exit is thrown
+# away on the same line (`|| true`), which is the one way it can still go green.
+HELPER = re.compile(r'\bcould_not_run(?:_soft)?\s+["\']')
+DISCARDED = re.compile(r'\|\|\s*(?:true\b|:\s*(?:$|[;&)])|exit\s+0\b)')
 # The step name as read_steps returns it, with the `name:` prefix already gone.
 # The first version anchored on `name:` and so could never match a real step - the
 # rule reported unnamed=0 on the whole tree, which is not a clean tree, it is a
@@ -111,13 +123,16 @@ def read_steps(path):
 def findings_for(body, step_name):
     out = []
     for idx, (lineno, line) in enumerate(body):
-        if 'COULD-NOT-RUN' not in line:
+        helper = HELPER.search(line)
+        if 'COULD-NOT-RUN' not in line and not helper:
             continue
         if line.strip().startswith('#'):
             continue  # a comment about the rule is not a branch of it
         window = [t for _, t in body[idx:idx + 4]]
         joined = '\n'.join(window)
-        if EXITZERO.search(joined) and not NONZERO.search(joined):
+        if helper:
+            kind = 'exit-zero' if DISCARDED.search(line) else 'ok'
+        elif EXITZERO.search(joined) and not NONZERO.search(joined):
             kind = 'exit-zero'
         elif NONZERO.search(joined):
             kind = 'ok'
@@ -149,7 +164,9 @@ def run(root, explain, only=None):
         path = os.path.join(wf, name)
         for step_name, body in read_steps(path):
             steps += 1
-            branches += sum(1 for _, t in body if 'COULD-NOT-RUN' in t and not t.strip().startswith('#'))
+            branches += sum(1 for _, t in body
+                            if ('COULD-NOT-RUN' in t or HELPER.search(t))
+                            and not t.strip().startswith('#'))
             for lineno, kind, sname, text, window in findings_for(body, step_name):
                 if only and kind != only:
                     continue
@@ -175,6 +192,12 @@ SELFTEST_CASES = [
      'name: The verdict, in a word\n  run: |\n    if [ "${{ steps.measure.outcome }}" != success ]; then\n      echo "COULD-NOT-RUN: the measure step did not conclude"; exit 3\n    fi\n', None),
     ('a verdict that names nothing is a finding',
      'name: The verdict, in a word the caller can read\n  run: |\n    echo "COULD-NOT-RUN: no verdict written"\n', 'no-exit'),
+    ('a helper call is a branch, and it exits 3',
+     'name: Collect\n  run: |\n    . tools/ci/could-not-run.sh\n    could_not_run "the log was never written"\n', None),
+    ('a helper call whose exit is discarded is an exit-zero finding',
+     'name: Collect\n  run: |\n    could_not_run "the log was never written" || true\n', 'exit-zero'),
+    ('a python variable named could_not_run is not a branch',
+     'name: Collect\n  run: |\n    could_not_run_early = True\n    print(could_not_run_early)\n', None),
 ]
 
 
