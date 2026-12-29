@@ -155,19 +155,30 @@ jobs:
             # did not have focus yet. uiautomator exposes the page's inputs as EditText nodes, which is a fact
             # about the screen rather than about a version of the page, and tools/android/edit-field.py is the
             # same tool the room's own behaviours drive uses for exactly this reason.
+            # A COULD-NOT-RUN MUST CARRY ITS OWN REASON. Run 52563489790 (2026-12-29) spent 2m11s here and then
+            # said "no tree could be read", which is a sentence about the sign-in boxes printed from a step that
+            # only knows the dump came back empty. The two causes need opposite fixes - uiautomator refusing a
+            # screen that never idles ("ERROR: could not get idle state", the classic for a WebView) versus a
+            # dump that wrote nothing at all - and the log could not tell them apart because this function threw
+            # the dump's own words away. So it prints them, every attempt, and keeps the file it wrote.
             dump_entry() {
               for attempt in 1 2 3; do
-                adb shell uiautomator dump /sdcard/entry.xml >/dev/null 2>&1 || true
+                adb shell uiautomator dump /sdcard/entry.xml >/tmp/entry-dump.err 2>&1 || true
                 adb exec-out cat /sdcard/entry.xml > out/entry.xml 2>/dev/null || true
                 grep -q '<hierarchy' out/entry.xml && return 0
-                sleep 2
+                echo "dump attempt $attempt read no hierarchy. uiautomator said: $(tr '\n' ' ' < /tmp/entry-dump.err 2>/dev/null | cut -c1-300)" >&2
+                echo "dump attempt $attempt: the file it wrote begins: $(head -c 200 out/entry.xml 2>/dev/null | tr '\n' ' ')" >&2
+                # A DUMP THAT NEEDS A STILL SCREEN IS NOT A SCREEN THAT CANNOT BE READ: wait for the window to
+                # stop changing before the next attempt, rather than asking the same question three times.
+                adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus >&2 || true
+                sleep 3
               done
               return 2
             }
             # NOTHING IS TYPED WHEN THERE IS NO BOX. `input text` goes to whatever holds focus, which is how the
             # first run put a PIN and a file name into the account name field.
             enter_box() { # $1 = the 1-based editable box, $2 = the text
-              dump_entry || { echo "COULD-NOT-RUN: no tree could be read, so the sign-in boxes were not found and nothing was typed"; exit 3; }
+              dump_entry || { echo "COULD-NOT-RUN: no tree could be read after three attempts, so the sign-in boxes were not found and nothing was typed. The dump's own words and the first bytes of the file it wrote are above this line: if uiautomator said it could not get idle state, the screen never settled and this says nothing about the app; if it wrote nothing, the dump itself failed"; exit 3; }
               XY=$(python3 tools/android/edit-field.py out/entry.xml "$1" 2>/dev/null) || {
                 echo "COULD-NOT-RUN: there is no editable box $1 on the screen, so nothing was typed - the entry screen has not arrived, or this is not it"; exit 3; }
               X=$(printf '%s' "$XY" | cut -d' ' -f1)
