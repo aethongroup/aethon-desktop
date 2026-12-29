@@ -52,7 +52,15 @@ const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../.
    nobody runs. Adding a product is a row. */
 const PRODUCTS = {
   cortex: { paths: ['cortex/site-src', 'cortex/desk-src'], public: 'cortex/site-src/public', site: 'https://cortex-datum.pages.dev' },
+  'datum-tv': { paths: ['datum-tv'], public: 'datum-tv/web', site: 'https://datum-tv.pages.dev' },
+  ident: { paths: ['ident-web'], public: 'ident-web', site: 'https://ident-web.pages.dev' },
+  prism: { paths: ['prism/desk-src'], public: 'prism/desk-src/app', site: 'https://prism-axd.pages.dev' },
 };
+/* A PRODUCT WHOSE TREE IS NOT IN THIS REPOSITORY AT ALL. products.json says so in prose for EON (web.dir is
+   relative to aethongroup/eon), and prose is not something a program can refuse on: a reader that takes the
+   path as this checkout's own reads a directory that does not exist and reports nothing. Naming it here means
+   the refusal says which repository to run this in, instead of "no such directory". */
+const OUT_OF_REPO = { eon: 'aethongroup/eon' };
 
 /* FILES THE DEPLOY NEVER SERVES, so their absence from the served manifest is not a defect. _headers and
    _routes.json are Pages configuration; manifest-files.json is the manifest describing the rest, and it
@@ -97,14 +105,40 @@ function resolveCommit(product) {
       catch { return null; }
     };
     const bj = read('build.json');
-    const vj = bj ? null : read('version.json');
-    fromSite = (bj && bj.commit) || (vj && (vj.source_commit || vj.commit)) || null;
+    /* A build.json THAT NAMES NO COMMIT IS NOT AN ANSWER. Measured 2026-12-29: datum-tv serves a build.json
+       from 2026-12-20 (version 1.0.5) beside a version.json from 2026-12-27 (version 1.0.9), and the older
+       document carries no commit at all. Taking it because it exists would have refused the product on the
+       strength of a stale file while the fresh one named its tree. So build.json is read only when it names a
+       full commit, and a disagreement between the two documents is printed rather than averaged. */
+    const bjCommit = bj && /^[0-9a-f]{40}$/.test(String(bj.commit || '')) ? bj.commit : null;
+    if (bj && !bjCommit) say(`note: ${product.site}/build.json carries no 40-hex commit (version ${JSON.stringify(bj.version || '')}), so the commit is read from version.json instead`);
+    /* THREE DOCUMENTS, THREE SPELLINGS, AND ALL OF THEM ARE THE DEPLOY'S OWN WRITE. CORTEX publishes
+       build.json; most sites publish version.json with source_commit; LUCID and AL-HAYAT ROOM publish the
+       same fact as "commit", and AL-HAYAT ROOM puts it in version/web.json rather than version.json. Reading
+       only one spelling made two sites look like they named no commit at all, which would have been a
+       refusal on a product that had already done the work. */
+    const vj = bjCommit ? null : read('version.json');
+    const wj = bjCommit || (vj && (vj.source_commit || vj.commit)) ? null : read('version/web.json');
+    fromSite = bjCommit || (vj && (vj.source_commit || vj.commit)) || (wj && (wj.source_commit || wj.commit)) || null;
+    if (bj && vj && bj.version && vj.version && bj.version !== vj.version) {
+      say(`note: ${product.site} serves two build documents that disagree - build.json says version ${bj.version}, version.json says ${vj.version}`);
+    }
     if (!/^[0-9a-f]{40}$/.test(String(fromSite || ''))) couldNotMeasure(`${product.site} names no 40-hex commit in build.json or version.json (${JSON.stringify(fromSite)}), so the zip cannot be derived from the live tree`);
   }
   const given = args.commit || null;
   if (given && !/^[0-9a-f]{40}$/.test(given)) fail(`--commit '${given}' is not a full 40-hex commit; a short name can move under a checkout`);
   if (given && fromSite && given !== fromSite) fail(`--commit ${given} is not the commit the site is running (${fromSite}); the zip would describe a tree nobody is served`);
   return given || fromSite;
+}
+
+/* A COMMIT THE SITE NAMES THAT THIS REPOSITORY DOES NOT HAVE IS A FACT ABOUT THE DEPLOY, NOT A CRASH IN GIT.
+   Measured 2026-12-29: ident's site named f3a40020840f, generated two hours earlier, and prism's and eon's
+   named commits that are absent too - so their bytes came from a tree this history does not contain. A zip
+   cannot be derived from a commit nobody here has, and the answer is could-not-measure naming the sha, not a
+   git error. */
+function requireCommit(commit) {
+  try { git(['cat-file', '-e', `${commit}^{commit}`], { stdio: 'ignore' }); }
+  catch { couldNotMeasure(`${commit} is not in this repository, so the zip cannot be derived from the tree the site says it is running`); }
 }
 
 function treeOf(commit, paths, into) {
@@ -126,8 +160,11 @@ function listFiles(root) {
 }
 
 function build(productName, outPath, commit) {
-  const product = PRODUCTS[productName] || fail(`no source directories are recorded for '${productName}', so this script will not guess which tree a zip of it would carry. Add a row to PRODUCTS.`);
+  const product = PRODUCTS[productName] || fail(OUT_OF_REPO[productName]
+    ? `'${productName}' has no tree in this repository: products.json records its web directory relative to ${OUT_OF_REPO[productName]}, so run this tool in a checkout of that repository`
+    : `no source directories are recorded for '${productName}', so this script will not guess which tree a zip of it would carry. Add a row to PRODUCTS.`);
   const stamp = `product: ${productName}\ncommit: ${commit}\nsite: ${product.site}\nderived: git archive ${commit} -- ${product.paths.join(' ')}\n`;
+  requireCommit(commit);
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'source-zip-'));
   treeOf(commit, product.paths, work);
   fs.writeFileSync(path.join(work, 'SOURCE-COMMIT.txt'), stamp);
@@ -172,7 +209,14 @@ function proveAgainstCommit(zipPath, commit, product) {
 function proveAgainstLive(zipPath, product) {
   let man;
   try { man = JSON.parse(execFileSync('curl', ['-fsSL', '--max-time', '25', `${product.site}/manifest-files.json`], { encoding: 'utf8' })); }
-  catch { couldNotMeasure(`${product.site}/manifest-files.json could not be read, so the zip was not compared with the live tree`); }
+  catch {
+    /* A SITE THAT PUBLISHES NO MANIFEST CANNOT BE COMPARED FILE FOR FILE, AND SAYING SO IS NOT A PASS.
+       Only CORTEX publishes one today. The zip is still proved to be the commit's tree, which is the half
+       that stops a working tree or a cached copy from getting in; the other half is named as not measured,
+       every run, so nobody reads this line as "the live tree matched". */
+    say(`not measured: ${product.site} publishes no manifest-files.json, so the zip was proved against ${args.commit || 'the commit'} but not compared with the served bytes`);
+    return;
+  }
   if (!man || !man.files) couldNotMeasure(`${product.site}/manifest-files.json carries no file list, so the zip was not compared with the live tree`);
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'source-zip-live-'));
   execFileSync('unzip', ['-q', path.resolve(zipPath), '-d', work]);
