@@ -2150,11 +2150,25 @@ jobs:
           # the */5 clock generates within five minutes of a mark, so it does not need a generation of its own - it
           # needs one to happen. Saying mark_only=true is the difference between asking for that and being red for
           # asking for it (5e1314922 made a bare dispatch a red, because silence is the ambiguity).
-          if ! gh workflow run downloads-page.yml --repo "${{ github.repository }}" --ref main -f mark_only=true; then
+          # IT ASKS feed-due.yml, NOT downloads-page.yml. A bare downloads-page dispatch does not generate:
+          # writer is set by feed-due.yml and by nothing else, and an arrival only marks the feed dirty. Measured
+          # 2026-12-28 on run 52277241838, dispatched exactly that way: its own fourth step said "this dispatch
+          # marked the feed dirty and returned and generated nothing" while `gh workflow run` had already
+          # returned 204 to the caller. The room's publish was converted to this shape and proved from bytes;
+          # this is the same shape, for the product whose link he shows people.
+          if ! gh workflow run feed-due.yml --ref main -R "${{ github.repository }}"; then
             echo "::error title=feed not asked::published, feed refresh did not run - the release is real and its three files answer 200, but the updater feed was never asked to refresh, so it may keep serving the previous build"
             exit 1
           fi
-          echo "asked downloads-page.yml for one refresh of the feed"
+          echo "asked feed-due.yml to look at the mark on main; the publish proves the ask and the queue, not the row"
+          # THE FIRST QUESTION IS THE FEED ROW, NOT THE ROUTE. The route poll below is the second question - it
+          # is what a person's download follows - but a route that answers the previous row while the document
+          # already carries this one is a different fact from a document that never got the release. The room's
+          # shape, proved there from bytes: ask the clock, then ask whether a generation that can carry this
+          # release is queued. Waiting for the row inside a publish is what redded a correct publish for 884s.
+          bash tools/release/feed-ask-verify.test.sh || exit 1
+          bash tools/release/feed-ask-verify.sh --tag "$t" --timeout 300 --interval 20 \
+            || { rc=$?; [ "$rc" = 3 ] && echo "::error::COULD-NOT-RUN: the feed's state could not be read, so whether this release is queued was not measured"; exit "$rc"; }
           START=$(date +%s)
           END=$(( START + 900 ))
           RE_READ=0
