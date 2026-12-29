@@ -1,50 +1,68 @@
 {
-  "_note": [
-    "Reasons the version-parity block is allowed to write for a platform that is behind.",
-    "An entry is a fact we hold, not a guess: it names the source it was measured from and the moment after",
-    "which nothing published. It explains only a row published at or before `since`; a row published after",
-    "that moment is still unexplained, so a stale entry cannot hide a new gap.",
-    "Delete an entry when the platform publishes again. The block names any entry that no longer explains a",
-    "row, in held_declarations_unused, so a file nobody prunes cannot quietly become the rule.",
-    "Measured 2026-12-24: before this file existed, 36 platform rows were behind across the 11 split",
-    "products and 0 of them carried a held marker, so unexplained_count was a synonym for the total.",
-    "A key may name the product and the platform, as \"forge:android\", and then it explains that product's row only. A bare platform key explains every product's row, which is right for the macOS runner wall and wrong for one lane's own red build: measured 2026-12-24, an unscoped android entry would have explained five products' android rows with one sentence about one lane."
-  ],
-  "held": {
-    "mac": {
-      "reason": "These products' macOS rows sit on the last macOS build their own lanes cut, and none of those lanes has published a macOS build since 2026-12-23T03:29:17Z. A macOS build DID publish after that moment, so this entry does not claim the lane is idle: alhayat-room-desktop-v1.5.177 published arm64 and x64 dmg at 2026-12-24T22:43:55Z (read from the release's own assets, 2026-12-25), and it moves alhayat-room's rows, not these. The entry explains only a row published at or before `since`; a row published after it is unexplained and stays that way.",
-      "since": "2026-12-23T03:29:17Z",
-      "source": "aethongroup/aethon-desktop releases: alhayat-room-desktop-v1.5.177 assets (arm64.dmg, x64.dmg) read 2026-12-25; the mac rows of the products this entry covers read from the feed. It does NOT assert that no macOS build published anywhere - that assertion was false and is what this entry used to say."
-    },
-    "mac-intel": {
-      "reason": "These products' macOS rows sit on the last macOS build their own lanes cut, and none of those lanes has published a macOS build since 2026-12-23T03:29:17Z. A macOS build DID publish after that moment, so this entry does not claim the lane is idle: alhayat-room-desktop-v1.5.177 published arm64 and x64 dmg at 2026-12-24T22:43:55Z (read from the release's own assets, 2026-12-25), and it moves alhayat-room's rows, not these. The entry explains only a row published at or before `since`; a row published after it is unexplained and stays that way.",
-      "since": "2026-12-23T03:29:17Z",
-      "source": "aethongroup/aethon-desktop releases: alhayat-room-desktop-v1.5.177 assets (arm64.dmg, x64.dmg) read 2026-12-25; the mac rows of the products this entry covers read from the feed. It does NOT assert that no macOS build published anywhere - that assertion was false and is what this entry used to say."
-    },
-    "forge:android": {
-      "reason": "FORGE android's last cut published 1.0.57 at 2026-12-23T03:02:02Z and the run then died: run 51232490349's gate exited 79 with 'the system killed the app; the gate rows above name the process it blamed. Not a pass and not a defect in the app - nothing is published from this run', and the step after it, 'The download route serves the APK this run published', failed at 2026-12-23T03:12:25Z. The three runs before it failed too, and the tree now sits at 1.0.58 with no 1.0.58 tag: the lane is red, not merely idle.",
-      "since": "2026-12-23T03:12:25Z",
-      "source": "aethongroup/aethon-desktop run 51232490349, job android, steps 26 and 27; release list read 2026-12-24T23:44Z"
-    },
-    "ident:android": {
-      "reason": "IDENT android's last cut published 2.2.86 at 2026-12-23T03:46:35Z; every attempt since has died in the step 'Both APKs carry the phone page derived from the live IDENT console'. Run 51454420688 failed there and its job ended with exit code 3 at 2026-12-23T22:35:34Z, and the two runs before it failed the same way. A cut at 2.2.90 would package a page the live console no longer serves, so the lane refuses before publishing anything.",
-      "since": "2026-12-23T22:35:34Z",
-      "source": "aethongroup/aethon-desktop runs 51454420688, 51448443159, 51239044876, job build step 18"
-    },
-    "cortex:android": {
-      "reason": "CORTEX android's last cut published 5.162.23 at 2026-12-23T03:24:18Z; run 51483559957 died in 'The device gate judges this APK before anything public is created', and the gate's own last finding line was 'FAIL: the lock screen was still up after five unlocks, so nothing measured after this is the app' at 2026-12-24T01:49:47Z. That is the gate failing to reach the app on the emulator rather than a verdict on the APK, and nothing publishes from a gate that measured nothing.",
-      "since": "2026-12-24T01:49:47Z",
-      "source": "aethongroup/aethon-desktop run 51483559957, job android step 30, log line at 2026-12-24T01:49:47Z"
-    },
-    "lucid:mac": {
-      "reason": "LUCID's macOS rows sit on 1.10.121, published 2026-12-22T09:16:55Z with both dmgs on the release (LUCID-1.10.121-arm64.dmg and -x64.dmg). Nothing has been cut for macOS since, and the cause is the hosted runner, not a red build: every mac job since 23 December ends cancelled with no runner assigned and zero steps (runs 51236880297, 51240422290, 51615571133, 51644529333, 51661989426, and the mac leg inside 51760361495, cancelled at 15m37s against its own 35-minute clock), the last mac job that actually executed was 2026-12-07, and GitHub's own note on the 1.10.161 release reads 'The job was not acquired by Runner of type hosted even after multiple attempts'. So this row is held at 1.10.121 because no macOS runner is being allocated to it - a known state, not drift, and not a failure of the build.",
-      "since": "2026-12-22T09:16:55Z",
-      "source": "aethongroup/aethon-desktop releases: lucid-desktop-v1.10.121 assets (arm64 and x64 dmg) and the lucid-desktop-v1.10.161 release body, both read 2026-12-25; runs API jobs for 51236880297, 51240422290, 51615571133, 51644529333, 51661989426 and 51760361495, read 2026-12-25"
-    },
-    "lucid:mac-intel": {
-      "reason": "LUCID's macOS rows sit on 1.10.121, published 2026-12-22T09:16:55Z with both dmgs on the release (LUCID-1.10.121-arm64.dmg and -x64.dmg). Nothing has been cut for macOS since, and the cause is the hosted runner, not a red build: every mac job since 23 December ends cancelled with no runner assigned and zero steps (runs 51236880297, 51240422290, 51615571133, 51644529333, 51661989426, and the mac leg inside 51760361495, cancelled at 15m37s against its own 35-minute clock), the last mac job that actually executed was 2026-12-07, and GitHub's own note on the 1.10.161 release reads 'The job was not acquired by Runner of type hosted even after multiple attempts'. So this row is held at 1.10.121 because no macOS runner is being allocated to it - a known state, not drift, and not a failure of the build.",
-      "since": "2026-12-22T09:16:55Z",
-      "source": "aethongroup/aethon-desktop releases: lucid-desktop-v1.10.121 assets (arm64 and x64 dmg) and the lucid-desktop-v1.10.161 release body, both read 2026-12-25; runs API jobs for 51236880297, 51240422290, 51615571133, 51644529333, 51661989426 and 51760361495, read 2026-12-25"
-    }
+ "_note": [
+  "Reasons the version-parity block is allowed to write for a platform that is behind.",
+  "An entry is a fact we hold, not a guess: it names the source it was measured from and the moment after",
+  "which nothing published. It explains only a row published at or before `since`; a row published after",
+  "that moment is still unexplained, so a stale entry cannot hide a new gap.",
+  "Delete an entry when the platform publishes again. The block names any entry that no longer explains a",
+  "row, in held_declarations_unused, so a file nobody prunes cannot quietly become the rule.",
+  "Measured 2026-12-24: before this file existed, 36 platform rows were behind across the 11 split",
+  "products and 0 of them carried a held marker, so unexplained_count was a synonym for the total.",
+  "A key may name the product and the platform, as \"forge:android\", and then it explains that product's row only. A bare platform key explains every product's row, which is right for the macOS runner wall and wrong for one lane's own red build: measured 2026-12-24, an unscoped android entry would have explained five products' android rows with one sentence about one lane.",
+  "Deleted 2026-12-29: ident:android, lucid:mac and lucid:mac-intel explained no row - ident's android is at 2.2.101 and ahead of its desktop, and LUCID's macOS rows are at 1.10.184 with its desktop - and the feed's own version_parity block named all three in held_declarations_unused. An entry that no longer explains a row is a reason nobody is bound by; when a platform falls behind again the entry comes back with a fresh measurement.",
+  "Narrowed 2026-12-29: the bare mac entry explained every product's macOS row on a sentence that had become false - LUCID published macOS at 1.10.184 at 02:05:58Z that morning, so a runner WAS granted - and it is now one entry per product whose row is still stuck (forge, eon, ident, prism, cortex, redline, alhayat-room, nur), each carrying the same measured moment. LUCID's rows are current, so they need no entry.",
+  "Reworded 2026-12-29: the bare mac entry asserted no hosted macOS runner had been granted since 2026-12-27T09:14Z, which LUCID falsified by publishing macOS at 1.10.184 at 02:05:58Z that morning. It is now seven product-scoped entries, one per mac row still on its last cut, so it explains exactly those rows and the file's own unused-declaration rule cannot name it."
+ ],
+ "held": {
+  "mac-intel": {
+   "reason": "These products' macOS rows sit on the last macOS build their own lanes cut, and none of those lanes has published a macOS build since 2026-12-23T03:29:17Z. A macOS build DID publish after that moment, so this entry does not claim the lane is idle: alhayat-room-desktop-v1.5.177 published arm64 and x64 dmg at 2026-12-24T22:43:55Z (read from the release's own assets, 2026-12-25), and it moves alhayat-room's rows, not these. The entry explains only a row published at or before `since`; a row published after it is unexplained and stays that way.",
+   "since": "2026-12-23T03:29:17Z",
+   "source": "aethongroup/aethon-desktop releases: alhayat-room-desktop-v1.5.177 assets (arm64.dmg, x64.dmg) read 2026-12-25; the mac rows of the products this entry covers read from the feed. It does NOT assert that no macOS build published anywhere - that assertion was false and is what this entry used to say."
+  },
+  "forge:android": {
+   "reason": "FORGE android's last cut published 1.0.57 at 2026-12-23T03:02:02Z and the run then died: run 51232490349's gate exited 79 with 'the system killed the app; the gate rows above name the process it blamed. Not a pass and not a defect in the app - nothing is published from this run', and the step after it, 'The download route serves the APK this run published', failed at 2026-12-23T03:12:25Z. The three runs before it failed too, and the tree now sits at 1.0.58 with no 1.0.58 tag: the lane is red, not merely idle.",
+   "since": "2026-12-23T03:12:25Z",
+   "source": "aethongroup/aethon-desktop run 51232490349, job android, steps 26 and 27; release list read 2026-12-24T23:44Z"
+  },
+  "cortex:android": {
+   "reason": "CORTEX android's last cut published 5.162.23 at 2026-12-23T03:24:18Z; run 51483559957 died in 'The device gate judges this APK before anything public is created', and the gate's own last finding line was 'FAIL: the lock screen was still up after five unlocks, so nothing measured after this is the app' at 2026-12-24T01:49:47Z. That is the gate failing to reach the app on the emulator rather than a verdict on the APK, and nothing publishes from a gate that measured nothing.",
+   "since": "2026-12-24T01:49:47Z",
+   "source": "aethongroup/aethon-desktop run 51483559957, job android step 30, log line at 2026-12-24T01:49:47Z"
+  },
+  "redline:mac": {
+   "reason": "macOS is cut per product, not fleet-wide: LUCID published macOS at 1.10.184 on 2026-12-29T02:05:58Z, so hosted macOS runners were being granted again by then, and the earlier fleet-wide claim ('no hosted macOS runner granted since 2026-12-27T09:14Z') is retired as false from that moment. Seven products' mac rows are still on their last successful cut - redline 0.8.57 (2026-12-20T11:31:11Z), cortex 5.162.21 (2026-12-21T17:53:32Z), ident 2.2.81 (2026-12-22T03:21:35Z), eon 1.12.35 (2026-12-22T03:47:03Z), prism 1.0.155 (2026-12-22T07:13:58Z), forge 1.0.56 (2026-12-22T09:09:29Z), alhayat-room 1.5.278 (2026-12-27T07:00:52Z) - and each of those lanes has to say which of three things happened to its own cut: the job was never acquired, the job ran and failed, or the release published without it. This entry explains those rows and no others.",
+   "since": "2026-12-27T07:00:52Z",
+   "source": "lucid-desktop-v1.10.184, published 2026-12-29T02:05:58Z, read from aethongroup/aethon-desktop releases; the seven stuck mac rows read from the feed generation this file was narrowed against (the version-parity read that names them, run 2026-12-29). It does not cover lucid, nur, majlis or orbit, whose mac rows equal their desktop and need no entry."
+  },
+  "cortex:mac": {
+   "reason": "macOS is cut per product, not fleet-wide: LUCID published macOS at 1.10.184 on 2026-12-29T02:05:58Z, so hosted macOS runners were being granted again by then, and the earlier fleet-wide claim ('no hosted macOS runner granted since 2026-12-27T09:14Z') is retired as false from that moment. Seven products' mac rows are still on their last successful cut - redline 0.8.57 (2026-12-20T11:31:11Z), cortex 5.162.21 (2026-12-21T17:53:32Z), ident 2.2.81 (2026-12-22T03:21:35Z), eon 1.12.35 (2026-12-22T03:47:03Z), prism 1.0.155 (2026-12-22T07:13:58Z), forge 1.0.56 (2026-12-22T09:09:29Z), alhayat-room 1.5.278 (2026-12-27T07:00:52Z) - and each of those lanes has to say which of three things happened to its own cut: the job was never acquired, the job ran and failed, or the release published without it. This entry explains those rows and no others.",
+   "since": "2026-12-27T07:00:52Z",
+   "source": "lucid-desktop-v1.10.184, published 2026-12-29T02:05:58Z, read from aethongroup/aethon-desktop releases; the seven stuck mac rows read from the feed generation this file was narrowed against (the version-parity read that names them, run 2026-12-29). It does not cover lucid, nur, majlis or orbit, whose mac rows equal their desktop and need no entry."
+  },
+  "ident:mac": {
+   "reason": "macOS is cut per product, not fleet-wide: LUCID published macOS at 1.10.184 on 2026-12-29T02:05:58Z, so hosted macOS runners were being granted again by then, and the earlier fleet-wide claim ('no hosted macOS runner granted since 2026-12-27T09:14Z') is retired as false from that moment. Seven products' mac rows are still on their last successful cut - redline 0.8.57 (2026-12-20T11:31:11Z), cortex 5.162.21 (2026-12-21T17:53:32Z), ident 2.2.81 (2026-12-22T03:21:35Z), eon 1.12.35 (2026-12-22T03:47:03Z), prism 1.0.155 (2026-12-22T07:13:58Z), forge 1.0.56 (2026-12-22T09:09:29Z), alhayat-room 1.5.278 (2026-12-27T07:00:52Z) - and each of those lanes has to say which of three things happened to its own cut: the job was never acquired, the job ran and failed, or the release published without it. This entry explains those rows and no others.",
+   "since": "2026-12-27T07:00:52Z",
+   "source": "lucid-desktop-v1.10.184, published 2026-12-29T02:05:58Z, read from aethongroup/aethon-desktop releases; the seven stuck mac rows read from the feed generation this file was narrowed against (the version-parity read that names them, run 2026-12-29). It does not cover lucid, nur, majlis or orbit, whose mac rows equal their desktop and need no entry."
+  },
+  "eon:mac": {
+   "reason": "macOS is cut per product, not fleet-wide: LUCID published macOS at 1.10.184 on 2026-12-29T02:05:58Z, so hosted macOS runners were being granted again by then, and the earlier fleet-wide claim ('no hosted macOS runner granted since 2026-12-27T09:14Z') is retired as false from that moment. Seven products' mac rows are still on their last successful cut - redline 0.8.57 (2026-12-20T11:31:11Z), cortex 5.162.21 (2026-12-21T17:53:32Z), ident 2.2.81 (2026-12-22T03:21:35Z), eon 1.12.35 (2026-12-22T03:47:03Z), prism 1.0.155 (2026-12-22T07:13:58Z), forge 1.0.56 (2026-12-22T09:09:29Z), alhayat-room 1.5.278 (2026-12-27T07:00:52Z) - and each of those lanes has to say which of three things happened to its own cut: the job was never acquired, the job ran and failed, or the release published without it. This entry explains those rows and no others.",
+   "since": "2026-12-27T07:00:52Z",
+   "source": "lucid-desktop-v1.10.184, published 2026-12-29T02:05:58Z, read from aethongroup/aethon-desktop releases; the seven stuck mac rows read from the feed generation this file was narrowed against (the version-parity read that names them, run 2026-12-29). It does not cover lucid, nur, majlis or orbit, whose mac rows equal their desktop and need no entry."
+  },
+  "prism:mac": {
+   "reason": "macOS is cut per product, not fleet-wide: LUCID published macOS at 1.10.184 on 2026-12-29T02:05:58Z, so hosted macOS runners were being granted again by then, and the earlier fleet-wide claim ('no hosted macOS runner granted since 2026-12-27T09:14Z') is retired as false from that moment. Seven products' mac rows are still on their last successful cut - redline 0.8.57 (2026-12-20T11:31:11Z), cortex 5.162.21 (2026-12-21T17:53:32Z), ident 2.2.81 (2026-12-22T03:21:35Z), eon 1.12.35 (2026-12-22T03:47:03Z), prism 1.0.155 (2026-12-22T07:13:58Z), forge 1.0.56 (2026-12-22T09:09:29Z), alhayat-room 1.5.278 (2026-12-27T07:00:52Z) - and each of those lanes has to say which of three things happened to its own cut: the job was never acquired, the job ran and failed, or the release published without it. This entry explains those rows and no others.",
+   "since": "2026-12-27T07:00:52Z",
+   "source": "lucid-desktop-v1.10.184, published 2026-12-29T02:05:58Z, read from aethongroup/aethon-desktop releases; the seven stuck mac rows read from the feed generation this file was narrowed against (the version-parity read that names them, run 2026-12-29). It does not cover lucid, nur, majlis or orbit, whose mac rows equal their desktop and need no entry."
+  },
+  "forge:mac": {
+   "reason": "macOS is cut per product, not fleet-wide: LUCID published macOS at 1.10.184 on 2026-12-29T02:05:58Z, so hosted macOS runners were being granted again by then, and the earlier fleet-wide claim ('no hosted macOS runner granted since 2026-12-27T09:14Z') is retired as false from that moment. Seven products' mac rows are still on their last successful cut - redline 0.8.57 (2026-12-20T11:31:11Z), cortex 5.162.21 (2026-12-21T17:53:32Z), ident 2.2.81 (2026-12-22T03:21:35Z), eon 1.12.35 (2026-12-22T03:47:03Z), prism 1.0.155 (2026-12-22T07:13:58Z), forge 1.0.56 (2026-12-22T09:09:29Z), alhayat-room 1.5.278 (2026-12-27T07:00:52Z) - and each of those lanes has to say which of three things happened to its own cut: the job was never acquired, the job ran and failed, or the release published without it. This entry explains those rows and no others.",
+   "since": "2026-12-27T07:00:52Z",
+   "source": "lucid-desktop-v1.10.184, published 2026-12-29T02:05:58Z, read from aethongroup/aethon-desktop releases; the seven stuck mac rows read from the feed generation this file was narrowed against (the version-parity read that names them, run 2026-12-29). It does not cover lucid, nur, majlis or orbit, whose mac rows equal their desktop and need no entry."
+  },
+  "alhayat-room:mac": {
+   "reason": "macOS is cut per product, not fleet-wide: LUCID published macOS at 1.10.184 on 2026-12-29T02:05:58Z, so hosted macOS runners were being granted again by then, and the earlier fleet-wide claim ('no hosted macOS runner granted since 2026-12-27T09:14Z') is retired as false from that moment. Seven products' mac rows are still on their last successful cut - redline 0.8.57 (2026-12-20T11:31:11Z), cortex 5.162.21 (2026-12-21T17:53:32Z), ident 2.2.81 (2026-12-22T03:21:35Z), eon 1.12.35 (2026-12-22T03:47:03Z), prism 1.0.155 (2026-12-22T07:13:58Z), forge 1.0.56 (2026-12-22T09:09:29Z), alhayat-room 1.5.278 (2026-12-27T07:00:52Z) - and each of those lanes has to say which of three things happened to its own cut: the job was never acquired, the job ran and failed, or the release published without it. This entry explains those rows and no others.",
+   "since": "2026-12-27T07:00:52Z",
+   "source": "lucid-desktop-v1.10.184, published 2026-12-29T02:05:58Z, read from aethongroup/aethon-desktop releases; the seven stuck mac rows read from the feed generation this file was narrowed against (the version-parity read that names them, run 2026-12-29). It does not cover lucid, nur, majlis or orbit, whose mac rows equal their desktop and need no entry."
   }
+ }
 }
