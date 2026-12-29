@@ -40,6 +40,13 @@ public final class Prefs {
     public static void embedThumb(Context c, boolean v) { sp(c).edit().putBoolean("embedthumb", v).apply(); }
     public static boolean subs(Context c) { return sp(c).getBoolean("subs", false); }
     public static void subs(Context c, boolean v) { sp(c).edit().putBoolean("subs", v).apply(); }
+    /* The last profile a person actually chose, and the build that recorded it. Two values rather than one
+       because a name without its stamp cannot be checked: the rule behind "high" is this app's own code, and
+       a profile saved by another build is a claim about a rule that may no longer exist. */
+    public static String profile(Context c) { return sp(c).getString("profile", ""); }
+    public static void profile(Context c, String v) { sp(c).edit().putString("profile", v).apply(); }
+    public static String profileStamp(Context c) { return sp(c).getString("profilestamp", ""); }
+    public static void profileStamp(Context c, String v) { sp(c).edit().putString("profilestamp", v).apply(); }
     public static boolean askedNotifications(Context c) { return sp(c).getBoolean("askednotif", false); }
     public static void askedNotifications(Context c, boolean v) { sp(c).edit().putBoolean("askednotif", v).apply(); }
 }

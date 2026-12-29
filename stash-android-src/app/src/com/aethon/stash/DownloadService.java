@@ -207,11 +207,19 @@ public class DownloadService extends Service {
             } else {
                 String rawWhy = e.getMessage() == null ? e.toString() : e.getMessage();
                 String why = ErrorText.pick(rawWhy);
+                // WHICH KIND OF FAILURE. "Download failed" sends a person nowhere: a host that refused, bytes
+                // that arrived wrong, a file the connection cut short and a network that never answered are
+                // four different fixes. The size the source promised and the size on disk are evidence the
+                // engine's own words do not carry, so they are read here, where both are known.
+                long got = 0;
+                try { if (t.path != null && t.path.length() > 0) got = new File(t.path).length(); } catch (Throwable x) { }
+                t.diag = Diagnosis.kind(rawWhy, t.total, got, NetPolicy.up(this));
+                Log.d("STASH", "task failed: " + t.id + " diag=" + Diagnosis.code(t.diag) + " promised=" + t.total + " got=" + got);
                 // What the queue shows is the person's sentence when the engine's failure is one of the two
                 // that are about the site and not about the app. RetryPolicy still reads the engine's own
                 // words below, because whether a failure is worth retrying is not a question about language.
                 // ErrorText.say is that decision in one place, so the test can prove the same words.
-                t.error = ErrorText.say(rawWhy);
+                t.error = Diagnosis.message(t.diag, rawWhy, t.total, got);
                 if (RetryPolicy.shouldRetry(why, t.attempts, Prefs.autoRetry(this))) {
                     t.attempts++;
                     t.retryAt = System.currentTimeMillis() + RetryPolicy.delayMs(t.attempts - 1);

@@ -29,4 +29,28 @@ public final class NetPolicy {
             return true;
         }
     }
+
+    /**
+     * Whether the phone had a network at all. This is not the same question as allowed(): that one asks
+     * whether the person let downloads run on this connection, and a Wi-Fi-only phone on mobile data is
+     * "not allowed" with a perfectly good network. A failure with no network is a network failure, so the
+     * diagnostic needs the second question answered separately.
+     *
+     * When the state cannot be read it answers true: blaming the connection for a failure nobody measured
+     * would send a person to fix something that is not broken, and the engine's own words are a better
+     * answer than an invented cause.
+     */
+    public static boolean up(Context c) {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            Network n = cm.getActiveNetwork();
+            if (n == null) return false;
+            NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+            if (nc == null) return false;
+            return nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
 }

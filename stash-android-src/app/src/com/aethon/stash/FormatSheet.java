@@ -319,6 +319,18 @@ public class FormatSheet {
         t.dir = dir.getAbsolutePath();
         String base = NameCleaner.withTag(NameCleaner.clean(t.title.length() > 0 ? t.title : site), o.tag);
         t.late = late && t.title.length() == 0;
+        // Which profile asked for this row, and the build that decided what that profile means. A row no
+        // named profile would have produced is "custom", which is a fact about the choice rather than a
+        // guess at the person's intent.
+        BuildInfo build = BuildInfo.read(a);
+        t.profile = Profile.nameFor(o);
+        t.profileBuild = build == null ? "" : build.stamp();
+        if (build != null && !Profile.CUSTOM.equals(t.profile)) {
+            // Remembered only when the row is one a named profile would have produced: "custom" is not a
+            // profile, and saving it would make the next sheet claim a rule nobody asked for.
+            Prefs.profile(a, t.profile);
+            Prefs.profileStamp(a, build.stamp());
+        }
         t.base = uniqueBase(dir, base, t.id);
         t.created = System.currentTimeMillis();
         Store.add(t);

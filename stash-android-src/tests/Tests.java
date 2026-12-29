@@ -1073,6 +1073,88 @@ public class Tests {
         new File(pdir, "Clip.mp4.part").delete();
         pdir.delete();
 
+        // ---- PHASE 3: a failure that says WHICH kind it is, and a profile that says which build made it.
+        // A diagnostic that says "download failed" sends a person nowhere: these four have four different
+        // fixes, and the numbers below are the evidence the engine's words alone do not carry.
+        long MB = 1024L * 1024L;
+        eq("diag-host-403", Diagnosis.code(Diagnosis.kind("ERROR: HTTP Error 403: Forbidden", 0, 0, true)), "host-refused");
+        eq("diag-host-bot-check", Diagnosis.code(Diagnosis.kind("Sign in to confirm you're not a bot", 0, 0, true)), "host-refused");
+        eq("diag-host-unsupported-url", Diagnosis.code(Diagnosis.kind("ERROR: Unsupported URL: https://example/x", 0, 0, true)), "host-refused");
+        eq("diag-network-dns", Diagnosis.code(Diagnosis.kind("ERROR: Unable to download webpage: [Errno -3] Temporary failure in name resolution", 0, 0, false)), "no-network");
+        eq("diag-network-from-silence", Diagnosis.code(Diagnosis.kind("something odd happened", 0, 0, false)), "no-network");
+        eq("diag-truncated-by-size", Diagnosis.code(Diagnosis.kind("", 10 * MB, 4 * MB, true)), "truncated");
+        eq("diag-truncated-by-words", Diagnosis.code(Diagnosis.kind("ERROR: unexpected end of data", 0, 0, true)), "truncated");
+        eq("diag-bytes-wrong", Diagnosis.code(Diagnosis.kind("ERROR: checksum does not match", 10 * MB, 10 * MB, true)), "bytes-mismatch");
+        eq("diag-bytes-longer-than-promised", Diagnosis.code(Diagnosis.kind("", 10 * MB, 12 * MB, true)), "bytes-mismatch");
+        eq("diag-no-space", Diagnosis.code(Diagnosis.kind("OSError: [Errno 28] No space left on device", 0, 0, true)), "no-space");
+        eq("diag-stopped-is-not-a-failure", Diagnosis.code(Diagnosis.kind("stopped", 0, 0, true)), "stopped");
+        eq("diag-unknown-keeps-the-engine-words", Diagnosis.code(Diagnosis.kind("ERROR: something new", 0, 0, true)), "unknown");
+        ok("diag-four-kinds-are-four-keys",
+                !Diagnosis.key(Diagnosis.HOST_REFUSED).equals(Diagnosis.key(Diagnosis.BYTES_MISMATCH))
+                        && !Diagnosis.key(Diagnosis.BYTES_MISMATCH).equals(Diagnosis.key(Diagnosis.TRUNCATED))
+                        && !Diagnosis.key(Diagnosis.TRUNCATED).equals(Diagnosis.key(Diagnosis.NO_NETWORK))
+                        && !Diagnosis.key(Diagnosis.HOST_REFUSED).equals(Diagnosis.key(Diagnosis.NO_NETWORK)),
+                "two kinds share one sentence");
+        java.util.Properties enPack = new java.util.Properties();
+        boolean enRead = true;
+        try {
+            java.io.FileInputStream fi = new java.io.FileInputStream("app/assets/locales/en.properties");
+            enPack.load(new java.io.InputStreamReader(fi, "UTF-8"));
+            fi.close();
+        } catch (Throwable x) { enRead = false; }
+        ok("diag-english-pack-is-readable", enRead, "no en.properties at app/assets/locales/en.properties");
+        for (int k = Diagnosis.HOST_REFUSED; k <= Diagnosis.STOPPED; k++) {
+            ok("diag-sentence-exists-" + Diagnosis.code(k), enPack.getProperty(Diagnosis.key(k)) != null,
+                    "no sentence for " + Diagnosis.key(k) + " - a kind with no sentence is a key on a screen");
+        }
+
+        // The profile rules, over a row list shaped the way Plan builds one: best first, audio last.
+        java.util.List<Plan.Option> rows = new java.util.ArrayList<Plan.Option>();
+        int[] heights = {2160, 1440, 1080, 720, 480, 360};
+        long[] sizes = {900 * MB, 600 * MB, 300 * MB, 160 * MB, 90 * MB, 45 * MB};
+        for (int i = 0; i < heights.length; i++) {
+            Plan.Option o = new Plan.Option();
+            o.height = heights[i]; o.tag = heights[i] + "p"; o.label = o.tag; o.approxBytes = sizes[i];
+            rows.add(o);
+        }
+        Plan.Option sound = new Plan.Option();
+        sound.audio = true; sound.tag = "audio"; sound.label = "Audio"; sound.approxBytes = 12 * MB;
+        rows.add(sound);
+        eq("profile-best-is-the-top-row", String.valueOf(Profile.pick(Profile.BEST, rows)), "0");
+        eq("profile-high-is-1080", String.valueOf(Profile.pick(Profile.HIGH, rows)), "2");
+        eq("profile-balanced-is-720", String.valueOf(Profile.pick(Profile.BALANCED, rows)), "3");
+        eq("profile-saver-is-the-smallest-above-the-floor", String.valueOf(Profile.pick(Profile.SAVER, rows)), "5");
+        eq("profile-audio-is-the-audio-row", String.valueOf(Profile.pick(Profile.AUDIO, rows)), "6");
+        eq("profile-custom-picks-nothing", String.valueOf(Profile.pick(Profile.CUSTOM, rows)), "-1");
+        eq("profile-unknown-name-picks-nothing", String.valueOf(Profile.pick("turbo", rows)), "-1");
+        eq("profile-high-with-no-1080-takes-the-best-that-fits", String.valueOf(Profile.pick(Profile.HIGH, rows.subList(5, 6))), "0");
+        eq("profile-audio-with-no-audio-row-is-refused", String.valueOf(Profile.pick(Profile.AUDIO, rows.subList(0, 6))), "-1");
+        eq("profile-name-of-a-1080-row", Profile.nameFor(rows.get(2)), "high");
+        eq("profile-name-of-an-audio-row", Profile.nameFor(sound), "audio");
+        eq("profile-name-of-a-360-row", Profile.nameFor(rows.get(5)), "saver");
+
+        // A profile carries the build that made it, and one that does not match is not applied.
+        BuildInfo mine = BuildInfo.parse("{\"product\":\"stash\",\"web_build\":\"none\",\"build\":null,\"payload\":\"pe3b0c44\",\"version\":\"1.1.7\",\"source_commit\":\"150da4935d81f8e8bef254dbd6419cd4efab57b0\",\"id_def\":3}");
+        ok("buildinfo-parses-the-real-document", mine != null && mine.stamp().equals("150da4935@3"),
+                mine == null ? "parsed nothing" : mine.stamp());
+        ok("buildinfo-refuses-a-document-with-no-commit", BuildInfo.parse("{\"product\":\"stash\"}") == null, "a nameless build was given a name");
+        ok("buildinfo-refuses-garbage", BuildInfo.parse("not json") == null, "garbage parsed as a build");
+        ok("profile-made-by-this-build", Profile.madeByThisBuild("150da4935@3", mine), "the build that made it was refused");
+        ok("profile-from-another-commit-is-refused", !Profile.madeByThisBuild("54ba7e02a@3", mine), "another commit's profile was applied");
+        ok("profile-with-no-stamp-is-refused", !Profile.madeByThisBuild("", mine), "an unstamped profile was applied");
+        ok("profile-with-no-build-is-refused", !Profile.madeByThisBuild("150da4935@3", null), "a profile was applied with no build to check it against");
+        String stale = Profile.staleSentence("54ba7e02a@3", mine);
+        ok("profile-stale-names-both-builds", stale.indexOf("54ba7e02a@3") >= 0 && stale.indexOf("150da4935@3") >= 0, stale);
+        ok("profile-that-matches-has-no-sentence", Profile.staleSentence("150da4935@3", mine).length() == 0, "a matching profile was called stale");
+
+        // The diagnosis and the profile survive a restart, or the queue forgets why a download failed.
+        Store.Task keptDiag = new Store.Task();
+        keptDiag.id = "t-diag"; keptDiag.diag = Diagnosis.TRUNCATED; keptDiag.profile = "high"; keptDiag.profileBuild = "150da4935@3";
+        Store.Task backDiag = Store.Task.fromJson(keptDiag.toJson());
+        ok("queue-keeps-the-diagnosis", backDiag.diag == Diagnosis.TRUNCATED, "diag=" + backDiag.diag);
+        ok("queue-keeps-the-profile-and-its-build", backDiag.profile.equals("high") && backDiag.profileBuild.equals("150da4935@3"),
+                backDiag.profile + " / " + backDiag.profileBuild);
+
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);
     }
