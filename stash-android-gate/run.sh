@@ -1119,8 +1119,12 @@ else
   sed 's/^/  /' ev/crash-excerpt.txt
   if grep -q 'FATAL EXCEPTION' ev/crash-excerpt.txt; then
     fail "the app crashed - the FATAL EXCEPTION is printed above and kept in ev/crash-excerpt.txt"
+  elif grep -q 'NATIVE crash' ev/crash-excerpt.txt; then
+    # A native fault leaves no Java exception behind, so a reader looking only for FATAL EXCEPTION would call
+    # this a kill and send the next hour at the device instead of at the library named in the backtrace.
+    fail "the app died in NATIVE code - the Fatal signal and backtrace are printed above and kept in ev/crash-excerpt.txt"
   else
-    note "the log carries no FATAL EXCEPTION for $PKG, so this is not a Java crash: the process was killed or reclaimed, which points at the device or the launch rather than at an exception (ev/crash-excerpt.txt)"
+    note "the log carries neither a FATAL EXCEPTION nor a native fault for $PKG, so the process was killed or reclaimed rather than crashing - that points at the device or the launch (ev/crash-excerpt.txt)"
   fi
 fi
 adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity|topResumedActivity' | head -2 | sed 's/^/  /' | tee ev/resumed.txt

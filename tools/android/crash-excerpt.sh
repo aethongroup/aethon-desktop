@@ -56,6 +56,20 @@ LOG
   [ "$rc" = 3 ] || bad "another process's crash was reported as ours (rc=$rc)"
   case "$out" in *systemui*) ok "the other process is named, not attributed to the app";; *) bad "the other process is not named";; esac
 
+  # A native crash: no FATAL EXCEPTION anywhere, a Fatal signal instead, and the app's own name in the block.
+  cat > "$T/ours-native.txt" <<'LOG'
+12-29 16:49:01.100  1234  1234 I STASH   : launch
+12-29 16:49:03.400  1234  1234 F libc    : Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0 in tid 1234 (com.aethon.stash), pid 1234 (com.aethon.stash)
+12-29 16:49:03.500  2000  2000 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-29 16:49:03.500  2000  2000 F DEBUG   : pid: 1234, tid: 1234, name: com.aethon.stash  >>> com.aethon.stash <<<
+12-29 16:49:03.500  2000  2000 F DEBUG   : backtrace:
+12-29 16:49:03.500  2000  2000 F DEBUG   :       #00 pc 0000000000123456  /data/app/lib/x86_64/libpython.so
+LOG
+  out=$(bash "$0" "$T/ours-native.txt" 2>&1); rc=$?
+  [ "$rc" = 0 ] || bad "a native crash was not found (rc=$rc)"
+  case "$out" in *"NATIVE crash"*) ok "a native crash is named as native, not as a kill";; *) bad "the native crash is not named as native";; esac
+  case "$out" in *libpython.so*) ok "the native backtrace is printed";; *) bad "the native backtrace is missing";; esac
+
   # No crash at all is its own answer.
   printf '12-29 16:49:01.100  1234  1234 I STASH   : still running\n' > "$T/none.txt"
   out=$(bash "$0" "$T/none.txt" 2>&1); rc=$?
@@ -67,7 +81,7 @@ LOG
   [ "$rc" = 4 ] || bad "a missing log did not answer 4 (rc=$rc)"
   rm -rf "$T"
   if [ "$fails" -gt 0 ]; then echo "crash-excerpt selftest FAILED: $fails case(s)"; exit 1; fi
-  echo "crash-excerpt selftest passed: our crash printed with its cause and stack, another process's crash named and not attributed to the app, no crash answered as its own finding, a missing log refused"
+  echo "crash-excerpt selftest passed: our Java crash printed with its cause and stack, a native crash named as native with its backtrace, another process's crash named and not attributed to the app, no crash answered as its own finding, a missing log refused"
   exit 0
 fi
 
@@ -88,6 +102,22 @@ BLOCK=$(awk -v pkg="$PKG" '
 if [ -n "$BLOCK" ]; then
   echo "=== the crash the log carries (last FATAL EXCEPTION for $PKG)"
   printf '%s\n' "$BLOCK" | tail -40
+  exit 0
+fi
+
+# A NATIVE CRASH IS NOT A JAVA CRASH, and until this line existed the reader would have called one a kill.
+# Measured while writing it: libpython, libffmpeg and libqjs are packaged per ABI, so a native fault on the
+# emulator's x86_64 is exactly the shape that leaves no FATAL EXCEPTION behind - logcat carries "Fatal signal
+# 11", the debuggerd block and a backtrace instead, and a reader that only looks for AndroidRuntime would
+# report "the process was killed", which points the next hour at the device instead of at the library.
+NATIVE=$(awk -v pkg="$PKG" '
+  /Fatal signal/ || /Abort message/ { hit=1 }
+  hit { print; n++ }
+  n >= 30 { exit }
+' "$FILE")
+if [ -n "$NATIVE" ] && printf '%s' "$NATIVE" | grep -qiE "$PKG|stash"; then
+  echo "=== a NATIVE crash in the log (not a Java exception): the process died in native code"
+  printf '%s\n' "$NATIVE" | head -30
   exit 0
 fi
 
