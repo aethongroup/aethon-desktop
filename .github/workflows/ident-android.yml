@@ -338,9 +338,31 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p apk
+          VN="${{ inputs.vn_store }}"; VC="${{ inputs.vc_store }}"; STORE_TAG="ident-android-store-v$VN"
+          # A STORE ARTIFACT THAT IS ALREADY PUBLIC IS REUSED, NOT REBUILT - AND THE SKIP NAMES WHAT IT SKIPPED.
+          # Measured 2026-12-29: ident-android-store-v2.2.100 published at 02:57:29Z, its run failed later, and a
+          # re-dispatch could not resume because a rebuilt APK is never byte-identical to its own published copy
+          # (871a61867f26 versus ba10e5417c3d in run 52440606601). An APK carries a signing block and zip entry
+          # timestamps, so the same source minutes apart is different bytes; that is not a defect and the digest
+          # refusal stays as the backstop for anyone who does rebuild. Before skipping, this reads the published
+          # APK's own badging and requires it to name the version and versionCode this dispatch asked for - a skip
+          # that cannot name what it skipped could hide a mismatch.
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$STORE_TAG" >/dev/null 2>&1; then
+            gh release download "$STORE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "IDENT-Android-$VN-store.apk" --dir "$GITHUB_WORKSPACE/apk" --clobber
+            AAPT="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | tail -1)"
+            test -n "$AAPT" || { echo "COULD-NOT-RUN: no aapt2 under $ANDROID_HOME/build-tools, so the published store APK's identity could not be read and the skip is not taken"; exit 3; }
+            BAD=$("$AAPT" dump badging "$GITHUB_WORKSPACE/apk/IDENT-Android-$VN-store.apk" 2>/dev/null | head -1)
+            GOT_VN=$(printf '%s' "$BAD" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+            GOT_VC=$(printf '%s' "$BAD" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+            [ "$GOT_VN" = "$VN" ] && [ "$GOT_VC" = "$VC" ] || {
+              echo "FAIL: the published $STORE_TAG carries versionName '$GOT_VN' versionCode '$GOT_VC' and this dispatch asked for '$VN' / '$VC', so the skip would publish an artifact nobody asked for"; exit 1; }
+            sha256sum "$GITHUB_WORKSPACE/apk/IDENT-Android-$VN-store.apk" | cut -d' ' -f1 > "$GITHUB_WORKSPACE/apk/IDENT-Android-$VN-store.apk.sha256"
+            echo "SKIP: $STORE_TAG is already public carrying versionName $GOT_VN versionCode $GOT_VC, which is what this dispatch asked for, so the store APK was taken from the release instead of rebuilt (sha256 $(cut -c1-12 "$GITHUB_WORKSPACE/apk/IDENT-Android-$VN-store.apk.sha256"))"
+          else
           cd android/sentrix
           STORE=1 VC="${{ inputs.vc_store }}" VN="${{ inputs.vn_store }}" OUT="IDENT-Android-${{ inputs.vn_store }}-store.apk" ./build.sh 2>&1 | tail -20
           cp "IDENT-Android-${{ inputs.vn_store }}-store.apk" "$GITHUB_WORKSPACE/apk/"
+          fi
           # The payload document is stamped once, before both builds, with the product's number - so the
           # channel APK used to carry a version.json naming the store's version while its tag and its
           # versionName named one patch more. The check after this step refused 2.2.48 for exactly that,
