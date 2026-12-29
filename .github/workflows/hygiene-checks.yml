@@ -486,6 +486,26 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash tools/ci/icon-tree-clean-step-fixture.sh
 
+      # AND THE GENERATOR HAS TO PRODUCE THE SAME BYTES TWICE. The refusal above compares committed bytes
+      # against generated ones, which is only meaningful if the generator is deterministic - and on
+      # 2026-12-30 it was not: the runner's ImageMagick stamped tIME and date:* into every PNG it wrote
+      # (run 52625409411's nur-regenerated-icons artifact, 2094 bytes, IHDR cHRM bKGD tIME tEXt tEXt tEXt
+      # IDAT IEND, against the same generator outside the runner writing IHDR cHRM bKGD IDAT IEND in 2356).
+      # The fixture generates twice two seconds apart, requires the same bytes, requires no date or time
+      # chunk, and plants one so the check has to refuse it by name.
+      - name: The icon generator produces the same bytes twice, and the timestamp check still refuses one
+        if: ${{ !cancelled() }}
+        run: bash tools/ci/icon-determinism-fixture.sh
+
+      # AND EVERY PRODUCT'S COMMITTED TREE IS SCANNED, NOT ONLY THE ONE THAT WAS BROKEN. nur's committed
+      # icons came from a runner artifact and carry tIME/date:* chunks; eon's, ident's, lucid's and orion's
+      # carry none. This is a GUARD AND NOT A REPAIR: it rewrites nothing, it names a stamped tree so the
+      # next cut does not discover it by failing its own icon gate for a reason that is not the icon. A
+      # product that is clean is one line; a product that is not is refused by file name.
+      - name: No product's committed icons carry the moment they were generated
+        if: ${{ !cancelled() }}
+        run: bash tools/ci/icon-tree-timestamps.sh
+
       # THE SAME LESSON, ON A NAME RATHER THAN A CHECK. NUR's published 1.0.20 asset is "Nour.apk", a name
       # that carries neither the version nor the build type, and the icon row's glob for Nour-Android-*.apk
       # found nothing on it - so that cut shipped with its icon COULD-NOT-RUN. The writer composes the name

@@ -79,4 +79,15 @@ if [ -n "$legacy" ]; then
   done
   echo "legacy square and round icons rebuilt from the full-bleed master"
 fi
+# THE SAME ICON AN HOUR LATER MUST BE THE SAME FILE. The runner's ImageMagick stamps tIME and
+# date:create/date:modify into every PNG it writes - measured 2026-12-30 on run 52625409411's own
+# nur-regenerated-icons artifact, where mipmap-mdpi/ic_launcher_foreground.png carried
+# IHDR cHRM bKGD tIME tEXt tEXt tEXt IDAT IEND while the same generator run outside the runner wrote
+# IHDR cHRM bKGD IDAT IEND. That is why committing the artifact's bytes did not make the tree gate
+# pass: the next build stamped a new time. Rewrite them without the timestamps before anything compares.
+ICONS=()
+while IFS= read -r f; do ICONS+=("$f"); done < <(find "$res" \( -name 'ic_launcher*.png' -o -name 'splash_icon.png' -o -name 'splash_mark.png' \) | sort)
+if [ "${#ICONS[@]}" -gt 0 ]; then
+  bash "$(dirname "$0")/../../tools/release/png-canonical.sh" "${ICONS[@]}" || exit $?
+fi
 echo "PASS: adaptive icon built from the designer's foreground and background, every density, with a monochrome layer"

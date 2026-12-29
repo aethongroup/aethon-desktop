@@ -81,7 +81,7 @@ jobs:
     # "convert: unable to open image `identify': No such file or directory" four times and failed before it
     # built anything. Pinning the image is only half the pin; ImageMagick 7 has to be pinned too, and that
     # is its own change rather than a line in this one.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 90
     env:
       VERSION: ${{ inputs.version || '1.0.0' }}
@@ -1362,8 +1362,26 @@ jobs:
         # release it decides, so the branch cannot be edited into something that never fires.
         shell: bash
         run: bash nur-android-src/gate/pixel-row-test.sh
-      - name: Save the evidence
+      # AN EMPTY ev/ IS A FACT ABOUT THIS JOB, NOT AN UPLOAD ERROR. The gate that writes ev/ lives further
+      # down the job; when an earlier step stops the job, this one still runs (if: always) and used to die
+      # with upload-artifact's own sentence - "No files were found with the provided path: ev/" - which
+      # names the uploader and not the cause. Measured on run 52625409411, where the icon-tree gate stopped
+      # the job three steps earlier. The sentence here names the cause, and the upload is skipped rather
+      # than failing a second time for the same reason.
+      - name: There is evidence to carry, or this says why not
+        id: evidence
         if: always()
+        run: |
+          set -uo pipefail
+          n=$(find ev -type f 2>/dev/null | wc -l | tr -d ' ')
+          if [ "$n" = 0 ]; then
+            echo "COULD-NOT-RUN: nothing wrote ev/, so there is no evidence to carry and nothing about the build was measured by the gate that writes it. The red above this step is the cause, not this step."
+            echo "COULD-NOT-RUN: nothing wrote ev/ - the gate that writes it did not run in this job, so there is no evidence to carry." >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+            exit 3
+          fi
+          echo "evidence: $n file(s) under ev/ will be carried"
+      - name: Save the evidence
+        if: always() && steps.evidence.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: nur-evidence
@@ -1525,7 +1543,7 @@ jobs:
 
   publish:
     needs: [android]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     if: inputs.publish == 'true'
     env:
       VERSION: ${{ inputs.version || '1.0.0' }}

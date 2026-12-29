@@ -59,10 +59,31 @@ export function classifyRefusal(text) {
   return { code: 'unrecognised', meaning: 'the door refused in words this file does not know', clears: 'nothing is known: keep the raw text and probe before spending again', retry: 'after a probe answers, not on a guess', named: false };
 }
 
+/* A cap is only as useful as the moment it clears. A refusal that names a reset is worth keeping; one that
+   does not must SAY it does not, because "clears on when that product's cap resets" reads as if the reader
+   knows when, and a cap with no stated reset is the kind that silently eats a week (main, 2026-12-30).
+   The three shapes a door uses, in the order they are trusted: an ISO instant, an epoch-seconds field, and
+   a Retry-After header in seconds. Anything else returns null and the sentence says so in words. */
+export function resetFrom(text) {
+  const s = String(text == null ? '' : text);
+  const iso = s.match(/\b(20\d\d-\d\d-\d\dT\d\d:\d\d(?::\d\d)?Z)\b/);
+  if (iso) return iso[1];
+  const epoch = s.match(/["']?(?:reset|resets_at|reset_at|retry_after)["']?\s*[:=]\s*["']?(\d{9,12})/i);
+  if (epoch) return new Date(Number(epoch[1]) * 1000).toISOString();
+  const secs = s.match(/retry-after:\s*(\d+)/i);
+  if (secs) return 'in ' + secs[1] + 's';
+  return null;
+}
+
 /* One sentence, used by every filler, so a run's log says which of the four it was and what would clear it. */
 export function refusalSentence(text) {
   const c = classifyRefusal(text);
-  return 'refused (' + c.code + '): ' + c.meaning + '; clears on ' + c.clears + ' - retry ' + c.retry;
+  const reset = resetFrom(text);
+  /* The codes that do not clear today are the ones where a missing reset costs a week of budget: name the
+     instant when the door named one, and say plainly when it did not. */
+  const doesNotClearToday = c.code === 'product_cap_reached' || c.code === 'account_quota' || c.code === 'pool_cooling';
+  const when = reset ? '; resets ' + reset : (doesNotClearToday ? '; cap reached, reset not stated' : '');
+  return 'refused (' + c.code + '): ' + c.meaning + '; clears on ' + c.clears + when + ' - retry ' + c.retry;
 }
 
 if (process.argv[1] && /door-refusal\.mjs$/.test(process.argv[1]) && process.argv.includes('--selftest')) {
@@ -88,6 +109,19 @@ if (process.argv[1] && /door-refusal\.mjs$/.test(process.argv[1]) && process.arg
   const carries = /rate_limited/.test(s) && /rate limiter/.test(s) && /longer gap/.test(s) && /not the pool window/.test(s);
   console.log((carries ? '  ok   ' : 'FAIL ') + 'the sentence names the cause and what clears it: ' + s);
   if (!carries) bad++;
+  /* A cap that names its reset must print it; a cap that names none must say so, not imply one is known. */
+  const named = refusalSentence('http 429 product_cap_reached resets_at 2027-01-01T00:00:00Z');
+  const namedOk = /resets 2027-01-01T00:00:00Z/.test(named);
+  console.log((namedOk ? '  ok   ' : 'FAIL ') + 'a cap that names its reset prints it: ' + named);
+  if (!namedOk) bad++;
+  const silent = refusalSentence('http 429 product_cap_reached');
+  const silentOk = /cap reached, reset not stated/.test(silent);
+  console.log((silentOk ? '  ok   ' : 'FAIL ') + 'a cap that names no reset says so in words: ' + silent);
+  if (!silentOk) bad++;
+  const epoch = refusalSentence('http 429 account_quota {"resets_at": 1798761600}');
+  const epochOk = /resets 2027-01-01T00:00:00\.000Z/.test(epoch);
+  console.log((epochOk ? '  ok   ' : 'FAIL ') + 'an epoch-seconds reset is read as an instant: ' + epoch);
+  if (!epochOk) bad++;
   if (bad) { console.log(bad + ' case(s) failed'); process.exit(1); }
   console.log('self-check passed: the four refusal codes are told apart, an unknown one is not dressed as a known one, and the sentence names the cause and the clearing condition');
   process.exit(0);
