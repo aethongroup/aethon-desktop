@@ -35,7 +35,6 @@ com/aethon/stash/Feed.java | if (url != null && url.startsWith("https://")) retu
 com/aethon/stash/FileProviderLite.java | if (cp.equals(r) || cp.startsWith(r + "/")) return true; } } | fail closed: a path that cannot be canonicalised is never served
 com/aethon/stash/FormatSheet.java | dropping a sheet left by the previous screen"); try { openSheet.dismiss(); } | dismissing a sheet left behind by the previous screen
 com/aethon/stash/FormatSheet.java | "STASH", "sheet: closing the one already open"); try { openSheet.dismiss(); } | closing the sheet that is already open
-com/aethon/stash/L10n.java | k; if (a != null && a.length > 0) { try { v = String.format(v, a); } | a message with a bad placeholder shows unformatted instead of taking the screen down
 com/aethon/stash/MainActivity.java | SION.SDK_INT >= 31) { try { getWindow().setBackgroundBlurRadius(UI.dp(24)); } | window blur on API 31+ is decoration
 com/aethon/stash/MainActivity.java | sions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 12); } } | the notification permission may be refused; the queue works without it
 com/aethon/stash/MainActivity.java | iled: " + t); } finally { try { if (in != null) in.close(); } | the copy failure is logged on the line above

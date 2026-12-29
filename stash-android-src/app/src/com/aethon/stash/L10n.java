@@ -144,7 +144,16 @@ public final class L10n {
                 String m = plural(v, a);
                 if (m != null) return m;
             }
-            try { v = String.format(v, a); } catch (Exception e) { }
+            try {
+                v = String.format(v, a);
+            } catch (Exception e) {
+                /* NAMED, NOT SWALLOWED. A pack carrying a bad format specifier used to be caught here and
+                   dropped, so a person read the raw "%s" or lost the number and nothing anywhere said which
+                   key or which language did it. Naming it costs one line and turns a silent wrong string into
+                   a line in the log; the string is still shown as it is, because showing nothing is worse. */
+                System.err.println("L10n: the format for \"" + key + "\" did not apply in " + Locale.getDefault()
+                        + " (" + e + ") - showing the string unformatted: " + v);
+            }
         }
         return v;
     }
