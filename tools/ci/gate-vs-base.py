@@ -254,9 +254,22 @@ def last_completed_run_head():
             why = 'no completed run of %s on %s is an ancestor of this commit' % (wf or name, branch)
     except (OSError, subprocess.SubprocessError) as exc:
         why = str(exc)
-    print('note: the last completed run could not be read (%s), so the base is the previous commit and '
-          '"introduced" means "since the commit before this one", not "since the tree was last measured"'
-          % why, file=sys.stderr)
+    # A SENTENCE A READER SEES MUST NOT CARRY THE MACHINERY. Measured 2026-12-29 on run 52624527388: this note
+    # reached the log as "the last completed run could not be read (    GH_TOKEN: ${{ github.token }})" - an
+    # unexpanded expression and the indentation of an environment block, which tells a reader nothing about
+    # what was missing. The reason is reduced to one line, with any unexpanded expression and every run of
+    # spaces removed, and when nothing readable is left the note says only what could not be read.
+    why = ' '.join(re.sub(r'\$\{\{[^}]*\}\}', '', why).split())
+    if len(why) > 160:
+        why = why[:160].rstrip() + '...'
+    if why:
+        print('note: the last completed run could not be read (%s), so the base is the previous commit and '
+              '"introduced" means "since the commit before this one", not "since the tree was last measured"'
+              % why, file=sys.stderr)
+    else:
+        print('note: the last completed run could not be read, so the base is the previous commit and '
+              '"introduced" means "since the commit before this one", not "since the tree was last measured"',
+              file=sys.stderr)
     return ''
 
 
@@ -411,6 +424,16 @@ def main(argv):
     head = findings(out) or subjects(out) or failures(out)
     base = base_sha()
     if not usable(base):
+        # A DISPATCH OR A SCHEDULE HAS NO BASE, AND SAYING IT DOES IS A CLAIM ABOUT A PUSH THAT NEVER HAPPENED.
+        # Measured 2026-12-29 on run 52624527388, a workflow_dispatch: the gate found a real drift, there was no
+        # base to attribute it to, and the sentence said "this is read as this push breaking it" about a run
+        # nobody pushed. The finding stands and the exit stands - what changes is the claim about who caused it.
+        event = (os.environ.get('GITHUB_EVENT_NAME') or '').strip()
+        if event in ('workflow_dispatch', 'schedule', 'workflow_call'):
+            print('%s failed (exit %s) and a %s run has no base commit to compare against, so this is a finding '
+                  'about the tree as it stands and not a claim about who introduced it.'
+                  % (label, rc, event))
+            return rc
         print('FAIL: %s failed and there is no base commit to compare against (%s), so this is read as '
               'this push breaking it.' % (label, base or 'none was named or fetched'))
         return rc
