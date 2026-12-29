@@ -1654,3 +1654,4 @@
 {"surface":"datum-dl","deployment_id":"0c001a7b-351d-4f7a-a3a0-6da51f554afa","commit":"1f22edcea47644c8000b0dd6e2f245590e04fd28","run_id":52424391534,"workflow":"downloads-page.yml","at":"2026-12-29T02:19:40.995Z"}
 {"surface":"datum-dl","deployment_id":"83b6fa6f-b60a-4a4d-a74d-6762527c2017","commit":"a4bd92c939654697342dafbfbff2d8a1b72172c5","run_id":52430499429,"workflow":"downloads-page.yml","at":"2026-12-29T02:58:02.057Z"}
 {"surface":"datum-dl","deployment_id":"c4c28d35-0cdc-47ed-8c4f-9a85ee19101a","commit":"0aadc00eb7c831883ecdda3e611fe3113d7abf03","run_id":52436138496,"run_conclusion":"cancelled","failed_step":"Deploy the site from the tree it holds, then read the alias back","workflow":"downloads-page.yml","at":"2026-12-29T03:10:20.451Z"}
+{"surface":"datum-dl","deployment_id":"90ac3d1f-67a5-4452-a56c-850bf11f1e84","commit":"613068818fefc9567f8ca79bc0d3dca01f7fbaa4","run_id":52444707814,"workflow":"downloads-page.yml","at":"2026-12-29T04:06:53.516Z"}
