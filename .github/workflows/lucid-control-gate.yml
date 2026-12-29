@@ -410,8 +410,16 @@ jobs:
           echo "${{ inputs.tag }} is published: both gates passed and the published release carries the tag, the bytes and the build identity on one commit, so this is what the download link serves"
 
       - name: "Provenance: the release says which commit built its bytes"
+        # THE CREDENTIAL IS THE STEP'S OWN, BECAUSE THIS STEP IS THE ONE THAT RUNS gh. Measured on run
+        # 52489233734 (LUCID phone control gate, 1.10.184): this step had no env at all, so `gh release
+        # list` inside provenance-step.sh ran with no token, answered "gh has no GH_TOKEN in this step",
+        # and the step exited 2 - which reddened the whole job and made a run whose gate had NOT MEASURED
+        # read exactly like a run whose build was wrong. The five sibling steps in this file that call gh
+        # all carry the token (138, 182, 264, 427, 449); this one was simply missed.
         if: always()
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash tools/release/provenance-step.sh ${{ inputs.tag }}
 
       - name: The site, again, in case the label landed after this build
