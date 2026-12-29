@@ -2739,7 +2739,12 @@ const DIAG=false;
   var J=[];
   try{if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations){J.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}).catch(function(){}))}}catch(e){}
   try{if(window.caches&&caches.keys){J.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).catch(function(){}))}}catch(e){}
-  var go=function(){try{location.replace(location.pathname+'?b='+j.b)}catch(e){location.reload()}};
+  /* THE UPDATE PATH KEEPS THE QUERY IT WAS ASKED WITH. This replaced the URL with pathname+'?b='+j.b, which threw
+   away every other parameter - so the page that needed the new build most, a stale one being told to refresh, sent
+   the ?demo link to the sign-in screen and the Sheikh's own preview lost its demo the moment the store moved.
+   Measured 2026-12-29: with the old service worker in place, ?demo served the pre-fix page and stayed empty;
+   unregistering it rendered the store. The flag is not the update's to drop. */
+  var go=function(){try{var p=new URLSearchParams(location.search);p.set('b',j.b);location.replace(location.pathname+'?'+p.toString())}catch(e){location.reload()}};
   Promise.all(J).then(go,go);
  }).catch(function(){});
 }catch(e){}})();
