@@ -64,6 +64,18 @@ jobs:
         run: |
           set -e
           umask 077
+          # THE ONE INPUT THIS PATH DOES NOT HAVE, said out loud rather than left as a stack trace. Anyone who
+          # dispatches this without the secret gets this sentence and nothing else, because a failed job with an
+          # unset variable in it reads like a broken workflow rather than like a missing tap.
+          if [ -z "$MAKTAB" ] && [ -z "$SHARED" ]; then
+            echo "COULD-NOT-MEASURE: this deploy has no Pages token, so it cannot publish and has never published."
+            echo "  missing: MAKTAB_PAGES_TOKEN - a Cloudflare Pages token for account a219dfe21bd9594e1d9903b361b4e1bf."
+            echo "  what it is for: this workflow is the committed-source deploy path for maktab-library.pages.dev."
+            echo "  where it is: the vault holds it as \"Cloudflare Pages deploy (maktab-library)\", limited to"
+            echo "  cloudflare.com, so copying it into this repository's secrets needs the owner's approval on a vault link."
+            echo "  until then the live site is the one a dashboard upload put there on 2026-12-29, and no workflow did it."
+            exit 3
+          fi
           if [ -n "$MAKTAB" ]; then
             echo "token: MAKTAB_PAGES_TOKEN"; printf '%s' "$MAKTAB" > "$RUNNER_TEMP/cf-token"
           elif [ -n "$SHARED" ]; then
