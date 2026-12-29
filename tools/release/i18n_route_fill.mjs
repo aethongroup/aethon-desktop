@@ -300,6 +300,18 @@ function recordVerdict(prov, haveDigest, gitHasCommit) {
   }
   return { ok: false, by: 'none', why: 'names no commit and carries no digest of its packs, so it describes bytes that never landed' };
 }
+/* The marker a JSON pack carries in place of a comment header. See the call site for why it exists. */
+const JSON_MARKER = 'MACHINE TRANSLATION, UNREVIEWED';
+export function stampJsonMarker(text, path) {
+  if (!String(path).endsWith('.json')) return text;
+  if (text.includes(JSON_MARKER)) return text;
+  const open = text.indexOf('{');
+  if (open < 0) return text;
+  const next = text.slice(0, open + 1) + '"' + '_provenance' + '": "' + JSON_MARKER + '",' + text.slice(open + 1);
+  try { JSON.parse(next); } catch (e) { return text; }
+  return next;
+}
+
 if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   const bad = []; const ok = (c, m) => { if (!c) bad.push(m); };
   ok(admit('No iOS build yet - see all platforms', 'x', 'see all platforms').state === 'drift', 'a lost half must keep the English');
@@ -353,6 +365,24 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
     ok(one.startsWith('sha256:') && one !== two, 'the digest changes when a pack byte changes');
     ok(packsDigest(d) === two, 'the digest is stable for the same bytes');
     fs.rmSync(d, { recursive: true, force: true });
+  }
+  /* THE MARKER A JSON PACK CAN CARRY. Proved both ways: a machine pack written as JSON comes out carrying
+     _provenance, a human pack (a .js pack, or a JSON pack the fill did not write) does not, and a pack that
+     already says it is not stamped twice. The fourth case is the one that matters most: a pack that would not
+     parse after the insertion must come back byte-identical, because the alternative is a corrupt pack in the
+     tree with the run reported green. */
+  {
+    const jsonPack = '{\n  "_meta": { "locale": "eo" },\n  "Amount due": "Pagenda sumo"\n}\n';
+    const stamped = stampJsonMarker(jsonPack, 'ident-web/i18n/eo.json');
+    let parsed = null; try { parsed = JSON.parse(stamped); } catch (e) { /* asserted below */ }
+    ok(parsed !== null, 'a stamped JSON pack is still JSON');
+    ok(parsed && parsed._provenance === JSON_MARKER, 'a machine JSON pack comes out carrying _provenance');
+    ok(parsed && parsed['Amount due'] === 'Pagenda sumo', 'stamping adds a key and changes no value');
+    ok(stamped.indexOf('"_meta"') > stamped.indexOf('"_provenance"'), 'the marker is the first key, where a header would be');
+    ok(stampJsonMarker(jsonPack, 'ident-web/i18n/eo.js') === jsonPack, 'a .js pack is left to its comment header and is not stamped');
+    ok(stampJsonMarker(stamped, 'ident-web/i18n/eo.json') === stamped, 'a pack that already says it is not stamped twice');
+    ok(stampJsonMarker('not json at all', 'ident-web/i18n/eo.json') === 'not json at all', 'a file that does not parse is left exactly as it was');
+    ok(stampJsonMarker('', 'ident-web/i18n/eo.json') === '', 'an empty file is left exactly as it was');
   }
   /* THE BRAND RULE IS THE LIST, NOT THE CAPITALS. Proved on the cell that made it a defect and on the names it
      is actually for, so a rule that stops protecting CORTEX fails here rather than in a pack. */
@@ -1157,6 +1187,20 @@ for (const code of targets) {
       if (prov) for (const [k] of add) { prov[code] = prov[code] || {}; prov[code][k] = { source: 'machine', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10), added: true }; }
     }
   }
+  /* A JSON PACK CANNOT CARRY A COMMENT, SO IT CARRIES THE MARKER AS METADATA. ident ships i18n/<code>.json,
+     and tools/i18n-translate.mjs writes "MACHINE TRANSLATION, UNREVIEWED" into a comment header for the .js
+     packs only - so every JSON pack the fill wrote said nothing about being machine-written while
+     tools/i18n-provenance.json said it was. Measured 2026-12-29 in run 52466504856: the fill moved eo 43->33
+     and eu 43->39 and the commit gate refused eo with "provenance says machine but the pack does not say
+     MACHINE TRANSLATION, UNREVIEWED", so 20 verified cells were thrown away. _-prefixed keys are metadata
+     everywhere else in this fleet, and the marker test reads the file's text, so the key is the container the
+     claim fits in. The insertion is text-level, like the key appends above, so the pack's formatting survives;
+     a pack that does not parse after the insertion is left exactly as it was. */
+  /* STAMPED ONLY WHERE THE PACK IS MACHINE-WRITTEN, because a marker on a pack a person wrote is a false claim
+     in the other direction. The run's own writes for this code, or a record that already says this code is
+     machine, are the two facts that justify it; a pack the run touched and did not write stays as it is. */
+  const machineHere = filled > 0 || Boolean(prov && prov[code] && Object.values(prov[code]).some((v) => v && v.source === 'machine'));
+  if (machineHere) text = stampJsonMarker(text, p);
   fs.writeFileSync(p, text);
   /* the pack says where its strings came from, in the same run that wrote them */
   const wrote = (add || []).map(([k]) => k);
