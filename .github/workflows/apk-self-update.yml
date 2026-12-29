@@ -146,6 +146,7 @@ jobs:
         run: python3 tools/android/fixture-provenance.py "$FIXTURE_JSON"
 
       - name: Install the older build, let the app update itself, read the version back
+        id: proof
         uses: ./.github/actions/android-emu
         # The values go through env, not through the script text. The emulator action substitutes its
         # `script` input into a shell step of its own, so a $VAR written there is expanded before the
@@ -176,7 +177,7 @@ jobs:
         if: always()
         run: |
           if [ ! -f ev/verdict.txt ]; then
-            echo "::error::COULD-NOT-RUN - the proof never wrote a verdict, so it did not get far enough to test the updater. The step above says where it stopped."
+            echo "::error::COULD-NOT-RUN - the proof never wrote a verdict, so it did not get far enough to test the updater. The step above says where it stopped. (reported from step: proof, outcome ${{ steps.proof.outcome }})"
             exit 1
           fi
           cat ev/verdict.txt

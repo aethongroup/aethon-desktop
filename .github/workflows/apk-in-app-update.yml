@@ -81,6 +81,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Drive the app's own updater
+        id: updater
         uses: reactivecircus/android-emulator-runner@v2
         env:
           MODE: ${{ inputs.mode }}
@@ -107,7 +108,7 @@ jobs:
         shell: bash
         run: |
           if [ ! -s ev/verdict.txt ]; then
-            echo "COULD-NOT-RUN: the emulator step wrote no verdict, so the update was not measured"
+            echo "COULD-NOT-RUN: the emulator step wrote no verdict, so the update was not measured (reported from step: updater, outcome ${{ steps.updater.outcome }})"
             exit 3
           fi
           cat ev/verdict.txt
@@ -121,7 +122,7 @@ jobs:
           case "$(head -1 ev/verdict.txt)" in
             PASS*) echo "fact - the update was proven, and the version read at the end is the one that was asked for. This line says nothing about whether the app came back; the experience line above does." ;;
             COULD-NOT-RUN*)
-              echo "COULD-NOT-RUN: the updater was never driven - a tap that missed or a row that was never there. Read the frames in ev/, they say which screen it stopped on"
+              echo "COULD-NOT-RUN: the updater was never driven - a tap that missed or a row that was never there. Read the frames in ev/, they say which screen it stopped on (reported from step: updater, outcome ${{ steps.updater.outcome }})"
               exit 3 ;;
             FAIL*) exit 1 ;;
             *) echo "FAIL: the verdict file starts with something that is not a verdict: $(head -1 ev/verdict.txt)"; exit 1 ;;

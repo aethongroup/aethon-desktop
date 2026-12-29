@@ -101,6 +101,7 @@ jobs:
           echo "--- probe-d/_redirects (the real file)"; grep -c . probe-d/_redirects
 
       - name: Publish both tables to preview branches, then read the entries back by index
+        id: probe
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ env.ACCOUNT }}
@@ -155,7 +156,7 @@ jobs:
           base_a=$(grep -m1 . /tmp/probe-urls.txt | head -1)
           base_b=$(sed -n '2p' /tmp/probe-urls.txt)
           if [ -z "$base_a" ] || [ -z "$base_b" ]; then
-            echo "COULD-NOT-RUN: the two preview addresses were not both recorded, so the ceiling was not measured. This is not a pass."
+            echo "COULD-NOT-RUN: the two preview addresses were not both recorded, so the ceiling was not measured. This is not a pass. (reported from step: probe, outcome ${{ steps.probe.outcome }})"
             exit 3
           fi
           a106=$(curl -s -o /dev/null -w '%{http_code}' "$base_a/r106")
