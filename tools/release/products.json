@@ -542,7 +542,9 @@
   "identity": {
     "_note": "Where each release family writes what it was built from, inside the published asset: the file tools/release/verify-release-exact.sh reads to bind the bytes a person downloads to the commit they were built from. It is declared here, not in the check, because a path the check carried would be a hand-kept list that goes stale the way the mirror list did. Keyed by the tag family (everything before -v). A family declared here whose asset does not carry the file FAILS the provenance check loudly: a missing identity is not a reason to skip reading it. A family not named here falls back to `default`, and a missing default is reported as COULD NOT LOOK, which is the state every family was in before this entry existed.",
     "default": "assets/build-identity.json",
-    "nur-android": "assets/build-identity.json"
+    "nur-android": "assets/build-identity.json",
+    "stash-android": "assets/version.json",
+    "_note_stash": "STASH writes assets/version.json, not the default build-identity.json: tools/release/stash-payload-stamp.py writes that path, and its own header explains why the document states web_build \"none\" instead of omitting the field - STASH packages no page, so there is no web build for it to be behind. Measured 2026-12-29: stash-android-v1.1.6 published and its provenance step answered COULD NOT LOOK because this map sent it looking for assets/build-identity.json while the APK carried assets/version.json with a payload id in it. A declared path that no build writes is not a missing identity; it is the wrong path, and the release was refused for it."
   },
   "lucid": {
     "payload_from_run_tree": true,
@@ -1071,7 +1073,7 @@
     "_note_owner": "EON's site lives in aethongroup/eon, which is why the paths below are relative to that repo's root and not this one. Declared here rather than in a file beside the tree because this is the one table the tools that need an id read. NO CREDENTIAL IN THE FLEET REACHES THAT REPOSITORY (measured 2026-12-26: the land token is aethon-desktop only, the workflows token's selection is overdrive/forge/prism). So eon's ?v= restamp cannot be done from here: build-id.py eon --from-tree eon-web answers 'e734d3e8', which is not an id, and sync-builds.mjs refuses it with \"an unmeasured build and a build id must not look the same\". The stamper belongs in aethongroup/eon beside web/public, and it is the same tool - EON_ROOT=web/public node tools/sync-builds.mjs - not a second one. Parked deliberately on 2026-12-26 rather than asked for as a third credential; the site carries a stale ?v= until that repository is reachable.",
     "_note_version": "EON declares no desktop.dir and no version_from on purpose, and tree-version.sh's SKIP names that. The desktop package is assembled from the live site rather than from a tree in this repository, so the number is asserted by the guard that compares the dispatched version with what the site actually serves - not by a file here, and not by this script reading a URL, which would fail when a deploy is down and pass when the site is wrong the same way the dispatch is. The only version.json for EON in this repository is eon-android-src/www/version.json, the Android payload, and it is not this product's number.",
     "owner": "aethongroup/eon",
-  "repo": "aethongroup/eon",
+    "repo": "aethongroup/eon",
     "site": "https://aethon-eon.pages.dev",
     "web": {
       "dir": "web/public",

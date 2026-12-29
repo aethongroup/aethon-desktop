@@ -259,7 +259,11 @@ verify() { # tag repo asset dir sidecar
     fi
     couldnot "the asset carries no $ipath, so the commit it was built from was not measured"
   fi
-  commit=$(printf '%s' "$ident" | jq -r '.commit // ""' 2>/dev/null)
+  # `commit` is the schema field. `source_commit` is the same fact under the name STASH's stamper writes
+  # (tools/release/stash-payload-stamp.py), and it is accepted because the document is already inside a
+  # published APK: renaming the field would need a re-cut, and a check that refuses the bytes a product
+  # really ships is a defect in the check. Measured 2026-12-29 on stash-android-v1.1.6.
+  commit=$(printf '%s' "$ident" | jq -r '.commit // .source_commit // ""' 2>/dev/null)
   # The build writes versionName; `version` is accepted because an older identity carried it.
   version=$(printf '%s' "$ident" | jq -r '.versionName // .version // ""' 2>/dev/null)
   [ -n "$commit" ] || couldnot "the APK's build identity carries no commit"
