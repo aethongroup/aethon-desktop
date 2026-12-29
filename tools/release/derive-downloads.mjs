@@ -584,9 +584,27 @@ function siteCompareState(siteLine) {
 function annotateAgainstSite(platforms, site, measuredAt = null) {
   if (!site || !site.declared) return;
   const readFrom = site.versionSource || site.app || 'the product site';
+  /* THE SAME BUILD IS NOT BEHIND, WHATEVER THE LABEL SAYS. A web release is named by its build - the tag is
+     prism-web-v9667d51dc97b and the file inside is prism-v9667d51dc97b-web.zip - while its version label is
+     whatever the product's number was when it was cut. Measured 2026-12-29: prism/web said 1.0.158 against a
+     site at 1.0.159, and both named v9667d51dc97b, so the feed carried a behind block for two names of one
+     build. A behind block nobody can act on is the noise that teaches a reader to skip the ones that matter.
+     The test is the artifact's own name, not a field that might mean something else on another platform: the
+     row's tag, file or url has to contain the build the site states. When it does, the row records that it is
+     the same build and is not compared by version; when it does not, the version comparison below runs as
+     before. */
+  const siteBuild = site.build ? String(site.build) : null;
   for (const os of Object.keys(platforms)) {
     const row = platforms[os];
     if (!row || !row.version) continue;
+    if (siteBuild) {
+      const names = [row.tag, row.file, row.url].filter(Boolean).map(String);
+      if (names.some((n) => n.includes(siteBuild))) {
+        row.sameBuildAsSite = { build: siteBuild, rowVersion: row.version, siteVersion: site.declared, readFrom,
+          ...(site.deployedAt ? { deployedAt: site.deployedAt } : {}), ...(measuredAt ? { measuredAt } : {}) };
+        continue;
+      }
+    }
     const cmp = compareVersions(row.version, site.declared);
     if (cmp === 'unparsed') {
       row.notComparable = { row: row.version, site: site.declared, readFrom,
@@ -994,6 +1012,23 @@ if (process.argv.includes('--self-test')) {
     const odd = { desktop: { state: 'build', version: '0.1.12' } };
     annotateAgainstSite(odd, { declared: '1.0.15', versionSource: 'x' });
     if (!odd.desktop.behind) failures.push('two comparable numbers were not compared');
+    /* THE SAME BUILD IS NOT BEHIND. Measured 2026-12-29 on prism/web: version 1.0.158, tag
+       prism-web-v9667d51dc97b, against a site declaring 1.0.159 build v9667d51dc97b. The feed carried a
+       behind block for two names of one build, and this is the case that has to stop it. */
+    const sameBuildRow = { web: { state: 'build', version: '1.0.158', tag: 'prism-web-v9667d51dc97b',
+      file: 'prism-v9667d51dc97b-web.zip' } };
+    annotateAgainstSite(sameBuildRow, { declared: '1.0.159', build: 'v9667d51dc97b',
+      versionSource: 'https://prism-axd.pages.dev/version.json' });
+    if (sameBuildRow.web.behind) failures.push('a row naming the same build as the site was marked behind: ' + JSON.stringify(sameBuildRow.web));
+    if (!sameBuildRow.web.sameBuildAsSite || sameBuildRow.web.sameBuildAsSite.build !== 'v9667d51dc97b') {
+      failures.push('a row naming the same build as the site did not record that: ' + JSON.stringify(sameBuildRow.web));
+    }
+    /* AND THE ARM THAT HAS TO STILL FAIL: a lower version whose artifact names a DIFFERENT build is behind. */
+    const otherBuildRow = { web: { state: 'build', version: '1.0.158', tag: 'prism-web-v0123456789ab',
+      file: 'prism-v0123456789ab-web.zip' } };
+    annotateAgainstSite(otherBuildRow, { declared: '1.0.159', build: 'v9667d51dc97b',
+      versionSource: 'https://prism-axd.pages.dev/version.json' });
+    if (!otherBuildRow.web.behind) failures.push('a row naming a different build from the site was not marked behind: ' + JSON.stringify(otherBuildRow.web));
   }
   /* WHICH DOCUMENTS COUNT AS A WEB BUILD DOCUMENT, because the second path is only tried when the first is not
      one. A pointer document is not a web build document, a build id is not a version, and a plain x.y.z is. */
