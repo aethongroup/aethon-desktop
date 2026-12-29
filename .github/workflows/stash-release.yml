@@ -371,12 +371,28 @@ jobs:
           # a flag is one more thing that can fail to travel, and it did - the first idempotent re-run got
           # to this line with ALREADY unset and died on "a release with the same tag name already exists".
           # The bytes were already compared above, so if the tag is here, these files are already here.
+          # THE DIGESTS GO UP WITH THE FILES, NOT AFTER THEM. Measured 2026-12-29 on stash-android-v1.1.6: the
+          # create uploaded three APKs, the platform gate then looked for the suffixes the family declares -
+          # .apk AND .apk.sha256 - found no checksum beside any of them, called android missing and refused the
+          # publish, and the digest loop below never ran because it sits after the gate. A digest written after
+          # the gate that needs it is a digest that never arrives.
+          # Each one is computed from the bytes AS PUBLISHED - the renamed file, not the build artifact's
+          # original name - and then checked against that file with sha256sum -c, so a digest nobody compared
+          # to anything cannot ship as a receipt.
+          SIDECARS=()
+          for f in "${ASSETS[@]}"; do
+            ( cd "$(dirname "$f")" && sha256sum "$(basename "$f")" > "$(basename "$f").sha256" )
+            ( cd "$(dirname "$f")" && sha256sum -c "$(basename "$f").sha256" >/dev/null ) \
+              || { echo "FAIL: the digest written beside $(basename "$f") does not match the file it names"; exit 1; }
+            SIDECARS+=("$f.sha256")
+            echo "digest ready: $(basename "$f").sha256 -> $(cut -d' ' -f1 "$f.sha256")"
+          done
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "note: $TAG already exists and carries these exact files, so nothing is created; the run continues to the pointer"
           else
             # --draft: the create uploads after it makes the release public, so a person could open the tag while
             # the three apks were still arriving.
-            gh release create "$TAG" --draft "${ASSETS[@]}" --title "STASH $VNAME" --notes-file "$NOTES" --target "${{ github.sha }}"
+            gh release create "$TAG" --draft "${ASSETS[@]}" "${SIDECARS[@]}" --title "STASH $VNAME" --notes-file "$NOTES" --target "${{ github.sha }}"
             bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" > /tmp/publish-gate.txt 2>&1 || { rc=$?; cat /tmp/publish-gate.txt; LV=$(node tools/ci/log-verdict.mjs --log /tmp/publish-gate.txt --exit 3 --json 2>/dev/null || true); case "$LV" in *'"line":null'*) echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set" ;; "") echo "COULD NOT MEASURE: the publisher exited $rc and the log reader could not answer, so the cause was not measured; $TAG stays a draft and nothing was published." ;; *) echo "COULD NOT MEASURE: the publisher could not read the release, so nothing about $TAG was measured; it stays a draft and nothing was published. The reader said: $LV" ;; esac; exit "$rc"; }; cat /tmp/publish-gate.txt
           fi
           echo "created $TAG"
