@@ -39,7 +39,7 @@
   const isAr = () => langOf() === "ar";
 
   const S = { groups: [], open: null, msgs: [], sheet: false, creating: false, adding: false, stats: null, kind: "msg", busy: false, err: "", tg: null,
-              self: [], selfOpen: false, selfErr: "", selfBusy: false, selfCopied: "", selfLoaded: false };
+              self: [], selfOpen: false, selfErr: "", selfBusy: false, selfCopied: "", selfLoaded: false, selfQ: "" };
   const T = {
     ar: { unnamed: "جروب بلا اسم", chat: "الشات", groups: "جروبات", members: "أعضاء", messages: "رسايل", newg: "جروب جديد", all: "كل الجروبات",
           nums: "الأرقام", back: "رجوع", add: "إضافة", send: "إرسال", empty: "مفيش جروبات لسه. اعمل جروب وابدأ.",
@@ -60,7 +60,7 @@
           self: "مع نفسك", self_sub: "خاص بيك · محدش بيشوفه غيرك", self_ph: "اكتب لنفسك… لينك أو برومبت أو فكرة",
           self_save: "احفظ", self_empty: "لسه مفيش حاجة. أي حاجة تكتبها هنا تفضل محفوظة وترجع تلاقيها.",
           self_copy: "نسخ", self_copied: "تم النسخ", self_del: "مسح", self_fail: "مش قادر أحفظ دلوقتي، جرب تاني",
-          self_copy_fail: "مش قادر أنسخ، اختار الكلام وانسخه بنفسك", self_count: "محفوظ" },
+          self_copy_fail: "مش قادر أنسخ، اختار الكلام وانسخه بنفسك", self_count: "محفوظ", self_search: "دوّر في اللي كتبته", self_nomatch: "مفيش حاجة فيها الكلمة دي", self_plain: "الجهاز ده مش بيدعم التشفير، فالنوتس محفوظة هنا من غير تشفير" },
     en: { unnamed: "Unnamed group", chat: "Chat", groups: "groups", members: "members", messages: "messages", newg: "New group", all: "All groups",
           nums: "Numbers", back: "Back", add: "Add", send: "Send", empty: "No groups yet. Make one and start.",
           att_file: "File", att_image: "Photo", att_cam: "Camera", att_voice: "Voice note",
@@ -80,14 +80,14 @@
           self: "Notes to self", self_sub: "private · only you can see it", self_ph: "Write to yourself… a link, a prompt, an idea",
           self_save: "Save", self_empty: "Nothing here yet. Anything you write stays, and is here when you come back.",
           self_copy: "Copy", self_copied: "Copied", self_del: "Delete", self_fail: "Could not save right now, try again",
-          self_copy_fail: "Could not copy, select the text and copy it yourself", self_count: "saved" },
+          self_copy_fail: "Could not copy, select the text and copy it yourself", self_count: "saved", self_search: "Search your notes", self_nomatch: "Nothing here matches that", self_plain: "This device cannot encrypt, so these notes are stored here unencrypted" },
     fr: { unnamed: "Groupe sans nom", chat: "Discussion", groups: "groupes", members: "membres", messages: "messages", newg: "Nouveau groupe", all: "Tous les groupes", nums: "Chiffres", back: "Retour", add: "Ajouter", send: "Envoyer", empty: "Aucun groupe pour l’instant. Créez-en un et commencez.", att_file: "Fichier", att_image: "Photo", att_cam: "Appareil photo", att_voice: "Note vocale", att_big: "La limite est de 25 Mo. Ce fichier est plus gros.", att_bad: "Ce type n’est pas autorisé. Images, sons, vidéos, PDF et texte simple uniquement.",
           fmt_code: "code", fmt_link: "lien", fmt_table: "tableau", fmt_number: "nombre", fmt_date: "date", fmt_image: "image",
           sending_as: "envoyé comme", as_plain: "en texte simple", use_type: "comme son type", name_ph: "Nom du groupe", create: "Créer", msg_ph: "Écrivez un message", no_msgs: "Aucun message dans ce groupe", nobody: "Personne dans la salle en ce moment, écrivez le nom ci-dessus", who_ph: "Nom du compte", request: "demande", ask: "question", task: "devoir", issue: "problème", done: "fait", open: "ouvert", dm: "Message privé", signin: "Connectez-vous d’abord pour les groupes", you: "vous", replies: "messages", first: "première réponse", resolved: "résolus", requests: "demandes", aishare: "réponses auto", last7: "7 derniers jours", load: "par personne", kind: "type", no_num: "pas encore de chiffres", tg: "Telegram", tg_hint: "Envoyez ce code au bot sur Telegram et il se lie à votre compte. Le code dure 10 minutes.", tg_fail: "Impossible de créer un code pour l’instant, réessayez", link_ph: "Le lien du groupe WhatsApp ou Telegram", link_hint: "Collez le lien du groupe. Les membres viennent de ce groupe, pas d’une liste ici.", bad_title: "Un nom de groupe demande au moins deux lettres", bad_link: "Ce n’est pas un lien de groupe WhatsApp ou Telegram", create_fail: "Impossible de créer le groupe pour l’instant, réessayez", waiting: "en attente du lien",
           self: "Notes personnelles", self_sub: "privé · vous seul le voyez", self_ph: "Écrivez-vous… un lien, un prompt, une idée",
           self_save: "Enregistrer", self_empty: "Rien encore. Tout ce que vous écrivez ici reste, et vous le retrouverez.",
           self_copy: "Copier", self_copied: "Copié", self_del: "Supprimer", self_fail: "Impossible d’enregistrer pour l’instant, réessayez",
-          self_copy_fail: "Impossible de copier, sélectionnez le texte et copiez-le", self_count: "enregistré" }
+          self_copy_fail: "Impossible de copier, sélectionnez le texte et copiez-le", self_count: "enregistré", self_search: "Rechercher dans vos notes", self_nomatch: "Rien ne correspond", self_plain: "Cet appareil ne peut pas chiffrer : vos notes sont stockées ici sans chiffrement" }
   };
   const t = (k) => (T[langOf()] || T.en)[k] || T.en[k] || k;
 
@@ -360,6 +360,50 @@
      student's notes even by mistake, and it is the same store on the phone, the window and the web. */
   const SELF_CACHE = "ah.self";
   const SELF_OWNER = "ah.self.owner";
+  /* THE SERVER COPY IS OFF UNLESS HE TURNS IT ON. Measured 2026-12-29: every note was POSTed to the room server and
+     held there in an in-memory map keyed by the account's lower-cased name, capped at 500 with the oldest dropped
+     silently and lost on a restart. That is a server log with a friendly name, not a chat with yourself. A note now
+     lives on the device, encrypted at rest, and the network is used only when this flag is set. */
+  const SELF_SERVER_FLAG = "ah.self.server";
+  function selfServerOn() { try { return localStorage.getItem(SELF_SERVER_FLAG) === "1"; } catch (e) { return false; } }
+  /* ENCRYPTED AT REST WITH A KEY DERIVED FROM THE ACCOUNT'S OWN TOKEN. Not a passphrase the person has to remember -
+     that would lose the notes the first time it was forgotten - and not plain text in storage either. What this buys:
+     the stored bytes are unreadable without the token, so a copied localStorage, a backup or another app on the same
+     origin reads ciphertext. What it does not buy, said plainly: whoever holds the token can decrypt, so this is
+     protection for the bytes at rest and not against someone who already has the account. */
+  let SELF_KEY_CACHE = null;
+  async function selfKey() {
+    if (SELF_KEY_CACHE) return SELF_KEY_CACHE;
+    const tk = token();
+    if (!tk || typeof crypto === "undefined" || !crypto.subtle) return null;
+    const enc = new TextEncoder();
+    const base = await crypto.subtle.importKey("raw", enc.encode(tk), "PBKDF2", false, ["deriveKey"]);
+    SELF_KEY_CACHE = await crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt: enc.encode("ah.self|" + String(myName() || "").toLowerCase()), iterations: 120000, hash: "SHA-256" },
+      base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    return SELF_KEY_CACHE;
+  }
+  function b64(buf) { let s = ""; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); }
+  function unb64(str) { const s = atob(str); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+  async function encSelf(list) {
+    const k = await selfKey();
+    if (!k) return null;
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, new TextEncoder().encode(JSON.stringify(list)));
+    return "v1:" + b64(iv) + ":" + b64(ct);
+  }
+  async function decSelf(str) {
+    if (!str) return [];
+    if (String(str).indexOf("v1:") !== 0) { try { const v = JSON.parse(str); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+    const k = await selfKey();
+    if (!k) return [];
+    const parts = String(str).split(":");
+    try {
+      const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(parts[1]) }, k, unb64(parts[2]));
+      const v = JSON.parse(new TextDecoder().decode(pt));
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
   /* THE DEVICE KEEPS ONE ACCOUNT'S NOTES AT A TIME, AND NOT EVEN THAT ACROSS A HAND-OVER. A classroom machine is the
      normal case, not the edge. The copy was one key for the whole origin, so the next student to sign in painted the
      last one's notes before the server answered. It is keyed by account now, and it is deleted the moment the account
@@ -378,20 +422,41 @@
     if (!n) { if (selfCacheOwner()) clearSelfCache(); return; }
     if (selfCacheOwner() !== n) { clearSelfCache(); try { localStorage.setItem(SELF_OWNER, n); } catch (e) {} }
   }
-  function cachedSelf() {
+  function cacheSelf() {
     selfCacheFor(myName());
-    try { const v = JSON.parse(localStorage.getItem(selfCacheKey()) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+    const key = selfCacheKey();
+    const list = S.self.slice(-500);
+    if (!token()) { try { localStorage.removeItem(key); } catch (e) {} return; }
+    encSelf(list).then((blob) => {
+      /* A DEVICE THAT CANNOT ENCRYPT MUST NOT LOSE THE NOTE. Old WebViews have no crypto.subtle, and the first
+         version of this returned early and stored nothing - a note that looked saved and was gone on reload. It
+         falls back to plain JSON here and says so in the thread, because losing it is worse than an honest warning
+         and silence about either is worst. */
+      try {
+        if (blob) { localStorage.setItem(key, blob); localStorage.removeItem(key + ".plain"); }
+        else { localStorage.setItem(key + ".plain", JSON.stringify(list)); }
+      } catch (e) {}
+    }).catch(() => {
+      try { localStorage.setItem(key + ".plain", JSON.stringify(list)); } catch (e) {}
+    });
   }
-  function cacheSelf() { selfCacheFor(myName()); try { localStorage.setItem(selfCacheKey(), JSON.stringify(S.self.slice(-500))); } catch (e) {} }
+  /* A NOTE SAVED ON THIS DEVICE ALWAYS COMES BACK, EVEN WHEN THERE IS NO NETWORK AND EVEN WHEN THE SERVER COPY IS OFF.
+     The decrypt is async, so the thread paints the moment it is ready rather than blocking the room on a key. */
   async function loadSelf() {
     selfCacheFor(token() ? myName() : "");
     if (!token()) { S.self = []; S.selfLoaded = true; paint(); return; }
-    /* THE DEVICE'S COPY PAINTS FIRST. On a weak connection a student sees the notes he wrote yesterday while the
-       server is still answering, instead of an empty screen that reads like the notes were lost. The server's
-       answer replaces it the moment it arrives. */
-    if (!S.selfLoaded) { S.self = cachedSelf(); S.selfLoaded = true; paint(); }
+    let raw = null, plain = null;
+    try { raw = localStorage.getItem(selfCacheKey()); plain = localStorage.getItem(selfCacheKey() + ".plain"); } catch (e) {}
+    S.selfPlain = !raw && !!plain;
+    const local = raw ? await decSelf(raw) : (plain ? (() => { try { const v = JSON.parse(plain); return Array.isArray(v) ? v : []; } catch (e) { return []; } })() : []);
+    if (!S.selfLoaded) { S.self = local; S.selfLoaded = true; paint(); }
+    if (!selfServerOn()) return;
     const d = await api("/self?token=" + encodeURIComponent(token()));
-    if (d && d.ok && Array.isArray(d.notes)) { S.self = d.notes; cacheSelf(); paint(); }
+    if (d && d.ok && Array.isArray(d.notes)) {
+      /* the server's list wins only when it has something to say: an empty answer must not erase notes this device
+         is holding, which is how a server restart used to look like a wipe */
+      if (d.notes.length || !local.length) { S.self = d.notes; cacheSelf(); paint(); }
+    }
   }
   function openSelf() {
     S.selfOpen = true; S.selfErr = ""; S.stats = null; paint();
@@ -414,21 +479,34 @@
     if (!inp || !inp.value.trim() || S.selfBusy) return;
     const text = inp.value.trim();
     S.selfBusy = true;
-    const d = await api("/self/send", { token: token(), text: text });
-    S.selfBusy = false;
-    if (d && d.ok && d.note) {
-      if (!S.self.some((n) => n.id === d.note.id)) S.self = S.self.concat([d.note]);
-      cacheSelf(); S.selfErr = ""; inp.value = "";
-    } else {
-      /* THE WORDS STAY IN THE BOX WHEN THE SAVE FAILS. A note that vanishes because the connection dropped is
-         exactly the thing this feature exists to prevent. */
-      S.selfErr = t("self_fail");
+    /* THE DEVICE IS THE STORE UNLESS HE TURNS THE SERVER ON. The note is written here first, always, so a dropped
+       connection cannot lose it; the network is a copy and never the only home. */
+    const note = { id: "l" + Date.now() + Math.random().toString(36).slice(2, 7), text: text, at: new Date().toISOString(), local: true };
+    S.self = S.self.concat([note]);
+    cacheSelf();
+    S.selfErr = "";
+    inp.value = "";
+    if (selfServerOn()) {
+      const d = await api("/self/send", { token: token(), text: text });
+      if (d && d.ok && d.note) {
+        S.self = S.self.map((x) => (x.id === note.id ? d.note : x));
+        cacheSelf();
+      } else {
+        /* the note is safe on the device; say the copy did not go, not that the note is lost */
+        S.selfErr = t("self_fail");
+      }
     }
+    S.selfBusy = false;
     paint(); selfBottom();
   }
   async function selfDel(id) {
-    const d = await api("/self/delete", { token: token(), id: id });
-    if (d && d.ok) { S.self = S.self.filter((n) => n.id !== id); cacheSelf(); paint(); }
+    const n = S.self.find((x) => x.id === id);
+    if (selfServerOn() && n && !n.local) {
+      const d = await api("/self/delete", { token: token(), id: id });
+      if (!d || !d.ok) { S.selfErr = t("self_fail"); paint(); return; }
+    }
+    S.self = S.self.filter((x) => x.id !== id);
+    cacheSelf(); paint();
   }
   async function copyNote(id) {
     const n = S.self.find((x) => x.id === id);
@@ -472,7 +550,12 @@
   }
 
   function selfThread() {
-    const notes = S.self.map((n) => `<div class="ah-m mine ah-note">
+    /* FINDING IT AGAIN IS HALF THE FEATURE. He asked for a place to put links and prompts and come back to; a list
+       that can only be scrolled stops being that at about forty notes. The search reads the notes this device holds,
+       so it works with no network and answers as fast as he types. */
+    const q = String(S.selfQ || "").trim().toLowerCase();
+    const shown = q ? S.self.filter((n) => String(n.text || "").toLowerCase().indexOf(q) >= 0) : S.self;
+    const notes = shown.map((n) => `<div class="ah-m mine ah-note">
         <div class="ah-mtop"><b>${t("you")}</b><i>${when(n.at)}</i>
           <span class="ah-note-btns">
             <button class="ah-note-b" data-chat="selfcopy" data-id="${esc(n.id)}">${S.selfCopied === n.id ? t("self_copied") : t("self_copy")}</button>
@@ -488,7 +571,12 @@
           <span class="ah-av sm self">✎</span>
           <div class="ah-who"><b>${t("self")}</b><small>${t("self_sub")}</small></div>
         </div>
-        <div class="ah-msgs">${notes || `<div class="pn">${t("self_empty")}</div>`}</div>
+        <div class="ah-selfsearch">
+          <input id="ahSelfSearch" value="${esc(S.selfQ || "")}" placeholder="${t("self_search")}" aria-label="${t("self_search")}">
+          ${q ? `<span class="ah-selfcount">${shown.length}/${S.self.length}</span>` : ""}
+        </div>
+        ${S.selfPlain ? `<div class="ah-att-err">${t("self_plain")}</div>` : ""}
+        <div class="ah-msgs">${notes || `<div class="pn">${q ? t("self_nomatch") : t("self_empty")}</div>`}</div>
         <div class="ah-fmtbar" id="ahFmt" hidden></div>
         <div class="ah-comp">
           <input id="ahSelfMsg" placeholder="${t("self_ph")}" maxlength="4000">
@@ -687,6 +775,14 @@
     else if (act === "att-image") { ev.preventDefault(); var f2 = document.getElementById("ahPickImage"); if (f2) f2.click(); }
     else if (act === "att-cam") { ev.preventDefault(); var f3 = document.getElementById("ahPickCam"); if (f3) f3.click(); }
     else if (act === "att-voice") { ev.preventDefault(); toggleRec(); }
+  });
+  document.addEventListener("input", (ev) => {
+    if (!ev.target || ev.target.id !== "ahSelfSearch") return;
+    S.selfQ = ev.target.value || "";
+    const caret = ev.target.selectionStart;
+    paint();
+    const again = document.getElementById("ahSelfSearch");
+    if (again) { again.focus(); try { again.setSelectionRange(caret, caret); } catch (e) {} }
   });
   document.addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter") return;
