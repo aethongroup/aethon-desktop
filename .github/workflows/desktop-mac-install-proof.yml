@@ -118,7 +118,7 @@ jobs:
           # ONE PLACE THAT RECORDS HOW THIS STEP ENDED, so an inline `exit 1`, a `|| { ...; exit 1; }` or a
           # command that fails under set -e cannot leave the proof with no verdict at all. The last step to end
           # wins; a step that ends 0 says nothing, and only the verdict step turns an absence into a word.
-          trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
+          FAIL_CMD=''; FAIL_LINE=''; trap 'FAIL_CMD="$BASH_COMMAND"; FAIL_LINE="$LINENO"' ERR; trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then printf "COULD-NOT-RUN: this step ended 3 at line %s running: %s - the rows above are everything it managed to say\n" "${FAIL_LINE:-?}" "${FAIL_CMD:-an unrecorded command}" > ev/verdict.txt; else printf "FAIL: this step ended %s at line %s running: %s - the rows above are everything it managed to say\n" "$rc" "${FAIL_LINE:-?}" "${FAIL_CMD:-an unrecorded command}" > ev/verdict.txt; fi ;; esac' EXIT
           mkdir -p "$RUNNER_TEMP/proof"
           gh release download "${{ inputs.tag }}" --repo "${{ inputs.repo }}" \
             --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/proof" --clobber
@@ -144,7 +144,7 @@ jobs:
           # ONE PLACE THAT RECORDS HOW THIS STEP ENDED, so an inline `exit 1`, a `|| { ...; exit 1; }` or a
           # command that fails under set -e cannot leave the proof with no verdict at all. The last step to end
           # wins; a step that ends 0 says nothing, and only the verdict step turns an absence into a word.
-          trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
+          FAIL_CMD=''; FAIL_LINE=''; trap 'FAIL_CMD="$BASH_COMMAND"; FAIL_LINE="$LINENO"' ERR; trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then printf "COULD-NOT-RUN: this step ended 3 at line %s running: %s - the rows above are everything it managed to say\n" "${FAIL_LINE:-?}" "${FAIL_CMD:-an unrecorded command}" > ev/verdict.txt; else printf "FAIL: this step ended %s at line %s running: %s - the rows above are everything it managed to say\n" "$rc" "${FAIL_LINE:-?}" "${FAIL_CMD:-an unrecorded command}" > ev/verdict.txt; fi ;; esac' EXIT
           MNT=$(mktemp -d)
           hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" >/dev/null
           echo "MOUNT=$MNT" >> "$GITHUB_ENV"
@@ -189,7 +189,7 @@ jobs:
           # ONE PLACE THAT RECORDS HOW THIS STEP ENDED, so an inline `exit 1`, a `|| { ...; exit 1; }` or a
           # command that fails under set -e cannot leave the proof with no verdict at all. The last step to end
           # wins; a step that ends 0 says nothing, and only the verdict step turns an absence into a word.
-          trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
+          FAIL_CMD=''; FAIL_LINE=''; trap 'FAIL_CMD="$BASH_COMMAND"; FAIL_LINE="$LINENO"' ERR; trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then printf "COULD-NOT-RUN: this step ended 3 at line %s running: %s - the rows above are everything it managed to say\n" "${FAIL_LINE:-?}" "${FAIL_CMD:-an unrecorded command}" > ev/verdict.txt; else printf "FAIL: this step ended %s at line %s running: %s - the rows above are everything it managed to say\n" "$rc" "${FAIL_LINE:-?}" "${FAIL_CMD:-an unrecorded command}" > ev/verdict.txt; fi ;; esac' EXIT
           PLIST="/Applications/${APP}/Contents/Info.plist"
           test -f "$PLIST" || { echo "FAIL: the installed app has no Info.plist, so it is not a bundle a person can open"; exit 1; }
           GOT=$(defaults read "$PLIST" CFBundleShortVersionString)
@@ -208,7 +208,7 @@ jobs:
           # ONE PLACE THAT RECORDS HOW THIS STEP ENDED, so an inline `exit 1`, a `|| { ...; exit 1; }` or a
           # command that fails under set -e cannot leave the proof with no verdict at all. The last step to end
           # wins; a step that ends 0 says nothing, and only the verdict step turns an absence into a word.
-          trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
+          FAIL_CMD=''; FAIL_LINE=''; trap 'FAIL_CMD="$BASH_COMMAND"; FAIL_LINE="$LINENO"' ERR; trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then printf "COULD-NOT-RUN: this step ended 3 at line %s running: %s - the rows above are everything it managed to say\n" "${FAIL_LINE:-?}" "${FAIL_CMD:-an unrecorded command}" > ev/verdict.txt; else printf "FAIL: this step ended %s at line %s running: %s - the rows above are everything it managed to say\n" "$rc" "${FAIL_LINE:-?}" "${FAIL_CMD:-an unrecorded command}" > ev/verdict.txt; fi ;; esac' EXIT
           open -a "/Applications/${APP}" || { echo "FAIL: open refused to launch the installed app"; exit 1; }
           sleep 25
           # A process that starts and dies is a failure, so this is checked after the wait, not before it.
@@ -228,7 +228,7 @@ jobs:
           # ONE PLACE THAT RECORDS HOW THIS STEP ENDED, so an inline `exit 1`, a `|| { ...; exit 1; }` or a
           # command that fails under set -e cannot leave the proof with no verdict at all. The last step to end
           # wins; a step that ends 0 says nothing, and only the verdict step turns an absence into a word.
-          trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
+          FAIL_CMD=''; FAIL_LINE=''; trap 'FAIL_CMD="$BASH_COMMAND"; FAIL_LINE="$LINENO"' ERR; trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then printf "COULD-NOT-RUN: this step ended 3 at line %s running: %s - the rows above are everything it managed to say\n" "${FAIL_LINE:-?}" "${FAIL_CMD:-an unrecorded command}" > ev/verdict.txt; else printf "FAIL: this step ended %s at line %s running: %s - the rows above are everything it managed to say\n" "$rc" "${FAIL_LINE:-?}" "${FAIL_CMD:-an unrecorded command}" > ev/verdict.txt; fi ;; esac' EXIT
           OUT="$RUNNER_TEMP/proof/${{ inputs.product }}-macos-running.png"
           if ! screencapture -x "$OUT" 2>/tmp/screencapture.err; then
             echo "COULD-NOT-RUN: screencapture failed on this runner ($(cat /tmp/screencapture.err 2>/dev/null | sed -n '1,2p')) - there is no window server session to photograph, so this run cannot say the app drew"
@@ -284,6 +284,13 @@ jobs:
                # Contents/Resources, so the id comes from the same bytes this run photographed. A bundle with no
                # readable identity is COULD-NOT-RUN: a frame that cannot say which deployment it is of claims nothing,
                # and must not be attributed to a guess.
+               # THE BUNDLE IS READ FROM /Applications, NOT FROM THE MOUNT: the step above copies the app in
+               # and detaches the dmg (line 183), so $MOUNT/$APP is gone by the time this runs. Measured
+               # 2026-12-30, run 52804252425: readdirSync threw on the detached path, node exited 1, and
+               # `set -e` killed the step with no sentence at all - the same silent shape this fix exists to
+               # remove. The installed copy is also the bundle this run actually launched and photographed.
+               APPB="/Applications/$APP"
+               [ -d "$APPB" ] || APPB="$MOUNT/$APP"
                BID=$(node -e '
                  const fs = require("fs"), path = require("path");
                  const dir = process.argv[1];
@@ -297,9 +304,9 @@ jobs:
                      try { const o = JSON.parse(m[0]); if (o.build) { console.log(o.build); process.exit(0); } } catch (e) {}
                    }
                  }
-               ' "$MOUNT/$APP")
-               if [ -z "$BID" ]; then echo "COULD-NOT-RUN: the app carries no build identity this proof could read, so the frame cannot say which deployment it is of; nothing is attributed and this run claims nothing about the picture"; exit 3; fi
-               echo "the app's own build id, read from its own bytes: $BID"
+               ' "$APPB" 2>/tmp/build-id.err) || BID=''
+               if [ -z "$BID" ]; then echo "COULD-NOT-RUN: the app at $APPB carries no build identity this proof could read ($(sed -n '1,2p' /tmp/build-id.err 2>/dev/null | tr '\n' ' ' || echo 'the reader printed nothing')), so the frame cannot say which deployment it is of; nothing is attributed and this run claims nothing about the picture"; exit 3; fi
+               echo "the app's own build id, read from $APPB: $BID"
                node tools/release/frame-provenance.mjs --write --dir "$RUNNER_TEMP/proof" \
                  --tag "${{ inputs.tag }}" --asset "${{ inputs.asset }}" --asset-sha256 "${{ inputs.sha256 }}" \
                  --build-id "$BID" --width 1440 --asset-file "$RUNNER_TEMP/proof/${{ inputs.asset }}" || { echo "FAIL: the screenshot could not be attributed to the release this run tested"; exit 1; }
@@ -327,7 +334,7 @@ jobs:
           # ONE PLACE THAT RECORDS HOW THIS STEP ENDED, so an inline `exit 1`, a `|| { ...; exit 1; }` or a
           # command that fails under set -e cannot leave the proof with no verdict at all. The last step to end
           # wins; a step that ends 0 says nothing, and only the verdict step turns an absence into a word.
-          trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: a step ended 3 without saying why" > ev/verdict.txt; else echo "FAIL: a step ended $rc; the step above says what it saw" > ev/verdict.txt; fi ;; esac' EXIT
+          FAIL_CMD=''; FAIL_LINE=''; trap 'FAIL_CMD="$BASH_COMMAND"; FAIL_LINE="$LINENO"' ERR; trap 'rc=$?; case $rc in 0) ;; *) mkdir -p ev; if [ "$rc" = "3" ]; then printf "COULD-NOT-RUN: this step ended 3 at line %s running: %s - the rows above are everything it managed to say\n" "${FAIL_LINE:-?}" "${FAIL_CMD:-an unrecorded command}" > ev/verdict.txt; else printf "FAIL: this step ended %s at line %s running: %s - the rows above are everything it managed to say\n" "$rc" "${FAIL_LINE:-?}" "${FAIL_CMD:-an unrecorded command}" > ev/verdict.txt; fi ;; esac' EXIT
           MNT=$(mktemp -d)
           hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT" >/dev/null
           trap 'hdiutil detach "$MNT" >/dev/null 2>&1 || true' EXIT
