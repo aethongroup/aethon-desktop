@@ -3,13 +3,26 @@ name: The room's app carries what the room's site carries
 # carries the page the site is serving - so a packaged page left behind would have shown up first in somebody's
 # hand, as a stale screen. EON has answered this since its parity workflow; the room had no equivalent.
 #
-# The check is tools/release/room-parity-check.mjs. It compares the build label both sides state, and then holds
-# BOTH pages to the capability rules the package carries in assets/build-identity.json - present and absent
-# strings - so a page that lost the credit line or grew a per-room join code is caught on whichever side it
-# happened, whether or not a number was bumped.
+# TWO ROWS, TWO MEANINGS, AND NEITHER STANDS IN FOR THE OTHER. Until 2026-12-30 there was one verdict, and it
+# compared the packaged page against the LIVE site's tip. So it went red every time the site deployed after the
+# last cut - a measurement defect with no defect behind it, because a package cut on Monday is not wrong for
+# failing to carry Tuesday's page - and its green could not tell a package that carries the page its own identity
+# names from a package that merely matched a page that had not moved yet. One verdict was answering two questions
+# and getting one of them wrong.
 #
-# It runs on a push to the room's tree, once a day, and on demand. It measures and nothing else: a red here is a
-# reason to cut a new APK, never a reason to re-cut an old release.
+#   ROW 1, PARITY - a correctness question. Does the published APK carry the page its own identity document
+#   describes? It holds the APK against ITSELF and reads no live page: the page's build label is the identity's
+#   build, the packaged page's sha256 is the identity's payload digest, its length is the identity's payloadBytes,
+#   and the capabilities the identity names hold in the packaged page. Nothing a site does can move this row; only
+#   a new cut can. Its red is a reason to cut, never a reason to re-cut an old release.
+#
+#   ROW 2, FRESHNESS - a staleness question. Is the page the site serves the one this package carries, and how far
+#   behind is it? It reports behind-by on every run, and goes red on the one actionable fact: the site serves a
+#   different build AND the package is more than 24 hours old. A page that moved under a package cut this morning
+#   is a fact about the world, not a defect, and saying so is the point of the row.
+#
+# The page's build id is a content id derived from the room's tree (build-id.py over app/), so two different ids
+# mean different bytes - not two names for one release number.
 on:
   push:
     branches: [main]
@@ -39,90 +52,30 @@ jobs:
         with:
           node-version: '20'
       - name: The check catches what it claims to, before it judges anything
+        # Both rows, both directions: parity green on a package that agrees with its identity and red on a wrong
+        # digest, a wrong label, a wrong length, a missing digest and a broken capability; freshness green on a
+        # fresh cut against a moved page and on an old cut against an unchanged one, red on a moved page behind a
+        # package older than a day, and a problem - not a pass - when the age is unrecorded.
         run: node tools/release/room-parity-check.mjs --self-test
-      - name: Give the cut its time before judging it
-        # A PUSH STARTS THREE THINGS AT ONCE: the deploy, the APK cut, and this check. This check read the two sides
-        # in the first minute of that race and reported the gap as a defect - measured 2026-12-24 on run
-        # 51533237000: "the installed app : build alhayat-room-web-1.5.167 / the live site : build
-        # alhayat-room-web-1.5.168 ... DRIFT", with the cut for 1.5.168 still running. Both readings were correct
-        # and the conclusion was wrong: the instrument was reading a moment, not a state.
+      - name: Find the artifact the site points at, and take a copy
+        id: artifact
+        # THE POINTER IS THE ONLY PLACE THE ARTIFACT IS NAMED, and it is the document a phone updates from. It is
+        # read here, once, for both rows - not because either row's verdict depends on the site's page, but because
+        # there is no other address for the thing being measured. The copy is checked against the pointer's own
+        # sha256 so both rows measure the artifact the site names rather than a truncated download.
         #
-        # So it waits on the site's own document, which is the only place the two facts are written together:
-        # `version` is the page the site serves and `versionName` is the APK its pointer names. Equality means the
-        # cut published and the pointer was written, which is the first moment a drift is a drift. The wait is
-        # bounded and it says how long it waited; if the app is genuinely behind, the check below still reds and
-        # the warning above says the verdict was taken after waiting rather than in the race.
-        # A WAIT WHOSE CONDITION IS SATISFIED BY THE STATE IT EXISTS TO LEAVE NEVER WAITS. Measured 2026-12-30 on
-        # run 52695884390: the condition was `version == versionName`, both sides already read 1.5.339 before the
-        # deploy landed, so the loop returned on its first pass, the job took 21 seconds, and the check then
-        # measured the document mid-upload and reported DRIFT on a deploy that had not finished. Equality of the
-        # two sides says the document is internally consistent - it does not say the push landed.
-        #
-        # So the wait is on the version THIS COMMIT carries, read from the tree the deploy publishes. The document
-        # is caught up when the page serves that version and the APK pointer names it. A push that does not move
-        # the version has nothing to wait for, and says so rather than sleeping for twenty minutes.
-        run: |
-          set -uo pipefail
-          . tools/ci/could-not-run.sh
-          want=$(jq -r '.version // empty' alhayat-room/app/version.json 2>/dev/null || true)
-          [ -n "$want" ] || could_not_run "alhayat-room/app/version.json carries no version, so what this commit should make the site serve is unknown and the wait would be a guess"
-          echo "this commit carries version $want"
-          v=""; w=""; unread=0
-          for i in $(seq 1 40); do
-            doc=$(curl -sS -m 20 https://alhayat-room.aethongroup.workers.dev/version.json || true)
-            w=$(printf '%s' "$doc" | jq -r '.version // empty' 2>/dev/null || true)
-            v=$(printf '%s' "$doc" | jq -r '.versionName // empty' 2>/dev/null || true)
-            echo "wait $i: page $w / app $v (this commit: $want)"
-            if [ -z "$w" ] && [ -z "$v" ]; then
-              unread=$((unread + 1))
-              # FIVE EMPTY READS IS AN OUTAGE, NOT A RACE. A deploy does not take the document away - the worker
-              # serves it - so a document that answers nothing five times over two and a half minutes is a wrong
-              # address or an outage. Twenty minutes of waiting on it measured nothing and then said "the app has
-              # not caught up", which is a statement about the app drawn from a document nobody read.
-              if [ "$unread" -ge 5 ]; then
-                could_not_run "the site's own document could not be read on five consecutive attempts over two and a half minutes (version.json answered nothing), so this wait measured nothing and neither version is known"
-              fi
-            else
-              unread=0
-            fi
-            if [ "$w" = "$want" ] && [ "$v" = "$want" ]; then
-              echo "the site has caught up with this commit: page and app are both $want"
-              exit 0
-            fi
-            sleep 30
-          done
-          echo "::warning title=The app has not caught up::after 20 minutes this commit carries $want, the site serves page $w and the APK it points at is $v. The check below judges that state, not the race."
-          exit 0
-      - name: Read the site's own document, and run the check on the artifact it names
-        id: measure
-        # CONTINUE ON ERROR IS WHAT LETS THE STEP BELOW SAY WHAT HAPPENED. Without it a measure step that dies
-        # (a curl that hangs past its timeout, a node that is not there) reds the job with GitHub's own line and
-        # no sentence about what was not measured. With it, the verdict step reads this step's outcome first and
-        # refuses in words - the shape alhayat-glass.yml uses, and the reason the exit is passed as a value
-        # rather than as the step's fate.
+        # CONTINUE ON ERROR IS WHAT LETS THE ROWS BELOW SAY WHAT HAPPENED. Without it a curl that hangs past its
+        # timeout reds the job with GitHub's own line and no sentence about what was not measured.
         continue-on-error: true
-        # THIS STEP MEASURES AND NOTHING ELSE. It records what it read and what the check said in its outputs, and
-        # the step below decides. Two reasons, both measured. The old step did the reading, the downloading and the
-        # verdict in one shell, so when it reported a conclusion there was no id a reader could point at as its
-        # source - and tools/ci/could-not-run.sh exists because a verdict that cannot say where it came from is not
-        # a verdict. And the check's own exit is three different facts (0 in parity, 1 drift, 3 could not read a
-        # side); collapsing them in the same step that reads the document is how exit 3 came to end in `exit 0`.
-        #
-        # THE APK IS READ WHERE THE SITE POINTS AT IT, NOT THROUGH THE MIRROR. This step used the download feed's
-        # /latest route, and that feed is rebuilt from the release list on its own cadence - measured 2026-12-24:
-        # the release alhayat-room-android-v1.5.169 published at 07:20:32Z, the site served 1.5.169 from 07:13Z,
-        # and the feed still said android 1.5.167 at 07:27Z with a generated stamp of 07:10:29Z and staleAfter
-        # 08:40Z. So for up to ninety minutes after every deploy the check compared the live site with a mirror
-        # that had not caught up yet and called the gap DRIFT. The site's own document names the artifact a phone
-        # actually updates from, and it moves within minutes of the release; that is the thing to measure.
         run: |
           set -uo pipefail
           out() { printf '%s=%s\n' "$1" "$2" >> "$GITHUB_OUTPUT"; }
-          out state unreadable; out page ""; out app ""; out rc ""
+          out state unreadable; out page ""; out app ""; out apk ""; out apk_path ""
           doc=$(curl -sS -m 30 https://alhayat-room.aethongroup.workers.dev/version.json || true)
           w=$(printf '%s' "$doc" | jq -r '.version // empty' 2>/dev/null || true)
           v=$(printf '%s' "$doc" | jq -r '.versionName // empty' 2>/dev/null || true)
           apk=$(printf '%s' "$doc" | jq -r '.apk // empty' 2>/dev/null || true)
+          want_sha=$(printf '%s' "$doc" | jq -r '.sha256 // empty' 2>/dev/null || true)
           echo "the site's own document: page ${w:-(none)} / app ${v:-(none)} / apk ${apk:-(none)}"
           if [ -z "$w" ] && [ -z "$v" ] && [ -z "$apk" ]; then
             echo "the document answered nothing that reads as a version"
@@ -131,80 +84,188 @@ jobs:
           out state compared; out page "$w"; out app "$v"
           if [ -z "$apk" ]; then
             out state no-apk
-            echo "the document names no APK, so there is no published artifact to compare"
+            echo "the document names no APK, so there is no published artifact for either row"
             exit 0
           fi
-          echo "measuring the artifact the site points at: $apk"
-          rc=0
-          node tools/release/room-parity-check.mjs \
-            --apk-url "$apk" \
-            --site https://alhayat-room.aethongroup.workers.dev || rc=$?
-          out rc "$rc"
-          echo "the check's own exit: $rc"
+          echo "taking a copy of the artifact the site points at: $apk"
+          path=/tmp/room-published.apk
+          if ! curl -fsSL -m 300 "$apk" -o "$path"; then
+            out state no-download
+            echo "the artifact the site names could not be downloaded"
+            exit 0
+          fi
+          got=$(sha256sum "$path" | awk '{print $1}')
+          echo "downloaded $(stat -c %s "$path") bytes, sha256 $got"
+          if [ -n "$want_sha" ] && [ "$got" != "$want_sha" ]; then
+            out state bad-download
+            echo "the pointer says the artifact is sha256 $want_sha and the bytes downloaded are $got"
+            exit 0
+          fi
+          out apk "$apk"; out apk_path "$path"
           exit 0
-      - name: The published APK against the live room
-        # THREE STATES, THREE DIFFERENT FACTS, AND TWO OF THEM ARE NOT "FINE".
-        #   (a) the site's own document could not be read at all - nothing is known about the page or the app.
-        #       COULD-NOT-RUN, exit 3.
-        #   (b) the document was read, it states the same version for the page and for the APK it points at, and
-        #       it names no APK at all - there is no published app to compare, and saying so is the verdict.
-        #       NOT PUBLISHED YET, exit 0, naming the two facts it read.
-        #   (c) both sides exist and the check could not read one of them - COULD-NOT-RUN, exit 3.
-        # Until 2026-12-29 all three ended in `exit 0` with a warning, on the reasoning that a red here reads as
-        # "the published app does not match the site". That reasoning was wrong in the way that matters: a green
-        # here reads as "the published app carries what the site carries", which is the one thing a run that
-        # measured nothing cannot say. An unmeasured run may not conclude success (tools/ci/could-not-run.sh), so
-        # the warning stays and the exit now carries it.
+      - name: 'ROW 1 - parity: measure the package against its own identity'
+        id: parity
+        # THIS STEP MEASURES AND NOTHING ELSE, and it reads no live page: `--parity` runs the four comparisons
+        # inside the APK. Its exit is three different facts (0 in parity, 1 not, 3 the APK could not be read), and
+        # the step below decides - collapsing them here is how exit 3 once ended in a green.
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          out() { printf '%s=%s\n' "$1" "$2" >> "$GITHUB_OUTPUT"; }
+          out rc ""; out last ""
+          path='${{ steps.artifact.outputs.apk_path }}'
+          if [ -z "$path" ] || [ ! -f "$path" ]; then
+            echo "no artifact was downloaded, so parity was not measured"
+            exit 0
+          fi
+          rc=0
+          node tools/release/room-parity-check.mjs --parity --apk "$path" 2>&1 | tee /tmp/parity.log || rc=$?
+          out rc "$rc"
+          out last "$(grep -E '^(IN PARITY|PARITY BROKEN):' /tmp/parity.log | head -1)"
+          echo "the parity row's own exit: $rc"
+          exit 0
+      - name: ROW 1 verdict - parity
+        # A ROW THAT ONLY EVER GOES GREEN HAS NOT BEEN TESTED. The self-test above drives this row red on a doctored
+        # digest and green on a package that agrees with its identity, and the workflow's own first red run is what
+        # proved the difference is real: it named both digests.
         run: |
           set -uo pipefail
           . tools/ci/could-not-run.sh
-          state='${{ steps.measure.outputs.state }}'
-          page='${{ steps.measure.outputs.page }}'
-          app='${{ steps.measure.outputs.app }}'
-          rc='${{ steps.measure.outputs.rc }}'
-          echo "read from the measure step: state '$state' / page '$page' / app '$app' / check exit '$rc'"
-          if [ '${{ steps.measure.outcome }}' != 'success' ]; then
-            could_not_run "the measure step did not finish (its outcome was '${{ steps.measure.outcome }}'), so this run has no reading to judge" steps.measure
+          state='${{ steps.artifact.outputs.state }}'
+          rc='${{ steps.parity.outputs.rc }}'
+          last='${{ steps.parity.outputs.last }}'
+          echo "read from the measure steps: artifact state '$state' / parity exit '$rc' / '$last'"
+          if [ '${{ steps.artifact.outcome }}' != 'success' ]; then
+            could_not_run "the step that finds and copies the published artifact did not finish (its outcome was '${{ steps.artifact.outcome }}'), so the parity row has nothing to hold against itself" steps.artifact
+          fi
+          if [ '${{ steps.parity.outcome }}' != 'success' ]; then
+            could_not_run "the parity measure step did not finish (its outcome was '${{ steps.parity.outcome }}'), so this row decided nothing" steps.parity
           fi
           case "$state" in
-            unreadable)
-              could_not_run "the site's own document could not be read, so neither the page version nor the app version is known and there was nothing to compare" steps.measure
-              ;;
-            '')
-              could_not_run "the measure step wrote no state, so this run does not know whether the document was read at all" steps.measure
-              ;;
-            no-apk)
-              if [ -n "$page" ] && [ "$page" = "$app" ]; then
-                echo "NOT PUBLISHED YET: the site's own document reads page $page and app $app - the two agree - and names no APK, so there is no published app to compare with the site."
-                printf '### NOT PUBLISHED YET\n\nThe site\x27s own document reads page `%s` and app `%s`, and the two agree. It names no APK, so there is no published app to compare with the site. Nothing is wrong here; there is nothing yet.\n' "$page" "$app" >> "$GITHUB_STEP_SUMMARY"
-                exit 0
-              fi
-              echo "::error title=The site is ahead of the app::the document reads page ${page:-(none)} and app ${app:-(none)}, they do not agree, and it names no APK - so the site serves a page that no published app carries."
-              exit 1
-              ;;
             compared)
               case "$rc" in
                 0)
-                  echo "the published app carries what the room site carries"
+                  echo "PARITY: the published package carries the page its own identity describes"
+                  printf '### ROW 1 - PARITY: in parity\n\n%s\n\nThe package holds against itself: build label, page sha256, page length and the capabilities its identity names. No live page was read for this row.\n' "$last" >> "$GITHUB_STEP_SUMMARY"
                   exit 0
                   ;;
                 1)
-                  echo "::error title=DRIFT::the check read both sides and they disagree - the DRIFT lines above say where. The next cut from the current tree is what fixes it; this check re-cuts nothing."
+                  echo "::error title=PARITY BROKEN::the published package does not carry the page its own identity describes - the PARITY BROKEN lines above say which of the four comparisons failed. This is a fact about the artifact: the next cut from the current tree is what fixes it, and no re-cut of this release is either allowed or needed."
+                  printf '### ROW 1 - PARITY: BROKEN\n\n%s\n\nThe package does not carry the page its identity describes. A new cut fixes it; this row never asks the site anything.\n' "$last" >> "$GITHUB_STEP_SUMMARY"
                   exit 1
                   ;;
                 3)
-                  could_not_run "the check could not read one of its two sides (the published APK or the live site), so it decided nothing about the app. This is unmeasured, not a mismatch." steps.measure
+                  could_not_run "the parity row could not read the package it was given (exit 3), so it decided nothing about it. This is unmeasured, not a mismatch." steps.parity
                   ;;
                 '')
-                  could_not_run "the check's exit code was not read from the measure step, so this run does not know what the check said" steps.measure
+                  could_not_run "the parity row's exit code was not read from its measure step, so this run does not know what it said" steps.parity
                   ;;
                 *)
-                  echo "::error title=The check exited with a code it does not define::it exited $rc"
+                  echo "::error title=The parity row exited with a code it does not define::it exited $rc"
                   exit 1
                   ;;
               esac
               ;;
+            no-apk)
+              # NO PACKAGE IS NOT A PARITY VERDICT. This row's question needs a package to hold against itself, and a
+              # document that names none leaves that question with no subject. Whether the site is ahead of the app is
+              # row 2's question, and row 2 reds on it there - one fact, one row.
+              echo "NOT PUBLISHED YET: the site's own document reads page ${{ steps.artifact.outputs.page }} and app ${{ steps.artifact.outputs.app }} and names no APK, so parity has no published package to hold against itself. Whether the site is ahead of the app is row 2's question."
+              printf '### ROW 1 - PARITY: nothing published yet\n\nThe site names no APK (page `%s`, app `%s`), so there is no package to hold against itself. Whether the site is ahead is row 2.\n' '${{ steps.artifact.outputs.page }}' '${{ steps.artifact.outputs.app }}' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+              ;;
+            unreadable)
+              could_not_run "the site's own document could not be read, so the published artifact is unknown and the parity row had nothing to measure" steps.artifact
+              ;;
+            no-download|bad-download)
+              could_not_run "the artifact the site names could not be obtained intact (state '$state'), so the parity row measured no package" steps.artifact
+              ;;
+            '')
+              could_not_run "the step that finds the artifact wrote no state, so this run does not know whether a package was obtained" steps.artifact
+              ;;
             *)
-              could_not_run "the measure step wrote a state this step does not know ('$state'), so nothing was decided" steps.measure
+              could_not_run "the artifact step wrote a state this step does not know ('$state'), so nothing was decided" steps.artifact
+              ;;
+          esac
+      - name: 'ROW 2 - freshness: measure the package against the page the site serves'
+        id: fresh
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          out() { printf '%s=%s\n' "$1" "$2" >> "$GITHUB_OUTPUT"; }
+          out rc ""; out last ""
+          path='${{ steps.artifact.outputs.apk_path }}'
+          if [ -z "$path" ] || [ ! -f "$path" ]; then
+            echo "no artifact was downloaded, so freshness was not measured"
+            exit 0
+          fi
+          rc=0
+          node tools/release/room-parity-check.mjs --freshness --apk "$path" --site https://alhayat-room.aethongroup.workers.dev 2>&1 | tee /tmp/freshness.log || rc=$?
+          out rc "$rc"
+          out last "$(grep -E '^(FRESH ENOUGH|STALE):' /tmp/freshness.log | head -1)"
+          out behind "$(grep -E '^  behind-by' /tmp/freshness.log | head -1 | sed 's/^  behind-by *: //')"
+          echo "the freshness row's own exit: $rc"
+          exit 0
+      - name: ROW 2 verdict - freshness
+        run: |
+          set -uo pipefail
+          . tools/ci/could-not-run.sh
+          state='${{ steps.artifact.outputs.state }}'
+          rc='${{ steps.fresh.outputs.rc }}'
+          last='${{ steps.fresh.outputs.last }}'
+          behind='${{ steps.fresh.outputs.behind }}'
+          echo "read from the measure steps: artifact state '$state' / freshness exit '$rc' / behind-by '$behind' / '$last'"
+          if [ '${{ steps.artifact.outcome }}' != 'success' ]; then
+            could_not_run "the step that finds and copies the published artifact did not finish (its outcome was '${{ steps.artifact.outcome }}'), so the freshness row measured nothing" steps.artifact
+          fi
+          if [ '${{ steps.fresh.outcome }}' != 'success' ]; then
+            could_not_run "the freshness measure step did not finish (its outcome was '${{ steps.fresh.outcome }}'), so this row decided nothing" steps.fresh
+          fi
+          case "$state" in
+            compared)
+              case "$rc" in
+                0)
+                  echo "FRESHNESS: behind-by ${behind:-(not reported)} - the package carries the page the site serves, or it is young enough that a newer page is not a defect yet"
+                  printf '### ROW 2 - FRESHNESS: fresh enough\n\nbehind-by: %s\n\n%s\n' "${behind:-(not reported)}" "$last" >> "$GITHUB_STEP_SUMMARY"
+                  exit 0
+                  ;;
+                1)
+                  echo "::error title=The published app is stale::the site serves a page this package does not carry and the package is more than a day old - the STALE line above names both builds and the age. The next cut from the current tree is what closes it."
+                  printf '### ROW 2 - FRESHNESS: STALE\n\nbehind-by: %s\n\n%s\n' "${behind:-(not reported)}" "$last" >> "$GITHUB_STEP_SUMMARY"
+                  exit 1
+                  ;;
+                3)
+                  could_not_run "the freshness row could not read one of its two sides (the package or the live page), so it decided nothing about staleness. This is unmeasured, not a stale app." steps.fresh
+                  ;;
+                '')
+                  could_not_run "the freshness row's exit code was not read from its measure step, so this run does not know what it said" steps.fresh
+                  ;;
+                *)
+                  echo "::error title=The freshness row exited with a code it does not define::it exited $rc"
+                  exit 1
+                  ;;
+              esac
+              ;;
+            no-apk)
+              if [ -n '${{ steps.artifact.outputs.page }}' ] && [ '${{ steps.artifact.outputs.page }}' = '${{ steps.artifact.outputs.app }}' ]; then
+                echo "NOT PUBLISHED YET: the site's own document reads page ${{ steps.artifact.outputs.page }} and app ${{ steps.artifact.outputs.app }} and names no APK, so there is nothing to be behind."
+                printf '### ROW 2 - FRESHNESS: nothing published yet\n\nThe site names no APK, so there is no package to be behind the page.\n' >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+              echo "::error title=The site is ahead of the app::the document reads page ${{ steps.artifact.outputs.page }} and app ${{ steps.artifact.outputs.app }}, they do not agree, and it names no APK - so the site serves a page that no published app carries."
+              printf '### ROW 2 - FRESHNESS: the site is ahead of the app\n\npage `%s` / app `%s` / no APK named.\n' '${{ steps.artifact.outputs.page }}' '${{ steps.artifact.outputs.app }}' >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+              ;;
+            unreadable)
+              could_not_run "the site's own document could not be read, so neither the page nor the app is known and staleness was not decided" steps.artifact
+              ;;
+            no-download|bad-download)
+              could_not_run "the artifact the site names could not be obtained intact (state '$state'), so the freshness row measured no package" steps.artifact
+              ;;
+            '')
+              could_not_run "the step that finds the artifact wrote no state, so this run does not know whether a package was obtained" steps.artifact
+              ;;
+            *)
+              could_not_run "the artifact step wrote a state this step does not know ('$state'), so nothing was decided" steps.artifact
               ;;
           esac

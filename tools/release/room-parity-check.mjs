@@ -23,6 +23,7 @@
 // EXIT: 0 in parity, 1 drift, 3 could not run (a side could not be read - which is not a verdict).
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -138,8 +139,74 @@ function readApk(apk) {
     text: html,
     capabilities: Array.isArray(identity.capabilities) ? identity.capabilities : [],
     identityBuild: identity.build || null,
-    builtAt: identity.builtAt || null
+    builtAt: identity.builtAt || null,
+    // THE WHOLE DOCUMENT, because a check that reads three fields of an identity cannot notice the ones that
+    // would have answered the question. Measured 2026-12-30: this file's own author reported "the identity
+    // carries no commit" from the first forty lines of a sorted-key JSON whose capabilities array sits
+    // between "capabilities" and "commit". It carries one, and so do the payload digest and the version.
+    commit: identity.commit || null,
+    versionName: identity.versionName || null,
+    payload: identity.payload || null,
+    payloadBytes: identity.payloadBytes || null,
+    runId: identity.runId || null,
+    sha256: createHash('sha256').update(readFileSync(htmlPath)).digest('hex'),
+    bytes: readFileSync(htmlPath).length
   };
+}
+
+/* ---- PARITY: the package against itself, and no network at all ----
+   The room's site redeploys on every push, so a parity that reads the live tip goes red whenever anything lands
+   between cuts. Measured 2026-12-30: the site redeployed five times in six minutes on 29 Dec, one per push, and
+   the row was red from then on with nothing wrong behind it. Parity is a correctness question: the package must
+   carry the page its own identity describes, and that is a fact about the artifact which cannot move.
+   Three comparisons, all local: the page's build label is the identity's build; the page's digest is the
+   identity's payload and its length is payloadBytes; and every capability the identity declares holds in the
+   packaged page. A fetch anywhere in here would make it the freshness row by accident. */
+export function parity(app) {
+  const problems = [];
+  const lines = [];
+  lines.push(`the installed app : commit ${app.commit || '(none named)'}, version ${app.versionName || '(none named)'}, build ${app.label || '(no label in the packaged page)'}, run ${app.runId || '(unrecorded)'}`);
+  if (!app.label) problems.push('the packaged page carries no build label, so the package cannot say which build it is');
+  if (!app.identityBuild) problems.push('assets/build-identity.json names no build, so there is nothing to hold the packaged page against');
+  else if (app.label && app.label !== app.identityBuild) problems.push(`the packaged page is build ${app.label} and the identity document says ${app.identityBuild}`);
+  if (!app.payload) problems.push('the identity names no payload digest, so nothing in the package ties the identity to the bytes it carries');
+  else {
+    if (app.payload !== app.sha256) problems.push(`the identity says the page is sha256 ${app.payload} and the page inside the APK is ${app.sha256}`);
+    if (app.payloadBytes && Number(app.payloadBytes) !== app.bytes) problems.push(`the identity says the page is ${app.payloadBytes} bytes and the page inside the APK is ${app.bytes}`);
+  }
+  let held = 0;
+  for (const cap of app.capabilities) {
+    const inApp = holdCapability(cap, app.text);
+    if (inApp.ok) { held++; continue; }
+    problems.push(`capability '${cap.id}' (${cap.says || 'no description'}) does not hold in the packaged page: missing ${inApp.missing.join(', ') || 'nothing'}; present but must not be ${inApp.grew.join(', ') || 'nothing'}`);
+  }
+  lines.push(`  capabilities   : ${held} of ${app.capabilities.length} hold in the packaged page`);
+  return { problems, lines, held, total: app.capabilities.length };
+}
+
+/* ---- FRESHNESS: the package against the live page, with a threshold that means something ----
+   This row SHOULD move, and it is the honest version of the signal parity was producing by accident. It reports
+   behind-by always - which build the site serves against which build the package carries, and how old the
+   package is - and goes red only on the fact that is actionable: the live page is a different build AND the
+   package is more than STALE_HOURS old. A package cut this morning against a page that moved this afternoon is
+   not a defect; a package older than a day that nobody re-cut is. */
+export const STALE_HOURS = 24;
+
+export function freshness(app, live, { now = new Date(), staleHours = STALE_HOURS } = {}) {
+  const problems = [];
+  const lines = [];
+  const built = app.builtAt ? Date.parse(app.builtAt) : NaN;
+  const ageHours = Number.isFinite(built) ? (now.getTime() - built) / 3600000 : null;
+  const moved = Boolean(live.label && app.identityBuild && live.label !== app.identityBuild);
+  lines.push(`the installed app : build ${app.identityBuild || '(none named)'}, cut ${app.builtAt || '(unrecorded)'}${ageHours === null ? '' : `, ${ageHours.toFixed(1)}h old`}`);
+  lines.push(`the live site     : build ${live.label || '(no label in the served page)'} (read at ${live.readAt}; the page's build is a content id of the served tree, so a different id means different bytes, not a different release number)`);
+  lines.push(`  behind-by      : ${moved ? 'yes - the site serves a different build from the one this package carries' : 'no - the site serves the build this package carries'}`);
+  if (ageHours === null) {
+    problems.push('the identity records no readable builtAt, so the package has no age and staleness cannot be decided');
+  } else if (moved && ageHours > staleHours) {
+    problems.push(`the package is ${ageHours.toFixed(1)}h old and carries build ${app.identityBuild}, while the site serves ${live.label}: the page has moved since this cut and the re-cut that would carry it is overdue (threshold ${staleHours}h)`);
+  }
+  return { problems, lines, moved, ageHours, staleHours };
 }
 
 function selfTest() {
@@ -186,15 +253,62 @@ function selfTest() {
   r = compare(app({ capabilities: [] }), live());
   ok(r.problems.length === 0 && r.total === 0, 'no capability rules read as zero rules, not as agreement');
 
+  /* THE TWO ROWS, EACH PROVED IN BOTH DIRECTIONS. A row that has only ever been seen green has not been tested:
+     the question is not whether it can pass, it is whether it fails for the reason it exists. */
+  const realApp = (over = {}) => ({
+    label: 'vca4d35282d2f', identityBuild: 'vca4d35282d2f', builtAt: '2026-12-30T06:38:54Z',
+    commit: '7ae9f7592a1e1bee44a885d166f95fc9fc2fa77a', versionName: '1.5.340', runId: '52696232855',
+    payload: 'a'.repeat(64), sha256: 'a'.repeat(64), bytes: 5782944, payloadBytes: 5782944,
+    text: 'مركز الحياة page', capabilities: caps, ...over
+  });
+  let pr = parity(realApp());
+  ok(pr.problems.length === 0 && pr.held === 2, 'PARITY green: a package whose page, digest and capabilities agree with its own identity');
+
+  pr = parity(realApp({ sha256: 'b'.repeat(64) }));
+  ok(pr.problems.some((x) => /identity says the page is sha256 a+ and the page inside the APK is b+/.test(x)), 'PARITY red: a page that is not the bytes the identity names');
+
+  pr = parity(realApp({ identityBuild: 'v0000000000000' }));
+  ok(pr.problems.some((x) => /packaged page is build vca4d35282d2f and the identity document says v0000000000000/.test(x)), 'PARITY red: a page whose label is not the identity build');
+
+  pr = parity(realApp({ payloadBytes: 1 }));
+  ok(pr.problems.some((x) => /identity says the page is 1 bytes/.test(x)), 'PARITY red: a length the page does not have');
+
+  pr = parity(realApp({ payload: null }));
+  ok(pr.problems.some((x) => /names no payload digest/.test(x)), 'PARITY red: an identity that ties itself to no bytes');
+
+  pr = parity(realApp({ text: 'مركز الحياة page DATUM' }));
+  ok(pr.problems.some((x) => /capability 'names-no-datum'/.test(x)), 'PARITY red: a capability the packaged page breaks');
+
+  const liveAt = (over = {}) => ({ label: 'vca4d35282d2f', readAt: '2026-12-30T10:00:00Z', ...over });
+  let fr = freshness(realApp(), liveAt(), { now: new Date('2026-12-30T10:40:00Z') });
+  ok(fr.problems.length === 0 && fr.moved === false, 'FRESHNESS green: a package cut this morning against the page it carries');
+
+  fr = freshness(realApp(), liveAt({ label: 'v0newpage00000' }), { now: new Date('2026-12-30T10:40:00Z') });
+  ok(fr.problems.length === 0 && fr.moved === true, 'FRESHNESS green: a page that moved four hours after the cut is reported behind, not red');
+
+  fr = freshness(realApp(), liveAt({ label: 'v0newpage00000' }), { now: new Date('2026-12-31T14:00:00Z') });
+  ok(fr.problems.some((x) => /the page has moved since this cut and the re-cut that would carry it is overdue/.test(x)), 'FRESHNESS red: a page that moved and a package more than a day old');
+
+  fr = freshness(realApp(), liveAt(), { now: new Date('2026-12-31T14:00:00Z') });
+  ok(fr.problems.length === 0, 'FRESHNESS green: an old package still carrying the page the site serves');
+
+  fr = freshness(realApp({ builtAt: null }), liveAt({ label: 'v0newpage00000' }), { now: new Date('2026-12-31T14:00:00Z') });
+  ok(fr.problems.some((x) => /no readable builtAt/.test(x)), 'FRESHNESS could-not-decide: no age recorded is a problem, not a pass');
+
   if (fails) { console.error(`SELF-TEST FAILED: ${fails} case(s)`); process.exit(1); }
-  console.log('SELF-TEST OK: same label and content in parity; a site ahead of the app drift; a forbidden string in the packaged page drift; a site whose page and service worker disagree drift; an app with no label drift; no rules counted as zero, not as agreement.');
+  console.log('SELF-TEST OK: the label rules in both directions; PARITY green on a package that agrees with its identity and red on a wrong digest, a wrong label, a wrong length, a missing digest and a broken capability; FRESHNESS green on a fresh cut against a moved page and on an old cut against an unchanged one, red on a moved page behind a package older than a day, and a problem when the age is unrecorded.');
 }
 
 async function main() {
   const args = process.argv.slice(2);
   if (args.includes('--self-test')) { selfTest(); return 0; }
   const flag = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
+  const wantParity = args.includes('--parity');
+  const wantFresh = args.includes('--freshness');
+  const both = !wantParity && !wantFresh;
   const site = flag('site', 'https://alhayat-room.aethongroup.workers.dev');
+  const staleHours = Number(flag('stale-hours', STALE_HOURS));
+  const now = flag('now', null) ? new Date(flag('now', null)) : new Date();
   let apk = flag('apk', null);
   const apkUrl = flag('apk-url', 'https://datum-dl.pages.dev/latest/alhayat-room/android');
   if (!apk) {
@@ -204,21 +318,35 @@ async function main() {
   let appModel;
   try { appModel = readApk(apk); }
   catch (e) { console.error(`COULD-NOT-RUN: the APK could not be read (${e.message}). Nothing was decided about the app.`); return 3; }
-  let liveModel;
-  try { liveModel = await readLive(site); }
-  catch (e) { console.error(`COULD-NOT-RUN: the live site could not be read (${e.message}). That is not evidence about the app.`); return 3; }
 
-  const { problems, lines } = compare(appModel, liveModel);
-  for (const l of lines) console.log(l);
-  console.log(`the packaged identity: build ${appModel.identityBuild || '(none)'}, built ${appModel.builtAt || '(unrecorded)'}`);
-  if (problems.length) {
-    console.log('');
-    for (const p of problems) console.log('DRIFT: ' + p);
-    console.log('\nDRIFT: the installed app does not carry what the room site carries. The next cut from the current tree is what fixes it; this check re-cuts nothing.');
-    return 1;
+  let code = 0;
+  if (wantParity || both) {
+    const { problems, lines } = parity(appModel);
+    for (const l of lines) console.log(l);
+    if (problems.length) {
+      console.log('');
+      for (const pr of problems) console.log('PARITY BROKEN: ' + pr);
+      console.log('\nPARITY BROKEN: the package does not carry the page its own identity describes. This is a fact about the artifact and it does not depend on what the site serves today; the next cut from the current tree is what fixes it.');
+      code = 1;
+    } else {
+      console.log('\nIN PARITY: the packaged page is the build, the bytes and the capabilities its own identity names.');
+    }
   }
-  console.log('\nIN PARITY: the packaged page and the served page state the same build and hold the same capability rules.');
-  return 0;
+  if (wantFresh || both) {
+    let liveModel;
+    try { liveModel = await readLive(site); }
+    catch (e) { console.error(`COULD-NOT-RUN: the live site could not be read (${e.message}). Freshness was not decided; that is not evidence about the app.`); return 3; }
+    const { problems, lines } = freshness(appModel, liveModel, { now, staleHours });
+    console.log('');
+    for (const l of lines) console.log(l);
+    if (problems.length) {
+      for (const pr of problems) console.log('STALE: ' + pr);
+      code = code || 1;
+    } else {
+      console.log('\nFRESH ENOUGH: the package carries the page the site serves, or it is young enough that a newer page is not a defect yet.');
+    }
+  }
+  return code;
 }
 
 main().then((c) => process.exit(c)).catch((e) => { console.error('COULD-NOT-RUN: ' + (e && e.message ? e.message : e)); process.exit(3); });
