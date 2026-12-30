@@ -348,8 +348,15 @@ jobs:
               ann "Provenance preflight refused $REL_TAG (exit $pf)" "$(lastline "$pf_out")"
               exit "$pf"
             fi
+            # THE OBJECT NAMES THE COMMIT IT IS OF, NOT THE BRANCH. Without --target GitHub records
+            # targetCommitish as the default branch, and tools/release/provenance-step.sh then compares this run's
+            # commit to whatever main pointed at when the draft was made: measured on LUCID's lane, run
+            # 52728685108, a commit landed during the dmg build and both later legs called their own run's object
+            # foreign. The target is the tree this job actually built, read from the checkout, not github.sha -
+            # the checkout is what the dmg was made from.
+            SRC_SHA="$(git rev-parse HEAD)"
             cr=0
-            cr_out=$(gh release create "$REL_TAG" --repo "$GITHUB_REPOSITORY" --draft \
+            cr_out=$(gh release create "$REL_TAG" --repo "$GITHUB_REPOSITORY" --draft --target "$SRC_SHA" \
               --title "PRISM $VERSION (macOS)" \
               --notes "PRISM $VERSION for macOS, built by CI run $GITHUB_RUN_ID from payload $PAYLOAD_TAG. Unsigned: right-click the app and choose Open on first launch." 2>&1) || cr=$?
             printf '%s\n' "$cr_out"

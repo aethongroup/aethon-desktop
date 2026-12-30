@@ -22,6 +22,7 @@ only shrink: a site that is fixed must leave the file, and a new site without --
 """
 import glob
 import json
+import re
 import os
 import sys
 
@@ -39,7 +40,16 @@ def sites(paths):
             stripped = line.strip()
             if stripped.startswith('#'):
                 continue
+            # THE COMMAND, NOT A SENTENCE ABOUT THE COMMAND. This matched any line containing the words, so
+            # prism-build-mac's own annotation - ann "gh release create failed for $REL_TAG (exit $cr)" - read as a
+            # site without a target, and the only ways out were to add a line to a baseline that may only shrink or
+            # to stop the annotation naming what failed. A line that OPENS with ann, echo or printf is prose about
+            # something; every other shape stays a site, including "if ! gh release view ...; then gh release
+            # create", "GH_TOKEN=x gh release create" and "cr_out=$(gh release create" - a rule that required the
+            # command to start the line lost nineteen real sites when it was tried.
             if 'gh release create' not in line:
+                continue
+            if re.match(r'^(ann|echo|printf)\s', stripped):
                 continue
             # THE COMMAND, NOT THE NEXT FOUR LINES. The first version looked at a window of four lines, so a
             # create with no target that happened to sit above one with a target read as having one - its own
