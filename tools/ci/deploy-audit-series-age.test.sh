@@ -17,11 +17,11 @@ has() { n=$((n+1)); if printf '%s' "$2" | grep -qF "$3"; then :; else bad=$((bad
 NOW=2026-12-29T01:00:00Z   # 03:00 local, the same instant the real fires happen
 
 # 1. A LINE OLDER THAN THE BOUND. The 2026-12-28 stop, as it looked at 01:00Z: the newest line is 2h07m old.
-printf '2026-12-28T22:52:46+0200 audit-deployments: 82/99 projects\n' > "$T/stale.txt"
+printf '2026-12-28T04:00:00+0200 audit-deployments: 82/99 projects\n' > "$T/stale.txt"
 OUT=$(bash tools/ci/deploy-audit-series-age.sh --series-file "$T/stale.txt" --now "$NOW" --commit abc1234); rc=$?
 ok 'a line older than the bound is stale' "$rc" "1"
 has 'the stale arm says STALE' "$OUT" "STALE:"
-has 'the stale arm prints the line it read' "$OUT" "2026-12-28T22:52:46+0200"
+has 'the stale arm prints the line it read' "$OUT" "2026-12-28T04:00:00+0200"
 has 'the stale arm prints the commit it read' "$OUT" "at commit abc1234"
 
 # 2. A LINE INSIDE THE BOUND. Half an hour old against a ninety-minute bound: lateness, not silence.
@@ -29,15 +29,15 @@ printf '2026-12-29T02:30:00+0200 trigger=push audit-deployments: 82/99 projects\
 OUT=$(bash tools/ci/deploy-audit-series-age.sh --series-file "$T/fresh.txt" --now "$NOW" --commit abc1234); rc=$?
 ok 'a line inside the bound passes' "$rc" "0"
 has 'the fresh arm says FRESH' "$OUT" "FRESH:"
-has 'the fresh arm prints the age against the bound' "$OUT" "against a 90-minute bound"
+has 'the fresh arm prints the age against the bound' "$OUT" "against a 720-minute bound"
 
 # 3. THE BOUND ITSELF: exactly 90 minutes is inside, 91 is not. A bound nobody has seen bite at its edge is a bound
 #    whose comparison nobody has read.
 printf '2026-12-29T01:30:00+0200 trigger=schedule audit-deployments: 82/99 projects\n' > "$T/edge.txt"
-bash tools/ci/deploy-audit-series-age.sh --series-file "$T/edge.txt" --now "$NOW" >/dev/null 2>&1; rc=$?
+bash tools/ci/deploy-audit-series-age.sh --series-file "$T/edge.txt" --now "$NOW" --bound-minutes 90 >/dev/null 2>&1; rc=$?
 ok 'exactly the bound is inside it' "$rc" "0"
 printf '2026-12-29T01:29:00+0200 audit-deployments: 82/99 projects\n' > "$T/edge2.txt"
-bash tools/ci/deploy-audit-series-age.sh --series-file "$T/edge2.txt" --now "$NOW" >/dev/null 2>&1; rc=$?
+bash tools/ci/deploy-audit-series-age.sh --series-file "$T/edge2.txt" --now "$NOW" --bound-minutes 90 >/dev/null 2>&1; rc=$?
 ok 'one minute past the bound is stale' "$rc" "1"
 
 # 4. AN ABSENT FILE. Not green, not red: nobody looked.
@@ -89,13 +89,13 @@ has 'a refused dispatch says nobody was woken' "$OUT" "NOT DISPATCHED: asking ae
 
 # 9. THE GAP IS WRITTEN WHERE IT IS A GAP. A stale series gains one line saying it went quiet, and that line keeps
 #    the stale stamp: a fresh timestamp would reset the age and hide the hole it is recording.
-printf '2026-12-28T22:52:46+0200 audit-deployments: 82/99 projects\n' > "$T/gap.txt"
+printf '2026-12-28T04:00:00+0200 audit-deployments: 82/99 projects\n' > "$T/gap.txt"
 OUT=$(PATH="$T/bin:$PATH" GH_TOKEN=stub bash tools/ci/deploy-audit-series-age.sh --series-file "$T/gap.txt" --now "$NOW" --commit abc1234 2>&1); rc=$?
 ok 'a stale fire still reds when it records the gap' "$rc" "1"
 has 'the stale fire says it recorded the gap' "$OUT" "RECORDED the gap in"
 ok 'exactly one line was added' "$(wc -l < "$T/gap.txt" | tr -d ' ')" "2"
 has 'the recorded line says SILENT' "$(tail -1 "$T/gap.txt")" "audit-deployments: SILENT - no audit line since this stamp"
-has 'the recorded line carries the stale stamp, not the clock' "$(tail -1 "$T/gap.txt")" "2026-12-28T22:52:46+0200"
+has 'the recorded line carries the stale stamp, not the clock' "$(tail -1 "$T/gap.txt")" "2026-12-28T04:00:00+0200"
 OUT=$(bash tools/ci/deploy-audit-series-age.sh --series-file "$T/gap.txt" --now "$NOW" --no-dispatch 2>&1); rc=$?
 ok 'the recorded gap still reads as stale, so the age was not reset' "$rc" "1"
 
@@ -136,6 +136,41 @@ printf '2026-12-29T02:40:00+0200 trigger=worker-cron audit-deployments: x\n2026-
 OUT=$(bash tools/ci/deploy-audit-series-age.sh --series-file "$T/worker.txt" --now "$NOW" --no-dispatch 2>&1); rc=$?
 ok 'a worker-cron line satisfies the scheduler bound' "$rc" "0"
 has 'the worker-cron arm prints it as the scheduled line' "$OUT" "trigger=worker-cron"
+
+# 15. TWELVE HOURS IS THE SERIES BOUND NOW. A series 148 minutes old with a fresh scheduled line is healthy: that is
+#     the state on 2026-12-30 at 19:32, where nothing had pushed since 17:04 and the old ninety-minute bound redded on
+#     traffic rather than on the pipeline.
+printf '2026-12-29T00:30:00+0200 trigger=schedule audit-deployments: x\n2026-12-28T22:32:00+0200 trigger=push audit-deployments: x\n' > "$T/quiet.txt"
+OUT=$(bash tools/ci/deploy-audit-series-age.sh --series-file "$T/quiet.txt" --now "$NOW" --no-dispatch 2>&1); rc=$?
+ok 'a quiet but scheduled series passes' "$rc" "0"
+has 'the quiet case says the series moved inside its bound' "$OUT" "FRESH:"
+
+# 16. AND TWELVE HOURS AT ITS EDGE: 720 minutes is inside, 721 is not.
+printf '2026-12-29T00:30:00+0200 trigger=schedule audit-deployments: x\n2026-12-28T15:00:00+0200 trigger=push audit-deployments: x\n' > "$T/b720.txt"
+bash tools/ci/deploy-audit-series-age.sh --series-file "$T/b720.txt" --now "$NOW" --no-dispatch >/dev/null 2>&1; rc=$?
+ok 'exactly twelve hours is inside the series bound' "$rc" "0"
+printf '2026-12-29T00:30:00+0200 trigger=schedule audit-deployments: x\n2026-12-28T14:59:00+0200 trigger=push audit-deployments: x\n' > "$T/b721.txt"
+bash tools/ci/deploy-audit-series-age.sh --series-file "$T/b721.txt" --now "$NOW" --no-dispatch >/dev/null 2>&1; rc=$?
+ok 'one minute past twelve hours is stale' "$rc" "1"
+
+# 17. THE WATCHER'S DISPATCH CARRIES THE SOURCE, so the run it asks for counts as a scheduled trigger.
+printf '2026-12-28T04:00:00+0200 audit-deployments: 82/99 projects\n' > "$T/src.txt"
+: > "$T/gh-calls"
+PATH="$T/bin:$PATH" GH_TOKEN=stub bash tools/ci/deploy-audit-series-age.sh --series-file "$T/src.txt" --now "$NOW" --commit abc1234 >/dev/null 2>&1
+has 'the dispatch carries the watcher label, not the Worker one' "$(cat "$T/gh-calls")" "source=watcher-clock"
+
+# 18. THE WATCHER'S OWN LABEL IS NOT THE WORKER'S, and that is what keeps the Worker's gate honest. A series carrying
+#     only a fresh watcher-clock line satisfies this watcher's bound and must NOT be mistaken for evidence that the
+#     Worker ran: the Worker's proof looks for trigger=worker-cron specifically.
+printf '2026-12-29T02:40:00+0200 trigger=watcher-clock audit-deployments: x\n2026-12-29T02:50:00+0200 trigger=push audit-deployments: x\n' > "$T/watcher.txt"
+OUT=$(bash tools/ci/deploy-audit-series-age.sh --series-file "$T/watcher.txt" --now "$NOW" --no-dispatch 2>&1); rc=$?
+ok 'a watcher-clock line satisfies the scheduled bound' "$rc" "0"
+has 'the watcher label is printed as the line it read' "$OUT" "trigger=watcher-clock"
+if printf '%s' "$OUT" | grep -q 'trigger=worker-cron'; then
+  bad=$((bad+1)); echo "FAIL the watcher arm must not print a worker-cron label"
+else
+  n=$((n+1))
+fi
 
 if [ "$bad" = 0 ]; then echo "deploy-audit-series-age self-test: $n passed"; exit 0; fi
 echo "deploy-audit-series-age self-test: FAILED ($bad of $n)"; exit 1

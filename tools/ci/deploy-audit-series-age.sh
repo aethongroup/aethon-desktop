@@ -9,15 +9,16 @@
 # series is read from HERE, a repository that takes a push every few minutes, and this is the thing outside it that
 # can red.
 #
-# THE BOUND IS NINETY MINUTES. Two things changed since it was three hours. The writer now also runs on a push to
-# orion-web's main (2026-12-30), so this bound is the backstop rather than the main route, and a backstop that fires
-# every ninety minutes is cheap. And the drift it was written around got worse rather than better: measured
-# 2026-12-30, 29 of the 37 hourly :17 slots between 2026-12-29T00:17Z and 2026-12-30T12:17Z produced no run at all,
-# and the same account's daily cron on brand-terms-parity.yml ('23 3 * * *') arrived 7h34m late. A three-hour bound
-# now sits inside the gap it was built to catch.
+# THE BOUND IS TWELVE HOURS, AND IT USED TO BE NINETY MINUTES. Ninety was chosen when the series was written only by a
+# cron; on 2026-12-30 the writer also gained a push trigger, and the bound then started measuring how often somebody
+# pushed rather than whether the pipeline was alive. Measured that evening: the series was 148 minutes old because
+# nothing had pushed since 17:04, which is healthy, while the arm that exists to catch a dead trigger sat behind it and
+# could not be reached. Two arms reding for one cause is how a reader learns to ignore both. Twelve hours now means
+# "the series has stopped being written at all", and the hourly expectation belongs to the scheduled arm, which
+# measures the trigger rather than the traffic.
 #
-# NOT LOWER THAN NINETY. A bound tight enough to fire while a legitimate deploy is mid-flight teaches everyone to
-# ignore it, which is the failure this file exists to fix. Ninety minutes is one missed hourly line plus slack.
+# NOT LOWER THAN TWELVE HOURS. A tighter bound fires while a legitimate deploy is mid-flight, which is the failure
+# this file exists to fix.
 #
 # A LINE IT CANNOT READ IS COULD-NOT-RUN. An unreadable series is not a current series, and it is not a stale one
 # either: a file that is absent, an API that refuses, or a line carrying no parseable timestamp are all exit 3, and
@@ -49,7 +50,7 @@ set -uo pipefail
 
 REPO=aethongroup/orion-web
 PATH_IN_REPO=tools/deploy-audit-series.txt
-BOUND=90
+BOUND=720
 CRON_BOUND=150
 NOW=""
 SERIES_FILE=""
@@ -105,7 +106,12 @@ ask_writer() {
     echo "NOT DISPATCHED: GH_TOKEN is not set here, so nobody was woken and the series stays stopped until a person reads this."
     return 0
   fi
-  if _out=$(gh workflow run deploy-audit.yml --repo "$REPO" --ref main 2>&1); then
+  # -f source=watcher-clock, so the run this watcher asks for writes a line the scheduled arm counts - and a label of its
+  # own. NOT worker-cron: that label belongs to the audit-dispatch Worker, and the Worker's own gate looks for it. This
+  # watcher fires on every push to this repository, so if it wrote that label it would manufacture the evidence for the
+  # Worker's proof, and the proof would pass whether or not the Worker exists. Two clocks, two labels, one of them
+  # evidence for something.
+  if _out=$(gh workflow run deploy-audit.yml --repo "$REPO" --ref main -f source=watcher-clock 2>&1); then
     echo "DISPATCHED the audit: asked $REPO to run deploy-audit.yml at $(date -u +%Y-%m-%dT%H:%M:%SZ). This watcher woke the writer, and the run it asked for writes its own line."
   else
     echo "NOT DISPATCHED: asking $REPO to run deploy-audit.yml failed ($(printf '%s' "$_out" | tail -1)). Nobody was woken and the series stays stopped until a person reads this."
@@ -192,8 +198,11 @@ if [ "$AGE_M" -gt "$BOUND" ]; then
   exit 1
 fi
 # THE SCHEDULER'S OWN HEARTBEAT. Everything above measures the series as a whole, and a push writes to it too, so a
-# series kept fresh by pushes says nothing about whether the scheduled trigger is firing at all.
-SCHEDULED=$(printf '%s\n' "$BODY" | grep -E ' trigger=(schedule|worker-cron) ' | awk 'NF { last=$0 } END { print last }')
+# series kept fresh by pushes says nothing about whether the scheduled trigger is firing at all. Any clock that fires
+# without a person counts here - the platform cron, the audit-dispatch Worker, and this watcher's own dispatch - because
+# all three are clocks. They are not interchangeable as evidence: this watcher fires on every push, so its lines say
+# nothing about the Worker, which is why it writes watcher-clock and never worker-cron.
+SCHEDULED=$(printf '%s\n' "$BODY" | grep -E ' trigger=(schedule|worker-cron|watcher-clock) ' | awk 'NF { last=$0 } END { print last }')
 if [ -z "${SCHEDULED:-}" ]; then
   echo "COULD-NOT-RUN: $WHERE carries no line from a scheduled trigger, so the age of the scheduler was not measured. Push-triggered lines cannot stand in for it."
   exit 3
