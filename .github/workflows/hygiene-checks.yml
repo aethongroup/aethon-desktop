@@ -1880,6 +1880,18 @@ jobs:
       - name: Every family a release workflow asks the gate about is declared
         if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-release-families.py
+      # A HOST NOBODY WROTE DOWN. On 2026-12-30 a workflow went red about aethoneon.pages.dev and
+      # eon.aethongroup.com - two names that appear in no file, because the measurement built them by joining a
+      # product name to a suffix. Hosts live in tools/release/product-hosts.json and its reader; this fails on a
+      # file that builds one by hand, prints the allowlist in full on every run with the number of files and
+      # sites still on it, and reds on an entry whose file has stopped building a host so the list can only
+      # shrink. Self-test first.
+      - name: The host-construction lint still catches a hand-built host, and still reds on a stale entry
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/lint-host-construction.py --self-test
+      - name: No file builds a product's host out of its name
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/lint-host-construction.py
   report-red:
     name: Publish a red receipt (files an issue)
     # The receipt for this run, filed by this run.

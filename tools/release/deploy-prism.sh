@@ -727,7 +727,11 @@ esac
 #     version.json, with no file added or removed.
 # Anything else that differs, even one byte of one pack, runs the old check and fails the deploy.
 VERSION_ONLY=0
-LIVE_BASE="https://${PROJECT}-axd.pages.dev"
+# THE HOST COMES FROM THE ONE TABLE, NOT FROM THE PROJECT NAME. Five reads in this file each rebuilt
+# $LIVE_BASE, so a name and an address could drift five ways and each read would drift
+# on its own. Read once, here, and every read below uses the address that came back.
+LIVE_BASE=$(bash "$(dirname "$0")/host-from-config.sh" prism) || {
+  echo "COULD-NOT-RUN: the prism host could not be read from tools/release/product-hosts.json, so the live reads have no address and nothing was published"; exit 3; }
 
 # ---- forward only: the deploy compares stamps, and a stamp with no order needs a commit -----------
 # A content id is a hash of the tree, so it says nothing about which of two builds is newer. Publish time
@@ -1045,14 +1049,14 @@ printf '%s' "4/6 the alias" > "$MARKER_FILE"
 echo "== 4/6 wait for the alias to serve these bytes"
 WANT=$(sha256sum "$OUT/index.html" | cut -d' ' -f1)
 for i in $(seq 1 12); do
-  GOT=$(curl -fsS -m 20 --connect-timeout 10 "https://${PROJECT}-axd.pages.dev/" | sha256sum | cut -d' ' -f1)
+  GOT=$(curl -fsS -m 20 --connect-timeout 10 "$LIVE_BASE/" | sha256sum | cut -d' ' -f1)
   if [ "$GOT" = "$WANT" ]; then echo "   alias serves $GOT"; break; fi
   echo "   alias still on $GOT, waiting (attempt $i of 12)"; sleep 5
   [ "$i" = 12 ] && { echo "FAIL: the alias never served $WANT"; exit 1; }
 done
 # THE ALIAS HAS ALREADY BEEN PROVED ABOVE, BY SHA. This block used to assert /api/health as data, which was
 # the same mistake as 3b: PRISM's project has no Functions bundle, so that path answers 404 text/html on the
-# alias too (measured 2026-12-23). The loop above fetches https://${PROJECT}-axd.pages.dev/ and compares its
+# alias too (measured 2026-12-23). The loop above fetches $LIVE_BASE/ and compares its
 # sha256 to the index.html this run built, retrying until the alias moves - that is a stronger statement than
 # an endpoint answering, because it names the exact bytes. If those bytes are live and something is wrong
 # with them, the repair is the release path for this build, never another deploy of the same tree.
@@ -1066,7 +1070,7 @@ echo "== 4a/6 what the host actually serves is what was built"
 # whose first 512 bytes were raw CSS shipped tonight: every gate read the tree, none read the host.
 # It runs here, after the deploy and before the release, so a deploy that shipped half a tree stops with
 # the site live and the download unpublished rather than after both.
-node tools/release/check-cache-version.mjs --post "$OUT" "https://${PROJECT}-axd.pages.dev" \
+node tools/release/check-cache-version.mjs --post "$OUT" "$LIVE_BASE" \
   || { echo "FAIL: the host does not serve the bytes this deploy built; the site is live and the download behind it is not published"; exit 4; }
 
 printf '%s' "4b/6 version.json" > "$MARKER_FILE"
@@ -1086,7 +1090,7 @@ echo "== 4b/6 /version.json names this deploy, and the page agrees with it"
 # for a page that was ahead of the feed, and both reds read as a label lag rather than as a gate asserting a
 # rule the ruling forbids.
 VRC=0
-bash "$(dirname "$0")/assert-live-version.sh" "https://${PROJECT}-axd.pages.dev" "$PV" "$B" --download-claim || VRC=$?
+bash "$(dirname "$0")/assert-live-version.sh" "$LIVE_BASE" "$PV" "$B" --download-claim || VRC=$?
 [ "$VRC" = "0" ] || { echo "FAIL: /version.json does not name this deploy (exit $VRC: 0 verified, 1 disagrees, 3 could not measure); the shared reader's own sentence is above"; exit 1; }
 # What stays PRISM's own: the page stamp. The alias can serve the right document while the page still carries
 # another id, and no version document can answer for the page.
@@ -1257,7 +1261,7 @@ fi
 test "$GOTV" = "$PV" || { echo "FAIL: prism/web answers version '$GOTV', not $PV"; head -c 300 /tmp/webroute.json; echo; exit 1; }
 echo "PASS: $B deployed, prism/web serves ${GOTB:-$GOTAG} at version $GOTV (run $ID)"
 ) || REL=FAIL
-echo "OUTCOME deploy: PASS - $B is live on https://${PROJECT}-axd.pages.dev"
+echo "OUTCOME deploy: PASS - $B is live on $LIVE_BASE"
 echo "OUTCOME release: $REL - prism-web-$B"
 if [ "$REL" != "PASS" ]; then
   echo "FAIL: the deploy published $B but the release-and-route proof behind it did not pass, so the site is live and this run cannot say it has a download behind it. The FAIL line above says which half: if the release is missing, rerun prism-web-release.yml for $B; if the route serves a different tag or version, the route check is what to read. That is not a failed deploy - do not redeploy to fix it."

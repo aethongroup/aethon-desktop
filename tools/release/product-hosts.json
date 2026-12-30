@@ -7,6 +7,7 @@
     "cortex-stub-control": "https://cortex-datum.pages.dev/api/health",
     "translate-worker": "https://datum-tr.aethongroup.workers.dev",
     "majlis-rooms": "majlis-rooms.aethongroup.workers.dev",
-    "cortex-site": "https://cortex-datum.pages.dev"
+    "cortex-site": "https://cortex-datum.pages.dev",
+    "prism": "https://prism-axd.pages.dev"
   }
 }
