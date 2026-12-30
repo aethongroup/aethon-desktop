@@ -676,6 +676,10 @@ jobs:
       - name: The update must not lose a permission the installed app has
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          # THE EXEMPTION BELOW READS THESE TWO. Without them ${PLANT:-} is empty, the planted branch never fires
+          # and the already-exists row would still stop a proof run - the guard would be written and dead.
+          PLANT: ${{ inputs.plant_icon_difference }}
+          PUBLISH_IN: ${{ inputs.publish }}
         run: |
           set -e
           APK="${APK:?the build step did not name the APK it wrote}"
