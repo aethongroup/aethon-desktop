@@ -498,3 +498,43 @@ The cost of the mistake was small only because the correction went out in the sa
 been approved on the wrong premise (add a commit to the identity) and had to be re-cut to what it actually is
 (read the three fields that were already there). A wrong fact inside a right plan is still a wrong plan.
 
+
+## A default every step inherits turns one bad line into a job-wide outage
+
+Measured 2026-12-30, orion-os build-iso.yml, run 52723256174. The job declared
+`defaults: run: shell: bash tools/ci/tee-step.sh {0}` - a path inside the
+repository - and its first step, "What this run is for, in one line", runs BEFORE
+actions/checkout. The step therefore ran in a workspace with no repository in it:
+
+    /usr/bin/bash: tools/ci/tee-step.sh: No such file or directory
+    ##[error]Process completed with exit code 127
+
+The checkout step was then SKIPPED, not failed, and every step after it with it.
+A disc dispatched to prove four Android rows stopped in four minutes on an echo,
+and the job's own report read as if seven steps had seven problems.
+
+Two things make this a rule rather than an anecdote.
+
+The first is the default. One line at the top of a job is inherited by every
+step, so a wrong line there does not fail once - it fails everywhere, and each
+failure looks local. A default is the widest blast radius a workflow line can
+have.
+
+The second is the skipped dependency. When a step fails before a `uses:` step,
+the `uses:` step is skipped rather than failed, so nothing in the run says "the
+checkout never happened". Every later step reports the consequence as its own
+problem. That is the opposite of a gate that names the thing that broke.
+
+The shape also hides well: the step it broke only ran when a note was supplied,
+so dispatches without a note skipped it and never met the wrapper. The first run
+that said what it was for was the first one to fail this way.
+
+Swept the same day, and the fleet is clean apart from this one: aethon-desktop
+has no workflow whose default shell names a repository path, and orion-os has
+exactly one - build-iso.yml - which was the one that failed and is fixed. The
+sweep is the check to run after adding any default: for each workflow, does a
+`defaults.run.shell` name a repository path, and does any `run:` step come before
+the checkout that would put that path there.
+
+Fixed with `shell: bash` on the one step that runs before the checkout. The
+general fix, where a job has many such steps, is to move the checkout first.
