@@ -325,6 +325,17 @@ const cls = (k) => (recorded[k] ? recorded[k].class : 'unrecorded');
 const sumBy = (pred) => Object.entries(measured).filter(([k]) => pred(k)).reduce((n, [, v]) => n + v, 0);
 const decisionCells = sumBy((k) => cls(k) === 'decision');
 const driftCells = sumBy((k) => cls(k) === 'keyset_drift');
+/* EVERY CLASS THE RECORD USES, PRINTED WITH ITS SIZE. A class that exists in the file and nowhere on the
+   screen is a green whose only record of what it is not measuring is a field nobody opens. The three named
+   classes keep their own sentences below; this map is what stops a fourth one from being invisible, and it is
+   also what the closing total is computed from, so a class the printer does not know cannot be left out of
+   the arithmetic either. */
+const classCells = {}, classStrings = {};
+for (const [k, n] of Object.entries(measured)) {
+  const c = cls(k);
+  classCells[c] = (classCells[c] || 0) + n;
+  classStrings[c] = (classStrings[c] || 0) + 1;
+}
 
 /* A green has to name its coverage, or "0 problems" and "0 packs checked" read the same. */
 console.log('asked ' + declared.length + ' declared key(s) and ' + SRC.length + ' slot(s) of ' + checked + ' pack(s) in ' + dir
@@ -340,6 +351,26 @@ for (const [k, v] of Object.entries(recorded)) {
   const shown = k.length > 60 ? JSON.stringify(k.slice(0, 60)) + ' ...' : JSON.stringify(k);
   console.log('owed to a person: ' + (Number(v.packs) || 0) + ' pack(s) still short of ' + shown
     + ', expiry ' + (v.expires || 'NOT DATED'));
+}
+/* WHAT A DECLARED SHORTFALL IS MADE OF, PER PACK AND PER REASON. A record that says "19 packs" and stops
+   cannot tell a refusal from a rule, and the two need different people: one needs the door to support a
+   language, the other needs a reader. When an entry carries packs_by_class, the classes are named with their
+   packs, so a passing run says out loud what it is not measuring. */
+for (const [k, v] of Object.entries(recorded)) {
+  if (!v || !v.packs_by_class) continue;
+  const short = measured[k] || 0;
+  if (!short) continue;
+  const shown = k.length > 60 ? JSON.stringify(k.slice(0, 60)) + ' ...' : JSON.stringify(k);
+  const parts = Object.entries(v.packs_by_class).map(([c, list]) => {
+    const names = Array.isArray(list) ? list : [];
+    return names.length + ' ' + c.replace(/_/g, ' ') + ' (' + names.join(', ') + ')';
+  });
+  console.log('declared short, by reason: ' + shown + ' - ' + short + ' pack(s): ' + parts.join('; ')
+    + ' | expiry ' + (v.expires || 'NOT DATED'));
+}
+for (const [c, cells] of Object.entries(classCells)) {
+  if (c === 'decision' || c === 'keyset_drift') continue;
+  console.log('known debt, class ' + c + ': ' + cells + ' cell(s) on ' + classStrings[c] + ' string(s)');
 }
 if (soonest) console.log('debt expiry: the soonest of ' + Object.keys(recorded).length + ' entr(y/ies) ends ' + soonest
   + (expired.length ? ', and ' + expired.length + ' have already ended' : ''));
@@ -357,4 +388,5 @@ if (fails.length) {
   console.log('FAIL: ' + fails.length + ' problem(s) beyond the declared debt');
   process.exit(1);
 }
-console.log('ok: every declared key and every slot is accounted for across all ' + checked + ' packs, and the shortfall is exactly the declared debt (' + (decisionCells + driftCells) + ' cell(s))');
+const declaredCells = Object.values(classCells).reduce((a, b) => a + b, 0);
+console.log('ok: every declared key and every slot is accounted for across all ' + checked + ' packs, and the shortfall is exactly the declared debt (' + declaredCells + ' cell(s) over ' + Object.keys(classCells).length + ' class(es))');
