@@ -711,6 +711,17 @@ jobs:
       - name: The source-fallback gate's own cases, on every push that touches tools
         if: ${{ !cancelled() }}
         run: bash tools/release/i18n-source-fallback_fixtures.sh
+      # THE CENSUS THAT SAID "NO PACKS" FOR FIVE PRODUCTS, AND THAT NOTHING HAS EVER RUN. On 2026-12-30 the
+      # census grew a reader for a product whose dictionary is an inline table in its own app rather than
+      # files on disk (DATUM TV: 62 keys, six locales, invisible to every count that only looks for packs).
+      # A reader that silently counts nothing is the exact defect this census exists to find, so its own
+      # cases run here: a directory of packs counts, an inline table counts the same way, and a file with no
+      # table, a directory with no packs and a table that does not parse are all unreadable rather than an
+      # empty census.
+      - name: The language census can still tell a source from an absence
+        if: ${{ !cancelled() }}
+        run: node tools/release/i18n-locale-census.mjs --self-test
+
       - name: The PRISM parity rules, judged from a capture instead of a device
         if: ${{ !cancelled() }}
         # prism-parity.sh drives an emulator and had nineteen refusals with no case that made any of them

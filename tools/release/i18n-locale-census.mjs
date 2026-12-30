@@ -44,6 +44,17 @@ const PRODUCTS = [
    * NO_PACKS below for the products where it is not. */
   ['FERRY', 'ferry/page/i18n'],
   ['REDLINE site', 'redline-site/i18n'],
+  /* A PRODUCT WHOSE STRINGS ARE AN INLINE TABLE IN ITS OWN APP, COUNTED WHERE THEY LIVE. DATUM TV keeps its
+   * dictionary as `const STRINGS = { en: {...}, ar: {...} }` inside datum-tv/web/app.js - keyed, complete in
+   * six locales, and invisible to every count that only looks for pack files. The entry below names the file
+   * rather than a directory, and census() reads the table out of it.
+   *
+   * THE 92 LOCALES DATUM TV IS SHORT OF MUST NOT BE A HAND-WRITTEN PACK BESIDE THIS TABLE. When they are
+   * translated, the pack is GENERATED from the table at build time and CI proves the generated pack matches
+   * the table, so the table stays the one source and a stale copy cannot be committed next to it. A pack
+   * checked in by hand beside the strings it duplicates is the drift generator this fleet has paid for
+   * twice - the same shape as a copy of a host's files inside another product's repository. */
+  ['DATUM TV', 'datum-tv/web/app.js'],
 ];
 
 /* PRODUCTS IS A LIST OF PAIRS, NOT A LIST OF NAMES, AND THAT IS WHY THIS GAP LASTED. A product can be in the
@@ -60,7 +71,9 @@ const PRODUCTS = [
  *   HUB         no directory in this tree at all.
  *   AL-MAHDY    almahdy-store-src holds no packs; https://almahdy-store.pages.dev/i18n/ar.json answers 404.
  *   AL-HAYAT    alhayat-room and alhayat-room-desktop hold no packs; the worker's /i18n/ar.json answers 404.
- *   DATUM TV    datum-tv/web holds no packs; /i18n/ar.json answers the SPA's HTML, not a pack.
+ *   DATUM TV    COUNTED since 2026-12-30: no packs on disk, but datum-tv/web/app.js carries its own table
+ *               (62 keys, six locales, complete). It is in PRODUCTS as a file rather than a directory; the
+ *               measurement above is kept because the host still answers no pack path.
  * A product listed here is not "untranslated" - it is unmeasured, and this line is where that is said out loud.
  */
 const NO_PACKS = [
@@ -68,7 +81,6 @@ const NO_PACKS = [
   ['HUB', 'no directory in this tree'],
   ['AL-MAHDY', 'no packs in almahdy-store-src and /i18n/ar.json answers 404 on its host'],
   ['AL-HAYAT ROOM', 'no packs in alhayat-room or alhayat-room-desktop and /i18n/ar.json answers 404 on its host'],
-  ['DATUM TV', 'no packs in datum-tv/web; /i18n/ar.json answers the SPA HTML, not a pack'],
 ];
 
 /* The same two facts the fill uses to choose a route, read from the same file, so the census and the fill cannot
@@ -118,16 +130,50 @@ const read = (file) => {
   return file.endsWith('.js') ? objectIn(raw) : JSON.parse(raw);
 };
 
+/* AN INLINE TABLE IS A PACK SOURCE TOO, AND READING IT IS NOT A COPY OF IT. The app's own table is the one
+ * source; this reads it where it lives. A file that carries no such table returns null and the product is
+ * reported unreadable, which is the same answer as a directory with no packs - never an empty census. */
+function inlineTable(file) {
+  let src;
+  try { src = fs.readFileSync(file, 'utf8'); } catch { return null; }
+  const m = /(?:const|var|let)\s+STRINGS\s*=\s*\{/.exec(src);
+  if (!m) return null;
+  const start = src.indexOf('{', m.index);
+  let depth = 0, end = -1;
+  for (let i = start; i < src.length; i += 1) {
+    const c = src[i];
+    if (c === '{') depth += 1;
+    else if (c === '}') { depth -= 1; if (depth === 0) { end = i; break; } }
+  }
+  if (end < 0) return null;
+  let obj;
+  try { obj = new Function('return (' + src.slice(start, end + 1) + ');')(); } catch { return null; }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+  const packs = {};
+  for (const [code, dict] of Object.entries(obj)) {
+    if (!CODE.test(code)) continue;
+    if (!dict || typeof dict !== 'object' || Array.isArray(dict)) continue;
+    packs[code] = dict;
+  }
+  return Object.keys(packs).length ? packs : null;
+}
+
 function census(dir) {
   if (!fs.existsSync(dir)) return null;
-  const files = fs.readdirSync(dir).filter((f) => /\.(json|js)$/.test(f) && CODE.test(f.replace(/\.(json|js)$/, '')));
-  const packs = {};
-  for (const f of files) {
-    const code = f.replace(/\.(json|js)$/, '');
-    try {
-      const j = read(path.join(dir, f));
-      if (j && typeof j === 'object') packs[code] = j;
-    } catch { /* an unreadable pack is counted as unreadable below */ }
+  let packs;
+  if (fs.statSync(dir).isFile()) {
+    packs = inlineTable(dir);
+    if (!packs) return null;
+  } else {
+    packs = {};
+    const files = fs.readdirSync(dir).filter((f) => /\.(json|js)$/.test(f) && CODE.test(f.replace(/\.(json|js)$/, '')));
+    for (const f of files) {
+      const code = f.replace(/\.(json|js)$/, '');
+      try {
+        const j = read(path.join(dir, f));
+        if (j && typeof j === 'object') packs[code] = j;
+      } catch { /* an unreadable pack is counted as unreadable below */ }
+    }
   }
   const codes = Object.keys(packs);
   if (!codes.length) return null;
@@ -156,6 +202,37 @@ function census(dir) {
     return { code, keys: Object.keys(p).length, missing, translated, englishOnly, englishShare, mostlyEnglish, state, route: routeOf(code) };
   });
   return { keys: keys.length, source: useEn ? 'en pack' : 'union of every pack (the en pack here is empty or a fraction of the rest)', rows };
+}
+
+/* THE READER'S OWN CASES, because a reader that silently counts nothing is the defect this file exists to
+ * find. Both directions: a table in a file is a source, a file with no table is unreadable rather than empty,
+ * and a directory of packs still counts exactly as it did. */
+if (argv.includes('--self-test')) {
+  const os = await import('node:os');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'census-'));
+  const fails = [];
+  fs.mkdirSync(path.join(d, 'packs'));
+  fs.writeFileSync(path.join(d, 'packs', 'en.json'), JSON.stringify({ a: 'A', b: 'B' }));
+  fs.writeFileSync(path.join(d, 'packs', 'ar.json'), JSON.stringify({ a: 'أ', b: 'ب' }));
+  const c1 = census(path.join(d, 'packs'));
+  if (!c1 || c1.keys !== 2 || c1.rows.length !== 1) fails.push('a directory of packs must count its en keys and every non-en pack, got ' + JSON.stringify(c1 && { keys: c1.keys, rows: c1.rows.length }));
+
+  fs.writeFileSync(path.join(d, 'app.js'), 'const STRINGS = { en: {a: "A", b: "B"}, ar: {a: "\u0623", b: "\u0628"} };\n');
+  const c2 = census(path.join(d, 'app.js'));
+  if (!c2 || c2.keys !== 2 || c2.rows.length !== 1) fails.push('an inline table in a file must count exactly as a directory of packs does, got ' + JSON.stringify(c2 && { keys: c2.keys, rows: c2.rows.length }));
+
+  fs.writeFileSync(path.join(d, 'plain.js'), 'console.log("no table here");\n');
+  if (census(path.join(d, 'plain.js')) !== null) fails.push('a file with no table must be unreadable, not an empty census');
+
+  fs.mkdirSync(path.join(d, 'empty'));
+  if (census(path.join(d, 'empty')) !== null) fails.push('a directory with no packs must be unreadable, not an empty census');
+
+  fs.writeFileSync(path.join(d, 'bad.js'), 'const STRINGS = { en: {a: "A"}, ar: oops };\n');
+  if (census(path.join(d, 'bad.js')) !== null) fails.push('a table that does not parse must be unreadable, not an empty census');
+
+  if (fails.length) { for (const f of fails) console.error('SELF-TEST FAIL ' + f); console.error('SELF-TEST FAILED: ' + fails.length + ' case(s) did not behave'); process.exit(1); }
+  console.log('SELF-TEST PASS: 5 cases - a directory of packs counts, an inline table in a file counts the same way, a file with no table and a directory with no packs are both unreadable rather than empty, and a table that does not parse is unreadable too');
+  process.exit(0);
 }
 
 const targets = treesArg.length ? treesArg.map((d) => [d, d]) : PRODUCTS;
