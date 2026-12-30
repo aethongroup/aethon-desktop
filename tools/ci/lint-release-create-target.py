@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Every `gh release create` names the commit its tag goes on.
+
+Measured 2026-12-30: 207 `gh release create` sites in this tree, 164 of them in workflows that are not retired,
+and none of those 164 passes --target. Without it gh tags the repository's default branch HEAD at the moment it
+runs - not the commit the job checked out and built. That is the shape that produced nur-android-v1.0.12: the
+tree was built from 4053139f9, the tag landed on 4858d7233, and the provenance step then refused a release whose
+bytes and tag named two different facts. It is also why the 1.0.21 leftover tag could not be moved: a create
+attaches to a tag that already exists.
+
+The rule this file enforces is the narrow half of the parent's rule - a tag is written by whoever creates the
+release, so a create must say which commit it means. The other half (a publisher takes the commit from the build
+record rather than from its own idea of it) is per-lane: nur-android names github.sha, which is the commit its
+own build record carries, and nur-publish-from-build names BUILD_SHA, the build run's commit. Both are right.
+
+A baseline, because 164 is tonight's debt and a red that names 164 sites is a red nobody fixes. The list may
+only shrink: a site that is fixed must leave the file, and a new site without --target is a finding.
+
+  tools/ci/lint-release-create-target.py                # check
+  tools/ci/lint-release-create-target.py --write-baseline
+  tools/ci/lint-release-create-target.py --self-test
+"""
+import glob
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+BASELINE = os.path.join(HERE, 'release-create-target-baseline.json')
+
+
+def sites(paths):
+    out = []
+    for path in paths:
+        lines = open(path, encoding='utf-8').read().split('\n')
+        for i, line in enumerate(lines):
+            stripped = line.strip()
+            if stripped.startswith('#'):
+                continue
+            if 'gh release create' not in line:
+                continue
+            # THE COMMAND, NOT THE NEXT FOUR LINES. The first version looked at a window of four lines, so a
+            # create with no target that happened to sit above one with a target read as having one - its own
+            # self-test caught it. The command is the line plus any continuation lines it opens.
+            window = line
+            k = i
+            while window.rstrip().endswith('\\') and k + 1 < len(lines):
+                k += 1
+                window += '\n' + lines[k]
+            if '--target' in window:
+                continue
+            out.append('%s:%d' % (os.path.relpath(path, ROOT), i + 1))
+    return out
+
+
+def workflow_files():
+    return sorted(glob.glob(os.path.join(ROOT, '.github/workflows/*.yml'))
+                  + glob.glob(os.path.join(ROOT, '.github/actions/*/action.yml')))
+
+
+def main(argv):
+    if '--self-test' in argv:
+        return self_test()
+    found = sites(workflow_files())
+    if '--write-baseline' in argv:
+        json.dump(sorted(found), open(BASELINE, 'w', encoding='utf-8'), indent=1)
+        print('wrote %d site(s) to %s' % (len(found), os.path.relpath(BASELINE, ROOT)))
+        return 0
+    known = set(json.load(open(BASELINE, encoding='utf-8'))) if os.path.exists(BASELINE) else set()
+    new = [f for f in found if f not in known]
+    gone = sorted(known - set(found))
+    for f in gone:
+        print('STALE: %s is in the baseline and now names --target - remove the line, because that list may '
+              'only shrink' % f)
+    for f in new:
+        print('%s: gh release create without --target, so the tag lands on the default branch HEAD rather '
+              'than the commit this job built' % f)
+    print('%d site(s) without --target, %d known, %d new, %d stale'
+          % (len(found), len(known & set(found)), len(new), len(gone)))
+    if new or gone:
+        print('FAIL: %d new site(s) name no target and %d baseline line(s) are stale' % (len(new), len(gone)))
+        return 1
+    print('PASS: no release is created without naming the commit its tag goes on, beyond the recorded debt')
+    return 0
+
+
+def self_test():
+    import tempfile
+    work = tempfile.mkdtemp()
+    bad = os.path.join(work, 'bad.yml')
+    open(bad, 'w', encoding='utf-8').write(
+        'jobs:\n  a:\n    steps:\n      - run: |\n'
+        '          gh release create v1 out/* --repo x/y\n'
+        '          gh release create v2 out/* --repo x/y --target "$SHA"\n'
+        '          gh release create v3 out/* --repo x/y \\\n            --target "$SHA"\n'
+        '          # gh release create v4 out/*\n')
+    got = sites([bad])
+    fails = 0
+    if len(got) != 1:
+        print('self-test FAILED: expected exactly one finding, got %r' % got)
+        fails += 1
+    elif not got[0].endswith(':5'):
+        print('self-test FAILED: the finding does not name the line: %r' % got)
+        fails += 1
+    if fails:
+        return 1
+    print('SELF-TEST PASS: a create with no target is found, one with a target on the same line or the next '
+          'is not, and a commented-out create is ignored')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

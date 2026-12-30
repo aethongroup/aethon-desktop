@@ -155,6 +155,11 @@ jobs:
           # passed `.` where the program should be, and two real findings hid behind the traceback.
           python3 tools/ci/lint-command-position.py --self-test
           python3 tools/ci/lint-command-position.py
+          # A TAG IS WRITTEN BY WHOEVER CREATES THE RELEASE, SO THE CREATE MUST NAME ITS COMMIT. Measured
+          # 2026-12-30: 164 creates in live workflows name no --target, so the tag lands on the default
+          # branch HEAD rather than the commit the job built - the shape that produced nur 1.0.12's mismatch.
+          python3 tools/ci/lint-release-create-target.py --self-test
+          python3 tools/ci/lint-release-create-target.py
   version-literal-defaults:
     name: No proof-shaped workflow offers a version as a dispatch default
     # WHY THIS EXISTS. On 2026-12-28 the alhayat-room desktop update proof went red with "FAIL: no offer of 1.5.329"
