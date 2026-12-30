@@ -1,0 +1,90 @@
+name: Route cross-check
+
+# THE LISTS, READ LIVE, ONCE A DAY - and this workflow exists because the same check living in an agent lane
+# failed twice over: the lane lost its credential when a sandbox was rebuilt, and when the read failed the check
+# fell back to the duplicate report's own list and exited 0, so "AGREE" was reported for a comparison that never
+# ran. A check that belongs to the repository runs here, on the repository's own token, and a missing or
+# short-scoped token is a red run rather than a quiet hole.
+#
+# WHY THE LISTS ARE READ BY CURSOR AND NOT BY PAGE NUMBER. GitHub's REST release list stops at 1,000 results at
+# every scope - measured 2026-12-30: `releases?per_page=100&page=11` answered HTTP 422 on aethongroup/aethon-desktop,
+# which passed 1,000 releases during December. The generator measured the same thing in CI with a token on
+# 2026-12-15 and moved to GraphQL cursors. So this workflow reads with the generator's own reader
+# (tools/release/release-lists.mjs, lifted out of derive-downloads.mjs unchanged), and never grows a second read
+# that could disagree with the first.
+#
+# THE RULE THAT MADE THE OLD GREEN POSSIBLE, written here so the next reader does not reintroduce it: a fallback
+# is correct only when the caller never asked for the thing that failed. With RF_LIST_READ=1 this run asked for a
+# live read, so a failed read is COULD-NOT-RUN - never a fallback, never a pass.
+#
+# NEVER AN ANONYMOUS READ. The GraphQL API refuses one outright; if it somehow answered, an anonymous list is the
+# truncated one, and a comparison against a truncation is the defect this file exists to prevent.
+#
+# THE EXIT CONTRACT, mapped so nothing can read a could-not-run as agreement:
+#   0  AGREE - the lists were read and the file and the lists name the same things
+#   1  divergence, a BEHIND row, a count above the reviewed number, or a sidecar digest that disagrees
+#   3  COULD-NOT-RUN - no token, a rate limit, or a list that could not be read to its end. Never a pass.
+#   124 the harness cut the run. Say so and re-run; it is not a verdict.
+#
+# The reviewed baseline is tools/release/dup-baseline.json in the repository - not /downloads/watch/dup-baseline.json,
+# which has never existed.
+
+on:
+  schedule:
+    # 03:10 EET, the hour the agent lane used to fire at, so nothing that reads this check has to move.
+    - cron: '10 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: route-cross-check
+  cancel-in-progress: false
+
+jobs:
+  cross-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: The repositories this check reads, from the check itself
+        # ONE SOURCE FOR THE REPO LIST. The constant plus whatever the feed names, printed by the script that will
+        # compare against them - so a product that adds a repository cannot leave this workflow reading the old set.
+        run: |
+          set -euo pipefail
+          python3 tools/release/route-freshness.py --print-repos | tee /tmp/repos.txt
+          test -s /tmp/repos.txt || { echo "COULD-NOT-RUN: the check named no repository to read"; exit 3; }
+
+      - name: Read the release lists by cursor, with this run's own token
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          node tools/release/release-lists-read.mjs --out /tmp/releases.json $(cat /tmp/repos.txt)
+
+      - name: The cross-check, against the lists that were just read
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RF_LIST_READ: '1'
+          RF_RELEASES_FILE: /tmp/releases.json
+          RF_STRICT_COMPARE: '1'
+          RF_SIDECAR_READS: '1'
+          ROUTE_FRESHNESS_BASELINE: ${{ github.workspace }}/tools/release/dup-baseline.json
+        run: |
+          set -uo pipefail
+          python3 tools/release/route-freshness.py 2>&1 | tee /tmp/cross-check.txt
+          rc=${PIPESTATUS[0]}
+          case "$rc" in
+            0) echo "cross-check: AGREE" ;;
+            1) echo "::error title=the cross-check diverged::the COMPARE line above names the differing names, and the reviewed numbers are printed beside the measured ones" ;;
+            3) echo "::error title=the cross-check could not measure::this is not a pass - the line above says which read failed" ;;
+            124) echo "::error title=the cross-check was cut by the harness::this is not a verdict; re-run it" ;;
+            *) echo "::error title=the cross-check exited $rc::read the output above" ;;
+          esac
+          exit "$rc"

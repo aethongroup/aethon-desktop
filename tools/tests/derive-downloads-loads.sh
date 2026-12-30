@@ -44,7 +44,14 @@ python3 - "$TMP/$GEN" <<'PY'
 import io,sys
 p=sys.argv[1]
 s=io.open(p,encoding='utf-8').read()
-line="import { depthFromTreeDir, effectiveFullRead } from './depth-from-tree.mjs';\n"
+# THE LINE IS MATCHED BY ITS MODULE, NOT BY ITS NAMES. It gained two names on 2026-12-29 and this fixture kept
+# asserting the old text, so from then on the planted case removed nothing, the copy loaded, and the fixture
+# reported FAIL "the check stayed green on a tree that cannot load the generator" - a red about the fixture,
+# printed as a red about the tree, for a day. Measured 2026-12-30 on main 89aa35d3d.
+import re as _re
+_m = _re.search(r"^import \{[^}]*\} from '\./depth-from-tree\.mjs';\n", s, _re.M)
+assert _m, 'the depth-from-tree import this fixture removes is not in the file'
+line=_m.group(0)
 assert s.count(line)==1, 'the import this fixture removes is not in the file'
 io.open(p,'w',encoding='utf-8').write(s.replace(line,''))
 print('SELFTEST: removed the depth-from-tree import in the copy')

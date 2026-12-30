@@ -81,6 +81,8 @@ ACCEPT_BASELINE = "--accept-baseline" in sys.argv
 # silent until a report is a day old. So the workflow asks this file for the number.
 PRINT_FULL_LIMIT = "--print-full-limit" in sys.argv
 SELF_TEST = "--self-test" in sys.argv
+# The repos this check would read, so a CI reader reads the same ones instead of keeping a second list.
+PRINT_REPOS = "--print-repos" in sys.argv
 
 
 CACHE_DIR = "/downloads/.rf-cache"
@@ -204,6 +206,20 @@ def release_repos_from_feed(feed):
 
 
 def releases(extra_repos=()):
+    # A LIST READ BY THE GENERATOR'S OWN CURSOR READ, when the caller supplies it. The REST read below cannot
+    # pass GitHub's 1,000-result ceiling at any scope - measured 2026-12-30: page 11 answered HTTP 422 - and the
+    # generator owns the only complete read (tools/release/release-lists.mjs). So a CI run reads the lists there
+    # and hands the result in, rather than this file growing a second read that could disagree with it.
+    _rf = os.environ.get("RF_RELEASES_FILE") or ""
+    if _rf:
+        with open(_rf, encoding="utf-8") as fh:
+            got = json.load(fh)
+        if isinstance(got, dict):
+            got = got.get("releases") or []
+        if not isinstance(got, list) or not got:
+            raise RuntimeError("the supplied release list at %s holds no releases, which is not a list that was "
+                               "read - nothing is compared against an empty list" % _rf)
+        return got
     out = []
     seen = []
     for repo in list(REPOS) + [r for r in extra_repos if r not in REPOS]:
@@ -1760,6 +1776,20 @@ def self_test_verdict_rules():
 
 
 def main():
+    if PRINT_REPOS:
+        # The repos this check reads, printed for a caller that must read the same ones. No network: the list is
+        # the constant plus whatever the feed names, and a feed that cannot be read leaves the constant.
+        try:
+            feed_doc = json.loads(urllib.request.urlopen(urllib.request.Request(
+                FEED_URL, headers={"User-Agent": "route-freshness"}), timeout=20).read().decode("utf-8", "replace"))
+        except Exception:
+            feed_doc = {}
+        repos = list(REPOS)
+        for r in release_repos_from_feed(feed_doc or {}):
+            if r not in repos:
+                repos.append(r)
+        print(" ".join(repos))
+        return 0
     if SELF_TEST:
         a = self_test()
         b = self_test_exclusion()
@@ -1825,12 +1855,26 @@ def main():
                     if isinstance(_row, dict) and _row.get("file"):
                         file_platforms[_row["file"].lower()].add(_pl)
             newest = compute_newest(products, rels, file_platforms)
+        # A FALLBACK IS CORRECT ONLY WHEN THE CALLER NEVER ASKED FOR THE THING THAT FAILED. With RF_LIST_READ=1
+        # the caller asked for a live read of the release lists, so a failed read is COULD-NOT-RUN and nothing
+        # else: otherwise the flag that asks for the read is decoration, and a run that skipped the work exits 0
+        # with a sentence saying it did. Measured 2026-12-30: the REST read stopped at GitHub's 1,000-result
+        # ceiling (HTTP 422 at page 11), this branch fell back to the duplicate report's own list, and the run
+        # printed "COMPARE: not run, no list read this run" and then exited 0 - which was read as agreement.
         except QuotaExhausted as e:
+            if os.environ.get("RF_LIST_READ") == "1":
+                print(f"COULD-NOT-RUN: the release lists were asked for (RF_LIST_READ=1) and the read failed: {e}. "
+                      f"Nothing was compared against a live list, so this run says nothing about the lists.", file=sys.stderr)
+                return 3
             if dupfeed is None:
                 print(f"check could not run: {e}", file=sys.stderr)
                 return 3
             print(f"LIST READ SKIPPED: {e} - duplicate-names.json is the source this run", file=sys.stderr)
         except Exception as e:
+            if os.environ.get("RF_LIST_READ") == "1":
+                print(f"COULD-NOT-RUN: the release lists were asked for (RF_LIST_READ=1) and the read failed: {e}. "
+                      f"Nothing was compared against a live list, so this run says nothing about the lists.", file=sys.stderr)
+                return 3
             if dupfeed is None:
                 print(f"check could not run: {e}", file=sys.stderr)
                 return 3
