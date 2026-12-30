@@ -394,6 +394,51 @@ BASELINES = {
         note='key is the job name as the full run names it, with the calling job\'s prefix dropped, so the same '
              'job keeps one identity whether it runs in the sweep alone or inside the full run; the owner and the '
              'reason are prose beside it'),
+    # SIX THAT WERE NEVER CLASSIFIED, answered 2026-12-30. Each was added by a lane that wrote a baseline and did not
+    # answer the question at the top of this file, so their keys had never been read and the check could not say
+    # whether they named a thing or a position. The question is the same for all six; the answers are not, and one of
+    # them is not a key map at all. That is said here rather than being forced into a shape it does not have.
+    'android-body-gate-baseline.txt': dict(
+        parts=[('lines', None)],
+        note='key is the workflow file that publishes an APK without running tools/release/check-body-says-install.py; '
+             'the reason after the comment marker is prose beside it. The reader is tools/ci/lint-android-body-gate.py, '
+             'which matches on the file name and reports a line whose workflow now runs the gate as stale, so the list '
+             'shrinks when a lane wires the gate rather than ageing into a pass'),
+    'generated-trees.json': dict(
+        parts=[('records', 'trees')],
+        identity=['tree'],
+        note='key is the tree path in trees[] - the directory that is generated from a source by a build script. '
+             '"regenerates" is the command that rebuilds it and "refused_by" is the guard that refuses a stale one, '
+             'both evidence about that tree rather than its identity; the reader is tools/ci/lint-generated-trees.py, '
+             'which searches for build scripts and matches each tree by its path. The what/why/discovery fields are '
+             'the document explaining itself'),
+    'mode-flag-refusal-baseline.json': dict(
+        parts=[('records', 'entries')],
+        identity=['script'],
+        note='key is the script a workflow invokes with a self-test flag it never parses, so a misspelling runs the '
+             'live check; the owner and the due date are the decision recorded beside it, not identity. The reader is '
+             'tools/ci/lint-mode-flag-refusal.py, which matches on the script path, and fixing the script deletes its '
+             'row'),
+    'release-create-target-baseline.json': dict(
+        parts=[('strings', '.')],
+        note='key is "<workflow path>: <the gh release create command as written>", whitespace collapsed, with an '
+             'ordinal only when one file creates two identical releases. The site is the command and not its line '
+             'number - the reader collapses whitespace so a re-indent is not a new site, and its own self-test proves '
+             'a create that moves down a line is the same site. It is the only file here whose key is a command '
+             'rather than a path, and that is deliberate: the defect is the command, and the command is what has to '
+             'gain --target'),
+    'surface-unreadable-baseline.json': dict(
+        parts=[('strings', 'unreadable')],
+        note='key is the surface name in unreadable[] - a surface that could not be read when this record was taken. '
+             'THIS FILE IS A RECORD AND NOT A KEY MAP, and it says so: date, writer and note are the reading\'s own '
+             'header, and the rows are what that reading found. The reader is tools/ci/surface-unreadable.mjs, which '
+             'compares the set against what can be read now'),
+    'version-literal-exceptions.json': dict(
+        parts=[('records', '.')],
+        identity=['path', 'input'],
+        note='key is the file and the workflow input whose default is a version literal - the pair the reader '
+             '(tools/ci/check-version-literal-defaults.mjs) matches on. The reason is the argument beside it, and an '
+             'exception leaves the file when the default stops being a literal'),
 }
 
 # No `@N` here: `wrangler@4` is a version pin in the pipeline text, not a line, and a check that reds on a
@@ -686,6 +731,45 @@ SELFTEST = [
     ('a proof record whose identity fields are all empty',
      {'a.json': dict(parts=[('records', 'proofs')], identity=['gate', 'case'], note='x')},
      {'a.json': {'proofs': [{'gate': '', 'case': '', 'run_id': '48777026579'}]}}, 1),
+    # THE SIX CLASSIFIED ON 2026-12-30, one planted case each, so the classification cannot rot back into the
+    # unclassified state that kept workflow-hygiene red. Each fixture is the real file's shape, and each is paired
+    # with the entry that now reads it.
+    ('android-body-gate-baseline.txt: the workflow file is the key and the reason is prose',
+     {'android-body-gate-baseline.txt': dict(parts=[('lines', None)], note='x')},
+     {'android-body-gate-baseline.txt': '# header 2026-12-11\n'
+                                        'almahdy-android.yml  # not wired yet: publishes without the body gate\n'}, 0),
+    ('generated-trees.json: the tree path is the key, the command and the guard are evidence',
+     {'generated-trees.json': dict(parts=[('records', 'trees')], identity=['tree'], note='x')},
+     {'generated-trees.json': {'what': 'trees generated by a build',
+                               'trees': [{'tree': 'cortex/site-src', 'regenerates': 'cd cortex/site-src && node build.mjs',
+                                          'refused_by': 'cortex-web-deploy.yml step 7, from run 52107572993'}]}}, 0),
+    ('mode-flag-refusal-baseline.json: the script is the key, the owner and the due date are the decision',
+     {'mode-flag-refusal-baseline.json': dict(parts=[('records', 'entries')], identity=['script'], note='x')},
+     {'mode-flag-refusal-baseline.json': {'entries': [{'script': 'almahdy-android-src/gate/airplane.sh',
+                                                       'owner': 'product gate lanes', 'due': '2027-01-07',
+                                                       'why': 'the catch-all arm runs the live path'}]}}, 0),
+    ('release-create-target-baseline.json: the command is the key, not its line number',
+     {'release-create-target-baseline.json': dict(parts=[('strings', '.')], note='x')},
+     {'release-create-target-baseline.json': ['.github/workflows/android-icons-1.yml: gh release create "$tag" $R',
+                                              '.github/workflows/cortex-apk-511.yml: gh release create omniverse-v5.11.0 '
+                                              '--draft --title "CORTEX Android 5.11.0"']}, 0),
+    ('surface-unreadable-baseline.json: the surface is the key, the date and the writer are the reading\'s header',
+     {'surface-unreadable-baseline.json': dict(parts=[('strings', 'unreadable')], note='x')},
+     {'surface-unreadable-baseline.json': {'date': '2026-12-30T03:18:49Z', 'writer': 'aethongroup',
+                                           'note': 'FIRST READING: the surfaces that could not be read',
+                                           'unreadable': ['aethongroup', 'ident-web']}}, 0),
+    ('version-literal-exceptions.json: the file and the input are the key, the reason is the argument',
+     {'version-literal-exceptions.json': dict(parts=[('records', '.')], identity=['path', 'input'], note='x')},
+     {'version-literal-exceptions.json': [{'path': '.github/workflows/sentrix-desk-2216.yml',
+                                           'input': 'builder_override',
+                                           'reason': 'the NSIS template guard test knob, frozen 2026-12-11'}]}, 0),
+    # AND THE SHAPE THAT WOULD UNDO IT. Classified without its identity, generated-trees.json puts the guard beside
+    # the tree into the key, and that guard names the run it was measured on - a fact about one execution, which the
+    # identity field exists to keep out of the identity. Shown rather than described.
+    ('generated-trees.json classified without its identity: the guard\'s run id joins the key',
+     {'generated-trees.json': dict(parts=[('records', 'trees')], note='x')},
+     {'generated-trees.json': {'trees': [{'tree': 'cortex/site-src', 'regenerates': 'node build.mjs',
+                                          'refused_by': 'cortex-web-deploy.yml step 7, from run 52107572993'}]}}, 1),
 ]
 
 
