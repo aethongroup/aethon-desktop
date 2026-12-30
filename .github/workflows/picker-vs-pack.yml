@@ -85,7 +85,10 @@ jobs:
           set -euo pipefail
           mkdir -p _peers
           for r in orion-web overdrive; do
-            if ! git clone --depth 1 "https://x-access-token:${RELEASE_TOKEN}@github.com/aethongroup/${r}.git" "_peers/${r}"; then
+            # Through git-auth.sh, so the token rides an Authorization header on the command line and
+            # never lands in the clone's .git/config - a .git/config is copied by caches and artifact steps
+            # without anyone deciding to (tools/release/git-auth.sh states the measurement).
+            if ! tools/release/git-auth.sh "$RELEASE_TOKEN" clone --depth 1 "https://github.com/aethongroup/${r}.git" "_peers/${r}"; then
               echo "COULD-NOT-MEASURE: could not clone aethongroup/${r}, so its picker was not checked"
               exit 3
             fi
