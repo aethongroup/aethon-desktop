@@ -226,6 +226,53 @@ function referenceBytes(o, ref, rel) {
   }
 }
 
+/* A 3xx IS THE TREE'S ANSWER ONLY WHEN THE TREE SAYS SO. This branch used to call every redirect a rule and
+   pass it, and the same word - RULE - was printed for two opposite facts: a stub the tree publishes, and a host
+   rule that swallowed a real page (/settings answering 302 to / while the tree carries a settings page). The
+   guard that stopped a false alarm had stopped the true one as well. Measured 2026-12-30 while reading this file
+   for the LUCID read-back. A redirect now passes only when the tree names that target: a rule in the site's own
+   _redirects, or a stub file at the path whose bytes send the reader there. Anything else is a FAIL naming the
+   status, the target the host chose, and what the tree actually carries. */
+function redirectAuthority(o, ref, rel, location) {
+  const pathOf = (u) => {
+    const bare = String(u || '').replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]+/i, '').replace(/[?#].*$/, '');
+    const withSlash = bare.startsWith('/') ? bare : `/${bare}`;
+    return withSlash.replace(/\/+$/, '') || '/';
+  };
+  const want = `/${rel}`;
+  const to = pathOf(location);
+  const rules = referenceBytes(o, ref, '_redirects');
+  if (rules) {
+    for (const line of rules.toString('utf8').split('\n')) {
+      const l = line.trim();
+      if (!l || l.startsWith('#')) continue;
+      const [from, target] = l.split(/\s+/);
+      if (!from || !target) continue;
+      let hit = from === want;
+      let splat = '';
+      if (!hit && from.endsWith('/*') && want.startsWith(from.slice(0, -1))) {
+        hit = true;
+        splat = want.slice(from.length - 1);
+      }
+      if (!hit) continue;
+      const dest = pathOf(String(target).replace(/:splat/g, splat));
+      if (dest === to) return { ok: true, why: `the site's _redirects sends ${want} to ${dest}` };
+      return { ok: false, why: `the site's _redirects sends ${want} to ${dest}, not to ${to}` };
+    }
+  }
+  const own = referenceBytes(o, ref, rel);
+  if (own) {
+    const text = own.toString('utf8');
+    const m = text.match(/Redirecting to (\S+)/i) || text.match(/url=([^"'\s>]+)/i) || text.match(/location\.(?:replace|assign)\(\s*['"]([^'"]+)/i);
+    if (m) {
+      const dest = pathOf(m[1]);
+      if (dest === to) return { ok: true, why: `the tree's own file at ${want} sends the reader to ${dest}` };
+      return { ok: false, why: `the tree's own file at ${want} sends the reader to ${dest}, not to ${to}` };
+    }
+  }
+  return { ok: false, why: `the tree carries a page at ${want} and names no rule that sends it to ${to}` };
+}
+
 async function fetchOnce(url, timeoutMs = 20000) {
   /* A SOCKET THAT NEVER ANSWERS IS THE FAILURE THIS TOOL WAS LEAST ABLE TO SEE. fetch has no default timeout,
      so one hung connection held the whole read-back open with no verdict and no end. */
@@ -499,7 +546,18 @@ export async function run(o) {
        not called a mismatch; a path that answers with a redirect is answering correctly. */
     if ((got.status >= 300 && got.status < 400) || (got.head && /^\s*Redirecting to \//i.test(got.head))) {
       const to = got.location || (got.head.match(/Redirecting to (\S+)/) || [])[1] || 'another path';
-      say(`RULE: ${s.path} is a redirect to ${to.replace(/\?.*$/, '')} - a rule in the tree, not a file the host carries`);
+      const shown = String(to).replace(/[?#].*$/, '');
+      const auth = redirectAuthority(o, ref, s.path, to);
+      if (!auth.ok) {
+        /* The tree does not send this path anywhere, so the redirect is the host's decision and not the
+           tree's answer: it is the shape where a live page stops being reachable while every file still
+           "exists". Named with the status, the target, and what the tree carries. */
+        say(`FAIL: ${s.path} answered ${got.status || 200} with a redirect to ${shown}, and ${auth.why}`);
+        rows.push({ path: s.path, kind: 'present', status: got.status, rule: false });
+        bad.push({ path: s.path, why: `answered ${got.status || 200} with a redirect to ${shown} and ${auth.why}` });
+        return;
+      }
+      say(`RULE: ${s.path} is a redirect to ${shown} - ${auth.why}, so it is not a file the host carries`);
       rows.push({ path: s.path, kind: 'present', status: got.status, rule: true });
       rules += 1;
       return;
@@ -581,8 +639,17 @@ export async function run(o) {
     say('      A deploy that reports success while the host serves other bytes is a check that looks at something other than what ships. Republish the tree that carries these bytes; if the deploy already ran, read its own step log before republishing.');
     return 1;
   }
-  if (rules > 0) say(`AND ${rules} path(s) are rules: the host answered them with a redirect, which no tree file can equal, so they were not compared as files`);
-  say(`VERIFIED: the host ${base} serves the reference's bytes for all ${kept.length} compared file(s), and ${dropped.length} excluded file(s) were named rather than compared`);
+  /* AND IF NOTHING WAS COMPARED, THE RUN MEASURED NOTHING. A set that is all rules would otherwise print
+     VERIFIED for zero files, which is the same green-for-nothing shape the rest of this tool refuses. */
+  if (rules > 0 && kept.length - rules === 0) {
+    say(`NOT COMPARED: every one of the ${kept.length} path(s) in the set is a rule the tree declares, so no file's bytes were compared and this run measured nothing`);
+    return 4;
+  }
+  if (rules > 0) say(`AND ${rules} path(s) are rules the tree declares: the host answered them with a redirect, which no tree file can equal, so they were not compared as files and are not counted among the files verified`);
+  /* The count is the files whose bytes were compared. A rule row was never compared, so counting it here would
+     let a redirect stand in for a served file - the same "looks green, measured nothing" shape this tool exists
+     to refuse. */
+  say(`VERIFIED: the host ${base} serves the reference's bytes for all ${kept.length - rules} compared file(s)${rules > 0 ? ` (${kept.length} in the set, ${rules} of them rules the tree declares)` : ''}, and ${dropped.length} excluded file(s) were named rather than compared`);
   return 0;
 }
 
@@ -800,19 +867,43 @@ async function selfTest() {
   /* 24. A PATH THE TREE SERVES AS A RULE IS NOT A MISMATCH. Nine redirect stubs in the downloads tree were
      reported as wrong bytes on 2026-12-23 and their retries ate the whole wall. */
   serveAll();
+  /* THE TREE MUST SAY IT. A redirect body the host invents and a stub the tree publishes are the same bytes and
+     the same status; the only thing that separates them is whether the tree's own file at that path sends the
+     reader there. Here it does, which is the downloads-tree stub this case was measured on. */
+  W('i18n/de.json', 'Redirecting to /version/orion/linux\n');
   served.set('i18n/de.json', 'Redirecting to /version/orion/linux');
-  beforeFrom({ 'i18n/de.json': 'f'.repeat(64) });
-  await expect('a path the host answers with a redirect is a rule, not a wrong file', ['--base', base, '--manifest', before], 0, 'RULE: i18n/de.json is a redirect to /version/orion/linux');
+  beforeFrom({ 'i18n/de.json': 'f'.repeat(64), 'app.js': 'a'.repeat(64) });
+  await expect('a path whose tree file is a stub that names the target is a rule, not a wrong file', ['--base', base, '--manifest', before], 0, 'RULE: i18n/de.json is a redirect to /version/orion/linux');
+  W('i18n/de.json', '{"a":"Hallo"}\n');
   serveAll();
 
   /* 25. A REAL 302. Case 24 covers the host's redirect BODY; this is the status code the host actually sends,
      and the difference matters: fetch follows a 302 by default, which is how fourteen paths compared the
      target's bytes with their own file on 2026-12-23. */
   serveAll();
+  /* and the other authority: a rule the site declares in its own _redirects. */
+  W('_redirects', '/i18n/de.json /version/orion/linux 302\n');
   redirects.set('i18n/de.json', '/version/orion/linux');
-  beforeFrom({ 'i18n/de.json': 'f'.repeat(64) });
-  await expect('a path the host answers 302 for is a rule, not a wrong file', ['--base', base, '--manifest', before], 0, 'RULE: i18n/de.json is a redirect to /version/orion/linux');
+  beforeFrom({ 'i18n/de.json': 'f'.repeat(64), 'app.js': 'a'.repeat(64) });
+  await expect('a path the site\u2019s _redirects names, answered 302, is a rule', ['--base', base, '--manifest', before], 0, 'RULE: i18n/de.json is a redirect to /version/orion/linux');
   redirects.clear();
+  serveAll();
+
+  /* 25a. THE OTHER HALF, AND THE ONE THAT WAS NEVER WRITTEN DOWN: the host sends a real page somewhere and the
+     tree names no rule for it. Before this case the run printed RULE and passed, so a live page could stop being
+     reachable while every file still "existed". */
+  redirects.set('app.js', '/');
+  beforeFrom({ 'app.js': 'a'.repeat(64) });
+  await expect('a host redirect for a page the tree carries and names no rule for is a FAIL, not a rule', ['--base', base, '--manifest', before], 1, 'answered 302 with a redirect to /, and the tree carries a page at /app.js');
+  redirects.clear();
+  serveAll();
+
+  /* 25b. and a rule that exists but does not name where the host went: the tree said linux, the host sent windows. */
+  redirects.set('i18n/de.json', '/version/orion/windows');
+  beforeFrom({ 'i18n/de.json': 'f'.repeat(64) });
+  await expect('a redirect the tree\u2019s own rule does not name is a FAIL', ['--base', base, '--manifest', before], 1, 'not to /version/orion/windows');
+  redirects.clear();
+  rm(path.join(site, '_redirects'));
   serveAll();
 
   /* 26. THE SAME VERDICT FROM A POOL. --concurrency changes how many requests are in flight, not what the
