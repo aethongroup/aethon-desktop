@@ -472,6 +472,7 @@
     "tools/ci/lint-failing-steps-say-why.py",
     "tools/ci/lint-gate-exit-unadopted.py",
     "tools/ci/lint-generated-trees.py",
+    "tools/ci/lint-host-construction.py",
     "tools/ci/lint-i18n-version-literals.py",
     "tools/ci/lint-local-action-inputs.py",
     "tools/ci/lint-log-markers.py",
