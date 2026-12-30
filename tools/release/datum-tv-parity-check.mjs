@@ -63,14 +63,48 @@ async function getJson(url) {
   try { return JSON.parse(text); } catch { throw new Error(`${url} answered with something that is not JSON`); }
 }
 
+/* THE DOCUMENT IS FOUND, NOT ASSUMED. This read assets/www/version.json until 2026-12-30, when the package it was
+ * pointed at carried its document at assets/version.json and the check went red with "the package could not be read"
+ * - honest, unreadable, and indistinguishable from an app that had lost its version. A path hardcoded into somebody
+ * else's package layout is one directory out again the next time that package is reorganised, so this searches the
+ * archive instead: every entry whose name ends in version.json is read, and the one that names a product AND a build
+ * is the app's own document. Two of them is a refusal to guess, and none of them is a verdict about the package.
+ */
+export function pickVersionDoc(candidates) {
+  const naming = (candidates || []).filter((c) => c && c.doc && c.doc.product && c.doc.build);
+  if (naming.length === 1) return { state: 'one', doc: naming[0].doc, name: naming[0].name };
+  if (naming.length === 0) return { state: 'none', looked: (candidates || []).map((c) => c && c.name).filter(Boolean) };
+  return { state: 'many', names: naming.map((c) => c.name) };
+}
+
 function readApk(apk) {
-  const dir = mkdtempSync(join(tmpdir(), 'dtv-apk-'));
-  execFileSync('unzip', ['-o', '-q', apk, 'assets/www/version.json', '-d', dir]);
-  const p = join(dir, 'assets', 'www', 'version.json');
-  if (!existsSync(p)) throw new Error('the package carries no assets/www/version.json, so it cannot say which payload it holds');
-  let doc;
-  try { doc = JSON.parse(readFileSync(p, 'utf8')); } catch (e) { throw new Error(`assets/www/version.json is not readable JSON: ${e.message}`); }
-  return { version: doc.version || null, versionCode: doc.versionCode || null, builtAt: doc.builtAt || null, counts: doc.counts || null, build: doc.build || null };
+  let names;
+  try {
+    names = execFileSync('unzip', ['-Z1', apk], { encoding: 'utf8' }).split('\n').map((x) => x.trim()).filter(Boolean);
+  } catch (e) {
+    const err = new Error(`the archive could not be listed (${e.message})`);
+    err.kind = 'unreadable';
+    throw err;
+  }
+  const candidates = [];
+  for (const n of names.filter((x) => /(^|\/)version\.json$/i.test(x))) {
+    let doc = null;
+    try { doc = JSON.parse(execFileSync('unzip', ['-p', apk, n], { encoding: 'utf8' })); } catch (_) { doc = null; }
+    candidates.push({ name: n, doc });
+  }
+  const picked = pickVersionDoc(candidates);
+  if (picked.state === 'none') {
+    const err = new Error(`the package carries no version document - ${candidates.length} entry name(s) end in version.json (${candidates.map((c) => c.name).join(', ') || 'none'}) and none of them names a product and a build`);
+    err.kind = 'no-doc';
+    throw err;
+  }
+  if (picked.state === 'many') {
+    const err = new Error(`the package carries ${picked.names.length} version documents that each name a product and a build (${picked.names.join(', ')}), so which one is the app's own is not something this check will guess`);
+    err.kind = 'ambiguous';
+    throw err;
+  }
+  const doc = picked.doc;
+  return { version: doc.version || null, versionCode: doc.versionCode || null, builtAt: doc.builtAt || null, counts: doc.counts || null, build: doc.build || null, from: picked.name };
 }
 
 function selfTest() {
@@ -98,6 +132,16 @@ function selfTest() {
   r = compare(app({ counts: null }), live());
   ok(r.problems.length === 0 && r.lines.some((l) => /not compared/.test(l)), 'a count neither side states is reported as not compared, not as agreement');
 
+  const doc = (o = {}) => ({ name: 'assets/version.json', doc: { product: 'datum-tv', build: 'v29fc16a3ff4f', version: '1.0.9', ...o } });
+  let pk = pickVersionDoc([doc()]);
+  ok(pk.state === 'one' && pk.doc.version === '1.0.9', 'one document naming a product and a build is the app\'s own, wherever it sits in the archive');
+  pk = pickVersionDoc([{ name: 'assets/www/version.json', doc: { version: '1.0.9' } }]);
+  ok(pk.state === 'none', 'a version.json that names no product and no build is not the app\'s document');
+  pk = pickVersionDoc([doc(), doc({ name2: 'x' })]);
+  ok(pk.state === 'many', 'two documents that both name a product and a build are a refusal to guess, not a choice');
+  pk = pickVersionDoc([]);
+  ok(pk.state === 'none' && Array.isArray(pk.looked), 'an archive with no version.json at all says so, and says what it looked at');
+
   if (fails) { console.error(`SELF-TEST FAILED: ${fails} case(s)`); process.exit(1); }
   console.log('SELF-TEST OK: same version, stamp and counts in parity; an older version drift; the same version built at different times drift; a catalogue behind the site drift with both numbers; a package with no version drift; an unstated count reported as not compared.');
 }
@@ -114,7 +158,15 @@ async function main() {
   }
   let appModel;
   try { appModel = readApk(apk); }
-  catch (e) { console.error(`COULD-NOT-RUN: the package could not be read (${e.message}). Nothing was decided about the app.`); return 3; }
+  catch (e) {
+    /* THREE ANSWERS, NOT ONE. A package that cannot say what it holds is a verdict about the package; a package whose
+     * own documents disagree about which is its is a refusal to guess; a package that could not be downloaded or
+     * listed is the instrument failing. They used to share one sentence and one exit code. */
+    if (e && e.kind === 'no-doc') { console.error(`DRIFT: ${e.message}. The app cannot say what it carries, so nothing about its parity was measured.`); return 1; }
+    if (e && e.kind === 'ambiguous') { console.error(`COULD-NOT-RUN: ${e.message}. Nothing was decided about the app.`); return 3; }
+    console.error(`COULD-NOT-RUN: the package could not be read (${e && e.message ? e.message : e}). Nothing was decided about the app.`);
+    return 3;
+  }
   let liveModel;
   try {
     const j = await getJson(`${site}/version.json?parity=${Date.now()}`);
