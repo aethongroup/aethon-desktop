@@ -337,6 +337,17 @@ jobs:
           # before an eighteen-minute run depends on its verdict.
           python3 stash-android-gate/tests/icon-check-selftest.py
 
+      - name: Prove the crash verdict cannot fire on its own denial
+        shell: bash
+        run: |
+          set -uo pipefail
+          # Measured 2026-12-30, run 52802540818: the verdict grepped for the bare phrase "FATAL EXCEPTION" and
+          # matched crash-excerpt.sh's own sentence "no FATAL EXCEPTION for <pkg> in ...", so the run reported
+          # "the app crashed - the FATAL EXCEPTION is printed above" directly under its own denial. Choosing a
+          # different bare string would keep the weakness, so the check matches what logcat writes and this
+          # proves it on a log that carries only the denial. Runs before the emulator boots.
+          bash stash-android-gate/tests/crash-verdict-selftest.sh
+
       - name: Prove the contrast check catches an unreadable look, and passes a readable one
         shell: bash
         run: |

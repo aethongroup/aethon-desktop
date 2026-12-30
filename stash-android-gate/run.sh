@@ -13,6 +13,11 @@ STILL_DRAWING=""
 # when a run stops before it. He reads colours, so a red run has to say in words that red can mean a
 # question the run could not ask rather than an answer the app gave badly.
 RED_LINE='=== a red run does not always mean the app failed: this gate exits non-zero when even one row could not be measured, so 0 failed with 1 not measured is still red. The NOT MEASURED lines say which questions were not answered.'
+# Codes a listing writes, initialised here so that a branch which never ran cannot kill the run at the
+# summary under `set -u`. Measured 2026-12-30, run 52802540818: BEFORE_CODE was set only inside the
+# download branch and read at the end, so the script died with "BEFORE_CODE: unbound variable" and took
+# the counts with it.
+BEFORE_CODE=''; AFTER_CODE=''
 SUMMARY_SHOWN=''
 LAST_DUMP_SHA=''; LAST_DUMP_FILE=''; PREV_DUMP_FILE=''; UI_SEQ=0; UI_LAST_SHA=''; UI_LAST_LABEL=''
 # Initialised here, not inside shot(): ui_dump reads these when uiautomator refuses a dump, and this
@@ -704,6 +709,15 @@ certof() { # $1 = apk path -> SHA-256 certificate digest, or nothing when it can
   "$ASP" verify --print-certs "$1" 2>/dev/null | grep -m1 'SHA-256 digest' | sed 's/.*digest: *//'
 }
 devicever() { adb shell dumpsys package "$PKG" 2>/dev/null | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -1 | tr -d '\r'; }
+# A CRASH IS "FATAL EXCEPTION:" WITH THE COLON, WHICH IS WHAT LOGCAT WRITES. Measured 2026-12-30, run
+# 52802540818: crash-excerpt.sh prints "no FATAL EXCEPTION for <pkg> in ..." when it found none, the verdict
+# grepped for the bare phrase, matched that denial, and the run printed "the app crashed - the FATAL EXCEPTION
+# is printed above" directly under its own denial. A search for a phrase cannot tell an assertion from its
+# negation, so the check matches the shape the artefact writes and never a phrase a person might also write
+# about it. stash-android-gate/tests/crash-verdict-selftest.sh proves it on a log carrying only the denial.
+crashed() { # $1 = a crash excerpt -> 0 when it carries a real Java crash
+  grep -q 'FATAL EXCEPTION:' "$1"
+}
 devicename() { adb shell dumpsys package "$PKG" 2>/dev/null | sed -n 's/.*versionName=\([^ ]*\).*/\1/p' | head -1 | tr -d '\r'; }
 
 # A GATE BUILD CANNOT EXERCISE THE UPDATE PATH, AND SAYING SO IS THE MEASUREMENT. Measured 2026-12-29, run 52565184697:
@@ -1050,6 +1064,35 @@ PY
     fail "the device did not say where the installed APK is (pm path $PKG), so the installed signature was not read off the device"
   fi
 fi
+# INSTALLING THE APK IS THE PRECONDITION OF EVERY ROW BELOW, NOT PART OF THE UPDATE TEST.
+# Measured 2026-12-30, run 52802540818: the only two `adb install` calls in this script sat inside the update
+# block above, and a build marked for=gate skipped that block - so the APK was never installed, the launch row
+# started a package that was not on the device, and the run reported "the app crashed" about an app that was
+# never there. Run 52567119809 on 29 December has the same shape. A skipped test must not take the precondition
+# of the twelve tests after it with it, so the install is unconditional and the update row is only one row.
+#
+# It runs AFTER the update block and only when the package is not already on the device at the right code: when
+# the update row did run, it installed this APK over the published one, and installing again would say nothing
+# new. When it did not run, this is the install that makes the rest of the gate possible at all.
+echo "=== install the APK under test"
+INSTALLED_CODE=$(devicever)
+if [ -n "$INSTALLED_CODE" ] && [ -n "${VC_APK:-}" ] && [ "$INSTALLED_CODE" = "$VC_APK" ]; then
+  note "the APK under test is already on the device: versionCode $INSTALLED_CODE versionName $(devicename)"
+else
+  note "installing the APK under test${INSTALLED_CODE:+ over the versionCode $INSTALLED_CODE on the device}"
+  adb install -r "$APK" > ev/install-under-test.txt 2>&1
+  sed 's/^/  /' ev/install-under-test.txt
+  INSTALLED_CODE=$(devicever)
+  if grep -q 'Success' ev/install-under-test.txt && [ -n "$INSTALLED_CODE" ]; then
+    pass "the APK under test installed: versionCode $INSTALLED_CODE versionName $(devicename)"
+  else
+    # NOT A CRASH AND NOT A PASS: an app that is not on the device cannot be launched, and saying so here is
+    # what stops the launch row from inventing a finding about it.
+    unmeasured "the APK under test did not install ($(tail -1 ev/install-under-test.txt)), so nothing after this row could be measured on it: an app that is not on the device cannot be launched, and its absence is not a crash"
+    INSTALLED_CODE=''
+  fi
+fi
+
 adb logcat -c 2>/dev/null || true
 # The engine is now asked for --verbose, and one verbose probe prints hundreds of lines. The device's
 # ring buffer is finite and evicts from the front, so the first lines to go are the ones written at
@@ -1071,7 +1114,7 @@ note "continuous logcat capture started (pid $LIVE_PID) into $LIVE, filtered to 
 # Whatever happens from here on, keep the app's own log. This script exits at the first failure, and
 # the 1.0.4 run lost the two minutes after the probe for exactly that reason: the final dump sat at
 # the end of the script, so the capture ended at 04:12:59 and the failure was at 04:15:32.
-trap 'rc=$?; if [ "$rc" -ne 0 ] && [ -z "${SUMMARY_SHOWN:-}" ]; then echo "=== the run stopped before the summary: exit $rc, so the counts below were never written"; echo "$RED_LINE"; fi; adb logcat -d -s STASH:V STASH-Engine:V > ev/logcat-final.txt 2>/dev/null || true; if [ -n "${LIVE_PID:-}" ]; then kill "$LIVE_PID" 2>/dev/null || true; fi; cp "${LIVE:-/dev/null}" ev/logcat-live-final.txt 2>/dev/null || true' EXIT
+trap 'rc=$?; if [ "$rc" -ne 0 ] && [ -z "${SUMMARY_SHOWN:-}" ]; then echo "=== the run stopped before the summary: exit $rc, so the counts below are written here by the exit trap rather than by the script reaching its end"; echo "=== summary at exit: $PASSES passed, $FAILS failed, $UNMEASURED not measured, $UNREADABLE unreadable"; echo "$RED_LINE"; fi; adb logcat -d -s STASH:V STASH-Engine:V > ev/logcat-final.txt 2>/dev/null || true; if [ -n "${LIVE_PID:-}" ]; then kill "$LIVE_PID" 2>/dev/null || true; fi; cp "${LIVE:-/dev/null}" ev/logcat-live-final.txt 2>/dev/null || true' EXIT
 
 # ---- the launcher's own rendering of the icon -----------------------------------------------
 # The launcher icon is a vector on the adaptive canvas, and a preview drawn from the same numbers is
@@ -1100,6 +1143,12 @@ ui 01-launch
 PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
 if [ -n "$PID" ]; then
   note "process alive after 10 s: pid $PID"
+elif [ -z "${INSTALLED_CODE:-}" ]; then
+  # ABSENT IS NOT DEAD. The package was never installed, so Android answered that the activity does not exist;
+  # the crash machinery below would then look for an exception in the log of a process that never started and
+  # report "the app crashed". Measured 2026-12-30 on run 52802540818 and again on 52567119809: both printed a
+  # crash verdict about a package that was not on the device.
+  unmeasured "the APK under test is not installed on this device, so nothing was launched: the launch asked for $PKG/$ACT and Android answered that the activity does not exist. That is the package's absence, not a crash - no excerpt is taken, because an excerpt about a process that never started is a finding about nothing"
 else
   # WHY IT DIED, from the log this gate has been capturing since launch. Measured 2026-12-29: the row said
   # "the process was gone 10 s after launch" and nothing else, the crash sat in ev/logcat-full.txt on the
@@ -1117,7 +1166,7 @@ else
     printf '%s\n' "COULD NOT LOOK: adb logcat -d produced nothing at the moment the process was found gone, so the reason it died was not read. That is not a finding about the app." > ev/crash-excerpt.txt
   fi
   sed 's/^/  /' ev/crash-excerpt.txt
-  if grep -q 'FATAL EXCEPTION' ev/crash-excerpt.txt; then
+  if crashed ev/crash-excerpt.txt; then
     fail "the app crashed - the FATAL EXCEPTION is printed above and kept in ev/crash-excerpt.txt"
   elif grep -q 'NATIVE crash' ev/crash-excerpt.txt; then
     # A native fault leaves no Java exception behind, so a reader looking only for FATAL EXCEPTION would call
