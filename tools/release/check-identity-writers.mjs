@@ -38,6 +38,32 @@ const WRITE = /(desk-identity\.mjs|write-build-identity\.sh|>[^\n]*build-identit
 // out of an APK to inspect it, and counting that redirect as a write was the guard's first false positive.
 // AN UPLOAD is a step that puts it on the release: either uploader the fleet uses.
 const UPLOAD = /(gh release upload[^\n]*build-identity|publish-release-asset\.sh[^\n]*build-identity|_IDENTITY_FILE|assets\/build-identity)/;
+// A THIRD DELIVERY SHAPE, MEASURED 2026-12-30: the document is written into the SOURCE DIRECTORY THE BUILD PACKS.
+// forge-android.yml writes "$RUNNER_TEMP/forge-src/build-identity.json" and then runs `sh build.sh
+// "$RUNNER_TEMP/forge-src"`, whose first line is `cp -r "$SRC"/. assets/` - so the document lands at
+// assets/build-identity.json INSIDE the APK, which is then uploaded. Nothing about that is thrown away, and the
+// first version of this rule called it a document "written into a runner and thrown away" on the real tree,
+// because it only knew the literal `assets/build-identity` path (FERRY's shape) and a release upload. The
+// relation that is actually checkable here: a write whose target is inside a directory the same workflow hands to
+// a build command. If the build packs it, it travels; if the write sits anywhere else, the rule stands as before.
+const PACKED = /(?:\bsh\s+)?(?:[\w./-]*\/)?(?:build\.sh|gradlew|make|aapt2)\b[^\n]*"([^"\n]+)"/;
+function packedDirs(code) {
+  const dirs = [];
+  for (const line of code) {
+    const m = PACKED.exec(line);
+    if (m && m[1] && !m[1].startsWith('-')) dirs.push(m[1].replace(/\/+$/, ''));
+  }
+  return dirs;
+}
+// The write's own target, for the paths written with a redirect.
+function writeTargets(code) {
+  const out = [];
+  for (const line of code) {
+    const m = />\s*"([^"]*build-identity[^"]*\.json)"/.exec(line) || />\s*([^\s"']*build-identity[^\s"']*\.json)/.exec(line);
+    if (m) out.push(m[1]);
+  }
+  return out;
+}
 const MENTIONS = /build-identity/;
 
 export function check(dir) {
@@ -53,8 +79,11 @@ export function check(dir) {
     const code = text.split('\n').filter((l) => !l.trim().startsWith('#')).filter((l) => !/unzip[^\n]*build-identity/.test(l));
     const writes = code.filter((l) => WRITE.test(l)).length;
     const uploads = code.filter((l) => UPLOAD.test(l)).length;
-    rows.push({ file: f, writes, uploads });
-    if (writes > 0 && uploads === 0) fails.push(f + ': writes a build-identity document and never uploads one - the document would be written into a runner and thrown away, so the release stops saying which build it was cut from');
+    // Packed-into-the-artefact counts as delivery: the document is inside the bytes that are uploaded.
+    const dirs = packedDirs(code);
+    const packed = writeTargets(code).filter((t) => dirs.some((d) => t === d || t.startsWith(d + '/'))).length;
+    rows.push({ file: f, writes, uploads, packed });
+    if (writes > 0 && uploads === 0 && packed === 0) fails.push(f + ': writes a build-identity document and never uploads one - the document would be written into a runner and thrown away, so the release stops saying which build it was cut from');
     // NO REVERSE RULE. Several Android workflows never write the document in the workflow at all: build.sh writes
     // it into the APK's assets/ as it packages. A check that demanded a workflow-level write would be red on a
     // fleet that is doing the right thing, which is how a guard gets switched off.
@@ -89,6 +118,18 @@ if (selfTest) {
   const r2 = check(tmp2);
   if (!r2.fails.some((f) => /never uploads one/.test(f))) bad.push('a writer whose document never leaves the runner was not refused');
   else console.log('ok    a writer whose document never leaves the runner is refused');
+  // The third delivery shape, proved both ways: written into the directory the build packs -> delivery; the same
+  // write with a build command that packs a different directory -> the old refusal.
+  const tmpP = mkdtempSync(join(tmpdir(), 'idwritersP-'));
+  writeFileSync(join(tmpP, 'p.yml'), 'jobs:\n  a:\n    steps:\n      - run: printf x > "$RUNNER_TEMP/src/build-identity.json"\n      - run: sh build.sh "$RUNNER_TEMP/src"\n');
+  const rp = check(tmpP);
+  if (rp.fails.length) bad.push('a document written into the directory the build packs was refused: ' + JSON.stringify(rp.fails));
+  else console.log('ok    a document written into the directory the build packs counts as delivered');
+  const tmpQ = mkdtempSync(join(tmpdir(), 'idwritersQ-'));
+  writeFileSync(join(tmpQ, 'q.yml'), 'jobs:\n  a:\n    steps:\n      - run: printf x > "$RUNNER_TEMP/src/build-identity.json"\n      - run: sh build.sh "$RUNNER_TEMP/other"\n');
+  const rq = check(tmpQ);
+  if (!rq.fails.some((f) => /never uploads one/.test(f))) bad.push('a document written OUTSIDE the directory the build packs was not refused');
+  else console.log('ok    a document written outside the packed directory is still refused');
   // And a comment is not a writer: the first run of this check was twenty reds because it counted them.
   const tmp3 = mkdtempSync(join(tmpdir(), 'idwriters3-'));
   writeFileSync(join(tmp3, 'y.yml'), 'jobs:\n  a:\n    steps:\n      # writes build-identity-win.json\n      - run: echo hello\n');
@@ -101,7 +142,9 @@ if (selfTest) {
 }
 
 const r = check(dir);
-for (const row of r.rows) console.log('  ' + row.file + ': writes ' + row.writes + ', uploads ' + row.uploads);
+// A ROW THAT READS "writes 1, uploads 0" IS NOT A VERDICT - the document may travel inside the artefact. The row
+// says so, so nobody reads a delivered document as a thrown-away one and "fixes" it by adding an upload.
+for (const row of r.rows) console.log('  ' + row.file + ': writes ' + row.writes + ', uploads ' + row.uploads + (row.packed ? ', packed into the artefact ' + row.packed : ''));
 if (r.unreadable) { console.error(r.fails[0]); process.exit(3); }
 if (r.fails.length) { for (const f of r.fails) console.error('FAIL ' + f); process.exit(1); }
 console.log('PASS: ' + r.rows.length + ' workflow(s) touch a build-identity document, and every one that writes one uploads it');
