@@ -1501,6 +1501,15 @@ jobs:
         # A push run reads only what it changed; the hourly full run carries this one.
         if: github.event_name != 'push'
         run: node tools/ci/lint-workflow-parse.mjs --self-test
+      - name: Every workflow file parses - this push's share of it
+        # THE PUSH PATH WAS THE HOLE. The step below carries the full sweep only on non-push events, and
+        # workflow-hygiene.yml - the other caller of this lint - has no push trigger at all, so nothing read a
+        # workflow file on the push that landed it: a file GitHub refuses to load could sit on main until the
+        # hourly full run. Measured 2026-12-30: two gating findings were on main for hours and were found by hand.
+        # Through gate-vs-base, a finding the base already had is not red for this push - the rule this file opens
+        # with - and a finding this push introduced is.
+        if: github.event_name == 'push'
+        run: python3 tools/ci/gate-vs-base.py gate-rules/lint-workflow-parse.mjs node tools/ci/lint-workflow-parse.mjs
       - name: Every workflow file parses, and uses only the contexts its position allows
         # A push run reads only what it changed; the hourly full run carries this one.
         if: github.event_name != 'push'
