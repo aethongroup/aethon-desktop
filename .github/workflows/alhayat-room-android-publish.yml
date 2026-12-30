@@ -530,7 +530,7 @@ jobs:
           retention-days: 14
 
       - name: A device takes the APK this run would publish
-        if: ${{ inputs.feed_only != true && inputs.build_only != true }}
+        if: ${{ inputs.feed_only != true && inputs.build_only != true && inputs.plant_icon_difference != '1' }}
         uses: ./.github/actions/android-emu
         with:
           # THE SAME IMAGE THE FRAMES GATE BOOTS, BECAUSE THE ONE WITH GOOGLE APPS WEDGED ITSELF. Measured
@@ -578,7 +578,7 @@ jobs:
           echo "devtools-gate --release passed: the webdebug extra and its strings are absent from the APK about to be published"
 
       - name: Publish the APK on its own tag
-        if: ${{ inputs.feed_only != true && inputs.build_only != true }}
+        if: ${{ inputs.feed_only != true && inputs.build_only != true && inputs.plant_icon_difference != '1' }}
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           DIGEST: ${{ steps.cert.outputs.digest }}

@@ -1040,7 +1040,7 @@ jobs:
           exit 3
 
       - name: Publish the APK to its release
-        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
+        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true' && inputs.plant_icon_difference != '1'
         shell: bash
         env:
           # RELEASE_TOKEN, not the automatic token: the automatic token is refused here with
@@ -1165,7 +1165,7 @@ jobs:
 
           bash tools/release/provenance-step.sh $TAG
       - name: Verify the published bytes
-        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
+        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true' && inputs.plant_icon_difference != '1'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1188,7 +1188,7 @@ jobs:
         # So: dispatch with the pin, then assert the feed carries advertised.pin for THIS run and that the
         # candidate route serves the APK - and print the route and the body on every failure, because a gate
         # that fails without showing what it read is why this took until now to find.
-        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
+        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true' && inputs.plant_icon_difference != '1'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1264,7 +1264,7 @@ jobs:
         # number somebody guessed. The reader refuses a file with no build id in it, and treats a file older
         # than the APK release it names as a red rather than a pass: a missing file says "not known", a
         # stale one says a confident wrong thing, which is worse.
-        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true'
+        if: steps.build.outputs.signed == 'release' && env.PUBLISH == 'true' && inputs.plant_icon_difference != '1'
         shell: bash
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}

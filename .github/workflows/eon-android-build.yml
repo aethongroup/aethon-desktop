@@ -922,7 +922,7 @@ jobs:
 
           retention-days: 7
       - name: Publish
-        if: ${{ inputs.publish == 'true' }}
+        if: ${{ inputs.publish == 'true'  && inputs.plant_icon_difference != '1' }}
         env:
           # The token the desktop legs upload with, named and not fallen back from. GITHUB_TOKEN here answered
           # 403 "Resource not accessible by integration" on POST /releases on 2026-12-12 while the desktop

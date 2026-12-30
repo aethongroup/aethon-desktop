@@ -1837,6 +1837,7 @@ jobs:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/ci/require-secret.sh RELEASE_TOKEN --why "publishing the release, which the job token cannot write"
       - name: Publish the APK to its release
+        if: success() && inputs.plant_icon_difference != '1'
         shell: bash
         env:
           # RELEASE_TOKEN, not the run's own token. gh release create reads the tag before it creates
@@ -1999,6 +2000,7 @@ jobs:
           bash tools/release/provenance-step.sh "$TAG" --asset "Almahdy-Android-$VERSION-release.apk" --sidecar "Almahdy-Android-$VERSION-release.apk.sha256" --repo "${{ github.repository }}"
 
       - name: Publish the draft, now that its asset is up
+        if: success() && inputs.plant_icon_difference != '1'
         # The release is created as a draft so a run cancelled mid-upload leaves a draft nobody can fetch rather
         # than a tag behind its assets. The publisher above uploads the APK and its sidecar in one call, so the only
         # window is between the create and that call, and this step closes it before the feed below reads anything.

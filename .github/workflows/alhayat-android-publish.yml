@@ -590,6 +590,7 @@ jobs:
       # replacing the bytes under a version people may have downloaded is how a 2.5 build came to sit
       # under a 2.6.14 installer.
       - name: Create the release as a draft, and upload the assets to it
+        if: success() && inputs.plant_icon_difference != '1'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
@@ -917,7 +918,7 @@ jobs:
           bash tools/release/provenance-step.sh "$TAG" --asset "$ASSET" --sidecar "$ASSET.sha256" --repo "${{ github.repository }}"
 
       - name: Publish the release the provenance step just read
-        if: inputs.publish == 'true'
+        if: inputs.publish == 'true' && inputs.plant_icon_difference != '1'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
@@ -942,7 +943,7 @@ jobs:
       # 3 red (a blind instrument has not answered), 4 green as "published, feed pending" - the feed being
       # late is not a wrong publish, and a red nobody can act on is how a real one gets ignored.
       - name: Ask the download feed to rebuild, now that the release is public
-        if: inputs.publish == 'true'
+        if: inputs.publish == 'true' && inputs.plant_icon_difference != '1'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
@@ -970,7 +971,7 @@ jobs:
       # used to attempt while its own asset was still a draft. Three outcomes, kept apart
       # (tools/release/door-read.sh): these bytes, other bytes, or could-not-be-asked.
       - name: The door serves the bytes this run published
-        if: inputs.publish == 'true'
+        if: inputs.publish == 'true' && inputs.plant_icon_difference != '1'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
@@ -984,7 +985,7 @@ jobs:
       # This is the same check the six-hourly watch runs, so a run that publishes proves the watch's
       # subject as it publishes rather than waiting for the next tick.
       - name: Verify - the pointer names this build, and the bytes match it
-        if: inputs.publish == 'true'
+        if: inputs.publish == 'true' && inputs.plant_icon_difference != '1'
         shell: bash
         env:
           # The guard refuses when it is not told what to compare (exit 3, COULD-NOT-RUN). Without these
