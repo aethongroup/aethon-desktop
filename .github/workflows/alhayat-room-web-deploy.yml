@@ -216,10 +216,22 @@ jobs:
           node tools/release/deploy-tip-guard.mjs --head "$GITHUB_SHA" --tip "${TIP:-}" --branch "${{ github.ref_name }}" || rc=$?
           case "$rc" in
             0|3) echo "is_tip=true" >> "$GITHUB_OUTPUT" ;;   # 3 is COULD-NOT-RUN: deploy, and the line says so
+            # A HOLD IS NOT A FAILURE, AND GITHUB HAS NO NEUTRAL EXIT CODE FOR ONE. Measured 2026-12-30 against the
+            # Actions reference: a step's outcome and conclusion are success, failure, cancelled or skipped, and a
+            # step that runs and exits non-zero is failure - there is no third value to exit into (github/docs,
+            # content/actions/reference/workflows-and-actions/contexts.md, steps context; workflow-syntax.md
+            # documents steps[*].continue-on-error as the only way to run a failing step without reddening the job,
+            # and it lets the job carry on, which is the last thing a hold wants).
+            # So the hold is carried by the OUTPUT and not by the exit code. is_tip=false is what stops this run,
+            # and every job that could deploy already reads it: before and deploy are gated on
+            # `needs.changed.outputs.payload == 'true' && needs.tip.outputs.is_tip == 'true'`, after is gated on
+            # `needs.tip.outputs.is_tip == 'true'`, and apk-cut and readback need deploy, so they never start.
+            # That is why exiting 0 here cannot deploy anything: the sentence that used to be a red run is now a
+            # warning a person reads, and the gate that does the work is the one that was already there.
             5) echo "is_tip=false" >> "$GITHUB_OUTPUT"
-               echo "::error title=HOLD - superseded::HOLD: this run is for $GITHUB_SHA, not the tip of ${{ github.ref_name }} (${TIP:-unreadable}) - nothing deployed from it, nothing lost, and the deploy lane was never claimed"
+               echo "::warning title=HOLD - superseded::HOLD: this run is for $GITHUB_SHA, not the tip of ${{ github.ref_name }} (${TIP:-unreadable}) - nothing deployed from it, nothing lost, and the deploy lane was never claimed"
                echo "HOLD: superseded - nothing was deployed from this run, and it never entered the deploy lane" >> "$GITHUB_STEP_SUMMARY"
-               exit 1 ;;
+               exit 0 ;;
             # A GUARD THAT COULD NOT ANSWER MUST NOT HOLD A DEPLOY. An exit that is none of the three verdicts is an
             # unmeasured comparison, not a refusal - so it says so and deploys. It does not re-exit the code: a code
             # passed through unchanged reaches the runner as a bare number, which is the shape
