@@ -278,13 +278,10 @@ jobs:
           # that was identical on both sides: "packaged web build: vdbb5110ba951 | live web build: vdbb5110ba951"
           # followed by "FAIL: the packaged page's stamp is not a build id: vdbb5110ba951". A guard narrower than
           # the thing it guards does not check the build, it stops every build.
-          is_build_id() {
-            case "$1" in
-              v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*) return 0 ;;
-              [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) return 0 ;;
-              *) return 1 ;;
-            esac
-          }
+          # THE WIDTH IS READ FROM tools/release/content-id.json, NEVER TYPED HERE. This function pinned seven
+          # hex and refused twelve for as long as the site had been emitting twelve; the record declares the
+          # width per product and carries the rule that a width may not change once a product has shipped.
+          is_build_id() { bash "$GITHUB_WORKSPACE/tools/release/id-shape.sh" --record "$GITHUB_WORKSPACE/tools/release/content-id.json" --kind content --product cortex --value "$1"; }
           PKG=$(stamp_of < "$IDX" || true)
           # The page is fetched from the site root, which is what a browser gets. A raw tree and a local
           # directory server answer a directory with 404, so fall back to the file name; the stamp is the
@@ -886,10 +883,11 @@ jobs:
           fi
           STAMP=$(unzip -p "$APK" assets/index.html | sed -nE 's/.*<meta name="build" content="([^"]*)".*/\1/p' | head -1)
           test -n "$STAMP" || { echo "FAIL: the APK carries no page stamp, so the release could not say which web build it packages"; exit 1; }
-          case "$STAMP" in
-            v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]|[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) : ;;
-            *) echo "FAIL: the APK's page stamp is not a build id: $STAMP"; exit 1 ;;
-          esac
+          # THE SAME RECORD, THE SAME WIDTH. This was a second copy of the seven-hex pin, so the release step
+          # would have refused cortex's own twelve-hex stamp even after the icon step learned to accept it.
+          if ! bash "$GITHUB_WORKSPACE/tools/release/id-shape.sh" --record "$GITHUB_WORKSPACE/tools/release/content-id.json" --kind content --product cortex --value "$STAMP"; then
+            echo "FAIL: the APK's page stamp is not a build id: $STAMP"; exit 1
+          fi
           ( cd "$GITHUB_WORKSPACE" && sha256sum "$NAME" > "$NAME.sha256" )
           if [ "$EDITION" = "full" ]; then
             printf '%s\n' \
