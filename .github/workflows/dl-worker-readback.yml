@@ -29,7 +29,11 @@ concurrency:
   # test workflow cancels its own older run on the same branch; a deploy never does, because a cancelled
   # deploy that never re-runs leaves the tree ahead of the site.
   group: ${{ github.workflow }}-${{ github.sha }}
-  cancel-in-progress: true
+  # FALSE, BECAUSE THIS WORKFLOW PUBLISHES. The comment above already said a deploy never cancels itself; the key
+  # said the opposite, and the lint that compares them (tools/ci/lint-concurrency-claim.py) was red on this line,
+  # which red step 14 of workflow-hygiene and skipped the ten verdict steps after it. A cancelled publish that
+  # never re-runs leaves the tree ahead of the site, which is the failure the sentence above describes.
+  cancel-in-progress: false
 jobs:
   readback:
     runs-on: ubuntu-latest
