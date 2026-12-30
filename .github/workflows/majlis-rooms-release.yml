@@ -1,4 +1,22 @@
 name: Majlis Rooms release - sign with the product key and publish the asset
+# THIS LANE HAS NEVER HAD ANYTHING TO BUILD, AND IT IS SAYING SO RATHER THAN LOOKING LIKE A CAPABILITY.
+#
+# Measured 2026-12-30. The source this workflow builds is a release ASSET - bundle_tag defaults to
+# `ci-handoff-majlis`, bundle_name to `majlis-emulator-src.tar-7ab7e8d7.gz` - and that release does not exist:
+# the tag answers 404. It has never existed. The org has 13 repositories and none of them carries an Android
+# target for this product: `aethongroup/majlis-desktop` is Electron only (16 files, main.js, preload.js,
+# package.json at version 1.1.1 with build.appId app.majlis.desktop), and the word android does not appear in
+# its package.json at all. So there is no source to bundle, nothing to sign, and nothing to publish.
+#
+# WHAT THAT MEANS FOR THE PLATFORM GRID: majlis has no Android build and no source to build one from. It is a
+# product that would need an Android client written, not a release waiting for a publish. A lane that cannot
+# build is worse than no lane, because it makes the fleet look fuller than it is.
+#
+# THE FIRST STEP BELOW REFUSES BY NAME, before any checkout, so a dispatch of this workflow is a red that says
+# what is missing instead of a build that fails somewhere in the middle and reads like a broken signer.
+#
+# WHAT MAKES THIS REAL AGAIN: an Android source for the product, published as the bundle this lane names, or
+# this lane pointed at wherever that source lands. Until then it is a recorded gap, not a capability.
 # The Rooms app has only ever been debug-signed, and a debug-signed build can never be delivered: Android
 # refuses an update signed with another key, and the shared Android debug key is not his key. The Rooms lane's
 # own script takes the keystore, a passphrase file and an alias and hands apksigner env: references, so the
@@ -47,6 +65,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
+      - name: This lane's source has never existed, so it refuses here rather than halfway
+        # A REFUSAL, NOT A FAILURE. Exit 3 is could-not-run: nothing was built, nothing was signed, nothing was
+        # published, and the sentence names the missing input. It runs before the checkout so no dispatch of this
+        # workflow can ever look like a build that broke.
+        run: |
+          echo "COULD-NOT-RUN: this lane builds majlis's Android client from the release asset \${{ inputs.bundle_name }} on tag \${{ inputs.bundle_tag }}, and neither exists - the tag answers 404 and no repository in the organisation carries an Android target for this product (aethongroup/majlis-desktop is Electron only). There is no source to bundle, so nothing was built, signed or published. The product needs an Android client written before this lane can do anything; see this file's header."
+          exit 3
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
