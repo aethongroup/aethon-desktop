@@ -753,8 +753,20 @@ jobs:
           echo "SITE=$SITE" >> "$GITHUB_ENV"
           echo "BRANCH=$BRANCH" >> "$GITHUB_ENV"
           bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy lucid-web --project-name=lucid-aethon --branch="$BRANCH" --commit-dirty=$([ -z "$(git status --porcelain -- lucid-web)" ] && echo false || echo true) 2>&1 | tee /tmp/deploy.txt
-          grep -qE 'Deployment complete|Success' /tmp/deploy.txt || { echo 'FAIL: wrangler did not report a completed deployment'; exit 1; }
-          grep -qF 'lucid-aethon.pages.dev' /tmp/deploy.txt || { echo 'FAIL: the deploy output named no pages.dev URL, so which site this run touched cannot be established'; exit 1; }
+          # A DEPLOY THAT FAILS MUST SAY WHY ON THE RUN PAGE, NOT ONLY IN THE LOG. Measured 2026-12-30, run
+          # 52662977908: this step failed and the run page carried "Process completed with exit code 1" while the
+          # log carried the cause (a broken toolchain-floor comparison above it). The site went a cut stale and
+          # was noticed only because a lane reads the host every hour. So the sentence is printed twice.
+          if ! grep -qE 'Deployment complete|Success' /tmp/deploy.txt; then
+            WHY='FAIL: wrangler did not report a completed deployment'
+            echo "$WHY"; echo "::error title=$WHY::$(tail -12 /tmp/deploy.txt | tr '\n' ' ')"
+            exit 1
+          fi
+          if ! grep -qF 'lucid-aethon.pages.dev' /tmp/deploy.txt; then
+            WHY='FAIL: the deploy output named no pages.dev URL, so which site this run touched cannot be established'
+            echo "$WHY"; echo "::error title=the deploy named no site::$WHY"
+            exit 1
+          fi
           echo "deployed $BRANCH; the steps below read $SITE"
 
       - name: The deployed site answers its API as data, not with the shell page

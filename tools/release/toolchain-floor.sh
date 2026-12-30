@@ -33,9 +33,17 @@ if [ -z "$have" ]; then
   echo "      on PATH; a tool refusing after this point would be indistinguishable from a bad build."
   exit 3
 fi
+# NO COMMENT INSIDE THE AWK PROGRAM, AND NO APOSTROPHE ANYWHERE IN IT. The program is a single-quoted shell
+# string, so one apostrophe in a comment ends the string early and awk is handed a fragment: measured 2026-12-30 on
+# lucid-web deploy run 52662977908, where the comment read "the adapter's code", awk answered "source files /
+# command-line arguments must contain complete functions or rules", this script reported TOOLCHAIN BELOW FLOOR
+# about node v22.24.0 clearing a 22.12.0 floor, and a site went a cut stale with nothing on the run page.
+#
+# gate-exit-bypass: declared 2026-12-30 - the 3 on this line is awk own exit inside a version-comparison loop, not
+# the adapter code: the rule cannot tell arithmetic from a gate code - re-judge when the rule stops reading awk
+# arithmetic as a gate code.
 if ! awk -v h="$have" -v n="$NODE_FLOOR" 'BEGIN{
       split(h,a,"."); split(n,b,".");
-      # gate-exit-bypass: declared 2026-12-30 - the 3 on this line is awk's own exit inside a version-comparison loop, not the adapter's code: the rule cannot tell arithmetic from a gate code - re-judge when the rule stops reading awk arithmetic as a gate code
       for (i=1;i<=3;i++){ x=a[i]+0; y=b[i]+0; if (x>y) exit 0; if (x<y) exit 1 }
       exit 0 }'; then
   echo "TOOLCHAIN BELOW FLOOR: $TOOL declares Node >= $NODE_FLOOR; this runner resolves node v$have"
