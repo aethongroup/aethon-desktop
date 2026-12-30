@@ -1,0 +1,98 @@
+name: Which Cloudflare credential can act on account a219dfe2
+# ONE QUESTION, ASKED OF THE API RATHER THAN OF A NAME. The gate store has to move to account
+# a219dfe21bd9594e1d9903b361b4e1bf, and the credential that was assumed to reach it answers 403
+# Authentication error there (run 52710798395, step 9). The repository may already hold a token that
+# can: MAKTAB_PAGES_TOKEN is described as a Pages token for this account and CF_API_TOKEN queries
+# Analytics on it. Neither has ever been shown to write Workers KV, and the last credential in this
+# story was read as carrying KV because its name said so.
+#
+# So this prints, per candidate token, the HTTP status of three list calls on that account: the
+# account itself, its Pages projects, its KV namespaces. Read-only in the strong sense - three GETs,
+# nothing created, nothing deployed, no namespace written. A KV list is a read; if it were ever not,
+# this would say so rather than create something.
+#
+# AND IT CARRIES A KNOWN NEGATIVE. CLOUDFLARE_API_TOKEN is the token we already know answers 403 on
+# this account. It is in the list on purpose: if it comes back "cannot see the account", the probe can
+# fail and its passes mean something. If every token comes back clean, the probe is broken, not the
+# tokens.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cf-token-scope-probe-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Ask each credential what it can do on a219dfe2
+        shell: bash
+        env:
+          ACCOUNT: a219dfe21bd9594e1d9903b361b4e1bf
+          # The known negative first, so a reader meets the refusal before the passes.
+          T_SHARED: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          T_CF_API: ${{ secrets.CF_API_TOKEN }}
+          T_MAKTAB: ${{ secrets.MAKTAB_PAGES_TOKEN }}
+          T_GATE: ${{ secrets.CLOUDFLARE_API_TOKEN_GATE }}
+        run: |
+          set -uo pipefail
+          API=https://api.cloudflare.com/client/v4
+          # The three questions, in the order a reader needs them: can this token see the account at
+          # all, can it see Pages projects there, can it see KV namespaces there. Each is a GET.
+          ask() { # ask <token> <path> -> "HTTP <code>"
+            local tok="$1" path="$2"
+            curl -sS -o /tmp/body.json -w '%{http_code}' --max-time 20 \
+              -H "Authorization: Bearer $tok" "$API$path" || echo 000
+          }
+          say() { # say <token-label> <token>
+            local label="$1" tok="$2"
+            if [ -z "${tok}" ]; then
+              echo "$label: NOT SET on this repository, so there was nothing to ask."
+              return
+            fi
+            local a p k
+            a=$(ask "$tok" "/accounts/$ACCOUNT")
+            p=$(ask "$tok" "/accounts/$ACCOUNT/pages/projects?per_page=5")
+            k=$(ask "$tok" "/accounts/$ACCOUNT/storage/kv/namespaces?per_page=5")
+            echo "--- $label"
+            echo "$label: can it see account $ACCOUNT? HTTP $a$([ "$a" = 200 ] && echo ' - yes' || echo ' - no')"
+            echo "$label: can it list Pages projects there? HTTP $p$([ "$p" = 200 ] && echo ' - yes' || echo ' - no')"
+            echo "$label: can it list Workers KV namespaces there? HTTP $k$([ "$k" = 200 ] && echo ' - yes' || echo ' - no')"
+            if [ "$k" = 200 ]; then
+              echo "$label: KV namespaces it can see, by title: $(jq -r '[.result[]?.title] | join(", ")' /tmp/body.json 2>/dev/null || echo '<unreadable>')"
+            elif [ "$k" = 403 ] || [ "$k" = 401 ]; then
+              echo "$label: the KV list was refused, which is a scope to ask for on this account and not an empty account."
+            else
+              echo "$label: the KV list answered $k, which is neither a list nor a refusal - read the body above rather than treating it as empty."
+            fi
+          }
+          echo "asking about account $ACCOUNT"
+          say "CLOUDFLARE_API_TOKEN (the known negative)" "${T_SHARED}"
+          say "CF_API_TOKEN" "${T_CF_API}"
+          say "MAKTAB_PAGES_TOKEN" "${T_MAKTAB}"
+          say "CLOUDFLARE_API_TOKEN_GATE" "${T_GATE}"
+          echo
+          echo "Read this as: a token that answers 403 to the account itself cannot be used for anything here,"
+          echo "whatever its name says. A token that answers 200 to KV namespaces is the one the gate store needs."
+      - name: The known negative really is refused
+        shell: bash
+        env:
+          ACCOUNT: a219dfe21bd9594e1d9903b361b4e1bf
+          T_SHARED: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          if [ -z "${T_SHARED}" ]; then
+            echo "COULD-NOT-RUN: CLOUDFLARE_API_TOKEN is not set, so the probe has no known negative and its passes would mean nothing."
+            exit 3
+          fi
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
+            -H "Authorization: Bearer $T_SHARED" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT") || code=000
+          echo "CLOUDFLARE_API_TOKEN against account $ACCOUNT: HTTP $code"
+          if [ "$code" = 200 ]; then
+            echo "FAIL: the known negative was accepted, so this probe cannot tell a good token from a bad one and none of the passes above count."
+            exit 1
+          fi
+          echo "the probe can fail: the known negative is refused with HTTP $code, so a 200 above means a token that can act on this account."
