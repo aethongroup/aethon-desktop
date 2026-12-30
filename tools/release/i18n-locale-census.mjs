@@ -55,6 +55,11 @@ const PRODUCTS = [
    * checked in by hand beside the strings it duplicates is the drift generator this fleet has paid for
    * twice - the same shape as a copy of a host's files inside another product's repository. */
   ['DATUM TV', 'datum-tv/web/app.js'],
+  /* THE SAME SHAPE UNDER ANOTHER NAME. alhayat-room/app/i18n.js is `window.I18N = { ar: {...}, en: {...} }` -
+   * two locales, keyed, and invisible to a census that only reads pack files. Its content files carry the
+   * course text (19,000-odd distinct Arabic strings in content-*.js) and are NOT dictionary strings: those are
+   * data the product ships, not UI that needs translating. */
+  ['AL-HAYAT ROOM', 'alhayat-room/app/i18n.js'],
 ];
 
 /* PRODUCTS IS A LIST OF PAIRS, NOT A LIST OF NAMES, AND THAT IS WHY THIS GAP LASTED. A product can be in the
@@ -80,7 +85,6 @@ const NO_PACKS = [
   ['FORGE', 'no i18n directory in this tree; its packs are served from a source this repository does not hold'],
   ['HUB', 'no directory in this tree'],
   ['AL-MAHDY', 'no packs in almahdy-store-src and /i18n/ar.json answers 404 on its host'],
-  ['AL-HAYAT ROOM', 'no packs in alhayat-room or alhayat-room-desktop and /i18n/ar.json answers 404 on its host'],
 ];
 
 /* The same two facts the fill uses to choose a route, read from the same file, so the census and the fill cannot
@@ -136,25 +140,36 @@ const read = (file) => {
 function inlineTable(file) {
   let src;
   try { src = fs.readFileSync(file, 'utf8'); } catch { return null; }
-  const m = /(?:const|var|let)\s+STRINGS\s*=\s*\{/.exec(src);
-  if (!m) return null;
-  const start = src.indexOf('{', m.index);
-  let depth = 0, end = -1;
-  for (let i = start; i < src.length; i += 1) {
-    const c = src[i];
-    if (c === '{') depth += 1;
-    else if (c === '}') { depth -= 1; if (depth === 0) { end = i; break; } }
+  /* THE TABLE'S NAME IS NOT THE PROPERTY. Three products in this fleet keep the same shape under three names -
+   * `const STRINGS = {...}` in DATUM TV, `window.I18N = {...}` in AL-HAYAT ROOM, a `en:`/`ar:` table inside
+   * ui/app.js in HUB - so the reader looks for an object literal whose TOP-LEVEL KEYS ARE ALL LOCALE CODES and
+   * takes the largest one. A table keyed by anything else is not a dictionary and is left alone; a file with
+   * no such table is unreadable rather than an empty census. */
+  const starts = [];
+  const decl = /(?:(?:const|let|var)\s+[A-Za-z_$][\w$]*|window\.[A-Za-z_$][\w$]*)\s*=\s*\{/g;
+  let m;
+  while ((m = decl.exec(src))) starts.push(src.indexOf('{', m.index));
+  let best = null, bestKeys = 0;
+  for (const start of starts) {
+    let depth = 0, end = -1;
+    for (let i = start; i < src.length; i += 1) {
+      const c = src[i];
+      if (c === '{') depth += 1;
+      else if (c === '}') { depth -= 1; if (depth === 0) { end = i; break; } }
+    }
+    if (end < 0) continue;
+    let obj;
+    try { obj = new Function('return (' + src.slice(start, end + 1) + ');')(); } catch { continue; }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) continue;
+    const entries = Object.entries(obj);
+    if (!entries.length) continue;
+    const allCodes = entries.every(([code, dict]) => CODE.test(code) && dict && typeof dict === 'object' && !Array.isArray(dict));
+    if (!allCodes) continue;
+    if (entries.length > bestKeys) { bestKeys = entries.length; best = obj; }
   }
-  if (end < 0) return null;
-  let obj;
-  try { obj = new Function('return (' + src.slice(start, end + 1) + ');')(); } catch { return null; }
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+  if (!best) return null;
   const packs = {};
-  for (const [code, dict] of Object.entries(obj)) {
-    if (!CODE.test(code)) continue;
-    if (!dict || typeof dict !== 'object' || Array.isArray(dict)) continue;
-    packs[code] = dict;
-  }
+  for (const [code, dict] of Object.entries(best)) packs[code] = dict;
   return Object.keys(packs).length ? packs : null;
 }
 
