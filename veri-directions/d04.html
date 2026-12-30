@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VERI · 4 · إدارة التحميلات</title>
+<link rel="stylesheet" href="core.css">
+<style>
+  .d4-top{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 14px 6px}
+  .d4-main{flex:1;overflow-y:auto;padding:0 14px calc(30px + env(safe-area-inset-bottom))}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 14px}
+  .stat{padding:11px 10px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+  .stat .k{font-size:10px;color:var(--faint);font-weight:700;letter-spacing:.04em}
+  .stat .v{font-size:17px;font-weight:800;margin-top:4px;letter-spacing:-.02em}
+  .stat .u{font-size:9.5px;color:var(--faint);margin-top:2px}
+  .bar{height:8px;border-radius:99px;background:rgba(150,165,255,.16);overflow:hidden;margin:4px 0 14px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--v1),var(--v2),var(--cy));box-shadow:0 0 12px rgba(63,228,255,.6)}
+  .q{margin-top:4px;display:flex;flex-direction:column;gap:8px}
+  .tr{padding:12px;border-radius:15px;background:var(--panel);border:1px solid var(--line);position:relative;overflow:hidden}
+  .tr.run{border-color:var(--line2);box-shadow:0 0 0 1px rgba(63,228,255,.25),0 10px 30px -18px rgba(47,123,255,.9)}
+  .tr .r1{display:flex;align-items:center;gap:10px}
+  .tr .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;color:#dfe4ff;
+    background:linear-gradient(150deg,rgba(124,77,255,.32),rgba(47,123,255,.14));border:1px solid var(--line2)}
+  .tr .nm{font-size:12.5px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tr .mt{font-size:10.5px;color:var(--faint);margin-top:2px}
+  .tr .pc{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+  .tr .pb{height:5px;border-radius:99px;background:rgba(150,165,255,.18);overflow:hidden;margin-top:9px}
+  .tr .pb i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--v1),var(--cy));transition:width .2s linear}
+  .tr .r3{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:10.5px;color:var(--faint)}
+  .tr .r3 .v-spacer{flex:1}
+  .mini{font-size:10.5px;font-weight:700;color:var(--cy)}
+  .sect{display:flex;align-items:center;gap:8px;margin:18px 2px 8px}
+  .sect .v-spacer{flex:1}
+  .allbtn{width:100%;margin-top:10px}
+  .empty4{padding:34px 16px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7;display:flex;flex-direction:column;align-items:center;gap:10px}
+  .empty4 .g{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line);color:#cfd6ff}
+</style>
+</head>
+<body>
+<div class="v-field"></div><div class="v-grid"></div>
+<div class="v-app">
+  <header class="d4-top">
+    <span class="mk"></span><span class="v-brand">VERI</span><span class="v-spacer"></span>
+    <button class="v-iconbtn" id="langBtn" data-lang-label></button>
+    <button class="v-iconbtn" id="themeBtn"></button>
+  </header>
+  <main class="d4-main">
+    <h1 class="v-h1" data-t="downloads"></h1>
+    <div class="stats">
+      <div class="stat"><div class="k" data-t="files"></div><div class="v v-num" id="s1">0</div><div class="u" data-t="thisDevice"></div></div>
+      <div class="stat"><div class="k" data-t="totalSize"></div><div class="v v-num" id="s2">0</div><div class="u" data-t="realNumbers"></div></div>
+      <div class="stat"><div class="k" data-t="speed"></div><div class="v v-num" id="s3">—</div><div class="u">bytes/s</div></div>
+    </div>
+    <div class="bar"><i id="totBar" style="width:0"></i></div>
+    <button class="v-btn primary allbtn" id="all"></button>
+    <div class="sect"><span class="v-lbl" data-t="downloads"></span><span class="v-spacer"></span><span class="v-faint v-num" id="qcount"></span></div>
+    <div class="q" id="queue"></div>
+    <div class="sect" id="doneHead" style="display:none"><span class="v-lbl" data-t="completed"></span><span class="v-spacer"></span><button class="mini" id="toggleDone" data-t="viewAll"></button></div>
+    <div class="q" id="done"></div>
+    <section class="v-card" id="foot" style="padding:13px;margin-top:16px"></section>
+  </main>
+</div>
+<div class="v-sheet" id="sheet"><div class="grab"></div><div id="body"></div></div>
+<input type="file" id="pick" multiple hidden>
+<script src="core.js"></script>
+<script src="boot.js"></script>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var files=[], running=false, doneIds={}, showAll=false, fastest=0;
+  $('#themeBtn').innerHTML=V.icon('moon');
+  $('#all').innerHTML=V.icon('download')+'<span>'+V.t('download')+'</span>';
+
+  function glyphFor(t){ return (t||'').indexOf('image')===0?'image':'file'; }
+
+  function render(){
+    V.files().then(function(fs){
+      files=fs;
+      var total=fs.reduce(function(a,f){return a+(f.size||0)},0);
+      $('#s1').textContent=fs.length;
+      $('#s2').innerHTML=V.bytes(total);
+      $('#s3').innerHTML=fastest? V.bytes(fastest):'—';
+      V.storage().then(function(st){
+        var q=st.quota||0;
+        $('#foot').innerHTML='<div class="v-row"><span class="v-lbl">'+V.t('storage')+'</span><span class="v-spacer"></span>'+
+          '<span style="font-size:11px">'+V.bytes(total)+' <span class="v-faint">/</span> '+V.bytes(q)+'</span></div>'+
+          '<div class="v-meter" style="margin:9px 0 8px"><i style="width:'+Math.max(V.pct(total,q), total?1:0)+'%"></i></div>'+
+          '<p class="v-sub" style="font-size:10.5px">'+V.t('measured')+'</p>'+
+          '<div class="v-sep"></div><div class="v-lbl" style="margin-bottom:7px">'+V.t('activity')+'</div>'+
+          (V.activity().slice(0,3).map(function(a){
+            return '<div class="v-row" style="padding:4px 0;font-size:11.5px"><span class="v-dot"></span>'+
+              '<span dir="auto" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+V.t(a.kind)+(a.data&&a.data.name? ' · '+V.esc(a.data.name):'')+'</span>'+
+              '<span class="v-faint" dir="auto">'+V.ago(a.at)+'</span></div>';
+          }).join(''));
+      });
+      var doneN=fs.filter(function(f){return doneIds[f.id]}).length;
+      $('#totBar').style.width=(fs.length? (doneN/fs.length*100):0)+'%';
+      $('#qcount').textContent=fs.length;
+      if(!fs.length){
+        $('#queue').innerHTML='<div class="empty4 v-card"><div class="g">'+V.icon('download')+'</div><div>'+V.t('emptyTitle')+'<br>'+V.t('emptySub')+'</div><button class="v-btn" id="sm">'+V.t('sample')+'</button></div>';
+        $('#sm').onclick=function(){ V.sample().then(render); };
+        $('#done').innerHTML=''; $('#doneHead').style.display='none';
+        return;
+      }
+      $('#queue').innerHTML = fs.map(function(f){
+        var d = doneIds[f.id];
+        return '<div class="tr" data-id="'+f.id+'">'+
+          '<div class="r1"><div class="ic">'+V.icon(glyphFor(f.type))+'</div>'+
+            '<div style="min-width:0;flex:1"><div class="nm">'+V.esc(f.name)+'</div><div class="mt">'+V.bytes(f.size)+'</div></div>'+
+            '<div class="pc" data-pc>'+ (d? '100%' : '') +'</div></div>'+
+          '<div class="pb" style="'+(d?'':'opacity:.45')+'"><i style="width:'+(d?100:0)+'%"></i></div>'+
+          '<div class="r3"><span data-st>'+(d? V.t('completed') : V.t('ready'))+'</span><span class="v-spacer"></span>'+
+            '<span data-sp class="v-num"></span>'+
+            '<button class="mini" data-one="'+f.id+'">'+V.t('download')+'</button></div>'+
+        '</div>';
+      }).join('');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-one]'), function(b){
+        b.onclick=function(){ run(b.getAttribute('data-one')); };
+      });
+      var doneList = fs.filter(function(f){return doneIds[f.id]});
+      $('#doneHead').style.display = doneList.length? 'flex':'none';
+      $('#done').innerHTML = doneList.map(function(f){
+        return '<div class="tr"><div class="r1"><div class="ic">'+V.icon('check')+'</div>'+
+          '<div style="min-width:0;flex:1"><div class="nm">'+V.esc(f.name)+'</div><div class="mt">'+V.bytes(f.size)+' · <span dir="auto">'+V.ago(doneIds[f.id])+'</span></div></div>'+
+          '<div class="pc" style="color:var(--ok)">100%</div></div></div>';
+      }).join('');
+    });
+  }
+
+  function row(id){ return document.querySelector('.tr[data-id="'+id+'"]'); }
+
+  function run(id){
+    var r=row(id); if(!r) return Promise.resolve();
+    var t0=performance.now();
+    r.classList.add('run');
+    r.querySelector('[data-st]').textContent=V.t('transferring');
+    V.download(id, function(p){
+      var pc=Math.round(p.read/p.total*100);
+      r.querySelector('[data-pc]').textContent=pc+'%';
+      r.querySelector('.pb i').style.width=pc+'%';
+      r.querySelector('[data-sp]').textContent=V.fmtBytes(p.speed)+'/s';
+      if(p.speed>fastest){ fastest=p.speed; $('#s3').textContent=V.fmtBytes(fastest); }
+    }).then(function(){
+      doneIds[id]=Date.now();
+      r.classList.remove('run');
+      r.querySelector('[data-st]').textContent=V.t('completed')+' · '+Math.round(performance.now()-t0)+'ms';
+      render();
+    });
+    return Promise.resolve();
+  }
+
+  $('#all').onclick=function(){
+    if(!files.length){ V.toast(V.t('noFilesYet')); return; }
+    if(running) return;
+    running=true;
+    var ids=files.map(function(f){return f.id});
+    var chain=Promise.resolve();
+    ids.forEach(function(id){ chain=chain.then(function(){ return run(id); }); });
+    chain.then(function(){ running=false; V.toast(V.t('downloadDone')); render(); });
+  };
+  $('#pick').onchange=function(e){ V.addFiles(e.target.files,null).then(function(){ e.target.value=''; render(); }); };
+  $('#langBtn').onclick=function(){ V.toggleLang(); render(); };
+  $('#themeBtn').onclick=function(){ V.toggleTheme(); };
+  V.on('files', render); V.on('change', render);
+  ready(function(){ render(); V.apply(); });
+})();
+</script>
+</body>
+</html>

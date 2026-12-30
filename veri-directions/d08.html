@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VERI · 8 · إشعارات ذكية</title>
+<link rel="stylesheet" href="core.css">
+<style>
+  .d8-top{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 14px 4px}
+  .bell{position:relative}
+  .bell .b{position:absolute;top:-3px;inset-inline-end:-3px;min-width:17px;height:17px;border-radius:99px;
+    background:linear-gradient(135deg,#ff6b81,#ff2d55);color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;padding:0 4px;
+    box-shadow:0 0 12px rgba(255,45,85,.8)}
+  .d8-main{flex:1;overflow-y:auto;padding:0 14px calc(30px + env(safe-area-inset-bottom))}
+  .headline{display:flex;align-items:flex-end;gap:8px;margin:4px 0 10px}
+  .headline .n{font-size:34px;font-weight:800;letter-spacing:-.04em;line-height:1}
+  .headline .l{font-size:12px;color:var(--muted);padding-bottom:5px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:2px}
+  .daylbl{font-size:10.5px;font-weight:750;letter-spacing:.08em;color:var(--faint);margin:16px 2px 7px;text-transform:uppercase}
+  .item{display:flex;gap:11px;padding:12px;border-radius:15px;background:var(--panel);border:1px solid var(--line);margin-bottom:7px;position:relative;align-items:flex-start}
+  .item.unread{border-color:var(--line2);background:linear-gradient(160deg,rgba(124,77,255,.13),var(--panel))}
+  .item .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;color:#dfe4ff;
+    background:linear-gradient(150deg,rgba(124,77,255,.3),rgba(47,123,255,.14));border:1px solid var(--line2)}
+  .item .tx{font-size:12.5px;font-weight:600;line-height:1.45}
+  .item .sb{font-size:11px;color:var(--muted);margin-top:2px}
+  .item .tm{font-size:10px;color:var(--faint);margin-top:4px}
+  .item .ud{width:7px;height:7px;border-radius:50%;background:var(--v2);box-shadow:0 0 10px var(--v2);position:absolute;top:12px;inset-inline-end:12px}
+  .markall{width:100%;margin-top:6px}
+  .empty8{padding:40px 16px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7}
+  .empty8 .g{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;margin:0 auto 12px;
+    background:var(--panel2);border:1px solid var(--line);color:#cfd6ff}
+  .footnote{font-size:10.5px;color:var(--faint);text-align:center;margin-top:14px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="v-field"></div><div class="v-grid"></div>
+<div class="v-app">
+  <header class="d8-top">
+    <span class="mk"></span><span class="v-brand">VERI</span><span class="v-spacer"></span>
+    <button class="v-iconbtn bell" id="bellBtn" style="border-color:transparent;background:transparent"><span id="bellIco"></span><span class="b" id="badge">0</span></button>
+    <button class="v-iconbtn" id="langBtn" data-lang-label></button>
+    <button class="v-iconbtn" id="themeBtn"></button>
+  </header>
+  <main class="d8-main">
+    <div class="headline"><span class="n v-num" id="unreadN">0</span><span class="l" data-t="unread"></span></div>
+    <div class="chips" id="chips"></div>
+    <div id="feed"></div>
+    <button class="v-btn wide markall" id="markAll"></button>
+    <p class="footnote" id="foot"></p>
+  </main>
+</div>
+<script src="core.js"></script>
+<script src="boot.js"></script>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var filter='all', limit=8;
+  $('#bellIco').innerHTML=V.icon('bell');
+  $('#themeBtn').innerHTML=V.icon('moon');
+  $('#markAll').innerHTML=V.icon('check')+'<span>'+V.t('markAll')+'</span>';
+
+  var ICONS={addedFile:'plus',removedFile:'trash',createdLink:'link',downloadStarted:'download',downloadDone:'check',
+    madeFolder:'folder',changedTheme:'moon',changedLang:'globe',copiedLink:'copy',readAll:'check',openedFile:'file'};
+  var CATS={addedFile:'files',removedFile:'files',madeFolder:'files',createdLink:'links',copiedLink:'links',
+    downloadStarted:'downloads',downloadDone:'downloads',changedTheme:'app',changedLang:'app',readAll:'app',openedFile:'files'};
+
+  function chips(){
+    var list=[['all',V.t('all')],['downloads',V.t('downloads')],['links',V.t('link')],['files',V.t('files')],['app',V.t('theme')]];
+    $('#chips').innerHTML=list.map(function(c){
+      return '<button class="v-chip" data-f="'+c[0]+'" aria-pressed="'+(filter===c[0])+'">'+c[1]+'</button>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-f]'), function(b){
+      b.onclick=function(){ filter=b.getAttribute('data-f'); limit=8; render(); };
+    });
+  }
+
+  function dayKey(ts){
+    var d=new Date(ts), t=new Date();
+    var same=d.toDateString()===t.toDateString();
+    if(same) return V.t('today');
+    var y=new Date(t.getTime()-864e5);
+    if(d.toDateString()===y.toDateString()) return V.t('yesterday');
+    return V.fmtDate(ts);
+  }
+
+  function render(){
+    var acts=V.activity();
+    var un=V.unread();
+    $('#unreadN').textContent=un;
+    $('#badge').textContent=un;
+    $('#badge').style.display=un? 'grid':'none';
+    chips();
+    var shown=acts.filter(function(a){ return filter==='all' || CATS[a.kind]===filter; });
+    var page=shown.slice(0,limit);
+    var out='', lastDay='';
+    page.forEach(function(a){
+      var dk=dayKey(a.at);
+      if(dk!==lastDay){ out+='<div class="daylbl">'+dk+'</div>'; lastDay=dk; }
+      var name=a.data&&a.data.name? a.data.name : '';
+      out+='<div class="item '+(a.seen?'':'unread')+'" data-id="'+a.id+'">'+
+        '<div class="ic">'+V.icon(ICONS[a.kind]||'file')+'</div>'+
+        '<div style="min-width:0;flex:1"><div class="tx">'+V.t(a.kind)+'</div>'+
+        (name? '<div class="sb">'+V.esc(name)+(a.data.size? ' · '+V.bytes(a.data.size):'')+'</div>':'')+
+        '<div class="tm v-num">'+V.fmtTime(a.at)+' · '+V.ago(a.at)+'</div></div>'+
+        (a.seen?'':'<div class="ud"></div>')+'</div>';
+    });
+    if(!shown.length){
+      out='<div class="empty8"><div class="g">'+V.icon('bell')+'</div>'+V.t('noActivity')+'<br>'+V.t('emptySub')+'</div>';
+    } else if(shown.length>limit){
+      out+='<button class="v-btn wide" id="more" style="margin-top:8px">'+V.t('viewAll')+' · '+(shown.length-limit)+'</button>';
+    }
+    $('#feed').innerHTML=out;
+    if($('#more')) $('#more').onclick=function(){ limit=99; render(); };
+    Array.prototype.forEach.call(document.querySelectorAll('.item'), function(n){
+      n.onclick=function(){
+        var id=n.getAttribute('data-id');
+        var m=V.activity().filter(function(x){return x.id===id})[0];
+        if(m && !m.seen){ markOne(id); }
+        n.classList.remove('unread');
+        var ud=n.querySelector('.ud'); if(ud) ud.remove();
+      };
+    });
+    $('#foot').textContent=V.t('notifications')+' · '+V.t('realNumbers');
+    V.apply();
+  }
+  function markOne(id){
+    V.markOne(id);
+    var un=V.unread();
+    $('#unreadN').textContent=un; $('#badge').textContent=un; $('#badge').style.display=un?'grid':'none';
+  }
+
+  $('#markAll').onclick=function(){ V.markAll(); render(); };
+  $('#bellBtn').onclick=function(){ filter='all'; limit=99; render(); };
+  $('#langBtn').onclick=function(){ V.toggleLang(); render(); };
+  $('#themeBtn').onclick=function(){ V.toggleTheme(); };
+  V.on('activity', render); V.on('change', render);
+  ready(function(){ render(); V.apply(); });
+})();
+</script>
+</body>
+</html>

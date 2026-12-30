@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VERI · 7 · الوضع المتقدم</title>
+<link rel="stylesheet" href="core.css">
+<style>
+  .d7-top{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 14px 6px}
+  .tabs{display:flex;gap:4px;padding:4px;margin:2px 14px 0;background:var(--panel2);border:1px solid var(--line);border-radius:12px}
+  .tabs button{flex:1;height:34px;border-radius:9px;font-size:12px;font-weight:650;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px}
+  .tabs button[aria-pressed="true"]{background:linear-gradient(135deg,var(--v1),var(--v2));color:#fff}
+  .pane{flex:1;overflow-y:auto;padding:10px 14px calc(20px + env(safe-area-inset-bottom))}
+  .tree{font-family:var(--num);font-size:12.5px}
+  .node{display:flex;align-items:center;gap:7px;padding:8px 8px;border-radius:9px;color:var(--muted)}
+  .node:active{background:rgba(124,77,255,.14)}
+  .node.sel{background:rgba(124,77,255,.18);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}
+  .node .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .node .sz{margin-inline-start:auto;font-size:10.5px;color:var(--faint)}
+  .node .car{transition:transform .2s}
+  .node.open .car{transform:rotate(90deg)}
+  .kids{padding-inline-start:14px;border-inline-start:1px dashed var(--line);margin-inline-start:12px}
+  .code{background:#070912;border:1px solid var(--line);border-radius:14px;overflow:auto;max-height:58dvh}
+  html[data-theme="day"] .code{background:#f8f9ff}
+  .code .hd{display:flex;align-items:center;gap:8px;padding:8px 11px;border-bottom:1px solid var(--line);font-family:var(--num);font-size:11px;color:var(--muted);position:sticky;top:0;background:inherit}
+  .code pre{margin:0;padding:10px 0;font-family:var(--num);font-size:11.5px;line-height:1.75;color:#cfd6ff;white-space:pre;overflow-x:auto}
+  html[data-theme="day"] .code pre{color:#2b3263}
+  .code .ln{display:inline-block;width:34px;text-align:end;color:var(--faint);padding-inline-end:10px;user-select:none}
+  .code img{max-width:100%;display:block;margin:10px auto}
+  .log{font-family:var(--num);font-size:11.5px;line-height:1.9;color:var(--muted)}
+  .log .l{display:flex;gap:8px;padding:3px 0;border-bottom:1px dotted var(--line)}
+  .log .t{color:var(--faint);flex:0 0 auto}
+  .log .k{color:var(--cy);flex:0 0 auto}
+  .bar2{display:flex;align-items:center;gap:8px;padding:8px 0 10px;font-size:11px;color:var(--faint)}
+  .bar2 .v-spacer{flex:1}
+  .mini{font-size:10.5px;font-weight:700;color:var(--cy)}
+  .empty7{padding:26px 10px;text-align:center;color:var(--muted);font-size:12px;line-height:1.7}
+  .meta7{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .meta7 div{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:9px 10px}
+  .meta7 b{display:block;font-size:12px;margin-top:3px}
+</style>
+</head>
+<body>
+<div class="v-field"></div><div class="v-grid"></div>
+<div class="v-app">
+  <header class="d7-top">
+    <span class="mk"></span><span class="v-brand">VERI</span><span class="v-spacer"></span>
+    <button class="v-iconbtn" id="langBtn" data-lang-label></button>
+    <button class="v-iconbtn" id="themeBtn"></button>
+    <button class="v-iconbtn" id="addBtn"></button>
+  </header>
+  <div class="tabs" id="tabs">
+    <button data-tab="tree" aria-pressed="true" data-t="files"></button>
+    <button data-tab="code" aria-pressed="false" data-t="code"></button>
+    <button data-tab="log" aria-pressed="false" data-t="log"></button>
+  </div>
+  <div class="pane" id="pane"></div>
+</div>
+<input type="file" id="pick" multiple hidden>
+<script src="core.js"></script>
+<script src="boot.js"></script>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var tab='tree', files=[], sel=null, open={};
+  $('#themeBtn').innerHTML=V.icon('moon');
+  $('#addBtn').innerHTML=V.icon('plus');
+  Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function(b){
+    b.onclick=function(){ tab=b.getAttribute('data-tab'); render(); };
+  });
+
+  function lineCount(t){ return t.split('\n').length; }
+
+  function render(){
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function(b){
+      b.setAttribute('aria-pressed', b.getAttribute('data-tab')===tab);
+    });
+    V.files().then(function(fs){
+      files=fs;
+      if(!sel && fs.length) sel=fs[0].id;
+      var pane=$('#pane');
+      if(tab==='tree') { pane.innerHTML=''; renderTree(pane, fs); }
+      else if(tab==='code') renderCode(pane, fs);
+      else renderLog(pane);
+      V.apply();
+    });
+  }
+
+  function renderTree(pane, fs){
+    var folders=V.folders();
+    var html='<div class="bar2"><span>'+V.num(fs.length)+' '+V.t('file')+'</span><span class="v-spacer"></span><button class="mini" id="newF">+ '+V.t('addFolder')+'</button></div>';
+    if(!fs.length){
+      html+='<div class="empty7">'+V.t('emptyTitle')+'<br>'+V.t('emptySub')+'</div><button class="v-btn primary wide" id="sm">'+V.t('sample')+'</button>';
+    } else {
+      html+='<div class="tree">';
+      folders.forEach(function(f){
+        var kids=fs.filter(function(x){return x.folder===f.id});
+        var isOpen = open[f.id]!==false;
+        html+='<div class="node '+(isOpen?'open':'')+'" data-folder="'+f.id+'"><span class="car">'+V.icon('chevron')+'</span>'+V.icon('folder')+
+          '<span class="nm">'+V.esc(f.name)+'</span><span class="sz v-num">'+kids.length+'</span></div>';
+        if(isOpen){
+          html+='<div class="kids">'+ (kids.length? kids.map(function(k){ return nodeHtml(k,1); }).join('') : '<div class="node" style="opacity:.6">—</div>') +'</div>';
+        }
+      });
+      var root=fs.filter(function(x){return !x.folder});
+      html+='<div class="node" style="color:var(--text)">'+V.icon('cloud')+'<span class="nm">/ '+V.t('thisDevice')+'</span><span class="sz">'+V.num(root.length)+'</span></div>';
+      html+='<div class="kids">'+root.map(function(k){ return nodeHtml(k,0); }).join('')+'</div>';
+      html+='</div>';
+    }
+    var selRec = fs.filter(function(x){return x.id===sel})[0];
+    html += '<section class="v-card" style="padding:13px;margin-top:14px">'+
+      '<div class="v-row"><span class="v-lbl">'+V.t('selectedFile')+'</span><span class="v-spacer"></span>'+
+      (selRec? '<span class="sz">'+V.bytes(selRec.size)+'</span>':'')+'</div>'+
+      '<div class="nm" style="font-size:13.5px;font-weight:700;margin-top:7px;word-break:break-all">'+(selRec? V.esc(selRec.name) : V.t('noFilesYet'))+'</div>'+
+      '<div class="v-sub" dir="auto" style="margin-top:2px">'+(selRec? V.esc(selRec.type||'file') : '')+'</div>'+
+      (selRec? '<div class="v-row" style="gap:8px;margin-top:11px">'+
+        '<button class="v-btn" id="selPrev" style="flex:1">'+V.icon('file')+'<span>'+V.t('preview')+'</span></button>'+
+        '<button class="v-btn primary" id="selDl" style="flex:1">'+V.icon('download')+'<span>'+V.t('download')+'</span></button></div>' : '')+
+      '</section>';
+    html += '<section class="v-card" style="padding:13px;margin-top:14px">'+
+      '<div class="v-row"><span class="v-lbl">'+V.t('log')+'</span><span class="v-spacer"></span><span class="sz">'+V.num(V.activity().length)+'</span></div>'+
+      '<div class="log" style="margin-top:8px">'+ (V.activity().slice(0,4).map(function(a){
+        return '<div class="l"><span class="t">'+V.fmtTime(a.at)+'</span><span class="k">'+V.t(a.kind)+'</span><span dir="auto">'+V.esc(a.data&&a.data.name?a.data.name:'')+'</span></div>';
+      }).join('') || '<div class="l">'+V.t('noActivity')+'</div>') +'</div>'+
+      '<button class="v-btn wide" id="openLog" style="margin-top:10px">'+V.icon('list')+'<span>'+V.t('log')+'</span></button></section>';
+    pane.innerHTML = html;
+    if($('#openLog')) $('#openLog').onclick=function(){ tab='log'; render(); };
+    if($('#selPrev')) $('#selPrev').onclick=function(){ tab='code'; render(); };
+    if($('#selDl')) $('#selDl').onclick=function(){
+      V.download(selRec.id).then(function(){ V.toast(V.t('downloadDone')); });
+    };
+    V.storage().then(function(st){
+      var total=fs.reduce(function(a,f){return a+(f.size||0)},0), q=st.quota||0;
+      var card=document.createElement('section');
+      card.className='v-card';
+      card.style.cssText='padding:13px;margin-top:16px';
+      card.innerHTML='<div class="v-row"><span class="v-lbl">'+V.t('storage')+'</span><span class="v-spacer"></span>'+
+        '<span style="font-size:11px">'+V.bytes(total)+' <span class="v-faint">/</span> '+V.bytes(q)+'</span></div>'+
+        '<div class="v-meter" style="margin:9px 0 8px"><i style="width:'+Math.max(V.pct(total,q), total?1:0)+'%"></i></div>'+
+        '<div class="v-row" style="font-size:10.5px;color:var(--faint)"><span>'+V.t('free')+' '+V.bytes(Math.max(0,q-total))+'</span>'+
+        '<span class="v-spacer"></span><span>'+V.t('storageNote')+'</span></div>'+
+        '<button class="v-btn wide" id="addMore" style="margin-top:10px">'+V.icon('plus')+'<span>'+V.t('addFiles')+'</span></button>';
+      pane.appendChild(card);
+      var am=card.querySelector('#addMore'); if(am) am.onclick=function(){ $('#pick').click(); };
+    });
+    Array.prototype.forEach.call(pane.querySelectorAll('[data-folder]'), function(n){
+      n.onclick=function(){ var id=n.getAttribute('data-folder'); open[id]= (open[id]===false) ? true : false; render(); };
+    });
+    Array.prototype.forEach.call(pane.querySelectorAll('[data-file]'), function(n){
+      n.onclick=function(){ sel=n.getAttribute('data-file'); tab='code'; render(); };
+    });
+    if($('#sm')) $('#sm').onclick=function(){ V.sample().then(render); };
+    var nf=$('#newF');
+    if(nf) nf.onclick=function(){ V.addFolder(V.t('folder')+' '+(V.folders().length+1)); render(); };
+  }
+  function nodeHtml(f, depth){
+    return '<div class="node '+(f.id===sel?'sel':'')+'" data-file="'+f.id+'">'+V.icon((f.type||'').indexOf('image')===0?'image':'file')+
+      '<span class="nm">'+V.esc(f.name)+'</span><span class="sz v-num">'+V.fmtBytes(f.size)+'</span></div>';
+  }
+
+  function renderCode(pane, fs){
+    if(!sel){
+      pane.innerHTML='<div class="empty7">'+V.t('noFilesYet')+'</div>';
+      return;
+    }
+    V.file(sel).then(function(rec){
+      if(!rec){ pane.innerHTML='<div class="empty7">'+V.t('noFilesYet')+'</div>'; return; }
+      var head='<div class="meta7"><div><span class="v-lbl">'+V.t('size')+'</span><b class="v-num">'+V.fmtBytes(rec.size)+'</b></div>'+
+        '<div><span class="v-lbl">'+V.t('type')+'</span><b class="v-num" style="font-size:11px">'+V.esc((rec.type||'file').split('/').pop())+'</b></div></div>';
+      var body='';
+      var isImg=(rec.type||'').indexOf('image')===0;
+      var isText=/^text\//.test(rec.type||'') || /json|javascript|xml|svg/.test(rec.type||'');
+      if(isImg){
+        var u=URL.createObjectURL(rec.blob);
+        body='<div class="code"><div class="hd">'+V.icon('image')+'<span>'+V.esc(rec.name)+'</span><span class="v-spacer"></span><span>'+V.fmtBytes(rec.size)+'</span></div><img src="'+u+'" alt=""></div>';
+      } else if(isText){
+        rec.blob.text().then(function(tx){
+          var lines=tx.split('\n').slice(0,400);
+          var html=lines.map(function(l,i){ return '<span class="ln">'+(i+1)+'</span>'+V.esc(l); }).join('\n');
+          $('#codeBox').innerHTML='<div class="hd">'+V.icon('file')+'<span>'+V.esc(rec.name)+'</span><span class="v-spacer"></span><span>'+lineCount(tx)+' lines</span></div><pre>'+html+'</pre>';
+        });
+        body='<div class="code" id="codeBox"><div class="hd">'+V.esc(rec.name)+'</div><pre>…</pre></div>';
+      } else {
+        body='<div class="code"><div class="hd">'+V.icon('file')+'<span>'+V.esc(rec.name)+'</span><span class="v-spacer"></span><span>binary</span></div>'+
+          '<pre><span class="ln">1</span>'+V.esc(rec.type||'application/octet-stream')+'\n<span class="ln">2</span>'+V.fmtBytes(rec.size)+'\n<span class="ln">3</span>'+V.esc(rec.name)+'</pre></div>';
+      }
+      pane.innerHTML = head + body +
+        '<div class="bar2" style="margin-top:10px"><button class="v-btn" id="dl" style="flex:1">'+V.icon('download')+'<span>'+V.t('download')+'</span></button>'+
+        '<button class="v-btn" id="sh" style="flex:1">'+V.icon('share')+'<span>'+V.t('share')+'</span></button></div>'+
+        '<div id="pw"></div>';
+      $('#dl').onclick=function(){
+        $('#pw').innerHTML='<div class="prog" style="height:6px;border-radius:99px;background:rgba(150,165,255,.2);overflow:hidden;margin-top:8px"><i style="display:block;height:100%;width:0;background:linear-gradient(90deg,var(--v1),var(--cy))"></i></div><div class="v-sub v-num" id="pt" style="margin-top:6px"></div>';
+        V.download(rec.id,function(p){
+          var pc=Math.round(p.read/p.total*100);
+          $('#pw').querySelector('i').style.width=pc+'%';
+          $('#pt').textContent=pc+'% · '+V.fmtBytes(p.speed)+'/s';
+        }).then(function(){ V.toast(V.t('downloadDone')); });
+      };
+      $('#sh').onclick=function(){
+        V.shareLink(rec.id,{days:7,download:true}).then(function(l){ V.copy(l.url); });
+      };
+    });
+  }
+
+  function renderLog(pane){
+    var acts=V.activity();
+    pane.innerHTML='<div class="bar2"><span>'+V.t('log')+'</span><span class="v-spacer"></span><span class="v-num">'+acts.length+'</span></div>'+
+      '<div class="log">'+(acts.length? acts.map(function(a){
+        return '<div class="l"><span class="t">'+V.fmtTime(a.at)+'</span><span class="k">'+V.t(a.kind)+'</span><span>'+V.esc(a.data&&a.data.name?a.data.name:'')+'</span></div>';
+      }).join('') : '<div class="l">'+V.t('noActivity')+'</div>')+'</div>';
+  }
+
+  $('#addBtn').onclick=function(){ $('#pick').click(); };
+  $('#pick').onchange=function(e){ V.addFiles(e.target.files,null).then(function(){ e.target.value=''; render(); }); };
+  $('#langBtn').onclick=function(){ V.toggleLang(); render(); };
+  $('#themeBtn').onclick=function(){ V.toggleTheme(); };
+  V.on('files', render); V.on('change', render);
+  ready(function(){ render(); V.apply(); });
+})();
+</script>
+</body>
+</html>

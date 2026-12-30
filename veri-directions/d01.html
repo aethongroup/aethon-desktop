@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VERI · 1 · الواجهة الكلاسيكية الحديثة</title>
+<link rel="stylesheet" href="core.css">
+<style>
+  .d1-bar{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 14px 8px}
+  .d1-bar .brand{font-weight:800;letter-spacing:.16em;font-size:14px}
+  .d1-bar .mk svg{width:30px;height:30px}
+  .d1-main{flex:1;overflow-y:auto;padding:4px 14px calc(96px + env(safe-area-inset-bottom))}
+  .hero{margin-top:8px;padding:22px 18px 18px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;overflow:hidden}
+  .hero .halo{position:absolute;inset:-40% -10% auto;height:150%;background:radial-gradient(50% 50% at 50% 30%,rgba(124,77,255,.5),transparent 70%);filter:blur(10px);pointer-events:none}
+  .hero .glyph{width:78px;height:78px;border-radius:26px;display:grid;place-items:center;position:relative;
+    background:linear-gradient(160deg,rgba(124,77,255,.34),rgba(47,123,255,.16));border:1px solid var(--line2);
+    box-shadow:0 0 50px -12px rgba(124,77,255,.85),inset 0 0 30px -10px rgba(63,228,255,.6)}
+  .hero .glyph svg{width:34px;height:34px;stroke:#e6e9ff;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .hero.drop-on{border-color:var(--cy);box-shadow:0 0 0 1px var(--cy),0 0 60px -14px rgba(63,228,255,.9)}
+  .hero h1{position:relative}
+  .hero .v-btn{position:relative;min-width:190px}
+  .hint{font-size:11.5px;color:var(--faint);position:relative;display:flex;gap:6px;align-items:center;justify-content:center}
+  .store{margin-top:12px;padding:14px}
+  .store .v-meter{margin:10px 0 8px;height:10px}
+  .store .small{font-size:11.5px;color:var(--muted)}
+  .recent{margin-top:18px}
+  .linkbtn{font-size:12.5px;font-weight:650;color:var(--cy)}
+  .list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .d1-bot{position:fixed;inset-inline:0;bottom:0;z-index:20;display:flex;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+    background:linear-gradient(0deg,var(--bg) 55%,transparent);}
+  .d1-bot .v-btn{flex:1}
+  .empty{padding:26px 18px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+  .empty .glyph{width:54px;height:54px;border-radius:18px;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line)}
+  .sheetrow{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+  .sheetrow:last-child{border-bottom:0}
+  .sheetrow .v-ico{color:var(--muted)}
+  .sheetrow b{font-size:13.5px;font-weight:650}
+  .sheetrow .v-sub{font-size:11.5px;margin-top:2px}
+  .sheetrow .v-spacer{flex:1}
+  .feat{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);align-items:start}
+  .feat:last-child{border-bottom:0}
+  .feat .fi{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(150deg,rgba(124,77,255,.3),rgba(47,123,255,.15));border:1px solid var(--line2);color:#cfd6ff}
+  .feat b{font-size:13px} .feat p{font-size:11.5px;color:var(--muted);margin:3px 0 0;line-height:1.55}
+  .seg{display:flex;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:4px}
+  .seg button{flex:1;height:34px;border-radius:9px;font-size:12.5px;font-weight:650;color:var(--muted)}
+  .seg button[aria-pressed="true"]{background:linear-gradient(135deg,var(--v1),var(--v2));color:#fff}
+  .prog{height:6px;border-radius:99px;background:rgba(150,165,255,.18);overflow:hidden;margin-top:8px}
+  .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--v1),var(--v2),var(--cy))}
+</style>
+</head>
+<body>
+<div class="v-field"></div><div class="v-grid"></div>
+<div class="v-app">
+  <header class="d1-bar">
+    <span class="mk"></span><span class="brand">VERI</span>
+    <span class="v-spacer"></span>
+    <button class="v-iconbtn" id="langBtn" data-lang-label aria-label="language"></button>
+    <button class="v-iconbtn" id="themeBtn" aria-label="theme"></button>
+    <button class="v-iconbtn" id="setBtn" aria-label="settings"></button>
+  </header>
+
+  <main class="d1-main">
+    <section class="hero v-card edge" id="drop">
+      <div class="halo"></div>
+      <div class="glyph" id="heroGlyph"></div>
+      <h1 class="v-h1" data-t="dropHere"></h1>
+      <p class="v-sub" data-t="or"></p>
+      <button class="v-btn primary" id="pickBtn" data-t="pick"></button>
+
+    </section>
+
+    <section class="store v-card">
+      <div class="v-row"><span class="v-lbl" data-t="storage"></span><span class="v-spacer"></span><span class="v-num" id="storeNum" style="font-size:12.5px;color:var(--muted)"></span></div>
+      <div class="v-meter"><i id="storeBar" style="width:0"></i></div>
+      <div class="v-row small"><span id="usedTxt"></span><span class="v-spacer"></span><span id="freeTxt"></span></div>
+    </section>
+
+    <section class="recent">
+      <div class="v-row"><h2 class="v-h2" data-t="recent"></h2><span class="v-spacer"></span><button class="linkbtn" id="allBtn" data-t="viewAll"></button></div>
+      <div class="list" id="list"></div>
+    </section>
+  </main>
+
+  <div class="d1-bot">
+    <button class="v-btn primary" id="addBtn"></button>
+    <button class="v-btn" id="shareBtn"></button>
+  </div>
+</div>
+
+<div class="v-sheet" id="sheet">
+  <div class="grab"></div>
+  <div id="sheetBody"></div>
+</div>
+<input type="file" id="pick" multiple hidden>
+
+<script src="core.js"></script>
+<script src="boot.js"></script>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var list=$('#list'), sheetBody=$('#sheetBody'), files=[], quota=0;
+
+  $('#heroGlyph').innerHTML = V.icon('cloud');
+  $('#themeBtn').innerHTML = V.icon('moon');
+  $('#setBtn').innerHTML = V.icon('settings');
+  $('#addBtn').innerHTML = V.icon('plus')+'<span data-t="addFiles"></span>';
+  $('#shareBtn').innerHTML = V.icon('link')+'<span data-t="newLink"></span>';
+
+  V.apply();
+
+  function glyphFor(t){ return (t||'').indexOf('image')===0 ? 'image' : 'file'; }
+
+  function renderStorage(){
+    V.files().then(function(fs){
+      V.storage().then(function(s){
+        var used = fs.reduce(function(a,f){return a+(f.size||0)},0);
+        quota = s.quota || 0;
+        var shown = quota ? Math.max(used, 0) : used;
+        $('#storeNum').innerHTML = V.bytes(shown) + ' <span class="v-faint">/</span> ' + (quota? V.bytes(quota) : '—');
+        var p = quota ? V.pct(shown, quota) : 0;
+        $('#storeBar').style.width = Math.max(p, used? 1.5 : 0) + '%';
+        $('#usedTxt').innerHTML = V.t('used') + ' ' + V.bytes(used);
+        $('#freeTxt').innerHTML = V.t('free') + ' ' + V.bytes(Math.max(0, quota-used));
+        V.apply();
+      });
+    });
+  }
+
+  function renderList(){
+    V.files().then(function(fs){
+      files = fs.sort(function(a,b){return b.addedAt-a.addedAt});
+      if(!files.length){
+        list.innerHTML = '<div class="empty v-card"><div class="glyph">'+V.icon('file')+'</div>'+
+          '<div><b style="font-size:14px">'+V.t('emptyTitle')+'</b><p class="v-sub" style="margin-top:4px">'+V.t('emptySub')+'</p></div>'+
+          '<button class="v-btn" id="sampleBtn">'+V.t('sample')+'</button></div>';
+        var sb=$('#sampleBtn'); if(sb) sb.onclick=function(){ V.sample().then(function(){renderList();renderStorage();}); };
+        return;
+      }
+      list.innerHTML = files.slice(0,4).map(function(f){
+        return '<div class="v-f" data-id="'+f.id+'"><div class="ft">'+V.icon(glyphFor(f.type))+'</div>'+
+          '<div style="min-width:0;flex:1"><div class="fn">'+V.esc(f.name)+'</div><div class="fs">'+V.bytes(f.size)+' · <span dir="auto">'+V.ago(f.addedAt)+'</span></div></div>'+
+          '<span class="v-faint">'+V.icon('chevron')+'</span></div>';
+      }).join('');
+      Array.prototype.forEach.call(list.querySelectorAll('.v-f'), function(row){
+        row.onclick = function(){ openFile(row.getAttribute('data-id')); };
+      });
+    });
+  }
+
+  function openFile(id){
+    V.file(id).then(function(rec){
+      if(!rec) return;
+      sheetBody.innerHTML =
+        '<h3 style="word-break:break-all">'+V.esc(rec.name)+'</h3>'+
+        '<p class="v-sub">'+V.bytes(rec.size)+' · <span dir="auto">'+V.esc(rec.type||'file')+'</span></p>'+
+        '<div id="dlWrap"></div>'+
+        '<button class="v-btn wide" id="s1" style="margin-top:6px">'+V.icon('download')+'<span>'+V.t('download')+'</span></button>'+
+        '<button class="v-btn wide" id="s2" style="margin-top:8px">'+V.icon('share')+'<span>'+V.t('createLink')+'</span></button>'+
+        '<button class="v-btn wide ghost" id="s3" style="margin-top:8px;color:var(--bad)">'+V.icon('trash')+'<span>'+V.t('delete')+'</span></button>';
+      V.sheetOpen('#sheet');
+      $('#s1').onclick = function(){
+        var wrap=$('#dlWrap');
+        wrap.innerHTML='<div class="prog"><i></i></div><div class="v-sub v-num" id="dlTxt" style="margin-top:6px"></div>';
+        V.download(rec.id, function(p){
+          var pc = Math.round(p.read/p.total*100);
+          wrap.querySelector('.prog i').style.width = pc+'%';
+          $('#dlTxt').textContent = pc+'% · '+V.fmtBytes(p.speed)+'/s';
+        }).then(function(){ V.toast(V.t('downloadDone')); renderStorage(); renderList(); });
+      };
+      $('#s2').onclick = function(){
+        V.shareLink(rec.id, {days:7, download:true}).then(function(link){
+          V.sheetClose('#sheet'); setTimeout(function(){ showLink(link); }, 180);
+        });
+      };
+      $('#s3').onclick = function(){
+        V.removeFile(rec.id).then(function(){ V.sheetClose('#sheet'); renderList(); renderStorage(); V.toast(V.t('removedFile')); });
+      };
+    });
+  }
+
+  function showLink(link){
+    sheetBody.innerHTML = '<h3>'+V.t('linkReady')+'</h3>'+
+      '<p class="v-sub">'+V.esc(link.name)+' · '+(link.mode==='aes'?V.t('encrypted'):link.mode)+' · '+(link.days? link.days+' '+V.t('days') : V.t('forever'))+'</p>'+
+      '<div class="v-panel" style="padding:10px;font-size:11px;word-break:break-all;color:var(--muted);max-height:88px;overflow:auto" id="lkUrl">'+V.esc(link.url)+'</div>'+
+      '<button class="v-btn primary wide" id="cp" style="margin-top:10px">'+V.icon('copy')+'<span>'+V.t('copyLink')+'</span></button>'+
+      '<a class="v-btn wide ghost" id="op" style="margin-top:8px" target="_blank" rel="noopener" href="'+V.esc(link.url)+'">'+V.icon('arrow')+'<span>'+V.t('open')+'</span></a>';
+    V.sheetOpen('#sheet');
+    $('#cp').onclick = function(){ V.copy(link.url); };
+  }
+
+  function openSettings(){
+    V.storage().then(function(s){
+      var used = files.reduce(function(a,f){return a+(f.size||0)},0);
+      sheetBody.innerHTML =
+        '<h3>'+V.t('settings')+'</h3>'+
+        '<div class="v-lbl" style="margin-bottom:6px">'+V.t('language')+'</div>'+
+        '<div class="seg" id="segLang"><button data-v="ar">العربية</button><button data-v="en">English</button></div>'+
+        '<div class="v-lbl" style="margin:14px 0 6px">'+V.t('theme')+'</div>'+
+        '<div class="seg" id="segTheme"><button data-v="night">'+V.t('night')+'</button><button data-v="day">'+V.t('day_')+'</button></div>'+
+        '<div class="v-sep"></div>'+
+        '<div class="feat"><div class="fi">'+V.icon('lock')+'</div><div><b>'+V.t('security')+'</b><p>'+V.t('securitySub')+'</p></div></div>'+
+        '<div class="feat"><div class="fi">'+V.icon('bolt')+'</div><div><b>'+V.t('speed')+'</b><p>'+V.t('speedSub')+'</p></div></div>'+
+        '<div class="feat"><div class="fi">'+V.icon('devices')+'</div><div><b>'+V.t('sync')+'</b><p>'+V.t('syncSub')+'</p></div></div>'+
+        '<div class="feat"><div class="fi">'+V.icon('star')+'</div><div><b>VERI v1.0</b><p>'+V.t('version')+' 1.0 · '+V.t('storage')+' '+V.fmtBytes(used)+' / '+V.fmtBytes(s.quota||0)+'</p></div></div>';
+      V.sheetOpen('#sheet');
+      bindSeg('#segLang', V.lang(), function(v){ V.setLang(v); openSettings(); });
+      bindSeg('#segTheme', V.theme(), function(v){ V.setTheme(v); openSettings(); });
+    });
+  }
+  function bindSeg(sel, cur, cb){
+    Array.prototype.forEach.call(document.querySelectorAll(sel+' button'), function(b){
+      b.setAttribute('aria-pressed', b.getAttribute('data-v')===cur ? 'true':'false');
+      b.onclick = function(){ cb(b.getAttribute('data-v')); };
+    });
+  }
+
+  function openAll(){
+    V.files().then(function(fs){
+      sheetBody.innerHTML = '<h3>'+V.t('files')+' <span class="v-faint v-num" style="font-size:13px">'+fs.length+'</span></h3>'+
+        '<div class="list" id="allList"></div>';
+      var box = $('#allList');
+      if(!fs.length) box.innerHTML = '<p class="v-sub">'+V.t('emptySub')+'</p>';
+      fs.sort(function(a,b){return b.addedAt-a.addedAt}).forEach(function(f){
+        var row = V.el('<div class="v-f" data-id="'+f.id+'"><div class="ft">'+V.icon(glyphFor(f.type))+'</div>'+
+          '<div style="min-width:0;flex:1"><div class="fn">'+V.esc(f.name)+'</div><div class="fs">'+V.bytes(f.size)+'</div></div></div>');
+        row.onclick = function(){ V.sheetClose('#sheet'); setTimeout(function(){ openFile(f.id); }, 180); };
+        box.appendChild(row);
+      });
+      V.sheetOpen('#sheet');
+    });
+  }
+
+  /* wiring */
+  $('#pickBtn').onclick = function(){ $('#pick').click(); };
+  $('#addBtn').onclick = function(){ $('#pick').click(); };
+  $('#pick').onchange = function(e){
+    V.addFiles(e.target.files, null).then(function(n){
+      if(n) V.toast(n+' · '+V.t('addedFile'));
+      e.target.value=''; renderList(); renderStorage();
+    });
+  };
+  var drop = $('#drop');
+  ['dragenter','dragover'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add('drop-on'); }); });
+  ['dragleave','drop'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove('drop-on'); }); });
+  drop.addEventListener('drop', function(e){
+    if(e.dataTransfer && e.dataTransfer.files.length){
+      V.addFiles(e.dataTransfer.files, null).then(function(){ renderList(); renderStorage(); });
+    }
+  });
+  $('#allBtn').onclick = openAll;
+  $('#setBtn').onclick = openSettings;
+  $('#shareBtn').onclick = function(){
+    if(!files.length){ V.toast(V.t('noFilesYet')); return; }
+    openFile(files[0].id);
+  };
+  $('#langBtn').onclick = function(){ V.toggleLang(); };
+  $('#themeBtn').onclick = function(){ V.toggleTheme(); };
+
+  V.on('files', function(){ renderList(); renderStorage(); });
+  V.on('chrome', function(){ renderStorage(); });
+  V.on('change', function(){ renderList(); renderStorage(); });
+
+  ready(function(){ renderList(); renderStorage(); V.apply(); });
+})();
+</script>
+</body>
+</html>

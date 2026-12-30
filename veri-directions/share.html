@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VERI · ملف مستلم</title>
+<link rel="stylesheet" href="core.css">
+<style>
+  body{display:grid;place-items:center;padding:24px 18px calc(24px + env(safe-area-inset-bottom))}
+  .wrap{width:100%;max-width:420px;display:flex;flex-direction:column;gap:14px}
+  .top{display:flex;align-items:center;gap:10px;justify-content:center;padding:8px 0 4px}
+  .card{padding:20px;display:flex;flex-direction:column;gap:16px;align-items:center;text-align:center}
+  .glyph{width:74px;height:74px;border-radius:22px;display:grid;place-items:center;
+    background:linear-gradient(160deg,rgba(124,77,255,.34),rgba(47,123,255,.18));border:1px solid var(--line2);
+    box-shadow:0 0 40px -10px rgba(124,77,255,.7)}
+  .glyph svg{width:34px;height:34px;stroke:#dfe4ff;fill:none;stroke-width:1.6}
+  .name{font-size:17px;font-weight:750;word-break:break-all}
+  .meta{font-size:12px;color:var(--muted)}
+  .facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+  .fact{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px}
+  .fact b{display:block;font-size:13px;margin-top:3px}
+  .state{width:100%;font-size:12.5px;color:var(--muted);line-height:1.6;text-align:start;
+    background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+  .prog{width:100%;display:none}
+  .prog.on{display:block}
+  .bar{height:6px;border-radius:99px;background:rgba(150,165,255,.18);overflow:hidden;margin-top:8px}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--v1),var(--v2),var(--cy))}
+  .badge{font-size:11px;font-weight:700;padding:4px 9px;border-radius:99px;border:1px solid var(--line2);color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="v-field"></div><div class="v-grid"></div>
+<div class="wrap">
+  <div class="top"><span id="mark"></span><span class="v-brand">VERI</span></div>
+  <div class="card v-card edge">
+    <div class="glyph" id="glyph"></div>
+    <div>
+      <div class="name" id="fname">—</div>
+      <div class="meta" id="fmeta">—</div>
+    </div>
+    <div class="facts">
+      <div class="fact"><span class="v-lbl" id="l-size">الحجم</span><b class="v-num" id="fsize">—</b></div>
+      <div class="fact"><span class="v-lbl" id="l-exp">ينتهي</span><b class="v-num" id="fexp">—</b></div>
+    </div>
+    <div class="state" id="state">…</div>
+    <div class="prog" id="prog">
+      <div class="row" style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted)">
+        <span id="pnum" class="v-num">0%</span><span id="pspd" class="v-num"></span>
+      </div>
+      <div class="bar"><i id="pbar"></i></div>
+    </div>
+    <button class="v-btn primary wide" id="dl" disabled></button>
+  </div>
+  <div class="state" id="honest" style="text-align:center"></div>
+</div>
+<script src="core.js"></script>
+<script>
+(function(){
+  V.init();
+  document.getElementById('mark').innerHTML = '<svg class="v-mark" viewBox="0 0 40 40"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c4dff"/><stop offset="1" stop-color="#3fe4ff"/></linearGradient></defs><path d="M20 3l14 8v18l-14 8-14-8V11z" fill="none" stroke="url(#mg)" stroke-width="2"/><path d="M14 26V14l6 6 6-6v12" fill="none" stroke="url(#mg)" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+  var p = null, bytes = null;
+  function txt(id,v){document.getElementById(id).textContent=v;}
+  try{
+    var h = location.hash.replace(/^#p=/,'');
+    p = JSON.parse(new TextDecoder().decode(V.unb64(h)));
+  }catch(e){ p = null; }
+  if(!p){
+    txt('state','هذا الرابط لا يحمل ملفًا. اطلب رابطًا جديدًا من التطبيق.\nThis link carries no file.');
+    document.getElementById('dl').textContent='—';
+    return;
+  }
+  var expired = p.e && Date.now() > p.e;
+  txt('fname', p.n);
+  txt('fmeta', (p.t||'file') + ' · ' + (p.mode==='meta' ? 'بيانات فقط' : 'الملف داخل الرابط'));
+  txt('fsize', V.fmtBytes(p.s));
+  txt('fexp', p.e ? V.fmtDate(p.e) : '—');
+  document.getElementById('glyph').innerHTML = V.icon(p.t && p.t.indexOf('image')===0 ? 'image' : 'file').replace('v-ico','');
+  var btn = document.getElementById('dl');
+  if(expired){
+    txt('state','انتهت صلاحية هذا الرابط في ' + V.fmtDate(p.e) + '.\nThis link expired.');
+    btn.textContent='انتهت الصلاحية'; btn.disabled=true; return;
+  }
+  if(p.mode === 'meta'){
+    txt('state','الملف أكبر من أن يسافر داخل رابط، لذلك يحمل الرابط اسمه وحجمه فقط. لتنزيل البايتات، أنشئ رابطًا لملف أصغر من 24 ك.ب أو استخدم التطبيق على الجهاز الذي يحمل الملف.');
+    btn.textContent='لا بايتات في هذا الرابط'; btn.disabled=true;
+    return;
+  }
+  txt('state','هذا الرابط يحمل الملف نفسه' + (p.mode==='aes' ? '، مشفّرًا AES-256-GCM والمفتاح داخله.' : '.') + '\nThe file travels inside this link.');
+  btn.textContent='تنزيل الملف'; btn.disabled=false;
+  btn.onclick = function(){
+    var prog=document.getElementById('prog'); prog.classList.add('on'); btn.disabled=true;
+    var t0=performance.now();
+    var ready = p.mode==='aes'
+      ? crypto.subtle.importKey('raw', V.unb64(p.enc.k), {name:'AES-GCM'}, false, ['decrypt'])
+          .then(function(k){ return crypto.subtle.decrypt({name:'AES-GCM', iv:V.unb64(p.enc.iv)}, k, V.unb64(p.enc.ct)); })
+          .then(function(buf){ return new Blob([buf], {type:p.t||'application/octet-stream'}); })
+      : Promise.resolve(new Blob([V.unb64(p.raw)], {type:p.t||'application/octet-stream'}));
+    ready.then(function(blob){
+      var total = blob.size, read = 0;
+      var reader = blob.stream().getReader(), parts=[];
+      (function step(){
+        reader.read().then(function(r){
+          if(r.done){
+            var out = new Blob(parts,{type:blob.type});
+            var u = URL.createObjectURL(out), a=document.createElement('a');
+            a.href=u; a.download=p.n; document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function(){URL.revokeObjectURL(u);},20000);
+            document.getElementById('pnum').textContent='100%';
+            document.getElementById('pbar').style.width='100%';
+            btn.textContent='تم التنزيل'; btn.disabled=false;
+            return;
+          }
+          parts.push(r.value); read += r.value.length;
+          var pc = Math.round(read/total*100), sp = read/Math.max(1,(performance.now()-t0)/1000);
+          document.getElementById('pnum').textContent = pc+'%';
+          document.getElementById('pbar').style.width = pc+'%';
+          document.getElementById('pspd').textContent = V.fmtBytes(sp)+'/s';
+          setTimeout(step, 40);
+        });
+      })();
+    }).catch(function(e){
+      txt('state','تعذّر فك التشفير: المفتاح غير مطابق. This key does not match.');
+    });
+  };
+})();
+</script>
+</body>
+</html>

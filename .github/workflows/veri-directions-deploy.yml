@@ -1,0 +1,125 @@
+name: VERI directions deploy
+# FIFTEEN PLAIN FILES, PUBLISHED FROM A COMMIT.
+#
+# veri-directions.pages.dev is a static site: index.html, share.html, core.css, core.js, boot.js and ten
+# direction pages, with no build step and no framework. The bytes live in this repository under
+# veri-directions/ so that what the host serves is what we hold - a deploy that fetches its files from
+# somewhere else is a deploy of somebody else's bytes with no digest to check them against, and the host
+# that was carrying these files put its own banner over the product and expired.
+#
+# `wrangler pages deploy` is a direct upload and records no git source on its own, which is how a project
+# ends up live and anonymous in the deploy audit. So the deploy names the commit, prints it, and the run
+# reads the published pages back: a deploy that said it worked is not the same as the pages being the ones
+# we sent.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'veri-directions/**'
+      - '.github/workflows/veri-directions-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One site, one deploy. A newer push queues rather than cancelling a running upload: an upload killed
+  # half way leaves the project serving whichever of the two the host kept.
+  group: veri-directions-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+  PROJECT: veri-directions
+  SITE: https://veri-directions.pages.dev
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The folder this run will publish, named file by file
+        # A MISSING PAGE IS A REFUSAL, NOT A SHORTER SITE. A push that deletes or renames one of these files
+        # would otherwise publish a site with a dead link and no run would say so, because Pages answers 200
+        # for whatever it has. The list is the product: fifteen files, and the ten direction pages are named
+        # here rather than counted so that a swap (d07.html gone, d11.html added) cannot pass as fifteen.
+        shell: bash
+        run: |
+          set -uo pipefail
+          dir=veri-directions
+          if [ ! -d "$dir" ]; then
+            echo "FAIL: $dir/ is not in this tree, so there is nothing to publish. Nothing was uploaded and no page was changed." >&2
+            exit 1
+          fi
+          missing=''
+          for f in index.html share.html core.css core.js boot.js \
+                   d01.html d02.html d03.html d04.html d05.html \
+                   d06.html d07.html d08.html d09.html d10.html; do
+            if [ ! -s "$dir/$f" ]; then missing="$missing $f"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "FAIL: $dir/ is missing these files, or they are empty:$missing. Nothing was uploaded." >&2
+            exit 1
+          fi
+          n=$(find "$dir" -maxdepth 1 -type f | wc -l)
+          echo "publishing $n file(s) from $dir/ at $GITHUB_SHA"
+
+      - name: Deploy it, naming the commit that carries it
+        # A REFUSED UPLOAD IS INFORMATION. If the token cannot create a new project, this step prints the
+        # host's own 403 and the run stops there - the fix is a scope on the token, held by the account
+        # holder, and retrying into it would only produce the same answer more slowly.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "deploying commit $GITHUB_SHA to project $PROJECT"
+          ( cd veri-directions && bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy . \
+            --project-name "$PROJECT" --branch main \
+            --commit-hash "$GITHUB_SHA" --commit-message "veri-directions from $GITHUB_SHA" 2>&1 | tee /tmp/deploy.txt )
+
+      - name: The pages this run published answer, and the index links all ten
+        # THE READ-BACK IS THE ONLY THING THAT SAYS A PAGE IS LIVE. The host propagates a direct upload within
+        # seconds, and "seconds" is a claim about somebody else's system, so this asks the published site for
+        # the five paths a person or a share link actually reaches, and for the ten direction links inside the
+        # served index. Three endings stay apart: a path that answers wrong is a FAIL about the site, a host
+        # that answers nothing on every attempt is COULD-NOT-RUN, and a fresh deployment whose edge reads
+        # exactly like a broken one is given a bounded window rather than a verdict on the first read.
+        shell: bash
+        run: |
+          set -uo pipefail
+          any_answer=0
+          for attempt in $(seq 1 8); do
+            fail=0
+            line=''
+            for p in / /share.html /d01.html /d10.html /core.js; do
+              code=$(curl -sS -o /tmp/body -w '%{http_code}' --max-time 20 "$SITE$p?cb=$RANDOM" 2>/dev/null) || code=''
+              case "${code:-}" in ''|000) code=nothing ;; *) any_answer=1 ;; esac
+              [ "$code" = "200" ] || fail=1
+              line="$line $p->$code"
+              if [ "$p" = "/" ] && [ "$code" = "200" ]; then cp /tmp/body /tmp/index.html 2>/dev/null || true; fi
+            done
+            links=0
+            for n in 01 02 03 04 05 06 07 08 09 10; do
+              if grep -q "d$n\.html" /tmp/index.html 2>/dev/null; then links=$((links + 1)); fi
+            done
+            [ "$links" = 10 ] || fail=1
+            echo "attempt $attempt:$line links=$links/10"
+            if [ "$fail" = 0 ]; then
+              echo "the published site answers /, /share.html, /d01.html, /d10.html and /core.js with 200, and its index links all ten direction pages"
+              exit 0
+            fi
+            if [ "$attempt" -lt 8 ]; then sleep 10; fi
+          done
+          if [ "$any_answer" = 0 ]; then
+            echo "COULD-NOT-RUN: the deploy reported success, but $SITE answered nothing on any of eight attempts, so whether the pages it serves are the ones this run published was not measured. Nothing here is a verdict about the site." >&2
+            exit 3
+          fi
+          echo "FAIL: after eight attempts over about 80 seconds, $SITE did not answer all five paths with 200, or the served index does not link all ten direction pages. The site a visitor reaches is not the one this tree describes." >&2
+          exit 1

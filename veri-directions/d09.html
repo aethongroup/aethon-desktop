@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VERI · 9 · الوصول عبر الأجهزة</title>
+<link rel="stylesheet" href="core.css">
+<style>
+  .d9-top{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 14px 4px}
+  .d9-main{flex:1;overflow-y:auto;padding:0 14px calc(30px + env(safe-area-inset-bottom))}
+  h1.v-h1{margin:2px 0 0}
+  html[dir="rtl"] .v-h1{letter-spacing:0}
+  .rail{display:flex;gap:6px;margin:8px 0 14px}
+  .rail button{flex:1;height:42px;border-radius:13px;background:var(--panel2);border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;gap:7px;font-size:11.5px;font-weight:650;color:var(--muted)}
+  .rail button[aria-pressed="true"]{color:#fff;background:linear-gradient(135deg,var(--v1),var(--v2));border-color:transparent;box-shadow:0 10px 24px -14px rgba(80,90,255,.9)}
+  .stage{position:relative;border-radius:20px;padding:14px;background:linear-gradient(170deg,rgba(124,77,255,.16),rgba(47,123,255,.06));
+    border:1px solid var(--line2);overflow:hidden}
+  .stage::after{content:"";position:absolute;inset:auto -30% -60% -30%;height:80%;border-radius:50%;
+    background:radial-gradient(50% 50% at 50% 0,rgba(63,228,255,.22),transparent 70%);pointer-events:none}
+  .screen{background:var(--bg2);border:1px solid var(--line2);border-radius:14px;overflow:hidden;transition:max-width .35s var(--ease);margin:0 auto;position:relative}
+  .screen.phone{max-width:214px}
+  .screen.tablet{max-width:330px}
+  .screen.desktop{max-width:100%}
+  .sbar{display:flex;align-items:center;gap:6px;padding:7px 9px;border-bottom:1px solid var(--line);background:rgba(0,0,0,.16)}
+  html[data-theme="day"] .sbar{background:rgba(28,36,92,.05)}
+  .sbar .t{font-size:9.5px;font-weight:800;letter-spacing:.12em}
+  .sbar .dots{display:flex;gap:3px;margin-inline-start:auto}
+  .sbar .dots i{width:5px;height:5px;border-radius:50%;background:var(--line2)}
+  .sbody{padding:9px;display:grid;gap:6px}
+  .sbody.desktop{grid-template-columns:64px 1fr}
+  .sbody.desktop .side{display:grid;gap:4px;align-content:start}
+  .sbody.desktop .side i{height:9px;border-radius:4px;background:var(--panel2);border:1px solid var(--line)}
+  .sbody.desktop .side i.on{background:linear-gradient(135deg,var(--v1),var(--v2));border-color:transparent}
+  .sbody.tablet{grid-template-columns:1fr 1fr}
+  .sitem{display:flex;align-items:center;gap:6px;padding:6px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);min-width:0}
+  .sitem .g{width:18px;height:18px;border-radius:6px;display:grid;place-items:center;flex:0 0 auto;color:#dfe4ff;
+    background:linear-gradient(150deg,rgba(124,77,255,.32),rgba(47,123,255,.14))}
+  .sitem .g svg{width:10px;height:10px}
+  .sitem .n{font-size:8.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sitem .s{font-size:7.5px;color:var(--faint)}
+  .smeta{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border-radius:8px;
+    background:linear-gradient(135deg,rgba(124,77,255,.24),rgba(47,123,255,.12));border:1px solid var(--line2)}
+  .smeta b{font-size:11px;font-variant-numeric:tabular-nums}
+  .smeta span{font-size:7.5px;color:var(--muted)}
+  .facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+  .facts div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+  .facts b{display:block;font-size:12.5px;margin-top:3px;font-weight:700}
+  .hand{margin-top:14px;padding:14px;border-radius:16px;background:linear-gradient(160deg,rgba(124,77,255,.18),rgba(47,123,255,.07));border:1px solid var(--line2)}
+  .url{font-size:11px;line-height:1.6;word-break:break-word;color:var(--muted);padding:8px;border-radius:9px;background:rgba(0,0,0,.22);margin:8px 0;max-height:70px;overflow:auto}
+  html[data-theme="day"] .url{background:rgba(28,36,92,.06)}
+  .plat{display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding:12px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+  .plat .p{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--muted)}
+  .plat .p svg{width:15px;height:15px}
+</style>
+</head>
+<body>
+<div class="v-field"></div><div class="v-grid"></div>
+<div class="v-app">
+  <header class="d9-top">
+    <span class="mk"></span><span class="v-brand">VERI</span><span class="v-spacer"></span>
+    <button class="v-iconbtn" id="langBtn" data-lang-label></button>
+    <button class="v-iconbtn" id="themeBtn"></button>
+    <button class="v-iconbtn" id="addBtn"></button>
+  </header>
+  <main class="d9-main">
+    <h1 class="v-h1" data-t="devices"></h1>
+    <div class="rail" id="rail"></div>
+
+    <div class="stage">
+      <div class="screen phone" id="screen">
+        <div class="sbar"><span class="t">VERI</span><span class="dots"><i></i><i></i><i></i></span></div>
+        <div class="sbody" id="sbody"></div>
+      </div>
+    </div>
+
+    <div class="facts" id="facts"></div>
+
+    <div class="hand">
+      <div class="v-row"><span class="v-lbl" data-t="openOnOther"></span></div>
+      <div class="url" id="handUrl">—</div>
+      <div class="v-row"><button class="v-btn primary" id="mk" style="flex:1"></button><button class="v-btn" id="cp" style="flex:1"></button></div>
+      <p class="v-sub" style="margin-top:8px" id="handNote"></p>
+    </div>
+
+    <div class="plat" id="plat"></div>
+  </main>
+</div>
+<input type="file" id="pick" multiple hidden>
+<script src="core.js"></script>
+<script src="boot.js"></script>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var dev='phone', files=[], link=null;
+  $('#themeBtn').innerHTML=V.icon('moon');
+  $('#addBtn').innerHTML=V.icon('plus');
+  $('#mk').innerHTML=V.icon('link')+'<span>'+V.t('newLink')+'</span>';
+  $('#cp').innerHTML=V.icon('copy')+'<span>'+V.t('copy')+'</span>';
+
+  function hostState(){
+    if(location.protocol==='file:') return 'local';
+    var h=location.hostname;
+    if(h==='localhost'||h==='127.0.0.1'||h==='::1'||h==='') return 'local';
+    if(/^10\./.test(h)||/^192\.168\./.test(h)||/^172\.(1[6-9]|2[0-9]|3[01])\./.test(h)) return 'lan';
+    return 'public';
+  }
+
+  function rail(){
+    var items=[['phone',V.t('phone')],['tablet',V.t('tablet')],['desktop',V.t('desktop')]];
+    $('#rail').innerHTML=items.map(function(i){
+      return '<button data-d="'+i[0]+'" aria-pressed="'+(dev===i[0])+'">'+V.icon('devices')+'<span>'+i[1]+'</span></button>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-d]'), function(b){
+      b.onclick=function(){ dev=b.getAttribute('data-d'); render(); };
+    });
+  }
+
+  function render(){
+    rail();
+    V.files().then(function(fs){
+      files=fs;
+      var total=fs.reduce(function(a,f){return a+(f.size||0)},0);
+      var sc=$('#screen'); sc.className='screen '+dev;
+      var body=$('#sbody'); body.className='sbody '+(dev==='phone'?'':dev);
+      var list=fs.slice(0,dev==='phone'?3:dev==='tablet'?4:6);
+      var items=list.map(function(f){
+        return '<div class="sitem"><div class="g">'+V.icon((f.type||'').indexOf('image')===0?'image':'file')+'</div>'+
+          '<div style="min-width:0"><div class="n">'+V.esc(f.name)+'</div><div class="s">'+V.bytes(f.size)+'</div></div></div>';
+      }).join('') || '<div class="sitem" style="justify-content:center"><div class="n">'+V.t('noFilesYet')+'</div></div>';
+      var meta='<div class="smeta"><b>'+fs.length+'</b><span>'+V.t('file')+' · '+V.fmtBytes(total)+'</span></div>';
+      body.innerHTML = dev==='desktop'
+        ? '<div class="side"><i class="on"></i><i></i><i></i><i></i><i></i></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'+meta+items+'</div>'
+        : meta+items;
+
+      var d=V.device();
+      $('#facts').innerHTML =
+        '<div><span class="v-lbl">'+V.t('device')+'</span><b>'+d.os+'</b></div>'+
+        '<div><span class="v-lbl">'+V.t('browser')+'</span><b>'+d.browser+'</b></div>'+
+        '<div><span class="v-lbl">'+V.t('size')+'</span><b class="v-num">'+d.w+' × '+d.h+'</b></div>'+
+        '<div><span class="v-lbl">DPR</span><b class="v-num">'+d.dpr+'x</b></div>';
+
+      var l=V.links()[0]||null;
+      link=l;
+      var where=hostState();
+      if(where==='public'){
+        $('#handUrl').textContent = l? l.url : '—';
+        $('#mk').disabled=false; $('#cp').disabled=!l;
+        $('#handNote').textContent = l? V.t('publicLink') : V.t('syncSub');
+        $('#handUrl').style.opacity='1';
+      } else if(where==='lan'){
+        $('#handUrl').textContent = l? l.url : '—';
+        $('#mk').disabled=false; $('#cp').disabled=!l;
+        $('#handNote').textContent = V.t('lanOnly');
+      } else {
+        $('#handUrl').textContent = V.t('noAddr');
+        $('#handUrl').style.opacity='.85';
+        $('#mk').disabled=true; $('#cp').disabled=true;
+        $('#handNote').textContent = V.t('noAddrWhy');
+      }
+      $('#plat').innerHTML=['Windows','Linux','macOS','Android'].map(function(p){
+        return '<span class="p">'+V.icon('devices')+'<span dir="ltr">'+p+'</span></span>';
+      }).join('');
+      V.apply();
+    });
+  }
+
+  $('#mk').onclick=function(){
+    if(hostState()==='local'){ V.toast(V.t('noAddr')); return; }
+    if(!files.length){ V.toast(V.t('noFilesYet')); return; }
+    V.shareLink(files[0].id,{days:7,download:true}).then(function(l){ link=l; $('#handUrl').textContent=l.url; V.toast(V.t('linkReady')); });
+  };
+  $('#cp').onclick=function(){
+    if(hostState()==='local'){ V.toast(V.t('noAddr')); return; }
+    if(link) V.copy(link.url); else V.toast(V.t('noFilesYet'));
+  };
+  $('#addBtn').onclick=function(){ $('#pick').click(); };
+  $('#pick').onchange=function(e){ V.addFiles(e.target.files,null).then(function(){ e.target.value=''; render(); }); };
+  $('#langBtn').onclick=function(){ V.toggleLang(); render(); };
+  $('#themeBtn').onclick=function(){ V.toggleTheme(); };
+  V.on('files', render); V.on('change', render);
+  ready(function(){ render(); V.apply(); });
+})();
+</script>
+</body>
+</html>

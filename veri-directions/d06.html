@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VERI · 6 · التعاون والمشاركة الجماعية</title>
+<link rel="stylesheet" href="core.css">
+<style>
+  .d6-top{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 14px 6px}
+  .d6-main{flex:1;overflow-y:auto;padding:0 14px calc(30px + env(safe-area-inset-bottom))}
+  .proj{padding:16px;margin-top:6px}
+  .proj .t{font-size:18px;font-weight:780;letter-spacing:-.02em}
+  .proj .s{font-size:11.5px;color:var(--muted);margin-top:4px}
+  .avatars{display:flex;align-items:center;margin-top:14px}
+  .av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;
+    border:2px solid var(--bg);margin-inline-end:-10px;position:relative;color:#fff}
+  .av.own{background:linear-gradient(140deg,var(--v1),var(--v2))}
+  .av.g1{background:linear-gradient(140deg,#2f7bff,#3fe4ff)}
+  .av.g2{background:linear-gradient(140deg,#ff7ac6,#7c4dff)}
+  .av.g3{background:linear-gradient(140deg,#ffc44d,#ff6b81)}
+  .av.add{background:var(--panel2);border:1px dashed var(--line2);color:var(--muted)}
+  .members{margin-top:16px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+  .mem{display:flex;align-items:center;gap:10px;padding:10px 11px;background:var(--panel2);border-bottom:1px solid var(--line)}
+  .mem:last-child{border-bottom:0}
+  .mem .av{width:32px;height:32px;font-size:11px;margin:0;border:0}
+  .mem .nm{font-size:12.5px;font-weight:650}
+  .mem .rl{font-size:10.5px;color:var(--faint);margin-top:1px}
+  .mem .v-spacer{flex:1}
+  .role{font-size:10px;font-weight:750;padding:3px 8px;border-radius:99px;border:1px solid var(--line2);color:var(--muted)}
+  .role.own{color:var(--cy);border-color:rgba(63,228,255,.4);background:rgba(63,228,255,.1)}
+  .sect{display:flex;align-items:center;gap:8px;margin:18px 2px 8px}
+  .sect .v-spacer{flex:1}
+  .files{display:flex;flex-direction:column;gap:7px}
+  .pf{display:flex;align-items:center;gap:10px;padding:10px 11px;border-radius:13px;background:var(--panel);border:1px solid var(--line)}
+  .pf .ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:#dfe4ff;
+    background:linear-gradient(150deg,rgba(124,77,255,.3),rgba(47,123,255,.14));border:1px solid var(--line2)}
+  .pf .nm{font-size:12.5px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pf .mt{font-size:10.5px;color:var(--faint);margin-top:1px}
+  .pf .v-spacer{flex:1}
+  .feed{display:flex;flex-direction:column;gap:0}
+  .ev{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .ev:last-child{border-bottom:0}
+  .ev .d{width:7px;height:7px;border-radius:50%;background:var(--v1);margin-top:6px;flex:0 0 auto;box-shadow:0 0 10px var(--v1)}
+  .ev .tx{font-size:12px;line-height:1.5}
+  .ev .tm{font-size:10px;color:var(--faint);margin-top:2px}
+  .note{font-size:11px;color:var(--muted);line-height:1.65;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 11px;margin-top:12px}
+  .opt{display:flex;align-items:center;gap:11px;padding:12px 2px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600}
+  .opt:last-child{border-bottom:0}
+  .opt .v-spacer{flex:1}
+  .url{font-size:10.5px;word-break:break-all;color:var(--muted);padding:8px;border-radius:9px;background:rgba(0,0,0,.22);margin:8px 0}
+  html[data-theme="day"] .url{background:rgba(28,36,92,.06)}
+</style>
+</head>
+<body>
+<div class="v-field"></div><div class="v-grid"></div>
+<div class="v-app">
+  <header class="d6-top">
+    <span class="mk"></span><span class="v-brand">VERI</span><span class="v-spacer"></span>
+    <button class="v-iconbtn" id="langBtn" data-lang-label></button>
+    <button class="v-iconbtn" id="themeBtn"></button>
+    <button class="v-iconbtn" id="addBtn"></button>
+  </header>
+  <main class="d6-main">
+    <section class="proj v-card edge">
+      <div class="t" data-t="project"></div>
+      <div class="s" id="projSub"></div>
+      <div class="avatars" id="avs"></div>
+      <div class="members" id="mem"></div>
+      <button class="v-btn primary wide" id="manage" style="margin-top:12px"></button>
+    </section>
+
+    <div class="sect"><span class="v-lbl" data-t="files"></span><span class="v-spacer"></span><span class="v-faint v-num" id="fc"></span></div>
+    <div class="files" id="files"></div>
+
+    <div class="sect"><span class="v-lbl" data-t="activity"></span><span class="v-spacer"></span><span class="v-faint v-num" id="ac"></span></div>
+    <section class="v-card" style="padding:4px 14px"><div class="feed" id="feed"></div></section>
+    <p class="note" id="note"></p>
+  </main>
+</div>
+<div class="v-sheet" id="sheet"><div class="grab"></div><div id="body"></div></div>
+<input type="file" id="pick" multiple hidden>
+<script src="core.js"></script>
+<script src="boot.js"></script>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var files=[];
+  $('#themeBtn').innerHTML=V.icon('moon');
+  $('#addBtn').innerHTML=V.icon('plus');
+  $('#manage').innerHTML=V.icon('devices')+'<span>'+V.t('manage')+'</span>';
+
+  function initials(s){ s=(s||'?').trim(); return s.slice(0,2).toUpperCase(); }
+
+  function members(){
+    var dev=V.device();
+    var list=[{id:'own',name:V.t('thisDevice'),sub:dev.os+' · '+dev.browser,role:'own',cls:'own'}];
+    V.links().forEach(function(l,i){
+      list.push({id:l.id,name:l.name,sub:V.t('invite')+' · '+(l.exp? V.t('expires')+' '+V.fmtDate(l.exp):V.t('forever')),role:'link',cls:'g'+((i%3)+1),link:l});
+    });
+    return list;
+  }
+
+  function render(){
+    V.files().then(function(fs){
+      files=fs;
+      var ms=members();
+      $('#projSub').innerHTML = V.num(fs.length)+' '+V.t('file')+' · '+V.num(ms.length)+' '+V.t('members');
+      $('#avs').innerHTML = ms.slice(0,4).map(function(m){
+        return '<div class="av '+m.cls+'" title="'+V.esc(m.name)+'">'+(m.role==='own'?'<span style="font-size:15px">◎</span>':'<span style="font-size:13px">⇄</span>')+'</div>';
+      }).join('') + '<div class="av add" id="inv">+</div>';
+      $('#inv').onclick=function(){ invite(); };
+      $('#mem').innerHTML = ms.map(function(m){
+        return '<div class="mem"><div class="av '+m.cls+'">'+(m.role==='own'?'◎':'⇄')+'</div>'+
+          '<div style="min-width:0"><div class="nm">'+V.esc(m.name)+'</div><div class="rl">'+V.esc(m.sub)+'</div></div>'+
+          '<span class="v-spacer"></span><span class="role '+(m.role==='own'?'own':'')+'">'+(m.role==='own'?V.t('owner'):V.t('link'))+'</span></div>';
+      }).join('');
+
+
+      $('#files').innerHTML = fs.length? fs.slice(0,5).map(function(f){
+        return '<div class="pf"><div class="ic">'+V.icon((f.type||'').indexOf('image')===0?'image':'file')+'</div>'+
+          '<div style="min-width:0;flex:1"><div class="nm">'+V.esc(f.name)+'</div><div class="mt">'+V.bytes(f.size)+' · <span dir="auto">'+V.ago(f.addedAt)+'</span></div></div>'+
+          '<button class="v-iconbtn" data-sh="'+f.id+'">'+V.icon('share')+'</button></div>';
+      }).join('') : '<div class="pf" style="justify-content:center;color:var(--muted);font-size:12px">'+V.t('emptySub')+'</div>';
+      Array.prototype.forEach.call(document.querySelectorAll('[data-sh]'), function(b){
+        b.onclick=function(){ share(b.getAttribute('data-sh')); };
+      });
+
+      var acts=V.activity().slice(0,6);
+      $('#ac').textContent=acts.length;
+      $('#fc').innerHTML=V.num(fs.length);
+      $('#feed').innerHTML = acts.length? acts.map(function(a){
+        return '<div class="ev"><div class="d"></div><div><div class="tx">'+V.t(a.kind)+(a.data&&a.data.name? ' · <b>'+V.esc(a.data.name)+'</b>':'')+'</div><div class="tm v-num">'+V.ago(a.at)+'</div></div></div>';
+      }).join('') : '<div class="ev"><div class="d"></div><div><div class="tx">'+V.t('noActivity')+'</div></div></div>';
+      $('#note').textContent=V.t('syncSub');
+      V.apply();
+    });
+  }
+
+  function share(id){
+    V.file(id).then(function(rec){
+      $('#body').innerHTML='<h3>'+V.esc(rec.name)+'</h3><p class="v-sub">'+V.t('members')+'</p>'+
+        '<div class="opt" id="d7">'+V.icon('lock')+'<span>7 '+V.t('days')+'</span><span class="v-spacer"></span></div>'+
+        '<div class="opt" id="d30">'+V.icon('lock')+'<span>30 '+V.t('days')+'</span><span class="v-spacer"></span></div>'+
+        '<div id="res"></div>';
+      V.sheetOpen('#sheet');
+      function make(days){
+        V.shareLink(rec.id,{days:days,download:true}).then(function(l){
+          $('#res').innerHTML='<div class="url">'+V.esc(l.url)+'</div><button class="v-btn primary wide" id="cp">'+V.t('copyLink')+'</button>';
+          $('#cp').onclick=function(){ V.copy(l.url); render(); };
+        });
+      }
+      $('#d7').onclick=function(){ make(7); };
+      $('#d30').onclick=function(){ make(30); };
+    });
+  }
+
+  function invite(){
+    if(!files.length){ V.toast(V.t('noFilesYet')); return; }
+    share(files[0].id);
+  }
+
+  $('#manage').onclick=function(){
+    var ms=members();
+    $('#body').innerHTML='<h3>'+V.t('manage')+'</h3><p class="v-sub">'+V.t('members')+'</p>'+
+      ms.map(function(m){
+        return '<div class="opt"><div class="av '+m.cls+'" style="width:30px;height:30px;font-size:11px">'+(m.role==='own'?'◎':'⇄')+'</div>'+
+        '<div style="min-width:0"><div style="font-size:12.5px">'+V.esc(m.name)+'</div><div class="v-faint" style="font-size:10.5px;font-weight:500">'+V.esc(m.sub)+'</div></div>'+
+        '<span class="v-spacer"></span><span class="role">'+(m.role==='own'?V.t('owner'):(m.role==='editor'?V.t('editor'):V.t('viewer')))+'</span></div>';
+      }).join('')+
+      '<button class="v-btn primary wide" id="newInv" style="margin-top:12px">'+V.icon('link')+'<span>'+V.t('invite')+'</span></button>';
+    V.sheetOpen('#sheet');
+    $('#newInv').onclick=function(){ V.sheetClose('#sheet'); setTimeout(invite,180); };
+  };
+
+  $('#addBtn').onclick=function(){ $('#pick').click(); };
+  $('#pick').onchange=function(e){ V.addFiles(e.target.files,null).then(function(){ e.target.value=''; render(); }); };
+  $('#langBtn').onclick=function(){ V.toggleLang(); render(); };
+  $('#themeBtn').onclick=function(){ V.toggleTheme(); };
+  V.on('files', render); V.on('links', render); V.on('change', render);
+  ready(function(){ render(); V.apply(); });
+})();
+</script>
+</body>
+</html>

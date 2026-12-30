@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VERI · 2 · إدارة الملفات</title>
+<link rel="stylesheet" href="core.css">
+<style>
+  .d2-top{padding:calc(10px + env(safe-area-inset-top)) 12px 6px;display:flex;flex-direction:column;gap:8px}
+  .d2-crumb{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);min-height:26px}
+  .d2-crumb b{color:var(--text);font-weight:700;font-size:13px}
+  .d2-crumb .sep{opacity:.45}
+  .d2-tools{display:flex;align-items:center;gap:8px}
+  .d2-search{flex:1;display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:13px;
+    background:var(--panel2);border:1px solid var(--line);color:var(--faint)}
+  .d2-search input{flex:1;min-width:0;border:0;background:none;outline:none;font-size:13px;color:var(--text)}
+  .d2-main{flex:1;overflow-y:auto;padding:6px 12px calc(104px + env(safe-area-inset-bottom))}
+  .sec{display:flex;align-items:center;gap:8px;margin:14px 2px 8px}
+  .sec .v-lbl{letter-spacing:.06em}
+  .sec .v-spacer{flex:1}
+  .sec .count{font-size:11.5px;color:var(--faint)}
+  .folders{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .fld{border-radius:15px;padding:12px 10px;background:var(--panel);border:1px solid var(--line);
+    display:flex;flex-direction:column;gap:8px;min-height:88px;position:relative;overflow:hidden}
+  .fld .ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;
+    background:linear-gradient(150deg,rgba(124,77,255,.34),rgba(47,123,255,.14));border:1px solid var(--line2);color:#dfe4ff}
+  .fld .nm{font-size:12px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fld .ct{font-size:10.5px;color:var(--faint)}
+  .fld.add{border-style:dashed;border-color:var(--line2);background:transparent;align-items:center;justify-content:center;color:var(--muted);font-size:11.5px;font-weight:650;gap:6px}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .fil{border-radius:16px;padding:11px;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px;min-height:104px;position:relative}
+  .fil .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#dfe4ff;
+    background:linear-gradient(150deg,rgba(124,77,255,.32),rgba(47,123,255,.14));border:1px solid var(--line2)}
+  .fil .nm{font-size:12px;font-weight:650;line-height:1.35;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .fil .mt{font-size:10.5px;color:var(--faint);margin-top:auto}
+  .fil .pr{position:absolute;inset-inline:10px;bottom:9px;height:3px;border-radius:99px;background:rgba(150,165,255,.2);overflow:hidden;display:none}
+  .fil .pr i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--v1),var(--cy))}
+  .fab{position:fixed;inset-inline-end:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:22;width:56px;height:56px;border-radius:19px;
+    display:grid;place-items:center;background:linear-gradient(140deg,var(--v1),var(--v2));color:#fff;
+    box-shadow:0 16px 40px -12px rgba(80,90,255,.95),0 0 0 1px rgba(255,255,255,.14)}
+  .fab:active{transform:scale(.95)}
+  .d2-status{position:fixed;inset-inline-start:16px;bottom:calc(22px + env(safe-area-inset-bottom));z-index:21;font-size:11px;color:var(--faint)}
+  .opt{display:flex;align-items:center;gap:12px;padding:13px 2px;border-bottom:1px solid var(--line);font-size:13.5px;font-weight:600}
+  .opt:last-child{border-bottom:0}
+  .opt .v-ico{color:var(--muted)}
+  .opt .v-spacer{flex:1}
+  .sw{width:44px;height:26px;border-radius:99px;background:rgba(150,165,255,.25);position:relative;transition:background .2s;flex:0 0 auto}
+  .sw i{position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:inset-inline-start .2s var(--ease)}
+  .sw[aria-pressed="true"]{background:linear-gradient(135deg,var(--v1),var(--v2))}
+  .sw[aria-pressed="true"] i{inset-inline-start:21px}
+  .inp{width:100%;height:42px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);padding:0 12px;outline:none;font-size:13.5px}
+  .empty2{padding:30px 10px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="v-field"></div><div class="v-grid"></div>
+<div class="v-app">
+  <div class="d2-top">
+    <div class="d2-crumb" id="crumb"></div>
+    <div class="d2-tools">
+      <button class="v-iconbtn" id="backBtn" aria-label="back"></button>
+      <label class="d2-search"><span id="searchIcon"></span><input id="q" data-tph="searchPh" type="search" autocomplete="off"><button id="clr" class="v-faint" style="display:none"></button></label>
+      <button class="v-iconbtn" id="langBtn" data-lang-label></button>
+      <button class="v-iconbtn" id="themeBtn"></button>
+    </div>
+  </div>
+  <main class="d2-main">
+    <div id="foldersWrap"></div>
+    <div class="sec"><span class="v-lbl" data-t="files"></span><span class="v-spacer"></span><span class="count v-num" id="fileCount"></span></div>
+    <div class="grid" id="files"></div>
+    <section class="v-card" id="storeCard" style="padding:13px;margin-top:14px"></section>
+  </main>
+  <div class="d2-status" id="status"></div>
+  <button class="fab" id="fab" aria-label="add">+</button>
+</div>
+<div class="v-sheet" id="sheet"><div class="grab"></div><div id="body"></div></div>
+<input type="file" id="pick" multiple hidden>
+<script src="core.js"></script>
+<script src="boot.js"></script>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var cur=null, q='', files=[], folders=[];
+  $('#backBtn').innerHTML=V.icon('chevron'); $('#backBtn').style.transform='scaleX('+(V.lang()==='ar'?1:-1)+')';
+  $('#searchIcon').innerHTML=V.icon('search'); $('#themeBtn').innerHTML=V.icon('moon');
+  $('#clr').innerHTML=V.icon('x');
+
+  function glyphFor(t){ return (t||'').indexOf('image')===0?'image':'file'; }
+
+  function render(){
+    folders = V.folders();
+    V.files().then(function(fs){
+      files = fs;
+      var inFolder = cur ? fs.filter(function(f){return f.folder===cur}) : fs;
+      var shown = q ? fs.filter(function(f){return f.name.toLowerCase().indexOf(q.toLowerCase())>=0}) : inFolder;
+
+      /* crumb */
+      var crumb = '<button class="v-faint" id="rootBtn" style="font-size:12px">VERI</button>';
+      if(cur){
+        var f = folders.filter(function(x){return x.id===cur})[0];
+        crumb += '<span class="sep">/</span><b>'+V.esc(f?f.name:'')+'</b>';
+      } else { crumb = '<b>VERI</b><span class="sep">/</span><span>'+(q?V.t('search'):V.t('files'))+'</span>'; }
+      $('#crumb').innerHTML = crumb;
+      var rb=$('#rootBtn'); if(rb) rb.onclick=function(){ cur=null; q=''; $('#q').value=''; render(); };
+
+      /* folders */
+      if(q || cur){ $('#foldersWrap').innerHTML=''; }
+      else {
+        var html = '<div class="sec"><span class="v-lbl">'+V.t('folders')+'</span><span class="v-spacer"></span><span class="count v-num">'+folders.length+'</span></div><div class="folders">';
+        folders.forEach(function(f){
+          var n = fs.filter(function(x){return x.folder===f.id}).length;
+          html += '<button class="fld" data-f="'+f.id+'"><div class="ic">'+V.icon('folder')+'</div><div class="nm">'+V.esc(f.name)+'</div><div class="ct v-num">'+n+' '+V.t('file')+'</div></button>';
+        });
+        html += '<button class="fld add" id="newFolder">'+V.icon('plus')+'<span>'+V.t('addFolder')+'</span></button></div>';
+
+        $('#foldersWrap').innerHTML = html;
+        if(!folders.length){
+          var fw = document.querySelector('#foldersWrap .folders');
+          if(fw) fw.style.gridTemplateColumns='1fr';
+        }
+        Array.prototype.forEach.call(document.querySelectorAll('.fld[data-f]'), function(b){
+          b.onclick=function(){ cur=b.getAttribute('data-f'); render(); };
+        });
+        $('#newFolder').onclick = makeFolder;
+      }
+
+      /* files */
+      $('#fileCount').textContent = shown.length + ' ' + V.t('file');
+      if(!shown.length){
+        $('#files').innerHTML = '<div class="empty2" style="grid-column:1/-1">'+
+          (q ? V.t('noResults') : V.t('emptyTitle')+'<br>'+V.t('emptySub'))+'</div>';
+        if(!q && !fs.length){
+          var b = V.el('<button class="v-btn primary" style="margin-top:12px">'+V.t('sample')+'</button>');
+          $('#files').appendChild(b); b.onclick=function(){ V.sample().then(render); };
+        }
+      } else {
+        $('#files').innerHTML = shown.sort(function(a,b){return b.addedAt-a.addedAt}).map(function(f){
+          return '<button class="fil" data-id="'+f.id+'"><div class="ic">'+V.icon(glyphFor(f.type))+'</div>'+
+            '<div class="nm">'+V.esc(f.name)+'</div><div class="mt">'+V.bytes(f.size)+'</div>'+
+            '<div class="pr"><i></i></div></button>';
+        }).join('');
+        Array.prototype.forEach.call(document.querySelectorAll('.fil'), function(b){
+          b.onclick=function(){ openFile(b.getAttribute('data-id')); };
+        });
+      }
+      var total = fs.reduce(function(a,f){return a+(f.size||0)},0);
+      $('#status').innerHTML = V.num(fs.length)+' '+V.t('file')+' · '+V.bytes(total);
+      V.storage().then(function(st){
+        var q=st.quota||0;
+        $('#storeCard').innerHTML='<div class="v-row"><span class="v-lbl">'+V.t('storage')+'</span><span class="v-spacer"></span>'+
+          '<span style="font-size:11px">'+V.bytes(total)+' <span class="v-faint">/</span> '+V.bytes(q)+'</span></div>'+
+          '<div class="v-meter" style="margin:9px 0 7px"><i style="width:'+Math.max(V.pct(total,q), total?1:0)+'%"></i></div>'+
+          '<div class="v-row" style="font-size:10.5px;color:var(--faint)"><span>'+V.t('free')+' '+V.bytes(Math.max(0,q-total))+'</span>'+
+          '<span class="v-spacer"></span><span>'+V.t('storageNote')+'</span></div>'+
+          '<div class="v-sep"></div><div class="v-lbl" style="margin-bottom:7px">'+V.t('activity')+'</div>'+
+          (V.activity().slice(0,3).map(function(a){
+            return '<div class="v-row" style="padding:4px 0;font-size:11.5px"><span class="v-dot"></span>'+
+              '<span dir="auto" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+V.t(a.kind)+(a.data&&a.data.name? ' · '+V.esc(a.data.name):'')+'</span>'+
+              '<span class="v-faint" dir="auto">'+V.ago(a.at)+'</span></div>';
+          }).join('') || '<div class="v-sub">'+V.t('noActivity')+'</div>');
+      });
+      $('#backBtn').onclick = function(){ if(cur){cur=null; render();} else if(q){ q=''; $('#q').value=''; $('#clr').style.display='none'; render(); } };
+    });
+  }
+
+  function makeFolder(){
+    $('#body').innerHTML = '<h3>'+V.t('addFolder')+'</h3><input class="inp" id="fn" placeholder="'+V.t('folder')+'">'+
+      '<button class="v-btn primary wide" id="ok" style="margin-top:12px">'+V.t('save')+'</button>';
+    V.sheetOpen('#sheet');
+    $('#fn').focus();
+    $('#ok').onclick=function(){
+      var v=$('#fn').value.trim(); if(!v) return;
+      V.addFolder(v); V.sheetClose('#sheet'); render();
+    };
+    $('#fn').onkeydown=function(e){ if(e.key==='Enter') $('#ok').click(); };
+  }
+
+  function openFile(id){
+    V.file(id).then(function(rec){
+      if(!rec) return;
+      $('#body').innerHTML = '<h3 style="word-break:break-all">'+V.esc(rec.name)+'</h3>'+
+        '<p class="v-sub">'+V.bytes(rec.size)+' · <span dir="auto">'+V.esc(rec.type||'file')+' · '+V.ago(rec.addedAt)+'</span></p>'+
+        '<div id="pw"></div>'+
+        '<div class="opt" id="o1">'+V.icon('download')+'<span>'+V.t('download')+'</span><span class="v-spacer"></span></div>'+
+        '<div class="opt" id="o2">'+V.icon('share')+'<span>'+V.t('createLink')+'</span><span class="v-spacer"></span></div>'+
+        '<div class="opt" id="o4">'+V.icon('folder')+'<span>'+V.t('folder')+'</span><span class="v-spacer"></span><span class="v-faint">'+V.icon('chevron')+'</span></div>'+
+        '<div class="opt" id="o3" style="color:var(--bad)">'+V.icon('trash')+'<span>'+V.t('delete')+'</span><span class="v-spacer"></span></div>';
+      V.sheetOpen('#sheet');
+      $('#o1').onclick=function(){
+        $('#pw').innerHTML='<div class="prog" style="height:6px;border-radius:99px;background:rgba(150,165,255,.2);overflow:hidden;margin:8px 0"><i style="display:block;height:100%;width:0;background:linear-gradient(90deg,var(--v1),var(--cy))"></i></div><div class="v-sub v-num" id="pt"></div>';
+        V.download(rec.id, function(p){
+          var pc=Math.round(p.read/p.total*100);
+          $('#pw').querySelector('i').style.width=pc+'%';
+          $('#pt').textContent=pc+'% · '+V.fmtBytes(p.speed)+'/s';
+        }).then(function(){ V.toast(V.t('downloadDone')); });
+      };
+      $('#o2').onclick=function(){
+        V.shareLink(rec.id,{days:7,download:true}).then(function(link){
+          $('#body').innerHTML='<h3>'+V.t('linkReady')+'</h3><p class="v-sub">'+V.esc(link.name)+' · '+(link.days?link.days+' '+V.t('days'):V.t('forever'))+'</p>'+
+            '<div class="v-panel" style="padding:10px;font-size:11px;word-break:break-all;max-height:80px;overflow:auto;color:var(--muted)">'+V.esc(link.url)+'</div>'+
+            '<button class="v-btn primary wide" id="cp" style="margin-top:10px">'+V.t('copyLink')+'</button>';
+          $('#cp').onclick=function(){ V.copy(link.url); };
+        });
+      };
+      $('#o4').onclick=function(){
+        var fs = V.folders();
+        $('#body').innerHTML='<h3>'+V.t('folder')+'</h3>'+
+          (fs.length? fs.map(function(f){ return '<div class="opt" data-mv="'+f.id+'">'+V.icon('folder')+'<span>'+V.esc(f.name)+'</span></div>'; }).join('')
+            : '<p class="v-sub">'+V.t('addFolder')+'</p>')+
+          '<div class="opt" data-mv="">'+V.icon('file')+'<span>'+V.t('thisDevice')+'</span></div>';
+        Array.prototype.forEach.call(document.querySelectorAll('[data-mv]'), function(o){
+          o.onclick=function(){ V.moveFile(rec.id, o.getAttribute('data-mv')||null).then(function(){ V.sheetClose('#sheet'); render(); }); };
+        });
+      };
+      $('#o3').onclick=function(){ V.removeFile(rec.id).then(function(){ V.sheetClose('#sheet'); render(); V.toast(V.t('removedFile')); }); };
+    });
+  }
+
+  $('#fab').onclick=function(){
+    $('#body').innerHTML='<h3>'+V.t('quick')+'</h3>'+
+      '<div class="opt" id="a1">'+V.icon('upload')+'<span>'+V.t('addFiles')+'</span><span class="v-spacer"></span></div>'+
+      '<div class="opt" id="a2">'+V.icon('folder')+'<span>'+V.t('addFolder')+'</span><span class="v-spacer"></span></div>'+
+      '<div class="opt" id="a3">'+V.icon('star')+'<span>'+V.t('sample')+'</span><span class="v-spacer"></span></div>';
+    V.sheetOpen('#sheet');
+    $('#a1').onclick=function(){ V.sheetClose('#sheet'); $('#pick').click(); };
+    $('#a2').onclick=function(){ makeFolder(); };
+    $('#a3').onclick=function(){ V.sample().then(function(){ V.sheetClose('#sheet'); render(); }); };
+  };
+  $('#pick').onchange=function(e){
+    V.addFiles(e.target.files, cur).then(function(n){ if(n) V.toast(n+' · '+V.t('addedFile')); e.target.value=''; render(); });
+  };
+  $('#q').oninput=function(e){ q=e.target.value.trim(); $('#clr').style.display = q?'block':'none'; render(); };
+  $('#clr').onclick=function(){ q=''; $('#q').value=''; $('#clr').style.display='none'; render(); };
+  $('#langBtn').onclick=function(){ V.toggleLang(); };
+  $('#themeBtn').onclick=function(){ V.toggleTheme(); };
+  V.on('files', render); V.on('change', render); V.on('chrome', function(){
+    $('#backBtn').style.transform='scaleX('+(V.lang()==='ar'?1:-1)+')';
+  });
+  ready(render);
+})();
+</script>
+</body>
+</html>

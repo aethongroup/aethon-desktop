@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VERI · 5 · التخزين السحابي</title>
+<link rel="stylesheet" href="core.css">
+<style>
+  .d5-top{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 14px 6px}
+  .d5-main{flex:1;overflow-y:auto;padding:0 14px calc(30px + env(safe-area-inset-bottom))}
+  .gauge{padding:18px 16px 16px;display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:6px}
+  .gauge .ringwrap{position:relative;width:212px;height:212px;display:grid;place-items:center}
+  .gauge .ringwrap::after{content:"";position:absolute;inset:14%;border-radius:50%;
+    background:radial-gradient(circle,rgba(124,77,255,.28),transparent 70%);filter:blur(12px)}
+  .gauge svg{width:212px;height:212px;transform:rotate(-90deg)}
+  .gauge .mid{position:absolute;text-align:center}
+  .gauge .pc{font-size:44px;font-weight:800;letter-spacing:-.04em;line-height:1}
+  .gauge .pc span{font-size:16px;font-weight:700;margin-inline-start:2px;color:var(--muted)}
+  .gauge .cap{font-size:11.5px;color:var(--muted);margin-top:6px}
+  .gauge .nums{font-size:12.5px;color:var(--muted);margin-top:10px;text-align:center}
+  .gauge .nums b{color:var(--text);font-weight:750}
+  .segbar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:rgba(150,165,255,.14);margin:14px 0 10px}
+  .segbar i{height:100%}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:10.5px;color:var(--muted)}
+  .legend span{display:flex;align-items:center;gap:5px}
+  .legend em{width:7px;height:7px;border-radius:2px;display:block}
+  .block{margin-top:14px;padding:14px}
+  .row3{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .row3:last-child{border-bottom:0}
+  .row3 .nm{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row3 .mt{font-size:10.5px;color:var(--faint);margin-top:1px}
+  .row3 .v-spacer{flex:1}
+  .row3 .sz{font-size:12px;font-weight:700;color:var(--muted)}
+  .plan{background:linear-gradient(160deg,rgba(124,77,255,.2),rgba(47,123,255,.1));border:1px solid var(--line2)}
+  .plan .tier{display:flex;align-items:center;gap:8px}
+  .plan .tier .crown{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;
+    background:linear-gradient(140deg,var(--v1),var(--v2));color:#fff}
+  .plan .big{font-size:26px;font-weight:800;letter-spacing:-.03em;margin:10px 0 2px}
+  .plan .note{font-size:11px;color:var(--muted);line-height:1.6}
+  .plan .meter{margin:10px 0 8px}
+  .mini2{font-size:10.5px;color:var(--faint)}
+  .empty5{padding:20px 6px;text-align:center;color:var(--muted);font-size:12px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="v-field"></div><div class="v-grid"></div>
+<div class="v-app">
+  <header class="d5-top">
+    <span class="mk"></span><span class="v-brand">VERI</span><span class="v-spacer"></span>
+    <button class="v-iconbtn" id="langBtn" data-lang-label></button>
+    <button class="v-iconbtn" id="themeBtn"></button>
+    <button class="v-iconbtn" id="addBtn"></button>
+  </header>
+  <main class="d5-main">
+    <section class="gauge v-card edge">
+      <div class="ringwrap">
+        <svg viewBox="0 0 212 212">
+          <defs>
+            <linearGradient id="gr" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#7c4dff"/><stop offset=".55" stop-color="#2f7bff"/><stop offset="1" stop-color="#3fe4ff"/>
+            </linearGradient>
+          </defs>
+          <circle cx="106" cy="106" r="88" fill="none" stroke="rgba(150,165,255,.16)" stroke-width="14"/>
+          <circle id="arc" cx="106" cy="106" r="88" fill="none" stroke="url(#gr)" stroke-width="14" stroke-linecap="round"
+                  stroke-dasharray="553" stroke-dashoffset="553" style="transition:stroke-dashoffset .9s cubic-bezier(.22,.9,.24,1);filter:drop-shadow(0 0 12px rgba(63,228,255,.55))"/>
+        </svg>
+        <div class="mid">
+          <div class="pc v-num" id="usedBig" style="font-size:32px">—</div>
+          <div class="cap"><span id="pct" class="v-num">0%</span> · <span data-t="of"></span> <span id="quotaSmall" class="v-num">—</span></div>
+          <div class="cap" id="ringFiles" style="opacity:.75"></div>
+        </div>
+      </div>
+      <div class="nums"><b id="used" class="v-num">—</b> <span data-t="of"></span> <b id="quota" class="v-num">—</b></div>
+      <div class="nums" style="margin-top:2px;font-size:11px" id="free"></div>
+    </section>
+
+    <section class="block v-card">
+      <div class="v-row"><span class="v-lbl" data-t="byType"></span><span class="v-spacer"></span><span class="mini2 v-num" id="typeCount"></span></div>
+      <div class="segbar" id="segbar"></div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <section class="block v-card">
+      <div class="v-row"><span class="v-lbl" data-t="largest"></span><span class="v-spacer"></span><button class="mini2" id="allBtn" data-t="viewAll"></button></div>
+      <div id="big"></div>
+    </section>
+
+    <section class="block v-card plan">
+      <div class="tier"><div class="crown" id="crown"></div><div><div style="font-size:13px;font-weight:750">VERI v1.0</div><div class="mini2" data-t="plan"></div></div>
+        <span class="v-spacer"></span><span class="v-chip" style="height:24px;font-size:10px" data-t="realNumbers"></span></div>
+      <div class="big v-num" id="planBig">—</div>
+      <div class="v-meter"><i id="planBar" style="width:0"></i></div>
+      <p class="note" data-t="planNote"></p>
+      <button class="v-btn wide" id="refresh" style="margin-top:10px"></button>
+    </section>
+  </main>
+</div>
+<div class="v-sheet" id="sheet"><div class="grab"></div><div id="body"></div></div>
+<input type="file" id="pick" multiple hidden>
+<script src="core.js"></script>
+<script src="boot.js"></script>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var C=553, files=[], quota=0;
+  $('#themeBtn').innerHTML=V.icon('moon');
+  $('#addBtn').innerHTML=V.icon('plus');
+  $('#crown').innerHTML=V.icon('crown');
+  $('#refresh').innerHTML=V.icon('bolt')+'<span>'+V.t('realNumbers')+'</span>';
+
+  var COLORS=[['image','#7c4dff'],['text','#2f7bff'],['application','#3fe4ff'],['video','#ffc44d'],['other','#8b93b8']];
+  function bucket(t){
+    t=t||'';
+    if(t.indexOf('image')===0) return 'image';
+    if(t.indexOf('text')===0) return 'text';
+    if(t.indexOf('application')===0) return 'application';
+    if(t.indexOf('video')===0) return 'video';
+    return 'other';
+  }
+
+  function render(){
+    V.files().then(function(fs){
+      files=fs;
+      V.storage().then(function(s){
+        quota=s.quota||0;
+        var used=fs.reduce(function(a,f){return a+(f.size||0)},0);
+        var p = quota? V.pct(used,quota) : 0;
+        $('#pct').textContent = (p >= 10 ? Math.round(p) : (p >= 1 ? p.toFixed(1) : p.toFixed(2))) + '%';
+        $('#usedBig').textContent = V.fmtBytes(used);
+        $('#quotaSmall').textContent = quota ? V.fmtBytes(quota) : '—';
+        $('#ringFiles').innerHTML = V.num(fs.length) + ' ' + V.t('liveFiles');
+        $('#arc').setAttribute('stroke-dashoffset', String(C - C*Math.min(1,p/100)));
+        $('#used').textContent=V.fmtBytes(used);
+        $('#quota').textContent= quota? V.fmtBytes(quota):'—';
+        $('#free').innerHTML=V.t('free')+' '+V.bytes(Math.max(0,quota-used))+' · '+V.t('storageNote');
+        $('#planBig').textContent= V.fmtBytes(quota);
+        $('#planBar').style.width=Math.max(p, used?1:0)+'%';
+
+        /* segments by real bytes */
+        var groups={};
+        fs.forEach(function(f){ var b=bucket(f.type); groups[b]=(groups[b]||0)+(f.size||0); });
+        var total=Object.keys(groups).reduce(function(a,k){return a+groups[k]},0);
+        $('#segbar').innerHTML = total? Object.keys(groups).map(function(k){
+          var c=COLORS.filter(function(x){return x[0]===k})[0]||['other','#8b93b8'];
+          return '<i style="width:'+(groups[k]/total*100)+'%;background:'+c[1]+'"></i>';
+        }).join('') : '<i style="width:100%;background:rgba(150,165,255,.2)"></i>';
+        $('#legend').innerHTML = total? Object.keys(groups).map(function(k){
+          var c=COLORS.filter(function(x){return x[0]===k})[0]||['other','#8b93b8'];
+          var nm={image:'tImage',text:'tText',application:'tApp',video:'tVideo',other:'tOther'}[k]||'tOther';
+          return '<span><em style="background:'+c[1]+'"></em>'+V.t(nm)+' <b style="color:var(--muted)">'+V.bytes(groups[k])+'</b></span>';
+        }).join('') : '<span>'+V.t('noFilesYet')+'</span>';
+        $('#typeCount').innerHTML = V.num(fs.length)+' '+V.t('file');
+
+        var big=fs.slice().sort(function(a,b){return b.size-a.size}).slice(0,4);
+        $('#big').innerHTML = big.length? big.map(function(f){
+          return '<div class="row3"><span style="color:var(--muted)">'+V.icon((f.type||'').indexOf('image')===0?'image':'file')+'</span>'+
+            '<div style="min-width:0;flex:1"><div class="nm">'+V.esc(f.name)+'</div><div class="mt" dir="auto">'+V.ago(f.addedAt)+'</div></div>'+
+            '<div class="sz">'+V.bytes(f.size)+'</div></div>';
+        }).join('') : '<p class="empty5">'+V.t('emptyTitle')+'<br>'+V.t('emptySub')+'</p>'+
+          '<button class="v-btn wide" id="sm">'+V.t('sample')+'</button>';
+        if($('#sm')) $('#sm').onclick=function(){ V.sample().then(render); };
+        V.apply();
+      });
+    });
+  }
+
+  $('#refresh').onclick=function(){ render(); V.toast(V.t('storage')+' · '+V.fmtBytes(quota)); };
+  $('#addBtn').onclick=function(){ $('#pick').click(); };
+  $('#pick').onchange=function(e){ V.addFiles(e.target.files,null).then(function(){ e.target.value=''; render(); }); };
+  $('#allBtn').onclick=function(){
+    $('#body').innerHTML='<h3>'+V.t('files')+'</h3>'+files.slice().sort(function(a,b){return b.size-a.size}).map(function(f){
+      return '<div class="row3"><span style="color:var(--muted)">'+V.icon((f.type||'').indexOf('image')===0?'image':'file')+'</span>'+
+        '<div style="min-width:0;flex:1"><div class="nm">'+V.esc(f.name)+'</div><div class="mt" dir="ltr">'+V.esc(f.type||'')+'</div></div>'+
+        '<div class="sz">'+V.bytes(f.size)+'</div></div>';
+    }).join('') || '<p class="v-sub">'+V.t('noFilesYet')+'</p>';
+    V.sheetOpen('#sheet');
+  };
+  $('#langBtn').onclick=function(){ V.toggleLang(); render(); };
+  $('#themeBtn').onclick=function(){ V.toggleTheme(); };
+  V.on('files', render); V.on('change', render);
+  ready(function(){ render(); V.apply(); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="night">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VERI · عشرة اتجاهات</title>
+<link rel="stylesheet" href="core.css">
+<style>
+  .wrap{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));position:relative;z-index:1}
+  .hd{display:flex;align-items:center;gap:10px}
+  .hd .mk svg{width:38px;height:38px}
+  .hd .nm{font-size:20px;font-weight:800;letter-spacing:.16em}
+  .hd .tg{font-size:10.5px;color:var(--muted);letter-spacing:.04em;margin-top:2px}
+  h1{font-size:21px;font-weight:800;letter-spacing:-.02em;margin:22px 0 6px;line-height:1.35}
+  .lead{font-size:12.5px;color:var(--muted);line-height:1.7;margin:0 0 16px}
+  .list{display:flex;flex-direction:column;gap:9px}
+  .card{display:flex;align-items:center;gap:12px;padding:13px;border-radius:16px;background:var(--panel);border:1px solid var(--line);
+    transition:border-color .2s,transform .15s var(--ease)}
+  .card:active{transform:scale(.985);border-color:var(--line2)}
+  .card .no{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:14px;font-weight:800;
+    background:linear-gradient(140deg,var(--v1),var(--v2));color:#fff;flex:0 0 auto;font-variant-numeric:tabular-nums}
+  .card .tt{font-size:13.5px;font-weight:700}
+  .card .dd{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.5}
+  .card .v-spacer{flex:1}
+  .card .ar{color:var(--faint)}
+  .strip{display:flex;gap:8px;overflow-x:auto;margin-top:20px;padding-bottom:6px;scrollbar-width:none}
+  .strip::-webkit-scrollbar{display:none}
+  .sf{flex:0 0 auto;display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted);
+    padding:8px 10px;border-radius:99px;background:var(--panel2);border:1px solid var(--line)}
+  .foot{font-size:10.5px;color:var(--faint);margin-top:18px;line-height:1.7}
+  .tog{display:flex;gap:6px;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="v-field"></div><div class="v-grid"></div>
+<div class="wrap">
+  <div class="hd">
+    <span class="mk"></span>
+    <div><div class="nm">VERI</div><div class="tg">Share · Store · Connect</div></div>
+    <span class="v-spacer" style="flex:1"></span>
+    <button class="v-iconbtn" id="langBtn" data-lang-label></button>
+    <button class="v-iconbtn" id="themeBtn"></button>
+  </div>
+
+  <h1>عشرة اتجاهات مختلفة لتصميم نظام VERI</h1>
+  <p class="lead">كل اتجاه صفحة كاملة تعمل وحدها: أضف ملفًا، نزّله، أنشئ رابط مشاركة، واقرأ ما فعله التطبيق. الأرقام كلها من ملفاتك ومن حصة المتصفح، لا شيء مرسوم.</p>
+
+  <div class="list" id="list"></div>
+
+  <div class="strip">
+    <span class="sf">VERI v1.0</span>
+    <span class="sf">أمان عالٍ وتشفير متقدم</span>
+    <span class="sf">سرعة فائقة في الرفع والتنزيل</span>
+    <span class="sf">مزامنة بين كل أجهزتك</span>
+    <span class="sf">واجهة عصرية سهلة</span>
+  </div>
+  <p class="foot">VERI v1.0 — اتجاهات واجهة فقط. لا اختيار تلقائي ولا نشر.</p>
+</div>
+<script src="core.js"></script>
+<script src="boot.js"></script>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var items=[
+    ['d01.html','الواجهة الكلاسيكية الحديثة','منطقة إفلات كبيرة، شريط المساحة تحتها، وقائمة أحدث الملفات.'],
+    ['d02.html','إدارة الملفات','مجلدات وبحث وشبكة ملفات، مع شريط مسار وإجراءات لكل ملف.'],
+    ['d03.html','مشاركة متقدمة','خطوات مرقّمة: الملف، الصلاحيات، المدة، ثم رابط حقيقي مشفّر.'],
+    ['d04.html','إدارة التحميلات','قائمة نقل بنسب وسرعة مقاسة، وزر تنزيل الكل.'],
+    ['d05.html','التخزين السحابي','حلقة كبيرة بنسبة حقيقية، تقسيم حسب النوع، وأكبر الملفات.'],
+    ['d06.html','التعاون والمشاركة الجماعية','مشروع وأعضاء وأدوار وروابط دعوة، وسجل ما حدث.'],
+    ['d07.html','الوضع المتقدم','شجرة ملفات، معاينة كود حقيقية، وسجل أوامر.'],
+    ['d08.html','إشعارات ذكية','قائمة نشاط بفلاتر، غير المقروء، وتحديد الكل كمقروء.'],
+    ['d09.html','الوصول عبر الأجهزة','هاتف وتابلت وكمبيوتر بنفس المكتبة، وتسليم الرابط بينها.'],
+    ['d10.html','التصميم المستقبلي','كرة ضوئية واحدة: اختر الملف والهدف وأرسل.']
+  ];
+  $('#themeBtn').innerHTML=V.icon('moon');
+  $('#list').innerHTML=items.map(function(it,i){
+    return '<a class="card" href="'+it[0]+'"><div class="no">'+(i+1)+'</div>'+
+      '<div style="min-width:0"><div class="tt">'+it[1]+'</div><div class="dd">'+it[2]+'</div></div>'+
+      '<span class="v-spacer"></span><span class="ar">'+V.icon('chevron')+'</span></a>';
+  }).join('');
+  $('#langBtn').onclick=function(){ V.toggleLang(); };
+  $('#themeBtn').onclick=function(){ V.toggleTheme(); };
+  V.on('change', function(){ V.apply(); });
+  ready(function(){ V.apply(); });
+})();
+</script>
+</body>
+</html>
