@@ -575,3 +575,19 @@ clean, and two names declared with one missing is still a finding.
 
 The rule: when a condition or a declaration changes, the fixture runs against the broken version and must
 fail there. A green that has never been red at the thing it was written for is a green about the fixture.
+
+## An API refusal is not a log that cannot be read
+
+Measured 2026-12-30 on ORION ISO run 52724793225. A disc built for eighteen minutes and failed in one step,
+and the failing step's own lines could not be fetched: the REST job-log endpoint answered "Must have admin
+rights to Repository" (403), and the artifact downloads answered 401 to an unauthenticated caller. That reads
+like the log is unreachable, and the run sat unexplained for an hour on that reading.
+
+It is not the same thing. github.com's own run page renders the same log through a different path, and a
+signed-in browser session read it in one page load: the last lines named the hook, the line number and the
+exact error, which turned an opaque eighteen-minute failure into a one-line permission bug.
+
+The rule: when a red looks opaque, the API's refusal to serve the log says something about the credential and
+nothing about the log. Open the run page before concluding a failure cannot be read - and when a step's words
+matter to whoever dispatches next, put them in the job summary as well as the artifact, because a summary is
+readable by everyone who can see the run and an artifact is not.
