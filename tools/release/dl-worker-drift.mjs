@@ -41,6 +41,18 @@ const LIVE_ONLY = process.argv.includes('--live-only');
 
 /* --self-test runs the declared-foreign-repo comparison against planted tables and exits. It is here,
  * before the token check, because a self-test that needs a Cloudflare token to run is one nobody runs. */
+/* THE ENVELOPE, PROVEN ON THE SHAPE THE API ACTUALLY SENDS: a body whose payload ends in boundary-like bytes must
+   come back as the payload and not as payload-plus-terminator. This is the assertion the readback lacked. */
+function envelopeSelfTest() {
+  const payload = 'var a = 1;\n// --BOUND looks like a boundary and is part of the script\n';
+  const wrapped = '--BOUND\r\nContent-Disposition: form-data; name="worker.js"\r\n\r\n' + payload + '\r\n--BOUND--\r\n';
+  const got = scriptFromBody(wrapped.replace(/\r\n/g, '\n'));
+  const ok = got === payload;
+  console.log((ok ? 'PASS ' : 'FAIL ') + 'a multipart answer unwraps to its payload, closing boundary and all -> '
+    + (ok ? 'exact' : JSON.stringify(got.slice(-40))));
+  return ok ? 0 : 1;
+}
+
 if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   const table = (lines) => ['var PRODUCTS = {', ...lines, '};'].join('\n');
   const declared = [{ product: 'redline', repo: 'aethongroup/redline-downloads', why: 'test' }];
@@ -76,8 +88,9 @@ if ((IS_PROGRAM && process.argv.includes('--self-test'))) {
   ]);
   if (neutered.length) { bad++; console.log('FAIL self-test: the planted second product still fails when it is declared, so the case above proves nothing'); }
   else console.log('ok   self-test: the same table passes once the second product is declared (the check is the comparison, not the parse)');
+  if (envelopeSelfTest()) bad++;
   if (bad) { console.log(`self-test FAILED: ${bad} case(s)`); process.exit(1); }
-  console.log(`self-test passed: ${cases.length + 1} cases`);
+  console.log(`self-test passed: ${cases.length + 2} cases`);
   process.exit(0);
 }
 
@@ -162,9 +175,21 @@ async function liveScript(name) {
   });
   if (!r.ok) throw new Error(`reading the deployed ${name} answered ${r.status}`);
   const text = await r.text();
-  // wrangler answers with a multipart body: headers, a blank line, then the script.
+  return scriptFromBody(text);
+}
+
+/* wrangler answers with a multipart body: headers, a blank line, then the script, and then the closing boundary -
+ * which is a random string the API picks per response. This reader does not hash the body, so a kept boundary could
+ * not make it call two identical deploys different the way it did in the readback (2026-12-30, run 52766418825: the
+ * live body digest moved with the boundary on every fetch). It is the same shape and the same one-line fix, so it
+ * is stripped here too and the self-test holds it to the payload exactly. */
+function scriptFromBody(text) {
   const i = text.indexOf('\n\n');
-  return i >= 0 ? text.slice(i + 2) : text;
+  if (i < 0) return text;
+  let body = text.slice(i + 2);
+  const tail = body.lastIndexOf('\n--');
+  if (tail >= 0) body = body.slice(0, tail);
+  return body;
 }
 
 /* The script endpoint hands back the newest UPLOAD, not the version that is serving. After a rollback
