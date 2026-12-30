@@ -58,6 +58,11 @@ jobs:
           cd tools/release/datum-dl-worker
           node ../derive-downloads.mjs --out /tmp/feed --assets ./public --publishes-nothing --no-check-links
           bash ../wrangler3.sh deploy --dry-run --outdir /tmp/bundle --assets ./public
+          # THE INSTRUMENTS, PRINTED WITH THE BYTES THEY MADE. A byte comparison that does not say which bundlers produced
+          # its two sides cannot be acted on: on 2026-12-30 this step said DIFFER with a 66-byte gap and a blank line in
+          # one build and not the other - the shape of two bundlers - and neither side had named its own. Permanently, not
+          # for one run.
+          bash ../wrangler-versions.sh --pin
           test -s /tmp/bundle/worker.js || { echo "COULD-NOT-RUN: the dry run produced no bundle, so there is nothing to compare against"; exit 3; }
           echo "bundle: $(wc -c < /tmp/bundle/worker.js) bytes sha256 $(sha256sum /tmp/bundle/worker.js | cut -d' ' -f1)"
 

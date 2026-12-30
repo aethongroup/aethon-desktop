@@ -479,6 +479,9 @@ jobs:
           deploy_logged deploy --assets ./public || rc=$?
           node "$GITHUB_WORKSPACE/tools/ci/log-verdict.mjs" --log "$LOG" --exit "$rc" || exit $?
           rc=0
+          # THE OTHER SIDE OF THE READBACK'S COMPARISON NAMES ITS INSTRUMENTS TOO, or the two logs cannot be read
+          # against each other.
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler-versions.sh" --pin
           deploy_logged deploy -c wrangler.datum-dl.toml || rc=$?
           node "$GITHUB_WORKSPACE/tools/ci/log-verdict.mjs" --log "$LOG" --exit "$rc" || exit $?
           # THE MARKER THE ROLLBACK READS. Without it the rollback step, which has `if: failure()`, cannot tell a
