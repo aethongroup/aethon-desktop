@@ -165,6 +165,45 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash tools/ci/gh-budget.sh start
 
+      # THE DRAFTS NOBODY WILL EVER PUBLISH, NAMED WHERE THE RELEASES ARE ALREADY BEING READ. A draft strictly
+      # below its product's published version is the object that refuses the next publish: it holds the tag, a
+      # by-tag lookup answers 404 for it, and the lane that meets it meets it mid-cut, when it has already paid
+      # for a build. tools/release/draft-janitor.sh already classifies exactly that case and refuses to delete
+      # anything it cannot prove safe, so this runs it as a dry run and prints its superseded rows by tag.
+      #
+      # IT IS A FLAG, NOT A GATE. A draft below live is work for whoever reads this, not a reason to red the
+      # feed. A listing that could not be read is a different thing: that is unmeasured, and unmeasured is not
+      # a pass in this fleet, so that case leaves as the could-not-run it is.
+      #
+      # WHAT IT DOES NOT COVER. The janitor reads the newest 500 releases and says so when it reaches that cap,
+      # so a draft older than the 500th is not in this list. It also keeps a draft that carries a platform its
+      # successor does not, which is right: that draft is the only copy of that platform, and "below live" is
+      # not a licence to lose it.
+      - name: Drafts strictly below their product's live version, by tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          LOG="$RUNNER_TEMP/draft-janitor.txt"
+          rc=0
+          bash tools/release/draft-janitor.sh --repo aethongroup/aethon-desktop > "$LOG" 2>&1 || rc=$?
+          if [ "$rc" = 3 ]; then
+            bash tools/release/gate-exit.sh "whether any draft sits below its product's live version" 3 "$LOG"
+          fi
+          grep -E '^draft-janitor: WARNING' "$LOG" || true
+          below=$(grep -E '^DELETE .*superseded by' "$LOG" || true)
+          if [ -z "$below" ]; then
+            echo "no draft is strictly below its product's live version"
+            exit 0
+          fi
+          printf '%s\n' "$below" | while IFS= read -r line; do
+            tag=$(printf '%s' "$line" | awk '{print $2}')
+            echo "::warning title=draft below its product's live version::${tag} - delete it before the next cut of that product, or it holds the tag"
+          done
+          n=$(printf '%s\n' "$below" | wc -l | tr -d ' ')
+          echo "${n} draft(s) strictly below their product's live version, each named above by tag:"
+          printf '%s\n' "$below"
+
       - name: What the gate step spends (start)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
