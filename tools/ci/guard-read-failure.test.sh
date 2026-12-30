@@ -112,6 +112,11 @@ slice "$NUR" "# THE BODY'S OWN STATUS" "bash tools/release/publish-platforms.sh"
 {
   echo 'set -e'
   echo 'TAG=nur-android-v9.9.9'
+  # THE GUARD IS A SCRIPT IN THIS TREE, AND THE STEP CALLS IT BY ITS WORKSPACE PATH. Measured 2026-12-30: the
+  # block was cut out of the workflow and run from a temp directory, so `tools/release/platform-set-guard.sh`
+  # was not found and both of this fixture's passing cases read as could-not-run - the fixture measuring its
+  # own working directory instead of the guard.
+  echo "GITHUB_WORKSPACE=$ROOT"
   cat "$TMP/nur.sh"
 } > "$TMP/nur_block.sh"
 

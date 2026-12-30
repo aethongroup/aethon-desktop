@@ -143,6 +143,11 @@ jobs:
           bash tools/ci/gate-step.test.sh
           python3 tools/ci/lint-sweep-steps-annotate.py --self-test
           python3 tools/ci/lint-sweep-steps-annotate.py
+          # THE REPORTERS' NEEDS LISTS ARE THE JOB LIST. Measured 2026-12-30: icon-scan-push was added and both
+          # reporters kept their old lists, so the push run reddened with "does not wait for 1 job(s)". A record
+          # kept by hand beside the thing it describes goes stale on the next commit that changes the thing.
+          python3 tools/ci/sync-reporter-needs.py --self-test
+          python3 tools/ci/sync-reporter-needs.py --check
   version-literal-defaults:
     name: No proof-shaped workflow offers a version as a dispatch default
     # WHY THIS EXISTS. On 2026-12-28 the alhayat-room desktop update proof went red with "FAIL: no offer of 1.5.329"
@@ -1788,7 +1793,24 @@ jobs:
     # hash-guarded-binary, dialog-gate and desk-copy - so a red in any of them was reported to nobody; the run
     # on 2026-12-26 23:24Z failed in expression-cap and this job never ran. tools/ci/check-reporter-needs.mjs
     # now runs in the touched job above, so the next job added without being listed here is a red in this file.
-    needs: [expression-cap, rule-fixtures, hash-guarded-binary, surface-listener-covers-deploys, pin-and-guard-in-one-commit, dialog-gate, gate-rules-a, gate-rules-b, gate-rules-c, gate-rules-d, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints, version-literal-defaults]
+    needs:
+      - expression-cap
+      - version-literal-defaults
+      - rule-fixtures
+      - hash-guarded-binary
+      - surface-listener-covers-deploys
+      - pin-and-guard-in-one-commit
+      - dialog-gate
+      - gate-rules-a
+      - icon-scan-push
+      - gate-rules-b
+      - gate-rules-c
+      - gate-rules-d
+      - touched
+      - desk-copy
+      - publish-coverage-record
+      - stuck-runs
+      - fast-lints
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
@@ -1807,7 +1829,24 @@ jobs:
     # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
     # says the run measured nothing instead of listing failures it did not have.
     if: cancelled()
-    needs: [expression-cap, rule-fixtures, hash-guarded-binary, surface-listener-covers-deploys, pin-and-guard-in-one-commit, dialog-gate, gate-rules-a, gate-rules-b, gate-rules-c, gate-rules-d, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints, version-literal-defaults]
+    needs:
+      - expression-cap
+      - version-literal-defaults
+      - rule-fixtures
+      - hash-guarded-binary
+      - surface-listener-covers-deploys
+      - pin-and-guard-in-one-commit
+      - dialog-gate
+      - gate-rules-a
+      - icon-scan-push
+      - gate-rules-b
+      - gate-rules-c
+      - gate-rules-d
+      - touched
+      - desk-copy
+      - publish-coverage-record
+      - stuck-runs
+      - fast-lints
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}

@@ -1722,7 +1722,7 @@ jobs:
           # writers do and keeps three endings apart - 0 clear, 1 a platform is missing, 3 could not look - and
           # its fixture proves the shape this replaced fails against a draft.
           # rc=0 before the || because under `set -e` an assignment that fails kills the step before it speaks.
-          rc=0; REL_BODY=$(bash tools/release/platform-set-guard.sh "$TAG" --repo "${{ github.repository }}") || rc=$?
+          rc=0; REL_BODY=$(bash "$GITHUB_WORKSPACE/tools/release/platform-set-guard.sh" "$TAG" --repo "${{ github.repository }}") || rc=$?
           case "$rc" in
             0) printf '%s\n' "$REL_BODY" ;;
             1) printf '%s\n' "$REL_BODY"; echo "::error::FAIL: $TAG platform set names a missing platform, so the release is incomplete; nothing was published"; exit 1 ;;
