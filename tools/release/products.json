@@ -320,7 +320,10 @@
    "assets": {
     "mac": [
      ".dmg",
-     ".dmg.sha256"
+     [
+      ".dmg.sha256",
+      "-macOS.sha256"
+     ]
     ],
     "windows": [
      ".exe",
@@ -330,7 +333,8 @@
      ".AppImage",
      ".deb"
     ]
-   }
+   },
+   "_mac_note": "The mac leg writes ONE digest file for both architectures, PRISM-macOS.sha256, the way prism-build-desktop.yml does; it does not write <name>.dmg.sha256 per architecture. Until 2026-12-30 the declaration named only '.dmg.sha256', so annotate-platforms.sh reported 'mac: MISSING (dmg.sha256 not on the release)' on a release that carried both dmgs and the digest, and publish-platforms.sh refused to make it public for a file that was there. The second spelling is accepted, not invented: eon-android already declares ['.apk.sha256', '.sha256'] for the same reason."
   },
   "lucid-desktop": {
    "platforms": [
