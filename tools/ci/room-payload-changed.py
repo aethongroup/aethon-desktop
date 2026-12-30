@@ -104,7 +104,13 @@ def served_commit(served_file, served_url):
     return str(doc.get("commit") or "").strip()
 
 
-INPUTS_OUTSIDE_THE_TREE = ("alhayat-room/build.sh", "tools/release/content-id.json")
+# THE VERSION DOCUMENT IS AN INPUT THE ID CANNOT SEE, AND IT IS THE ONE THAT MADE THIS GATE LIE. Measured 2026-12-30:
+# f11f42825 moved alhayat-room/app/version.json from 1.5.347 to 1.5.348 and touched nothing else. The content id is
+# derived over alhayat-room/app but not over the number, so the tree answered "the site already serves this tree" and
+# every deploy job skipped - a version bump that publishes nothing, while the served document keeps the old number and
+# no APK cut is ever dispatched behind it. The number is what the page, the feed and the cut all read, so a move in it
+# is a publishable change like build.sh and content-id.json are.
+INPUTS_OUTSIDE_THE_TREE = ("alhayat-room/build.sh", "tools/release/content-id.json", "alhayat-room/app/version.json")
 
 
 def have_commit(commit):
@@ -133,13 +139,13 @@ def inputs_moved_since(commit, head):
                       "it was published was not measured; deploying")
     if not have_commit(commit) and not (fetch_commit(commit) and have_commit(commit)):
         return True, ("the commit the site serves (%s) is not in this clone and could not be fetched, so whether "
-                      "build.sh and content-id.json moved since it was published was not measured; deploying"
+                      "build.sh, content-id.json and version.json moved since it was published was not measured; deploying"
                       % commit[:9])
     p = subprocess.run(["git", "diff", "--name-only", commit, head, "--", *INPUTS_OUTSIDE_THE_TREE],
                        capture_output=True, text=True)
     if p.returncode != 0:
-        return True, ("git could not diff the served commit %s against this tree, so whether build.sh and "
-                      "content-id.json moved was not measured; deploying" % commit[:9])
+        return True, ("git could not diff the served commit %s against this tree, so whether build.sh, "
+                      "content-id.json and version.json moved was not measured; deploying" % commit[:9])
     moved = [l for l in p.stdout.splitlines() if l.strip()]
     if moved:
         return True, ("%s changed after the commit the site serves (%s), and the served bytes depend on it - the "
