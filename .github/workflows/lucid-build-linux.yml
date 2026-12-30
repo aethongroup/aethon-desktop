@@ -348,6 +348,10 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # THE COMMIT THIS RELEASE IS OF, WHICH IS NOT THIS RUN'S COMMIT. The payload is frozen at one commit
+          # and the workflow runs from main, so $GITHUB_SHA names the harness. The provenance step compares
+          # the object's target with the commit the release is of, and it has to be told which that is.
+          SRC_SHA: ${{ inputs.source_sha }}
         run: |
           set -e
           TAG="${{ inputs.tag }}"
@@ -368,7 +372,7 @@ jobs:
           done
           [ "$_id_seen" = yes ] || { echo "FAIL: build-identity-linux.json is not on $TAG 60s after the upload, so what this run built cannot be read back off the release"; exit 1; }
 
-          bash tools/release/provenance-step.sh $TAG
+          bash tools/release/provenance-step.sh $TAG --commit "$SRC_SHA"
       - name: Publish the draft, now that this platform's bytes are checked
         shell: bash
         env:

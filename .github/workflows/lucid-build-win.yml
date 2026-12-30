@@ -273,6 +273,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The commit this release is of, which is the payload's, not this run's: see the same note on the
+          # linux leg. Without it the provenance step compares the harness commit with the object's target.
+          SRC_SHA: ${{ inputs.source_sha }}
         run: |
           set -e
           TAG="${{ inputs.tag }}"
@@ -301,7 +304,7 @@ jobs:
           echo "published sidecar: $GOT"
           test "$GOT" = "$H  $B" || { echo "FAIL: the published sidecar does not name $B with its own hash"; exit 1; }
 
-          bash tools/release/provenance-step.sh $TAG
+          bash tools/release/provenance-step.sh $TAG --commit "$SRC_SHA"
       - name: Verify the published bytes
         shell: bash
         env:

@@ -134,7 +134,7 @@ object_and_run_note() {
   # commit this run is of is the tree it was created for: $GITHUB_SHA. Measured 2026-12-28, twice in one hour:
   # reading the tag ref first and giving up when it 404'd is what made a draft this lane had created seconds
   # earlier look foreign. A missing tag ref is not a missing object.
-  runcommit=${GITHUB_SHA:-}
+  runcommit=${COMMIT:-${GITHUB_SHA:-}}
   tagcommit=$("$GH_BIN" api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || true)
   case "${tagcommit:-}" in *[!0-9a-f]*|"") tagcommit="" ;; esac
   commit=${tagcommit:-$runcommit}
@@ -377,6 +377,14 @@ G
   grep -q -- '--notes-file' "$cap" && { echo "self-test FAILED: the identity step wrote the release body itself"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT' && { echo "self-test FAILED: the draft case printed a refusal row"; fails=$((fails+1)); }
 
+  # 1b-ii. THE HARNESS COMMIT IS NOT THE BUILD'S COMMIT. A run whose own sha is a different commit, told
+  # which commit its release is of, must accept the object that names that commit - and must still refuse
+  # when it is told nothing and its own sha does not match.
+  out=$(CAPTURE="$cap" GITHUB_SHA="$C41" GH_TOKEN=stub PROVENANCE_GH="$d/gh-draft" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52267037130 "$0" t-v1 --commit "$C40" --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: --commit naming the object's own commit was refused (rc=$rc) - that is the payload-cut shape, where the harness commit is not the build's"; fails=$((fails+1)); }
+  out=$(CAPTURE="$cap" GITHUB_SHA="$C41" GH_TOKEN=stub PROVENANCE_GH="$d/gh-draft" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52267037130 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 5 ] || { echo "self-test FAILED: without --commit, a harness commit that is not the object's was accepted (rc=$rc) - the flag must be what changes the answer"; fails=$((fails+1)); }
+
   # 1c. A DESKTOP OBJECT TARGETS A BRANCH. Its commit is the one its body names, and the same rule applies.
   out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-branch" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52256618406 "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: a desktop object targeting a branch was refused (rc=$rc) - every desktop release targets a branch"; fails=$((fails+1)); }
@@ -449,20 +457,27 @@ G
   [ $rc -eq 0 ] || { echo "self-test FAILED: the preflight refused this build's own pre-created object (rc=$rc) - the 1.5.326 shape"; fails=$((fails+1)); }
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 fails after one retry as COULD-NOT-RUN, a retry that agrees on the second attempt passes, 4 publishes green with NOT APPLICABLE and no accusation, 5 refuses an object that is not this build's in four shapes, the timestamp parser answers the same on every runner, and no ending writes the release body"
+  echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 fails after one retry as COULD-NOT-RUN, a retry that agrees on the second attempt passes, 4 publishes green with NOT APPLICABLE and no accusation, 5 refuses an object that is not this build's in four shapes, --commit answers for a run whose own sha is not the build's and changes nothing when it is not given, the timestamp parser answers the same on every runner, and no ending writes the release body"
   return 0
 }
 
 [ "${1:-}" = "--self-test" ] && { self_test; exit $?; }
 TAG=${1:-}; [ -n "$TAG" ] || { echo "usage: provenance-step.sh <tag> [--repo o/n] [--asset NAME] [--sidecar NAME]"; exit 2; }
 shift
-REPO=${GITHUB_REPOSITORY:-}; ASSET=""; SIDECAR=""; IDENTITY=""; PREFLIGHT=""
+REPO=${GITHUB_REPOSITORY:-}; ASSET=""; SIDECAR=""; IDENTITY=""; PREFLIGHT=""; COMMIT=""
 while [ $# -gt 0 ]; do
   case $1 in
     --repo) REPO=$2; shift 2 ;;
     --asset) ASSET=$2; shift 2 ;;
     --sidecar) SIDECAR=$2; shift 2 ;;
     --identity) IDENTITY=$2; shift 2 ;;
+    # THE COMMIT THIS RELEASE IS OF, WHEN THE RUN IS NOT IT. A desktop cut builds a payload frozen at one
+    # commit while the workflow itself runs from whatever main is that hour, so $GITHUB_SHA names the
+    # harness and not the tree in the container. Measured 2026-12-30 on lucid-desktop-v1.10.186: the run's
+    # head was 621dbe6 while its build-identity named source 234f695e, and this step compared 621dbe6 with
+    # the object's target - two different questions wearing one name. The caller that knows the answer
+    # passes it here; without the flag the old behaviour is unchanged, which is what every other lane gets.
+    --commit) COMMIT=$2; shift 2 ;;
     --preflight) PREFLIGHT=1; shift ;;
     *) echo "unknown argument: $1"; exit 2 ;;
   esac
