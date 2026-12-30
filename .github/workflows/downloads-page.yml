@@ -3017,6 +3017,52 @@ jobs:
           cat /tmp/feed-bytes.txt
           bash tools/release/gate-exit.sh "the rows this generation moved, against the bytes their doors serve" "$RC" /tmp/feed-bytes.txt
 
+      # THE HOUR'S SLICE, AND IT IS A SEPARATE LINE ON PURPOSE.
+      # The step above reads the products whose rows moved, and that leaves a hole it cannot close: a door
+      # whose bytes are replaced between two generations is caught by the generation that follows, not the
+      # one that preceded it. PRISM 1.0.159 is that shape exactly - the document was generated 19:15:10Z
+      # and the three installers were replaced at 20:31-20:32Z.
+      #
+      # So one more product is read on every generation, chosen by the hour and by nothing a run can choose:
+      # tools/release/rotating-product.mjs takes the hours since the epoch modulo the feed's products with a
+      # row the read-back can hash. Twenty-four hourly slots over a feed of about twenty products means every
+      # product is read at least once a day, and a generation pays one product's bytes on top of its moved
+      # rows. There is no cursor to keep, so a cancelled run cannot leave the sweep pointing at a slot nobody
+      # read, and two runs in the same hour read the same product instead of drifting apart.
+      #
+      # IT IS NOT FOLDED INTO THE STEP ABOVE. A slice that read nothing because the moved rows already
+      # covered it must say so as its own line, or a reader cannot tell a sweep from a skip.
+      - name: The hour's slice - one more product each generation, so the whole feed is swept in a day
+        timeout-minutes: 12
+        if: env.ALREADY_COVERED != '1' && env.DEPLOYED_AT != ''
+        shell: bash
+        run: |
+          set -uo pipefail
+          RC=0
+          node tools/release/rotating-product.mjs --self-test > /tmp/rotating-selftest.txt 2>&1 || RC=$?
+          tail -1 /tmp/rotating-selftest.txt
+          [ "$RC" = "0" ] || { echo "FAIL: the slice tool's own cases did not behave, so the slot below would be a guess"; exit 1; }
+          RC=0
+          SLICE=$(node tools/release/rotating-product.mjs --feed "$DEPLOYED_AT/versions.json" --json 2>/tmp/rotating-err.txt) || RC=$?
+          if [ "$RC" != "0" ] || [ -z "$SLICE" ]; then
+            echo "COULD-NOT-RUN: the hour's slice could not be named, so nothing was swept by it and this step is not a pass. What it said:"
+            sed 's/^/  /' /tmp/rotating-err.txt 2>/dev/null || true
+            exit 3
+          fi
+          SLICE_PRODUCT=$(printf '%s' "$SLICE" | jq -r '.product')
+          echo "the hour's slice: ${SLICE_PRODUCT} ($(printf '%s' "$SLICE" | jq -r '(.index + 1) | tostring') of $(printf '%s' "$SLICE" | jq -r '.of | tostring'), $(printf '%s' "$SLICE" | jq -r '.hashable_rows | tostring') row(s) it can hash)"
+          # A SLICE THE MOVED ROWS ALREADY COVERED IS SAID, NOT SILENTLY READ TWICE.
+          RC=0
+          SCOPE=$(node tools/release/rows-that-moved.mjs --prev "$RUNNER_TEMP/prev-versions.json" --new "$DEPLOYED_AT/versions.json" --json 2>/dev/null) || RC=$?
+          if [ "$RC" = "0" ] && [ -n "$SCOPE" ] && [ "$(printf '%s' "$SCOPE" | jq -r --arg p "$SLICE_PRODUCT" '.moved | index($p) != null')" = "true" ]; then
+            echo "the slice is one of the products whose rows moved, so its doors were hashed by the step above; this step read nothing twice"
+            exit 0
+          fi
+          RC=0
+          python3 tools/release/feed-bytes-verify.py --feed "$DEPLOYED_AT/versions.json" --products "$SLICE_PRODUCT" > /tmp/feed-bytes-slice.txt 2>&1 || RC=$?
+          cat /tmp/feed-bytes-slice.txt
+          bash tools/release/gate-exit.sh "the hour's slice, against the bytes its doors serve" "$RC" /tmp/feed-bytes-slice.txt
+
       - name: The public host answers the feed, not an edge copy of it
         timeout-minutes: 10
         # THE READ-BACK ABOVE ASKS THE DEPLOYMENT; THIS ASKS THE HOST A CLIENT ACTUALLY READS. Both can be
