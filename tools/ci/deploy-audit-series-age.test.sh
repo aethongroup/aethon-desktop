@@ -25,7 +25,7 @@ has 'the stale arm prints the line it read' "$OUT" "2026-12-28T22:52:46+0200"
 has 'the stale arm prints the commit it read' "$OUT" "at commit abc1234"
 
 # 2. A LINE INSIDE THE BOUND. Half an hour old against a ninety-minute bound: lateness, not silence.
-printf '2026-12-29T02:30:00+0200 audit-deployments: 82/99 projects\n' > "$T/fresh.txt"
+printf '2026-12-29T02:30:00+0200 trigger=push audit-deployments: 82/99 projects\n2026-12-29T02:50:00+0200 trigger=schedule audit-deployments: 82/99 projects\n' > "$T/fresh.txt"
 OUT=$(bash tools/ci/deploy-audit-series-age.sh --series-file "$T/fresh.txt" --now "$NOW" --commit abc1234); rc=$?
 ok 'a line inside the bound passes' "$rc" "0"
 has 'the fresh arm says FRESH' "$OUT" "FRESH:"
@@ -33,7 +33,7 @@ has 'the fresh arm prints the age against the bound' "$OUT" "against a 90-minute
 
 # 3. THE BOUND ITSELF: exactly 90 minutes is inside, 91 is not. A bound nobody has seen bite at its edge is a bound
 #    whose comparison nobody has read.
-printf '2026-12-29T01:30:00+0200 audit-deployments: 82/99 projects\n' > "$T/edge.txt"
+printf '2026-12-29T01:30:00+0200 trigger=schedule audit-deployments: 82/99 projects\n' > "$T/edge.txt"
 bash tools/ci/deploy-audit-series-age.sh --series-file "$T/edge.txt" --now "$NOW" >/dev/null 2>&1; rc=$?
 ok 'exactly the bound is inside it' "$rc" "0"
 printf '2026-12-29T01:29:00+0200 audit-deployments: 82/99 projects\n' > "$T/edge2.txt"
@@ -104,6 +104,38 @@ OUT=$(PATH="$T/bin:$PATH" GH_TOKEN=stub bash tools/ci/deploy-audit-series-age.sh
 ok 'a second fire on the same gap still reds' "$rc" "1"
 has 'a second fire says the gap is already recorded' "$OUT" "ALREADY RECORDED:"
 ok 'a second fire adds no line' "$(wc -l < "$T/gap.txt" | tr -d ' ')" "2"
+
+# 11. THE SCHEDULER'S OWN HEARTBEAT. The series is fresh because a push wrote to it, and the scheduled trigger has not
+#     fired for six hours: the state that was invisible on 2026-12-30 and the reason this arm exists.
+printf '2026-12-28T20:30:00+0200 trigger=schedule audit-deployments: 82/99 projects\n2026-12-29T02:50:00+0200 trigger=push audit-deployments: 82/99 projects\n' > "$T/scheddead.txt"
+: > "$T/gh-calls"
+OUT=$(PATH="$T/bin:$PATH" GH_TOKEN=stub bash tools/ci/deploy-audit-series-age.sh --series-file "$T/scheddead.txt" --now "$NOW" --commit abc1234 2>&1); rc=$?
+ok 'a fresh series behind a dead scheduler reds' "$rc" "1"
+has 'the scheduler arm says SCHEDULED-STALE' "$OUT" "SCHEDULED-STALE:"
+has 'the scheduler arm prints the scheduled line it read' "$OUT" "2026-12-28T20:30:00+0200"
+has 'the scheduler arm says a dispatch cannot clear it' "$OUT" "cannot write a scheduled one"
+has 'the scheduler arm still asks the writer to run' "$(cat "$T/gh-calls")" "workflow run deploy-audit.yml"
+
+# 12. NO SCHEDULED LINE AT ALL IS COULD-NOT-RUN, not a fresh scheduler and not a dead one.
+printf '2026-12-29T02:50:00+0200 trigger=push audit-deployments: 82/99 projects\n' > "$T/nosched.txt"
+OUT=$(PATH="$T/bin:$PATH" GH_TOKEN=stub bash tools/ci/deploy-audit-series-age.sh --series-file "$T/nosched.txt" --now "$NOW" 2>&1); rc=$?
+ok 'a series with no scheduled line is could-not-run' "$rc" "3"
+has 'the no-scheduled-line arm says COULD-NOT-RUN' "$OUT" "COULD-NOT-RUN"
+
+# 13. THE SCHEDULER BOUND AT ITS EDGE: 150 minutes is inside, 151 is not.
+printf '2026-12-29T00:30:00+0200 trigger=schedule audit-deployments: x\n2026-12-29T02:50:00+0200 trigger=push audit-deployments: x\n' > "$T/cronedge.txt"
+bash tools/ci/deploy-audit-series-age.sh --series-file "$T/cronedge.txt" --now "$NOW" --no-dispatch >/dev/null 2>&1; rc=$?
+ok 'exactly the scheduler bound is inside it' "$rc" "0"
+printf '2026-12-29T00:29:00+0200 trigger=schedule audit-deployments: x\n2026-12-29T02:50:00+0200 trigger=push audit-deployments: x\n' > "$T/cronedge2.txt"
+bash tools/ci/deploy-audit-series-age.sh --series-file "$T/cronedge2.txt" --now "$NOW" --no-dispatch >/dev/null 2>&1; rc=$?
+ok 'one minute past the scheduler bound is stale' "$rc" "1"
+
+# 14. THE WORKER'S DISPATCH COUNTS AS A SCHEDULED TRIGGER. A Worker cron that asks for the run is the replacement for the
+#     platform trigger, so its lines have to satisfy the same bound, or the fix would read as the failure.
+printf '2026-12-29T02:40:00+0200 trigger=worker-cron audit-deployments: x\n2026-12-29T02:50:00+0200 trigger=push audit-deployments: x\n' > "$T/worker.txt"
+OUT=$(bash tools/ci/deploy-audit-series-age.sh --series-file "$T/worker.txt" --now "$NOW" --no-dispatch 2>&1); rc=$?
+ok 'a worker-cron line satisfies the scheduler bound' "$rc" "0"
+has 'the worker-cron arm prints it as the scheduled line' "$OUT" "trigger=worker-cron"
 
 if [ "$bad" = 0 ]; then echo "deploy-audit-series-age self-test: $n passed"; exit 0; fi
 echo "deploy-audit-series-age self-test: FAILED ($bad of $n)"; exit 1

@@ -34,14 +34,23 @@
 # job inside aethon-desktop's hourly Hygiene full run - and the two are allowed to disagree, because their
 # disagreement is a fact about the scheduler.
 #
-# usage: deploy-audit-series-age.sh [--repo owner/name] [--path path] [--bound-minutes N] [--now ISO]
-#                                   [--series-file F] [--commit LABEL]
+# AND THE SCHEDULER'S OWN HEARTBEAT, because the series as a whole cannot see a dead trigger. The writer also runs on a
+# push to orion-web's main, so a series kept fresh by pushes says nothing about whether the hourly trigger is firing.
+# Measured 2026-12-30: the newest line was 17:04 and came from a push, while the newest line from a scheduled trigger
+# was 11:21 - eight hours of missing fires that the ninety-minute bound above cannot see, because the series itself was
+# fresh. So the newest line whose trigger is a scheduled one is measured separately against its own bound (150 minutes:
+# two missed hourly fires). A dispatch cannot write a scheduled line, so this state clears only when the trigger fires
+# again - which is why the message names the trigger rather than the series.
+#
+# usage: deploy-audit-series-age.sh [--repo owner/name] [--path path] [--bound-minutes N] [--cron-bound-minutes N]
+#                                   [--now ISO] [--series-file F] [--commit LABEL]
 # exit:  0 the newest line is inside the bound, 1 it is older than the bound, 3 nothing could be measured
 set -uo pipefail
 
 REPO=aethongroup/orion-web
 PATH_IN_REPO=tools/deploy-audit-series.txt
 BOUND=90
+CRON_BOUND=150
 NOW=""
 SERIES_FILE=""
 COMMIT_LABEL=""
@@ -52,12 +61,13 @@ while [ "$#" -gt 0 ]; do
     --repo) REPO="${2:-}"; shift 2 ;;
     --path) PATH_IN_REPO="${2:-}"; shift 2 ;;
     --bound-minutes) BOUND="${2:-}"; shift 2 ;;
+    --cron-bound-minutes) CRON_BOUND="${2:-}"; shift 2 ;;
     --now) NOW="${2:-}"; shift 2 ;;
     --series-file) SERIES_FILE="${2:-}"; shift 2 ;;
     --commit) COMMIT_LABEL="${2:-}"; shift 2 ;;
     --no-dispatch) DISPATCH=no; shift ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
-    *) echo "usage: deploy-audit-series-age.sh [--repo owner/name] [--path path] [--bound-minutes N] [--now ISO] [--series-file F] [--commit LABEL]" >&2; exit 2 ;;
+    *) echo "usage: deploy-audit-series-age.sh [--repo owner/name] [--path path] [--bound-minutes N] [--cron-bound-minutes N] [--now ISO] [--series-file F] [--commit LABEL]" >&2; exit 2 ;;
   esac
 done
 
@@ -87,6 +97,20 @@ else
     [ -n "$COMMIT_LABEL" ] || COMMIT_LABEL="could not be read"
   fi
 fi
+
+# Ask orion-web to run its own audit. Shared by both arms: a series that stopped and a trigger that stopped are the
+# same request, and the answer has to read the same either way.
+ask_writer() {
+  if [ -z "${GH_TOKEN:-}" ]; then
+    echo "NOT DISPATCHED: GH_TOKEN is not set here, so nobody was woken and the series stays stopped until a person reads this."
+    return 0
+  fi
+  if _out=$(gh workflow run deploy-audit.yml --repo "$REPO" --ref main 2>&1); then
+    echo "DISPATCHED the audit: asked $REPO to run deploy-audit.yml at $(date -u +%Y-%m-%dT%H:%M:%SZ). This watcher woke the writer, and the run it asked for writes its own line."
+  else
+    echo "NOT DISPATCHED: asking $REPO to run deploy-audit.yml failed ($(printf '%s' "$_out" | tail -1)). Nobody was woken and the series stays stopped until a person reads this."
+  fi
+}
 
 LAST=$(printf '%s\n' "$BODY" | awk 'NF { last=$0 } END { print last }')
 if [ -z "${LAST:-}" ]; then
@@ -163,18 +187,32 @@ if [ "$AGE_M" -gt "$BOUND" ]; then
   # dispatch is audit-only: it writes one series line and publishes nothing. It lands in the writer's own concurrency
   # bucket, so an arrival cannot supersede it.
   ASKED=""
-  if [ "$DISPATCH" = yes ]; then
-    if [ -z "${GH_TOKEN:-}" ]; then
-      ASKED="NOT DISPATCHED: GH_TOKEN is not set here, so nobody was woken and the series stays stopped until a person reads this."
-    elif _out=$(gh workflow run deploy-audit.yml --repo "$REPO" --ref main 2>&1); then
-      ASKED="DISPATCHED the audit: asked $REPO to run deploy-audit.yml at $(date -u +%Y-%m-%dT%H:%M:%SZ). This watcher woke the writer, and the run it asked for writes its own line."
-    else
-      ASKED="NOT DISPATCHED: asking $REPO to run deploy-audit.yml failed ($(printf '%s' "$_out" | tail -1)). Nobody was woken and the series stays stopped until a person reads this."
-    fi
-    echo "$ASKED"
-  fi
+  if [ "$DISPATCH" = yes ]; then ASKED=$(ask_writer); [ -n "$ASKED" ] && echo "$ASKED"; fi
   echo "FAIL: the series is stale, and this red is about the scheduler that stopped writing it, not about the series itself. ${ASKED:-The dispatch was turned off for this run (--no-dispatch), so nobody was woken.} What to do: read aethongroup/orion-web's deploy-audit.yml - its schedule is '17 * * * *' - and check its Actions tab for the hours that produced no run at all."
   exit 1
 fi
-echo "FRESH: the series moved ${AGE_M} minutes ago, inside the ${BOUND}-minute bound"
+# THE SCHEDULER'S OWN HEARTBEAT. Everything above measures the series as a whole, and a push writes to it too, so a
+# series kept fresh by pushes says nothing about whether the scheduled trigger is firing at all.
+SCHEDULED=$(printf '%s\n' "$BODY" | grep -E ' trigger=(schedule|worker-cron) ' | awk 'NF { last=$0 } END { print last }')
+if [ -z "${SCHEDULED:-}" ]; then
+  echo "COULD-NOT-RUN: $WHERE carries no line from a scheduled trigger, so the age of the scheduler was not measured. Push-triggered lines cannot stand in for it."
+  exit 3
+fi
+SCHED_STAMP=$(printf '%s' "$SCHEDULED" | awk '{print $1}')
+SCHED_THEN=$(date -d "$SCHED_STAMP" +%s 2>/dev/null) || SCHED_THEN=""
+if [ -z "${SCHED_THEN:-}" ]; then
+  echo "COULD-NOT-RUN: the newest scheduled line's first field ('$SCHED_STAMP') is not a timestamp this reader can parse, so the age of the scheduler was not measured."
+  exit 3
+fi
+SCHED_AGE=$(( ( NOW_S - SCHED_THEN ) / 60 ))
+echo "newest scheduled line: $SCHED_STAMP ($SCHED_AGE minutes old against a ${CRON_BOUND}-minute bound)"
+printf '  %s\n' "$(printf '%s' "$SCHEDULED" | cut -c1-200)"
+if [ "$SCHED_AGE" -gt "$CRON_BOUND" ]; then
+  echo "SCHEDULED-STALE: the series is being written, but not by the schedule. The newest line from a scheduled trigger is ${SCHED_AGE} minutes old, so at least two hourly fires went missing; pushes are what kept the series looking alive."
+  ASKED=""
+  if [ "$DISPATCH" = yes ]; then ASKED=$(ask_writer); [ -n "$ASKED" ] && echo "$ASKED"; fi
+  echo "FAIL: the scheduled trigger is dead while the series looks fresh. ${ASKED:-The dispatch was turned off for this run (--no-dispatch), so nobody was woken.} A dispatch writes a workflow_dispatch line and cannot write a scheduled one, so this clears only when the trigger itself fires again. What to do: read aethongroup/orion-web's deploy-audit.yml, whose schedule is '17 * * * *', and the Worker in its tools/audit-dispatch/ that is meant to replace the platform trigger."
+  exit 1
+fi
+echo "FRESH: the series moved ${AGE_M} minutes ago, inside the ${BOUND}-minute bound, and the scheduled trigger fired ${SCHED_AGE} minutes ago, inside its ${CRON_BOUND}-minute bound"
 exit 0
