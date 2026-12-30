@@ -333,11 +333,17 @@ function run(argv, write) {
   else write(`VERDICT  COMPLETE - every expected product has a measured row at ${joinWidths(o.widths)}\n`);
 
   /* THE GATES. Each one names its own reason, and none of them can pass because another one's condition held. */
+  /* A SATISFIED GATE NAMES THE CONDITION IT MEASURED, in the same words a failed one uses. It used to print only
+     the flag name - `GATE     satisfied --fail-on-unmeasured` - which was the only line in this whole output that
+     withheld what it had measured, and it is how a satisfied gate came to sit beside "VERDICT INCOMPLETE - 6
+     product(s) have no row at all" and read as a contradiction. Measured 2026-12-30 on run 52825502550: the two
+     lines answer different questions (a row that cannot answer, versus a product with no row), and only the
+     failure line said so. */
   let failed = 0;
   const gate = (asked, condition, line) => {
     if (!asked) return;
     if (condition) { write(`GATE     FAILED ${line}\n`); failed += 1; }
-    else write(`GATE     satisfied ${line.split(':')[0]}\n`);
+    else write(`GATE     satisfied ${line}\n`);
   };
   gate(o.failOnMissingProduct, absent.length > 0,
     `--fail-on-missing-product: ${absent.length} product(s) have no row at any width${absent.length ? ` (${absent.join(', ')})` : ''}`);
@@ -410,6 +416,13 @@ function selftest(write) {
   ok(has(absentGate.text, 'GATE     FAILED --fail-on-missing-product: 2 product(s)'), 'the failed gate says why it failed');
   const absentUnmeasured = call(['--manifest', F('covered.jsonl'), '--fleet', F('fleet-three.json'), '--fail-on-unmeasured']);
   ok(absentUnmeasured.code === 0, `--fail-on-unmeasured does not go red for a product that has no row (exit ${absentUnmeasured.code})`);
+  /* A GREEN LINE HAS TO CARRY ITS EVIDENCE. This is the case that made a satisfied gate unreadable: a product
+     with no row, the unmeasured gate satisfied, and the satisfied line saying what it measured rather than only
+     which flag was asked for. */
+  ok(has(absentUnmeasured.text, 'GATE     satisfied --fail-on-unmeasured: 0 row(s) carry an unmeasured field'),
+     'a satisfied gate names the condition it measured, not only the flag it was asked with');
+  ok(has(absentUnmeasured.text, 'VERDICT  INCOMPLETE') && has(absentUnmeasured.text, 'no row at all'),
+     'the verdict still names the products with no row while the unmeasured gate is satisfied');
 
   // a row that exists but is unmeasured: gateable - but not by the missing-product gate
   const unmeas = call(['--manifest', F('unmeasured.jsonl'), '--expect', 'PRISM', '--fail-on-unmeasured']);
