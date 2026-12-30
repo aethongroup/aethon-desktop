@@ -1158,7 +1158,13 @@ jobs:
             # by the shared PAT seven minutes before the run that filled it, and the row that said so was printed
             # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
             bash tools/release/provenance-step.sh "$TAG" --preflight --repo "${GITHUB_REPOSITORY}"
-            gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" \
+            # A PRERELEASE, NOT A DRAFT, AND NOT A RELEASE. A draft cannot be fetched, so no proof could read the
+            # bytes this run built; a public release is offered to everybody before anything has proved it, which
+            # is how 0.6.94 went out on 2026-12-30 with its layout and updater proofs red. A prerelease is the only
+            # state that is both: downloadable, and offered by nothing - the feed resolves a row from releases where
+            # prerelease is false (tools/release/feed-row-rules.mjs prepareReleases), GitHub's /releases/latest
+            # ignores it, and a live probe on 2026-12-30 read every one of those consumers without moving.
+            gh release create "$TAG" --repo ${{ github.repository }} --prerelease --target "$GITHUB_SHA" \
               --title "ORION Android $VERSION" --notes-file "$NOTES"
           fi
           if [ "${SKIP_UPLOAD:-0}" != "1" ]; then
@@ -1790,10 +1796,10 @@ jobs:
     # find and the assertion had no subject. That is only safe because of this job: a run that publishes
     # must have the updater proof MEASURED and passing, and this job fails the run when it is not.
     #
-    # Known limit, stated rather than hidden: the android job publishes before this job runs, so on a
-    # publishing run this gate makes the run red and says the update is unproven - it does not stop the
-    # release from being public. Closing that gap means publishing as a draft and promoting after the
-    # proof, which is a release-mechanics change and not one to make inside a gate fix.
+    # The gap this comment used to describe is closed, and it was fixable all along. The android job now creates
+    # the release as a PRERELEASE - downloadable, offered by nothing - and this job's promotion step runs only
+    # when the android job and the updater job both ended success. A red proof leaves a prerelease, not a public
+    # build: run 52772455908 published 0.6.94 from a red run because the flip carried always().
     needs: [android, updater]
     if: always()
     runs-on: ubuntu-latest
@@ -1902,33 +1908,44 @@ jobs:
           fi
           echo "PASS: the run published and the updater proof passed on this build"
 
-      - name: Close the pin, and leave the release public whatever the proof said
-        # Runs whatever happened above, because a pin left behind is the whole risk of advertising a
-        # candidate.
+      - name: Promote the prerelease, now that every proof has passed
+        # THE FLIP IS THE DECISION, SO IT RUNS ONLY WHEN THE PROOFS PASSED. This step used to be "Close the pin,
+        # and leave the release public whatever the proof said", with `always()` - and always() is the whole defect
+        # in one word: on 2026-12-30 run 52772455908 published orion-android-v0.6.94 from a run that was red on
+        # "The layout proof must have produced frames" and on "A publishing run must have measured the updater
+        # proof". Nothing was ever going to stop it. The proofs run before this job (the layout proof in the
+        # android job, the updater proof in its own job), so a red in either leaves this step unrun and the
+        # release a prerelease: downloadable, offered by nothing, and named as such by the step below.
         #
-        # THIS STEP NO LONGER REVERTS THE RELEASE, AND THAT IS THE RULING OF 2026-12-19. The bytes are fine
-        # and a person can download and use the build; what a failed proof says is that the update path is
-        # broken, which is a separate red. Taking the download away from someone because a sibling check is
-        # behind is the exact harm v0.5.3, v0.5.4 and v0.5.7 suffered - all three are drafts with assets and
-        # no way for anyone to install them. So the release stays public, and the red names the proof.
-        #
-        # always(), because the step above exits 1 when the proof failed - and a step that does not run after
-        # a red is how a release stays a draft. The promotion must happen whatever the proof said; that is
-        # the whole point of separating the two verdicts.
+        # The pin close is NOT gated here, because a pin left behind advertises a candidate forever whatever the
+        # proofs said - it moved to the step below, which keeps always() for that reason alone.
+        if: ${{ inputs.publish == 'true' && needs.android.result == 'success' && needs.updater.result == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -e
+          TAG="orion-android-v$VERSION"
+          bash tools/release/promote-release.sh "$TAG" --repo ${{ github.repository }} --prerelease=false
+          echo "PROMOTED: $TAG is public - the layout proof and the updater proof both passed at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+      - name: Close the pin, and say plainly what a failed proof left behind
+        # Runs whatever happened above, because a pin left behind is the whole risk of advertising a candidate.
+        # It does not promote anything: the promotion is the step above, and it is gated on the proofs.
         if: always() && inputs.publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           UPDATER: ${{ needs.updater.result }}
+          ANDROID: ${{ needs.android.result }}
         run: |
           set -e
           TAG="orion-android-v$VERSION"
-          bash tools/release/promote-release.sh "$TAG" --repo ${{ github.repository }}
-          if [ "$UPDATER" = "success" ]; then
-            echo "PUBLIC WINDOW KEPT: $TAG stays published, the updater proof was success, at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          if [ "$ANDROID" != "success" ] || [ "$UPDATER" != "success" ]; then
+            echo "::error::$TAG stays a PRERELEASE and is not offered: the layout proof ended $ANDROID and the updater proof ended $UPDATER. The bytes are downloadable from the prerelease, no feed row and no downloads page offers them, and the next cut carries the fix."
+            echo "NOT OFFERED: $TAG is a prerelease. The layout proof ended $ANDROID, the updater proof ended $UPDATER."
           else
-            echo "::error::$TAG is published and stays published: the bytes are the ones this run built. What is red is the in-app update path - the updater proof was $UPDATER. Fix the proof, not the download."
-            echo "PUBLIC WINDOW KEPT at $(date -u +%Y-%m-%dT%H:%M:%SZ): the updater proof was $UPDATER, so the update path is red and $TAG remains downloadable"
+            echo "PUBLIC: $TAG was promoted by the step above - both proofs passed."
           fi
           # A MARK IS THE WHOLE REQUEST HERE TOO: this step waits for the pin to leave the feed and the clock
           # generates within five minutes of a mark, so it needs a generation to happen rather than one it owns.
@@ -1961,7 +1978,7 @@ jobs:
           exit 1
 
       - name: Nothing but the promoted entry moved in the feed
-        if: ${{ inputs.publish == 'true' && needs.updater.result == 'success' }}
+        if: ${{ inputs.publish == 'true' && needs.android.result == 'success' && needs.updater.result == 'success' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1977,7 +1994,7 @@ jobs:
         # The proof that matters is the route an installed app actually reads. It is asserted after the
         # promotion, not before it, so it measures what was published rather than predicting it. A failure
         # here is a red naming the feed, and the release stays public: see the note at the exit.
-        if: ${{ inputs.publish == 'true' && needs.updater.result == 'success' }}
+        if: ${{ inputs.publish == 'true' && needs.android.result == 'success' && needs.updater.result == 'success' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
