@@ -910,7 +910,12 @@ jobs:
           python3 tools/release/apk-signing-audit.py --require-installable "$APK"
           # Draft, then upload, then publish: a release must not exist while any of its assets is still
           # being written. forge-mac-v1.0.39 was public 26 seconds before its dmgs finished uploading.
-          gh release create "$TAG" --draft \
+          # --target, AND NOT THE DEFAULT BRANCH. Measured 2026-12-30 on forge-android-v1.0.60: the release was
+          # created without it, so its target_commitish reads "main" - a branch name, not a commit. A branch
+          # moves, so that release cannot answer "which commit is this", which is the whole point of the tag.
+          # The commit is the one this job checked out and built: GITHUB_SHA, asserted against the tree by the
+          # first step of this job.
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" \
             --title "FORGE Android $VERSION" \
             --notes "FORGE on Android $VERSION (versionCode $VCODE). Page: $PAGE_BUILD from pack $PAYLOAD_TAG (pack tarball sha256 $PAYLOAD_SHA, index.html sha256 $PAGE_SHA). The pack descriptor names the page's build and the tarball's digest; it carries no site_build_at_pack, so whether that page is the one the site serves is asked of the site at build time rather than read from the pack. Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."
           gh release upload "$TAG" "$APK" "$APK.sha256"
