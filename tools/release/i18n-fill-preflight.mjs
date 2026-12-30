@@ -121,6 +121,25 @@ export function checkTree(ctx) {
 /* 2. The route against m2m100's declared vocabulary. The eighteen route-only codes are absent from it, and a
    dispatch that leaves the route alone asks m2m100 for languages it has never had: on 2026-12-21 that spent
    149.7 neurons on sixteen calls, every one answered unsupported_language. */
+/* THE LOCALES A TREE CARRIES, read the same way checkTree reads it: a bundle pack is one file of locales, and
+   anything else is one file per locale. The route check needs this because the scope is no longer a list in the
+   fill - it is what the pack holds - so "which locales is this run about to ask for" has to be read off the
+   tree rather than assumed from a literal. */
+export function localesInTree(ctx) {
+  const bundleFile = ctx.kind === 'json' ? path.join(ctx.dir, 'i18n-all.json') : null;
+  if (bundleFile && fs.existsSync(bundleFile)) {
+    try {
+      const b = JSON.parse(fs.readFileSync(bundleFile, 'utf8'));
+      if (!b || typeof b !== 'object' || Array.isArray(b)) return [];
+      return Object.keys(b).filter((k) => !k.startsWith('_') && b[k] && typeof b[k] === 'object').sort();
+    } catch { return []; }
+  }
+  try {
+    return fs.readdirSync(ctx.dir).filter((f) => /\.(json|js)$/.test(f)).map((f) => f.replace(/\.(json|js)$/, ''))
+      .filter((c) => CODE.test(c)).sort();
+  } catch { return []; }
+}
+
 export function checkRoute(ctx) {
   /* THE FILL READS THIS FILE UNCONDITIONALLY TOO, so a checkout without it fails there as well - but it fails
      with a stack trace, after the step has started, and nothing names the route. A checker that dies on a
@@ -136,10 +155,28 @@ export function checkRoute(ctx) {
   const door = (c) => alias[bare(c)] || bare(c);
   const asked = ctx.locales && ctx.locales.length ? ctx.locales : [];
   if (!asked.length) {
-    /* No --locales: the fill's own default set is the eighteen route-only codes, which is exactly the set
-       m2m100 cannot do - so with a named m2m route this is a refusal, and with auto it is not. */
-    if (ctx.route === 'auto') return { ok: true, code: 'route', line: 'no --locales, route auto: the eighteen route-only codes go to instruct, which carries them' };
-    return { ok: false, code: 'route', line: `no --locales means the eighteen route-only codes and route ${ctx.route} cannot carry any of them; pass --route auto or --route instruct` };
+    /* NO --locales: THE SCOPE IS THE PACK, SO IT IS READ OFF THE TREE. It used to be the eighteen route-only
+       codes, and that made a pack carrying 96 locales look fully scoped: the 83 the literal did not name were
+       never queued and no line said so. Measured 2026-12-30 on ident: 96 locales in the bundle, 1,330 cells
+       still identical to their English key in the locales the eighteen did not name. The line now names how
+       many locales the tree carries and how the route splits them, which is a number a reader can check
+       against the pack. */
+    const treeLocales = localesInTree(ctx);
+    if (!treeLocales.length) {
+      return { ok: false, code: 'route', line: `no --locales and ${ctx.dir} names no locale, so the scope cannot be read from the tree` };
+    }
+    const can = treeLocales.filter((c) => langs.includes(door(c)));
+    if (ctx.route === 'auto') {
+      return { ok: true, code: 'route', line: `no --locales, route auto: ${treeLocales.length} locale(s) read from the tree - ${can.length} on m2m (cheap), ${treeLocales.length - can.length} on instruct (about fifteen times the price per string)` };
+    }
+    if (ctx.route === 'translate') {
+      const cannot = treeLocales.filter((c) => !langs.includes(door(c)));
+      if (cannot.length) {
+        return { ok: false, code: 'route', line: `no --locales means every locale in the tree, and the m2m route cannot carry ${cannot.length} of them (${cannot.join(' ')}), so they would be dropped without being asked; pass --route auto or --route instruct` };
+      }
+      return { ok: true, code: 'route', line: `no --locales, route m2m: all ${treeLocales.length} locale(s) in the tree are in m2m100's vocabulary` };
+    }
+    return { ok: true, code: 'route', line: `no --locales, route ${ctx.route}: ${treeLocales.length} locale(s) read from the tree` };
   }
   const can = asked.filter((c) => langs.includes(door(c)));
   if (ctx.route === 'auto') {
@@ -596,6 +633,14 @@ function selfTest() {
   t('route m2m refuses a locale set it cannot carry', c4.ok === false && c4.code === 'route', JSON.stringify(c4));
   const c5 = checkRoute({ root, route: 'auto', locales: ['dv', 'de'] });
   t('route auto splits m2m from instruct instead of refusing', c5.ok === true && /1 of 2/.test(c5.line), c5.line);
+  /* THE SCOPE IS THE PACK. A tree carrying three locales, one of them haw (no m2m100 vocabulary): with no
+     --locales the check must read the three off the tree, not assume a literal, and with a named m2m route it
+     must refuse by name rather than let the fill drop haw without asking. */
+  mk('scopetree/ui/i18n-all.json', JSON.stringify({ de: { a: 'A' }, fr: { a: 'A' }, haw: { a: 'A' } }));
+  const c5b = checkRoute({ root, kind: 'json', dir: path.join(tmp, 'scopetree/ui'), route: 'auto' });
+  t('no --locales reads the scope off the tree and splits it by route', c5b.ok === true && /3 locale\(s\) read from the tree/.test(c5b.line) && /2 on m2m/.test(c5b.line) && /1 on instruct/.test(c5b.line), c5b.line);
+  const c5c = checkRoute({ root, kind: 'json', dir: path.join(tmp, 'scopetree/ui'), route: 'translate' });
+  t('no --locales with a named m2m route refuses and names the locale it would drop', c5c.ok === false && c5c.code === 'route' && c5c.line.includes('haw'), c5c.line);
 
   /* 5. the build-id check reads the guard's own words, and only its own tree */
   const staleLine = "cortex: FAIL - cortex/site-src/public/sw.js carries va0c9f06, but the tree's own bytes derive vc2fbf0f.";
@@ -747,7 +792,7 @@ function selfTest() {
   mk('bundlebad/ui/i18n-all.json', JSON.stringify(['not', 'an', 'object']));
   const bb = checkTree({ dir: path.join(tmp, 'bundlebad/ui'), kind: 'json' });
   t('a bundle that is not an object of locales is read-nothing, by name', bb.ok === false && bb.code === 'read-nothing' && /not the object of locales/.test(bb.line), JSON.stringify(bb));
-  console.log(`self-test passed: ${ran} cases - a missing tree, a tree with no packs, packs counted against what is there, m2m refusing a set it cannot carry, auto splitting, a stale tree of this fill refused and a stale tree elsewhere left alone, an unmeasured invariant, a red gate refused and a green one named and a missing one never a pass, a cap from today refused and one from another day not, a fill read as a fill, a repeat refused and released by a reason and by a success and by the window, a self fill with nowhere to push, a named repository with no checkout, a missing vocabulary refused by name, a check that throws refused as a refusal and not a pass, the queue count, a locale claimed by two pack files refused with both named, and a scheduled run refusing a narrowed scope while a dispatch may name one`);
+  console.log(`self-test passed: ${ran} cases - a missing tree, a tree with no packs, packs counted against what is there, m2m refusing a set it cannot carry, auto splitting, a stale tree of this fill refused and a stale tree elsewhere left alone, an unmeasured invariant, a red gate refused and a green one named and a missing one never a pass, a cap from today refused and one from another day not, a fill read as a fill, a repeat refused and released by a reason and by a success and by the window, a self fill with nowhere to push, a named repository with no checkout, a missing vocabulary refused by name, a check that throws refused as a refusal and not a pass, the queue count, a locale claimed by two pack files refused with both named, and a scheduled run refusing a narrowed scope while a dispatch may name one, and a scope read off the tree rather than a literal in this file`);
   return 0;
 }
 

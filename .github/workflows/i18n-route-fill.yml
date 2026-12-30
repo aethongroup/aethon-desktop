@@ -50,7 +50,7 @@ on:
         type: choice
         options: [json, js]
       locales:
-        description: 'comma-separated locales, or empty for the eighteen route-only codes'
+        description: 'comma-separated locales, or empty for every locale the pack carries (the route map decides which go on m2m and which on instruct)'
         required: false
         default: ''
         type: string
