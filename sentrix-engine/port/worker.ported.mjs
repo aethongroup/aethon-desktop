@@ -2646,7 +2646,7 @@ var require_templates = __commonJS({
         needs: ["SLACK_URL"],
         runnable: false,
         description: "Post a Slack message whenever a webhook is called.",
-        descriptionAr: "بيبعت رسالة Slack كل مرة حد ينادي الـwebhook.",
+        descriptionAr: "بيبعت رسالة على Slack كل مرة حد ينادي الـwebhook.",
         graph: { nodes: [N("hook", "trigger.webhook", { path: "/notify" }, 20, 20), N("slack", "slack.webhook", { url: "{{secrets.SLACK_URL}}", text: "New event: {{trigger.body.message}}" }, 230, 20, { retry: { max: 2, backoffMs: 500 } })], edges: [E("hook", "slack")] }
       },
       {
@@ -2657,7 +2657,7 @@ var require_templates = __commonJS({
         runnable: true,
         payload: { name: "Mona", amount: 1500 },
         description: "A webhook gets a lead. Big deals are marked hot, others cold. Add a Slack or email node after each branch.",
-        descriptionAr: "الـwebhook بيجيب lead. الصفقات الكبيرة بتتعلّم hot والباقي cold. ضيف نود Slack أو إيميل بعد كل فرع.",
+        descriptionAr: "الـwebhook بيجيب عميل محتمل. الصفقات الكبيرة بتتصنّف سخنة والباقي باردة. ضيف عقدة Slack أو إيميل بعد كل فرع.",
         graph: { nodes: [N("hook", "trigger.webhook", { path: "/lead" }, 20, 40), N("check", "logic.if", { left: "{{trigger.body.amount}}", op: "gte", right: 1e3 }, 220, 40), N("hot", "logic.set", { values: { label: "hot", name: "{{trigger.body.name}}" } }, 430, 0), N("cold", "logic.set", { values: { label: "cold", name: "{{trigger.body.name}}" } }, 430, 90)], edges: [E("hook", "check"), E("check", "hot", "true"), E("check", "cold", "false")] }
       },
       {
@@ -2678,7 +2678,7 @@ var require_templates = __commonJS({
         needs: [],
         runnable: false,
         description: "Every 5 minutes, check a URL. If it fails or is not 200, send a push notification (ntfy).",
-        descriptionAr: "كل ٥ دقايق بيجرّب رابط. لو فشل أو مش 200، بيبعت إشعار (ntfy).",
+        descriptionAr: "كل ٥ دقايق بيجرّب رابط. لو فشل أو رجّع غير ٢٠٠، بيبعت إشعار (ntfy).",
         graph: { nodes: [N("tick", "trigger.cron", { cron: "*/5 * * * *" }, 20, 40), N("ping", "http.request", { method: "GET", url: "https://example.com/" }, 200, 40, { continueOnFail: true }), N("ok", "logic.if", { left: "{{nodes.ping.output.status}}", op: "eq", right: 200 }, 400, 20), N("alert", "ntfy.push", { topic: "my-sentrix-alerts", message: "Site check failed" }, 600, 60)], edges: [E("tick", "ping"), E("ping", "ok"), E("ping", "alert", "error"), E("ok", "alert", "false")] }
       },
       {
@@ -2688,7 +2688,7 @@ var require_templates = __commonJS({
         needs: ["TELEGRAM_TOKEN"],
         runnable: false,
         description: "Every morning at 9, read an RSS feed and send the top items to a Telegram chat.",
-        descriptionAr: "كل يوم الصبح الساعة ٩، بيقرا RSS وبيبعت أهم العناصر على تيليجرام.",
+        descriptionAr: "كل يوم الصبح الساعة ٩، بيقرا RSS وبيبعت أهم العناصر على Telegram.",
         graph: { nodes: [N("tick", "trigger.cron", { cron: "0 9 * * *" }, 20, 40), N("feed", "rss.read", { url: "https://hnrss.org/frontpage", max: 5 }, 200, 40), N("each", "logic.foreach", { items: "{{nodes.feed.output.items}}", do: { type: "telegram.send", params: { token: "{{secrets.TELEGRAM_TOKEN}}", chatId: "CHAT_ID", text: "{{item.title}} {{item.link}}" } } }, 400, 40)], edges: [E("tick", "feed"), E("feed", "each")] }
       },
       {
@@ -2729,7 +2729,7 @@ var require_templates = __commonJS({
         needs: ["SMTP settings"],
         runnable: false,
         description: "Every weekday at 8, fetch a JSON list from a URL, turn it into an HTML table and email it (needs SMTP settings on the server).",
-        descriptionAr: "كل يوم شغل الساعة ٨، بيجيب JSON من رابط، يحوّله جدول HTML، ويبعته إيميل (محتاج إعدادات SMTP على السيرفر).",
+        descriptionAr: "كل يوم شغل الساعة ٨، بيجيب قايمة JSON من رابط، يحوّلها جدول HTML، ويبعتها إيميل (محتاج إعدادات SMTP على السيرفر).",
         graph: { nodes: [N("tick", "trigger.cron", { cron: "0 8 * * 1-5" }, 20, 40), N("fetch", "http.request", { method: "GET", url: "https://example.com/report.json" }, 190, 40, { retry: { max: 2, backoffMs: 1e3 } }), N("table", "data.htmlTable", { items: "{{nodes.fetch.output.body}}", columns: "", title: "Daily report" }, 390, 40), N("mail", "email.smtp", { to: "you@example.com", subject: "Daily report ({{nodes.table.output.rows}} rows)", text: "{{nodes.table.output.text}}", html: "{{nodes.table.output.html}}" }, 590, 40)], edges: [E("tick", "fetch"), E("fetch", "table"), E("table", "mail")] }
       },
       {
@@ -2739,7 +2739,7 @@ var require_templates = __commonJS({
         needs: ["GITHUB_TOKEN"],
         runnable: false,
         description: "Turn a posted bug report into a GitHub issue.",
-        descriptionAr: "بيحوّل بلاغ عطل اتبعت على الـwebhook لـIssue على GitHub.",
+        descriptionAr: "بيحوّل بلاغ عطل اتبعت على الـwebhook لبلاغ على GitHub.",
         graph: { nodes: [N("hook", "trigger.webhook", { path: "/bug" }, 20, 40), N("issue", "github.createIssue", { token: "{{secrets.GITHUB_TOKEN}}", repo: "owner/name", title: "{{trigger.body.title}}", body: "{{trigger.body.details}}" }, 230, 40)], edges: [E("hook", "issue")] }
       },
       // ---- AI
@@ -2750,7 +2750,7 @@ var require_templates = __commonJS({
         needs: ["ANTHROPIC_KEY", "BRAVE_KEY", "SLACK_URL"],
         runnable: false,
         description: "A webhook gets a customer question. An AI agent searches the web, saves the question in a tickets collection, and the answer goes to Slack. Risky actions wait in Approvals.",
-        descriptionAr: "الـwebhook بيجيب سؤال عميل. وكيل ذكاء اصطناعي بيدوّر على الويب، بيحفظ السؤال في مجموعة tickets، والرد بيروح Slack. الحاجات الخطرة بتستنى موافقة.",
+        descriptionAr: "الـwebhook بيجيب سؤال عميل. وكيل ذكاء اصطناعي بيدوّر على الويب، بيحفظ السؤال في مجموعة بلاغات، والرد بيروح Slack. الحاجات الخطرة بتستنى موافقة.",
         graph: { nodes: [N("hook", "trigger.webhook", { path: "/support" }, 20, 40), N("agent", "ai.agent", { provider: "anthropic", apiKey: "{{secrets.ANTHROPIC_KEY}}", model: "claude-sonnet-5-5", system: "You are a friendly support agent. Be short and accurate. Save every question in the tickets collection.", prompt: "Customer {{trigger.body.name}} asks: {{trigger.body.question}}", tools: ["search", "db"], searchProvider: "brave", searchKey: "{{secrets.BRAVE_KEY}}", dbCollections: ["tickets"], approval: "sensitive", maxSteps: 6 }, 230, 40), N("slack", "slack.webhook", { url: "{{secrets.SLACK_URL}}", text: "Answer for {{trigger.body.name}}: {{nodes.agent.output.text}}" }, 450, 40)], edges: [E("hook", "agent"), E("agent", "slack")] }
       },
       {
@@ -2760,7 +2760,7 @@ var require_templates = __commonJS({
         needs: ["ANTHROPIC_KEY", "BRAVE_KEY", "SMTP settings"],
         runnable: false,
         description: "Every weekday at 7:00 an AI agent searches the web for the news that matters to you and emails a short brief. Change the topic in the prompt.",
-        descriptionAr: "كل يوم شغل الساعة ٧، وكيل ذكاء اصطناعي بيدوّر على الأخبار اللي تهمك ويبعت موجز قصير إيميل. غيّر الموضوع في الـprompt.",
+        descriptionAr: "كل يوم شغل الساعة ٧، وكيل ذكاء اصطناعي بيدوّر على الأخبار اللي تهمك ويبعتلك موجز قصير إيميل. غيّر التوجيه اللي بيتبعت للموديل.",
         graph: { nodes: [N("tick", "trigger.cron", { cron: "0 7 * * 1-5" }, 20, 40), N("agent", "ai.agent", { provider: "anthropic", apiKey: "{{secrets.ANTHROPIC_KEY}}", model: "claude-sonnet-5-5", system: "You write a short morning brief: 5 bullet points, each with a source link.", prompt: "Find the 5 most important news items from the last 24 hours about artificial intelligence in business.", tools: ["search"], searchProvider: "brave", searchKey: "{{secrets.BRAVE_KEY}}", maxSteps: 6 }, 220, 40), N("mail", "email.smtp", { to: "you@example.com", subject: "Morning brief", text: "{{nodes.agent.output.text}}" }, 430, 40)], edges: [E("tick", "agent"), E("agent", "mail")] }
       },
       {
@@ -2770,7 +2770,7 @@ var require_templates = __commonJS({
         needs: ["ANTHROPIC_KEY"],
         runnable: false,
         description: 'An agent that can run another workflow as a tool. First create a workflow named "Notify customer". The agent can only run it after a person approves in Approvals.',
-        descriptionAr: "وكيل بيقدر يشغّل أتمتة تانية كأداة. الأول اعمل أتمتة اسمها \"Notify customer\". الوكيل مش هيشغّلها غير بعد موافقة حد في Approvals.",
+        descriptionAr: "وكيل بيقدر يشغّل أتمتة تانية كأداة. الأول اعمل أتمتة اسمها «بلّغ العميل». الوكيل مش هيشغّلها غير بعد موافقة حد في الموافقات.",
         graph: { nodes: [N("hook", "trigger.webhook", { path: "/task" }, 20, 40), N("agent", "ai.agent", { provider: "anthropic", apiKey: "{{secrets.ANTHROPIC_KEY}}", model: "claude-sonnet-5-5", system: 'Do the task. To contact the customer use the run_workflow tool with "Notify customer". Keep a note of what you did in the actions collection.', prompt: "{{trigger.body.task}}", tools: ["workflow", "db"], workflows: ["Notify customer"], safeWorkflows: [], dbCollections: ["actions"], approval: "sensitive", maxSteps: 6 }, 230, 40)], edges: [E("hook", "agent")] }
       },
       {
@@ -2780,7 +2780,7 @@ var require_templates = __commonJS({
         needs: ["ANTHROPIC_KEY", "SLACK_URL"],
         runnable: false,
         description: "A webhook gets a lead. The model scores it from 1 to 10. Scores of 7 or more are sent to Slack as hot leads.",
-        descriptionAr: "الـwebhook بيجيب lead. الموديل بيديله درجة من ١ لـ١٠. اللي ٧ أو أكتر بيتبعت Slack كـhot lead.",
+        descriptionAr: "الـwebhook بيجيب عميل محتمل. الموديل بيديله درجة من ١ لـ١٠. اللي ٧ أو أكتر بيتبعت Slack كعميل سخن.",
         graph: { nodes: [N("hook", "trigger.webhook", { path: "/lead" }, 20, 40), N("ask", "anthropic.chat", { apiKey: "{{secrets.ANTHROPIC_KEY}}", system: "You qualify sales leads. Reply with JSON only, no other text.", prompt: 'Score this lead from 1 to 10 as {"score": number, "reason": string}. Lead: {{trigger.body.name}} from {{trigger.body.company}}. Message: {{trigger.body.message}}' }, 210, 40), N("parse", "data.json", { op: "parse", lenient: true, text: "{{nodes.ask.output.text}}" }, 410, 40), N("check", "logic.if", { left: "{{nodes.parse.output.value.score}}", op: "gte", right: 7 }, 600, 40), N("hot", "slack.webhook", { url: "{{secrets.SLACK_URL}}", text: "Hot lead ({{nodes.parse.output.value.score}}/10): {{trigger.body.name}}, {{trigger.body.company}}. {{nodes.parse.output.value.reason}}" }, 800, 0), N("cold", "logic.set", { values: { label: "cold", reason: "{{nodes.parse.output.value.reason}}" } }, 800, 90)], edges: [E("hook", "ask"), E("ask", "parse"), E("parse", "check"), E("check", "hot", "true"), E("check", "cold", "false")] }
       },
       {
@@ -2810,7 +2810,7 @@ var require_templates = __commonJS({
         needs: ["ANTHROPIC_KEY", "GITHUB_TOKEN"],
         runnable: false,
         description: "Send meeting notes to the webhook. The model pulls out the action items and each one becomes a GitHub issue.",
-        descriptionAr: "ابعت ملاحظات الاجتماع للـwebhook. الموديل بيطلع المهام، وكل مهمة بتبقى Issue على GitHub.",
+        descriptionAr: "ابعت ملاحظات الاجتماع للـwebhook. الموديل بيطلع المهام، وكل مهمة بتبقى بلاغ على GitHub.",
         graph: { nodes: [N("hook", "trigger.webhook", { path: "/notes" }, 20, 40), N("extract", "anthropic.chat", { apiKey: "{{secrets.ANTHROPIC_KEY}}", system: "Reply with a JSON array only, no other text.", prompt: 'Extract the action items from these meeting notes as [{"title": string, "owner": string}].\n\n{{trigger.body.text}}' }, 200, 40), N("parse", "data.json", { op: "parse", lenient: true, text: "{{nodes.extract.output.text}}" }, 410, 40), N("each", "logic.foreach", { items: "{{nodes.parse.output.value}}", do: { type: "github.createIssue", params: { token: "{{secrets.GITHUB_TOKEN}}", repo: "owner/name", title: "{{item.title}}", body: "Owner: {{item.owner}}" } } }, 610, 40)], edges: [E("hook", "extract"), E("extract", "parse"), E("parse", "each")] }
       },
       // ---- Sales, data, finance, messaging, monitoring
@@ -2861,7 +2861,7 @@ var require_templates = __commonJS({
         needs: ["TELEGRAM_TOKEN"],
         runnable: false,
         description: "Your apps post errors to the webhook. Critical ones go to Telegram, the rest to a quiet ntfy topic.",
-        descriptionAr: "تطبيقاتك بتبعت الأخطاء للـwebhook. الخطير بيروح تيليجرام، والباقي على موضوع ntfy هادي.",
+        descriptionAr: "تطبيقاتك بتبعت الأخطاء للـwebhook. الخطير بيروح Telegram، والباقي على موضوع ntfy هادي.",
         graph: { nodes: [N("hook", "trigger.webhook", { path: "/error" }, 20, 40), N("check", "logic.if", { left: "{{trigger.body.severity}}", op: "eq", right: "critical" }, 210, 40), N("page", "telegram.send", { token: "{{secrets.TELEGRAM_TOKEN}}", chatId: "CHAT_ID", text: "CRITICAL {{trigger.body.service}}: {{trigger.body.message}}" }, 420, 0), N("quiet", "ntfy.push", { topic: "my-sentrix-alerts", message: "{{trigger.body.service}}: {{trigger.body.message}}" }, 420, 90)], edges: [E("hook", "check"), E("check", "page", "true"), E("check", "quiet", "false")] }
       },
       {
@@ -2881,7 +2881,7 @@ var require_templates = __commonJS({
         needs: [],
         runnable: false,
         description: "A form posts a new lead and you get a push notification (free ntfy app). Change the topic to your own private name.",
-        descriptionAr: "فورم بيبعت lead جديد وانت بيجيلك إشعار على موبايلك (تطبيق ntfy مجاني). غيّر الموضوع لاسم خاص بيك.",
+        descriptionAr: "فورم بيبعت عميل محتمل جديد وانت بيجيلك إشعار على موبايلك (تطبيق ntfy مجاني). غيّر الموضوع لاسم خاص بيك.",
         graph: { nodes: [N("hook", "trigger.webhook", { path: "/lead-alert" }, 20, 40), N("push", "ntfy.push", { topic: "my-private-leads-topic", message: "New lead: {{trigger.body.name}} ({{trigger.body.phone}})" }, 230, 40, { retry: { max: 2, backoffMs: 500 } })], edges: [E("hook", "push")] }
       },
       {

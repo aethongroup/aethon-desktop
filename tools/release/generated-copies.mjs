@@ -105,6 +105,15 @@ const CHECKS = [
     },
     fix: () => fs.copyFileSync('android/sentrix/assets/catalog.js', 'sentrix-desk-src/src/ui/catalog.js'),
   },
+  {
+    name: 'catalogue prose source',
+    /* The catalogue's Arabic template prose is a copy of the engine source's own descriptions, and nothing else
+       in this tree compares the two: the web tree and the desk copy are both copies OF the catalogue, so they
+       agree with it while it disagrees with the engine. The catalogue is not generated in this repo, so there is
+       no fix command - the repair is a person changing both files, and a gate that wrote Arabic by script would
+       be inventing the prose it is supposed to be checking. */
+    run: () => execFileSync('node', ['ident-console/tools/catalog-source-check.mjs'], { encoding: 'utf8', stdio: 'pipe' }),
+  },
 ];
 
 /* dist/ is not committed, so a fresh checkout has no bundle for the desk-page check to read. Run the

@@ -122,6 +122,24 @@ jobs:
         # looks right. Nothing ran that check until 2026-12-13: the script had been broken against a
         # renamed console file since the split, so its green had never existed and its red could not fire.
         run: node ident-web/build.mjs --check
+      - name: The Arabic screens, read in a browser
+        # Three checks that need a built tree and a browser, and this job has both by construction: the four
+        # plural forms, a Latin word inside an Arabic sentence, and two numeral systems on one screen. Each
+        # proves itself with a planted defect first. They exit 3 when the page did not become the console - a
+        # scan that reads a page which failed to boot is reading the previous page and calling it clean - so
+        # an unproven screen fails this step instead of passing quietly.
+        # Chrome is on the image: actions/runner-images lists Google Chrome 159.0.8154.58 under "Browsers and
+        # Drivers" for Ubuntu 26.04 (image 20261214.36.1), which is what ubuntu-latest has been since November
+        # 2026, and 158.0.8127.88 on the 24.04 image before it. So no setup step is added on a guess. If the
+        # binary is ever missing the check exits 3 and says which binary it looked for and that the screens are
+        # unproven, rather than failing in a way that reads like a product fault.
+        run: bash ident-console/tools/arabic-checks.sh
+      - name: Every regex literal reaches the page with its backslashes intact
+        # The page build rewrites backslashes: a literal written with one arrives with none, which is how a
+        # date test became /^d{4}-d{2}-d{2}$/ in the browser and the Planner printed raw ISO dates. Three
+        # defects later it is a rule - a literal that survives is written with two and arrives with one - and
+        # this names the line in the source when one does not.
+        run: node ident-console/tools/regex-intact-check.mjs
       - name: The version map cannot be older than the file it names
         # /dl/versions printed 2.2.24 on 2026-12-12 while /dl/windows served 2.2.32, because it read
         # datum-dl's /versions - a static copy the edge was answering with age 11125 - instead of the route
