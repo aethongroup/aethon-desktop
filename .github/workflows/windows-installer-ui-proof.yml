@@ -114,6 +114,44 @@ jobs:
           if ($got -ne $want.ToLower()) { New-Item -ItemType Directory -Force -Path ev | Out-Null; "FAIL: the bytes are not the bytes this run was told to look at: $got vs $want" | Out-File ev/verdict.txt -Encoding utf8; throw "the bytes are not the bytes this run was told to look at: $got vs $want" }
           "INSTALLER=$out" | Out-File -FilePath $env:GITHUB_ENV -Append
 
+      - name: Prove the verdict trap names the failing line, on the interpreter that runs it
+        shell: pwsh
+        run: |
+          # THE TRAP IS PROVED WHERE IT RUNS, ON BOTH PATHS IT CAN DIE BY. There is no pwsh on the machine these
+          # workflows are written on, so a trap added without a demonstration would be a mechanism nobody has
+          # watched fire - and a trap alone would have been exactly that, because PowerShell raises no terminating
+          # error for a native command exiting non-zero. So: a terminating error AND a failing external command,
+          # each in its own child process, each asserted, and each failure naming which case broke.
+          $ErrorActionPreference = 'Continue'
+
+          # CASE 1 - a terminating error: the trap must name the line, the command and the message.
+          $p1 = Join-Path $env:RUNNER_TEMP 'verdict-trap-terminating.txt'
+          Remove-Item $p1 -ErrorAction SilentlyContinue
+          $env:VERDICT_FILE = $p1
+          pwsh -NoProfile -Command ". ./tools/release/verdict-trap.ps1; throw 'the deliberate failure this probe exists to produce'" | Out-Null
+          if (-not (Test-Path $p1)) { throw "CASE 1 (terminating error) FAILED: the trap wrote no row at $p1, so a step that throws would still leave nothing behind" }
+          $row1 = Get-Content $p1 -Raw
+          Write-Output "case 1 row: $row1"
+          if ($row1 -notmatch '^FAIL: this step ended at line \d+ running: ') { throw "CASE 1 (terminating error) FAILED: the row does not name the failing line and command: $row1" }
+          if ($row1 -notmatch 'the deliberate failure this probe exists to produce') { throw "CASE 1 (terminating error) FAILED: the row does not carry the exception message, so a reader would not know what died: $row1" }
+          Write-Output "PASS: case 1 - a terminating error leaves a row naming the line, the command and the message"
+
+          # CASE 2 - a native command exiting non-zero: no terminating error is raised, so the row can only come
+          # from Complete-VerdictStep as the step's last line. This is the path the photograph step will actually
+          # hit, since it runs installers and screenshot tools.
+          $p2 = Join-Path $env:RUNNER_TEMP 'verdict-trap-native.txt'
+          Remove-Item $p2 -ErrorAction SilentlyContinue
+          $env:VERDICT_FILE = $p2
+          pwsh -NoProfile -Command ". ./tools/release/verdict-trap.ps1; cmd /c exit 3; Complete-VerdictStep" | Out-Null
+          if (-not (Test-Path $p2)) { throw "CASE 2 (native command exit) FAILED: no row was written, so a failing external command would still leave the step red with no sentence - which is the defect this trap exists to remove" }
+          $row2 = Get-Content $p2 -Raw
+          Write-Output "case 2 row: $row2"
+          if ($row2 -notmatch 'exit code 3') { throw "CASE 2 (native command exit) FAILED: the row does not carry the exit code: $row2" }
+          if ($row2 -notmatch '^FAIL: ') { throw "CASE 2 (native command exit) FAILED: the row is not a FAIL row: $row2" }
+          Write-Output "PASS: case 2 - a failing external command leaves a row carrying its exit code"
+          Remove-Item $p1, $p2 -ErrorAction SilentlyContinue
+          Write-Output "PASS: verdict trap proved on both paths (terminating error, native exit)"
+
       - name: Launch it with no switches and photograph every page
         shell: pwsh
         run: |
@@ -124,6 +162,11 @@ jobs:
           # claim, so FAIL is written first and overwritten only by something that measured.
           New-Item -ItemType Directory -Force -Path ev | Out-Null
           "FAIL: this photograph step ended before writing a verdict of its own - this row is written at the start of the step and replaced only by a row that measured, so nothing in it is a finding about the installer" | Out-File ev/verdict.txt -Encoding utf8
+          # A step that dies must say which command died. This installs the trap that writes that row, naming the
+          # line and the command - the sentence this step used to write ("the step above says what it saw") was a
+          # claim about another step's output, which this step cannot see and which was false when it mattered.
+          # It is dot-sourced from the repository so the self-test below can prove the same file.
+          . ./tools/release/verdict-trap.ps1
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $dir = Join-Path $env:RUNNER_TEMP 'ui-frames'
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -185,6 +228,11 @@ jobs:
           $distinct = @($frames | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash } | Sort-Object -Unique).Count
           if ($distinct -lt 2) { "FAIL: all " + $frames.Count + " frames are identical, so pressing the default button never changed the page and the installer is not a wizard" | Out-File ev/verdict.txt -Encoding utf8; throw ("FAIL: all " + $frames.Count + " frames are identical, so pressing the default button never changed the page and the installer is not a wizard") }
           "PASS: the installer showed " + $frames.Count + " page(s), " + $distinct + " of them distinct" | Out-File -FilePath ev/verdict.txt -Encoding utf8
+          # THE LAST LINE OF THE STEP, and it is not decoration: a native command exiting non-zero raises no
+          # terminating error, so the trap above never sees it. This writes the row that names the exit code when
+          # an external command - the installer, a screenshot tool - was what failed. The trap covers the other
+          # path, a terminating error, and the self-test above proves both.
+          Complete-VerdictStep
 
       - name: The verdict, in a word the caller can read
         if: always()
