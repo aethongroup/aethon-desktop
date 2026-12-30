@@ -148,6 +148,9 @@ jobs:
           # kept by hand beside the thing it describes goes stale on the next commit that changes the thing.
           python3 tools/ci/sync-reporter-needs.py --self-test
           python3 tools/ci/sync-reporter-needs.py --check
+          # A FAILED PUBLISH LEAVES A TAG BEHIND, AND THE NEXT RUN'S --target CANNOT MOVE IT. Measured
+          # 2026-12-30 on nur-android-v1.0.21; the fixture proves the delete is bounded to drafts.
+          bash tools/release/replace-stale-draft.test.sh
   version-literal-defaults:
     name: No proof-shaped workflow offers a version as a dispatch default
     # WHY THIS EXISTS. On 2026-12-28 the alhayat-room desktop update proof went red with "FAIL: no offer of 1.5.329"

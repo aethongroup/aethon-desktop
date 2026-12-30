@@ -1681,6 +1681,19 @@ jobs:
           # installs, and this is the check whose absence shipped 1.0.2 with its content missing. It
           # reads assets/www straight out of the zip, so what is checked is what is signed.
           python3 tools/release/check-www-refs.py --apk Nour.apk
+          # WHAT A FAILED PUBLISH LEFT BEHIND IS CLEARED BEFORE THIS RUN CREATES ANYTHING. Measured 2026-12-30 on
+          # nur-android-v1.0.21: the first cut's publish failed, the cleanup deleted its draft release, and
+          # GitHub keeps the git tag when a release is deleted - so the next run's `gh release create --target`
+          # attached to the tag that was already there, the tag named cb98e139a while the APK said 959b29de5,
+          # and the provenance step refused a build that was finished, gated and signed. --target cannot move a
+          # tag that exists, so the leftover goes first. Bounded: drafts only, never a published release, and a
+          # tag read that fails is could-not-run rather than "nothing there".
+          rc=0; bash "$GITHUB_WORKSPACE/tools/release/replace-stale-draft.sh" "$TAG" --repo "${{ github.repository }}" --commit "${{ github.sha }}" || rc=$?
+          case "$rc" in
+            0) : ;;
+            1) echo "::error::FAIL: $TAG names a commit that is not this one and carries a PUBLISHED release, so this run will not replace it; nothing was published"; exit 1 ;;
+            *) echo "::error::COULD-NOT-RUN: whether $TAG is a leftover from a failed publish could not be measured, so nothing was created and nothing was uploaded"; exit 3 ;;
+          esac
           bash tools/release/release-exists.sh "$TAG" ${{ github.repository }} && rel=0 || rel=$?
           if [ "$rel" = 4 ]; then
             # --target is not decoration: without it `gh release create` puts the tag on the default branch's
