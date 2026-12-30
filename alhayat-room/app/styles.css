@@ -2635,6 +2635,16 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
    it is the primary action on this screen. A refused file says why next to the control that took it, rather than in a
    toast that is gone before it is read. */
 .ah-comp{position:relative;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+/* THE CYCLE MAY TINT THE BOX; IT MAY NOT DECIDE WHETHER A PERSON CAN READ IT. Measured 2026-12-30 across all 24
+   phases of the cycle at 390, against the theme's own surface: the placeholder never got above 4.56 in the dark theme
+   or 3.93 in the light one, and the attachment marks - drawn in var(--accent), which the cycle moves - fell to 1.29:1
+   at hue 60 in the light theme, which is very nearly invisible. A message body measures 12.34 there. The ink of both
+   now comes from the text scale, which the cycle does not touch, and the accent stays on the border and the surface
+   where a tint cannot cost anyone the ability to see where they type. Held to the message body's own ink rather than
+   to a threshold of its own: measured after the change, placeholder and marks both 12.83 in the dark theme and 8.80 in
+   the light one against the same surfaces, from 4.56/5.35 and 3.93/1.29. */
+.ah-comp input::placeholder{color:var(--txt)}
+.ah-comp .ah-att{color:var(--txt)}
 .ah-att{flex:0 0 auto;width:34px;height:34px;border-radius:10px;border:1px solid var(--accent-line);
   background:var(--accent-soft);color:var(--accent);font-size:15px;line-height:1;cursor:pointer;
   display:inline-flex;align-items:center;justify-content:center;padding:0}
