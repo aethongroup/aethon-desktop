@@ -675,6 +675,7 @@
     "tools/release/payload-stamp.mjs",
     "tools/release/payload-tree-match.sh",
     "tools/release/pe-signature.py",
+    "tools/release/phantom-sources.mjs",
     "tools/release/picker-vs-pack.py",
     "tools/release/pre-push-guard.sh",
     "tools/release/previous-published.sh",
