@@ -117,3 +117,4 @@ const got = verdict(args[0], args[1], {
 });
 for (const line of got.lines) console.log(line);
 process.exit(got.code);
+// THE LANE'S PROOF, B OF 3: this push carries no payload, so its deploy job is skipped and it must not replace A's pending deploy.
