@@ -1,36 +1,50 @@
 {
-  "_comment": [
-    "WHY A PLATFORM'S ROW IS BEHIND, WHEN THE ANSWER IS KNOWN AND IS NOT THE PRODUCT'S FAULT.",
-    "derive-downloads.mjs annotates a row that is below its product's newest build with behindProduct.why,",
-    "and that sentence used to be one fixed line for every platform: 'this platform was not built for the",
-    "newest published release of this product, so the row serves the newest build that platform has'. True,",
-    "and useless to a reader who wants to know whether to wait: it cannot tell a build that is running from",
-    "a platform nobody is building tonight.",
-    "A cause recorded here replaces that sentence for the named cell and only that cell. It is a claim about",
-    "tonight, so it carries the date it was measured and a review_by date; past review_by it stops being",
-    "used and the row falls back to the plain sentence. A stale cause is a lie with a date on it, which is",
-    "worse than no cause at all.",
-    "Measured 2026-12-27: PRISM's mac and mac-intel rows served 1.0.155 while the product was at 1.0.157,",
-    "because no hosted macOS runner was acquired for either cut. Nothing was wrong with the app, and the",
-    "feed said nothing about the reason.",
-    "REWORDED 2026-12-30: the sentence above was true and its implied cause was wrong. The cause it named was the label - macos-13 retired on 2025-12-04 and macos-15-intel failing to acquire on 2026-12-28 - and the label was then fixed: five workflows took a mac_runner input defaulting to macos-15 (14f4c90), and ident-mac-release.yml was dispatched on that default. Its mac job was cancelled with zero steps and no runner name (run 52718936055, 09:14:02Z), so a standard arm64 label on this public repository was not assigned either. Two labels, two failures, and the cause is not which label we ask for. What is stated now is the measurement and the run it came from; a reason without a run id is a claim, and with one it can be checked.",
-    "AND THE LABEL IS NOT THE CAUSE: LUCID published macOS 1.10.184 at 2026-12-29T02:05:58Z, so hosts are granted some of the time; PRISM's own legs have simply not been cut since. That is why the sentence above now names the run that asked and got nothing, rather than a policy that would read as permanent."
-  ],
-  "measured": "2026-12-30",
-  "products": {
-    "prism": {
-      "mac": {
-        "code": "no_runner",
-        "measured": "2026-12-30",
-        "review_by": "2026-12-31",
-        "why": "this build was not made: no hosted macOS runner was assigned when the standard macos-15 label was requested on 2026-12-30 (run 52718936055, ident-mac-release.yml, the 'mac' job cancelled with zero steps), so the row serves the newest build macOS has"
-      },
-      "mac-intel": {
-        "code": "no_runner",
-        "measured": "2026-12-30",
-        "review_by": "2026-12-31",
-        "why": "this build was not made: no hosted macOS runner was assigned when the standard macos-15 label was requested on 2026-12-30 (run 52718936055, ident-mac-release.yml, the 'mac' job cancelled with zero steps), so the row serves the newest build macOS has"
-      }
-    }
+ "_comment": [
+  "WHY A PLATFORM'S ROW IS BEHIND, WHEN THE ANSWER IS KNOWN AND IS NOT THE PRODUCT'S FAULT.",
+  "derive-downloads.mjs annotates a row that is below its product's newest build with behindProduct.why,",
+  "and that sentence used to be one fixed line for every platform: 'this platform was not built for the",
+  "newest published release of this product, so the row serves the newest build that platform has'. True,",
+  "and useless to a reader who wants to know whether to wait: it cannot tell a build that is running from",
+  "a platform nobody is building tonight.",
+  "A cause recorded here replaces that sentence for the named cell and only that cell. It is a claim about",
+  "tonight, so it carries the date it was measured and a review_by date; past review_by it stops being",
+  "used and the row falls back to the plain sentence. A stale cause is a lie with a date on it, which is",
+  "worse than no cause at all.",
+  "Measured 2026-12-27: PRISM's mac and mac-intel rows served 1.0.155 while the product was at 1.0.157,",
+  "because no hosted macOS runner was acquired for either cut. Nothing was wrong with the app, and the",
+  "feed said nothing about the reason.",
+  "REWORDED 2026-12-30: the sentence above was true and its implied cause was wrong. The cause it named was the label - macos-13 retired on 2025-12-04 and macos-15-intel failing to acquire on 2026-12-28 - and the label was then fixed: five workflows took a mac_runner input defaulting to macos-15 (14f4c90), and ident-mac-release.yml was dispatched on that default. Its mac job was cancelled with zero steps and no runner name (run 52718936055, 09:14:02Z), so a standard arm64 label on this public repository was not assigned either. Two labels, two failures, and the cause is not which label we ask for. What is stated now is the measurement and the run it came from; a reason without a run id is a claim, and with one it can be checked.",
+  "AND THE LABEL IS NOT THE CAUSE: LUCID published macOS 1.10.184 at 2026-12-29T02:05:58Z, so hosts are granted some of the time; PRISM's own legs have simply not been cut since. That is why the sentence above now names the run that asked and got nothing, rather than a policy that would read as permanent."
+ ],
+ "measured": "2026-12-30",
+ "products": {
+  "prism": {
+   "mac": {
+    "code": "no_runner",
+    "measured": "2026-12-30",
+    "review_by": "2026-12-31",
+    "why": "this build was not made: no hosted macOS runner was assigned when the standard macos-15 label was requested on 2026-12-30 (run 52718936055, ident-mac-release.yml, the 'mac' job cancelled with zero steps), so the row serves the newest build macOS has"
+   },
+   "mac-intel": {
+    "code": "no_runner",
+    "measured": "2026-12-30",
+    "review_by": "2026-12-31",
+    "why": "this build was not made: no hosted macOS runner was assigned when the standard macos-15 label was requested on 2026-12-30 (run 52718936055, ident-mac-release.yml, the 'mac' job cancelled with zero steps), so the row serves the newest build macOS has"
+   }
+  },
+  "ident": {
+   "mac": {
+    "code": "no_runner",
+    "measured": "2026-12-30",
+    "review_by": "2026-12-31",
+    "why": "this build was not made: no hosted macOS runner was assigned when the standard macos-15 label was requested on 2026-12-30 (run 52718936055, ident-mac-release.yml, the 'mac' job queued at 09:14:02Z and cancelled at 09:29:03Z with zero steps and no runner), so the row serves the newest build macOS has"
+   },
+   "mac-intel": {
+    "code": "no_runner",
+    "measured": "2026-12-30",
+    "review_by": "2026-12-31",
+    "why": "this build was not made: no hosted macOS runner was assigned when the standard macos-15 label was requested on 2026-12-30 (run 52718936055, ident-mac-release.yml, the 'mac' job queued at 09:14:02Z and cancelled at 09:29:03Z with zero steps and no runner), so the row serves the newest build macOS has"
+   }
   }
+ }
 }
