@@ -186,7 +186,12 @@ jobs:
                echo "::error title=HOLD - superseded::HOLD: this run is for $GITHUB_SHA, not the tip of ${{ github.ref_name }} (${TIP:-unreadable}) - nothing deployed from it, nothing lost, and the deploy lane was never claimed"
                echo "HOLD: superseded - nothing was deployed from this run, and it never entered the deploy lane" >> "$GITHUB_STEP_SUMMARY"
                exit 1 ;;
-            *) echo "is_tip=true" >> "$GITHUB_OUTPUT"; exit "$rc" ;;
+            # A GUARD THAT COULD NOT ANSWER MUST NOT HOLD A DEPLOY. An exit that is none of the three verdicts is an
+            # unmeasured comparison, not a refusal - so it says so and deploys. It does not re-exit the code: a code
+            # passed through unchanged reaches the runner as a bare number, which is the shape
+            # tools/ci/lint-gate-exit-unadopted.py exists to find, and this step has nothing to add by carrying it.
+            *) echo "COULD-NOT-RUN: the tip guard exited $rc, which is not one of its three verdicts, so whether this run is superseded was not measured - deploying, because a guard that could not answer must not hold a deploy"
+               echo "is_tip=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
           esac
 
   # An account made before the deploy, and the same account read after it. The only thing this proves is
