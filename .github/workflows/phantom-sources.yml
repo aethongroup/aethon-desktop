@@ -1,0 +1,43 @@
+name: Phantom sources - a tag a workflow names must be a tag somebody published
+
+# WHY THIS RUNS ON A CLOCK. A workflow that names a release nobody published looks exactly like a capability:
+# it has a name, a tag input and a publish step. majlis-rooms-release.yml defaulted its bundle_tag to
+# ci-handoff-majlis, which has never existed in any repository in the org, and the product's Android platform
+# read as "merely unpublished" in every count for weeks - until a person read the workflow by hand.
+#
+# A CHECK WITH NO CALLER IS THE SAME DEFECT ONE LEVEL UP, which is why this file exists rather than the tool
+# alone: the sweep has to be asked, on a clock, by something that is not a person remembering.
+#
+# One release-list read per repository per run, through tools/release/release-lists.mjs - the generator's own
+# cursor reader. Never one read per tag: the fleet names 20 distinct tags in literal defaults, and 20 reads
+# would be 20 calls against a quota shared with every other lane.
+on:
+  schedule:
+    - cron: '25 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The sweep's own cases, before it is trusted with a verdict
+        # A sweep that can only say no is not measuring anything, so the cases include a default that names a
+        # tag which exists, a description that mentions the word "default", and a repository that could not be
+        # read - which must come back UNMEASURED rather than missing.
+        run: node tools/release/phantom-sources.mjs --self-test
+      - name: Every literal tag a workflow names is a published tag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/release/phantom-sources.mjs

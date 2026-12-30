@@ -1,0 +1,155 @@
+{
+ "_comment": [
+  "The tags a workflow names that have been CONFIRMED missing, with the date and the evidence, so the sweep can",
+  "say them once instead of failing on them forever. An entry here is a decision made with evidence - it does",
+  "not make the tag exist, and it does not excuse the workflow: it records that the workflow has been read and",
+  "that what it asks for is known to be absent.",
+  "A tag NOT in this list that a repository does not carry is a new phantom and fails the run by name.",
+  "The 'unverified' array is not read by tools/release/phantom-sources.mjs. It is the list of literal tag",
+  "defaults this project knows it has NOT checked, so the next reader can tell 'not checked' from 'checked and",
+  "fine' - the distinction that made a release cut before its writer existed read as a defect on 2026-12-30."
+ ],
+ "generated": "2026-12-30",
+ "entries": [
+  {
+   "repo": "aethongroup/aethon-desktop",
+   "tag": "ci-handoff-majlis",
+   "confirmed_missing": "2026-12-30",
+   "evidence": "404 from /releases/tags/ci-handoff-majlis; the org has 13 repositories and none of them carries it. Named as the default bundle_tag of majlis-rooms-emulator.yml, majlis-rooms-release.yml and the asset_tag of majlis-win32-wine.yml. The lane that looked like it built MAJLIS's Android app has never had anything to build - majlis-desktop is Electron only and has no android target."
+  },
+  {
+   "repo": "aethongroup/aethon-desktop",
+   "tag": "ci-handoff-alhayat",
+   "confirmed_missing": "2026-12-30",
+   "evidence": "404 from /releases/tags/ci-handoff-alhayat; named as the default bundle_tag of alhayat-bidi-ime.yml. Found by the same scan that found ci-handoff-majlis."
+  }
+ ],
+ "unverified": [
+  {
+   "tag": "alhayat-room-android-v1.5.25",
+   "where": "alhayat-room-android-selfupdate.yml:24",
+   "kind": "default",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "alhayat-room-android-v1.5.26",
+   "where": "alhayat-room-fallback.yml:29",
+   "kind": "default",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "alhayat-desktop-v2.6.2",
+   "where": "alhayat-win-install-check.yml:16",
+   "kind": "default",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "sentrix-v2.2.8",
+   "where": "dots-rtl-width.yml:17",
+   "kind": "default",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "eon-desktop-v1.12.14",
+   "where": "eon-windows-install-check.yml:25",
+   "kind": "default",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "lucide-payload-v891",
+   "where": "lucid-desktop.yml:31",
+   "kind": "default",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "lucid-desktop-v1.10.5",
+   "where": "lucid-diag-mac-launch.yml:42",
+   "kind": "download",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "lucid-desktop-v1.9.97",
+   "where": "lucid-installer-rate.yml:15",
+   "kind": "default",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "lucid-payload-v63",
+   "where": "lucid-window-controls-e2e.yml:40",
+   "kind": "download",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "majlis-rooms-v1.2.0",
+   "where": "majlis-rooms-release.yml:53",
+   "kind": "default",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "msix-test",
+   "where": "msix.yml:23",
+   "kind": "default",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "prism-android-v1.0.60",
+   "where": "prism-android-1060-gate.yml:36",
+   "kind": "download",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "prism-payload-v93",
+   "where": "prism-desk-1060.yml:51",
+   "kind": "download",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "packs-prism-1.0.60",
+   "where": "prism-desk-1060.yml:55",
+   "kind": "download",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "prism-payload-v94",
+   "where": "prism-desk-1061.yml:52",
+   "kind": "download",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "packs-prism-1.0.60",
+   "where": "prism-desk-1061.yml:56",
+   "kind": "download",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "prism-android-v1.0.95",
+   "where": "prism-device-gate.yml:11",
+   "kind": "default",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "stash-android-v1.1.1",
+   "where": "stash-hint-fit.yml:24",
+   "kind": "default",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "sentrix-v2.1.5",
+   "where": "win-readback.yml:16",
+   "kind": "default",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "forge-desktop-v1.0.52",
+   "where": "windows-installer-while-running.yml:30",
+   "kind": "default",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  },
+  {
+   "tag": "forge-desktop-v1.0.53",
+   "where": "windows-installer-while-running.yml:35",
+   "kind": "default",
+   "why": "not checked - the sweep's live half needs a token; this entry exists so 'not checked' cannot be read as 'checked and fine'"
+  }
+ ]
+}
