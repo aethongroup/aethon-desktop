@@ -1,9 +1,9 @@
 {
   "url": "https://orion-2t5.pages.dev/",
-  "fetched_at": "2026-12-30T10:25:16.910Z",
-  "build": "5a93f2890034",
-  "bytes": 1995683,
-  "sha256": "844e10500fc137dd5a3bee37bf231a421347e47fc65bdb4ce56be333f3fe4024",
-  "superseded": "c779aeea5a9bd4b4c3672766a422a30569a0eccf4a9762e4eff7fde07f05bb28",
-  "previous_fetched_at": "2026-12-29T15:58:13.640Z"
+  "fetched_at": "2026-12-30T18:00:23.459Z",
+  "build": "fb0849ba0e3c",
+  "bytes": 1997454,
+  "sha256": "037070e7874bb0ac0eb76985b026e00b3c1afbafd33a9d889f815b67ac33ef85",
+  "superseded": "844e10500fc137dd5a3bee37bf231a421347e47fc65bdb4ce56be333f3fe4024",
+  "previous_fetched_at": "2026-12-30T10:25:16.910Z"
 }
