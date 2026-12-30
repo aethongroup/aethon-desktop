@@ -264,6 +264,39 @@ jobs:
             || { echo "FAIL: the Linux package carries no ui/build-identity.json, so an installed copy cannot say which build it is." >&2; exit 1; }
           npx asar list dist/linux-unpacked/resources/app.asar | grep -qx '/ui/version.json' \
             || { echo "FAIL: the Linux package carries no ui/version.json." >&2; exit 1; }
+      - name: Write the identity document that travels beside the installers
+        # THE DOCUMENT INSIDE THE PACKAGE IS NOT A DOCUMENT ON THE RELEASE. ui/build-identity.json rides in the
+        # asar, which is right for the installed copy and useless to anyone reading the release: measured
+        # 2026-12-30, hub-v1.1.25 carried DATUM-1.1.25-Setup.exe, DATUM-1.1.25.apk, DATUM-1.1.25.AppImage and
+        # datum-hub_1.1.25_amd64.deb, and no build-identity document of any container - while this leg had the
+        # id in hand one step above. The hub is a watched family (tools/release/desk-behind-sites.tsv names
+        # https://datum-hub-4o8.pages.dev), so the release is the only place a reader can compare the package
+        # with the site it wrapped.
+        #
+        # The writer is tools/release/desk-identity.mjs, the fleet's writer with a self-test, and the build is
+        # the same HUB_BUILD the phone package carries - build-id.py derived it from the ui tree this package
+        # packs - so one version's packages state one build.
+        working-directory: datum-hub
+        shell: bash
+        run: |
+          set -euo pipefail
+          # DERIVED HERE, NOT CARRIED. A shell variable set in one step does not exist in the next one at all,
+          # and this file has already paid for that lesson once: the origin a leg records is written to an
+          # artifact because a variable cannot cross a job. build-id.py reads the ui tree this package packs,
+          # so the same tree derives the same id - and it is asserted non-empty rather than trusted.
+          HUB_BUILD=$(python3 "$GITHUB_WORKSPACE/tools/release/build-id.py" hub --from-tree ui)
+          test -n "$HUB_BUILD" || { echo "COULD-NOT-RUN: the ui tree derived no build id, so the document would have no build to name"; exit 3; }
+          echo "the tree this package carries derives $HUB_BUILD"
+          node "$GITHUB_WORKSPACE/tools/release/desk-identity.mjs" \
+            --container linux \
+            --product hub \
+            --build "$HUB_BUILD" \
+            --version "${{ needs.version.outputs.version }}" \
+            --commit "${{ needs.version.outputs.datum_hub_sha }}" \
+            --harness-commit "$GITHUB_SHA" \
+            --note "Written by datum-hub.yml's Linux leg from the build id tools/release/build-id.py derives from the ui tree this package packs - the same id the phone package carries. Read by tools/release/desk-behind-fleet.sh, which compares build with the build https://datum-hub-4o8.pages.dev serves." \
+            --out dist/build-identity-linux.json
+          cat dist/build-identity-linux.json
       - uses: actions/upload-artifact@v4
         with:
           retention-days: 7
@@ -271,6 +304,7 @@ jobs:
           path: |
             datum-hub/dist/*.AppImage
             datum-hub/dist/*.deb
+            datum-hub/dist/build-identity-linux.json
           if-no-files-found: error
 
   windows:
@@ -873,6 +907,11 @@ jobs:
           ls -la artifacts
           test -n "$(ls -1 artifacts/*.AppImage 2>/dev/null)" || { echo "The release has no AppImage; not publishing." >&2; exit 1; }
           test -n "$(ls -1 artifacts/*.deb 2>/dev/null)" || { echo "The release has no deb; not publishing." >&2; exit 1; }
+          # THE DOCUMENT BESIDE THEM, for the same reason the installers are required: the hub is a watched
+          # family (desk-behind-sites.tsv names https://datum-hub-4o8.pages.dev), and a release that states
+          # nothing about the build it wrapped cannot be compared with the site. The linux leg above writes it;
+          # a run that lost it must not publish rather than publish a release nobody can read.
+          test -f artifacts/build-identity-linux.json || { echo "The release carries no build-identity-linux.json, so nothing beside the installers says which build they wrapped; not publishing." >&2; exit 1; }
           test -n "$(ls -1 artifacts/*.exe 2>/dev/null)" || { echo "The release has no Windows installer; not publishing." >&2; exit 1; }
           if [ "$ANDROID_RESULT" = "success" ]; then
             test -n "$(ls -1 artifacts/*.apk 2>/dev/null)" || { echo "The android leg ran and left no phone package; not publishing." >&2; exit 1; }
@@ -1001,9 +1040,22 @@ jobs:
           # script. So every run took the else branch and the branch above it was a comment with syntax. Removed
           # rather than left to look optional; the sentence below is the same one it always wrote.
           bash tools/release/install-evidence.sh --body /tmp/release-notes.md --version "$VERSION" --not-measured
+          # THE IDENTITY DOCUMENT IS ATTACHED BY ITS OWN CALL, not by the artifacts/* glob. tools/release/
+          # check-identity-writers.mjs reads delivery as an upload, and the uploader has prefixed asset names
+          # before (FERRY-0.1.23.build-identity-linux.json on run 51364621351), so the name is asserted after
+          # the fact rather than assumed. Moving the file out of artifacts/ first is what keeps it from being
+          # attached twice.
+          mv artifacts/build-identity-linux.json .
           gh release create "$TAG" artifacts/* --draft \
             --title "DATUM hub $VERSION" \
             --notes-file /tmp/release-notes.md
+          gh release upload "$TAG" build-identity-linux.json --repo "$GITHUB_REPOSITORY"
+          names=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name')
+          printf '%s\n' "$names" | grep -q 'build-identity-linux\.json$' || {
+            echo "FAIL: no asset on $TAG ends with build-identity-linux.json after the upload, so this release states nothing about the build beside its installers. The release carries:"
+            printf '%s\n' "$names"
+            exit 1
+          }
 
           # ASSET PRESENCE IS NOT PUBLICATION, and until 2026-12-17 nothing here said so. Measured on run
           # 50095784999: this step reported success, hub-v1.1.18 existed with all four assets - and it was a

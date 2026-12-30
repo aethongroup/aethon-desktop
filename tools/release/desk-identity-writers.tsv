@@ -25,3 +25,9 @@ eon-mac	.github/workflows/desktop-release.yml	5c60055473	2026-12-24T02:49:23+02:
 alhayat-desktop	.github/workflows/desktop-release.yml	5c60055473	2026-12-24T02:49:23+02:00
 alhayat-room-desktop	.github/workflows/desktop-release.yml	5c60055473	2026-12-24T02:49:23+02:00
 orion-desktop	.github/workflows/desktop-release.yml	5c60055473	2026-12-24T02:49:23+02:00
+# hub: the release-side document, added 2026-12-30. The family already wrote ui/build-identity.json INSIDE
+# the asar, which the installed copy can read and a release cannot; datum-hub.yml now also writes
+# build-identity-linux.json beside the installers and attaches it. THE SHA BELOW IS THIS PATCH'S BASE,
+# not a commit that exists on main yet - replace it with the landing commit and keep the date, which is
+# what desk-identity-present.sh compares a release against.
+hub	.github/workflows/datum-hub.yml	2aa59bd44	2026-12-30T13:55:00+02:00

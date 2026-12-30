@@ -7,3 +7,11 @@ sentrix-mac	no workflow in this repository cuts this family; its newest release 
 omniverse-desktop	retired as a product; the only references left are old-installer fixtures in the cortex upgrade tests
 lucid-desktop-mac	the lucid desktop mac leg is built by lucid-build-mac.yml, which writes build-identity-mac.json and publishes it on the lucid-mac family; this row is the tsv's alias, not a separate cut
 untagged-e8aa6f3b7a052f1fe565	a tag the tsv carries with no family workflow behind it; nothing cuts it
+# DECLARED 2026-12-30, and the reason names the real defect rather than the symptom: these two lanes cut
+# their own releases instead of calling ./.github/workflows/desktop-release.yml, so they inherit neither
+# the stamp step nor the identity writer that workflow carries - and a document written here would have
+# to name a page build neither build produces. The defect is the fork, not the missing file: fix one of
+# them by hand and it drifts again on the next change to the shared lane. Moving them onto
+# desktop-release.yml is its own item.
+redline-desktop	no stamp step, because this lane cuts its own release (.github/workflows/redline-desktop-release.yml builds win/linux/mac and publishes redline-desktop-v<version> to aethongroup/redline-downloads) instead of using the shared desktop-release.yml, so it has no writer and nothing in its build states which page build went in
+majlis	no stamp step, because this lane cuts its own release (aethongroup/majlis-desktop .github/workflows/build.yml publishes v<version> itself) instead of using the shared desktop-release.yml, so it has no writer and nothing in its build states which page build went in
