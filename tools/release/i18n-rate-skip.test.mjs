@@ -53,10 +53,19 @@ for (const c of ['ku', 'ky', 'te']) fs.writeFileSync(path.join(dir, c + '.json')
 const rec = path.join(dir, 'record.json');
 const ledger = path.join(dir, 'spend.jsonl');
 
+/* THE RATION OWNER IS STUBBED THE WAY ITS OWN FILE SAYS TO STUB IT. The fill asks ration.mjs for a grant
+ * before every batch, and ration.mjs reads the account's day through the door's token - which a stub run
+ * does not have. Without the seam it refuses "could not read the account: no token" and exits 3 before a
+ * single request, so this proof measured the refusal instead of the skip: measured 2026-12-30 in run
+ * 52744859082, where the limited locale was asked 0 times and nothing was written. ration.mjs documents
+ * RATION_DAY_NEURONS as the way "a test can run the real fill against the real owner without a token", so
+ * the seam is set here rather than the fill being taught to skip its own gate. AI_RATION_LEDGER moves the
+ * ledger out of the tree for the same reason AI_SPEND_LEDGER does: a proof may not write to a real one. */
+const rationLedger = path.join(dir, 'ration.jsonl');
 const child = spawn('node', ['tools/release/i18n_route_fill.mjs', 'prism', dir, 'json', '2',
   '--route', 'instruct', '--locales', 'ku,ky,te', '--provenance', rec, '--no-prove', '--no-spend-check',
   '--rate-limited-gap', '1', '--endpoint', 'http://127.0.0.1:' + port],
-{ cwd: process.cwd(), env: { ...process.env, AI_SPEND_LEDGER: ledger } });
+{ cwd: process.cwd(), env: { ...process.env, AI_SPEND_LEDGER: ledger, AI_RATION_LEDGER: rationLedger, RATION_DAY_NEURONS: '0' } });
 let out = '';
 child.stdout.on('data', (d) => { out += d; });
 child.stderr.on('data', (d) => { out += d; });
@@ -81,6 +90,11 @@ console.log(out.split('\n').filter((l) => /PARTIAL|rate limited|STOPPED/i.test(l
 
 const bad = [];
 if (code === 'timeout') { console.log('COULD-NOT-RUN: the fill did not exit within 90s, so nothing was measured'); process.exit(3); }
+/* A refusal before spend is its own failure and must be named as itself: when this fired, every assertion
+ * below it reported "asked 0 times", which reads like the skip logic being wrong when in fact nothing was
+ * ever asked. One fault, one sentence. */
+const refusedEarly = (out.match(/REFUSED-BEFORE-SPEND[^\n]*/) || [])[0];
+if (refusedEarly) bad.push(`the fill refused before spending (${refusedEarly.slice(0, 160)}) - the ration day is stubbed here, so a refusal means the seam stopped working, not that a locale was skipped`);
 if (code !== 0) bad.push(`the fill exited ${code}; a skipped locale must not fail the run that filled the others`);
 if (kuAsked !== 2) bad.push(`the limited locale was asked ${kuAsked} time(s); it must be asked twice - one attempt, one retry, then skipped`);
 if (!kyAsked || !teAsked) bad.push(`the other locales were asked ${kyAsked} and ${teAsked} time(s); a rate limit in one language must not stop the queue`);
@@ -90,5 +104,5 @@ if (!/PARTIAL: filled \d+ cell\(s\) across \d+ locale\(s\) reached.*still owed: 
 if (!/STOPPED|still rate limited/.test(out)) bad.push('the run never said why the locale was skipped');
 if (!kuRefused) bad.push('the skipped locale\'s cells are not recorded as refused/rate_limited, so the next run will not ask them again');
 for (const b of bad) console.log('FAIL: ' + b);
-console.log(bad.length ? `FAIL: ${bad.length} of 8 assertion(s) broke` : 'PASS: one locale skipped after its retry, the rest filled, the run exits 0, the PARTIAL line names it and the record keeps its cells owed');
+console.log(bad.length ? `FAIL: ${bad.length} assertion(s) broke` : 'PASS: one locale skipped after its retry, the rest filled, the run exits 0, the PARTIAL line names it and the record keeps its cells owed');
 process.exit(bad.length ? 1 : 0);
