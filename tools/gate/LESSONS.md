@@ -31,6 +31,45 @@ What to do instead: plant the failure. Make the change that should trip the gate
 fix. When the gate's own trigger is what you are fixing, the push that adds the trigger is the proof - it
 fires the run, and that run executing the step is the evidence, in the same act.
 
+## A check that decides against a moving reference settles it, and says which one it read
+
+Two kinds of check, and the difference is what they are allowed to do with a read:
+
+- A DECIDER answers a question about the tree, the deploy or the release, and its answer is acted on. It must
+  SETTLE the reference it decides against - the deployment's own address rather than the alias, this run's
+  commit rather than main, the document as it is now rather than the one a cached read returned - and it must
+  PRINT the address or the commit it read, in the same output as its verdict. A decider that reads once and
+  moves on has decided against whatever answered first.
+- A REPORTER may read once. It must say what it read and when it read it, and it must not let a stale or
+  single read become a verdict about anything else. Its output is a measurement with a timestamp, never a
+  colour.
+
+Four costumes this wore on 2026-12-29 and 2026-12-30, all in this repository, all with the same shape:
+
+1. A SHALLOW CLONE READ AS AN ABSENCE. A gate ran `git show <base>:<file>`, the shallow clone exited 128
+   because the base was not fetched, and the grep on the empty stream answered "the key is not there" - a
+   finding about the tree produced by a read that never happened. The decider never printed the commit it
+   read, so nothing in the log could tell the two apart. Fix: fetch the base, and print it.
+
+2. A TAGLESS LOCATION COMPARED AGAINST A TAG. A disagreement flag compared a route's Location against the
+   tag it expected; a row whose Location carries no tag compared unequal every time, so the flag fired on
+   every generation and stopped meaning anything. A comparison that cannot tell "different" from "absent"
+   is not a decision, it is a coin.
+
+3. A TIMESTAMP THAT CANNOT SEE A RE-UPLOAD. A feed-due rule compared the release's timestamp with the
+   document's, and the three PRISM installers were replaced at 20:31-20:32Z under a release published at
+   18:44:02Z. The rule was right about the release and blind to the bytes, and the document it cleared
+   named digests for files that no longer existed.
+
+4. A RED ABOUT HOSTNAMES THE WORKFLOW NEVER NAMES. A gate reported a disagreement between two hosts, one of
+   which the workflow it ran in does not mention. A decider that reads a reference it cannot name in its own
+   output has not settled anything; it has reported an opinion about a place.
+
+What to do: for every check that reads a deployment, an alias, a published record or a git base, write down
+which of the two it is, make a decider settle and print its reference, and give it a fixture that points it
+at a DIFFERENT reference and watches it say so. A fixture that only feeds the same reference twice certifies
+the shape it happens to test.
+
 ## A screen's fields are found by what they are, not by what they say - and nothing is typed when there is no box
 
 Three rules that cost a day between them, all learned inside one script and then relearned by a workflow that
