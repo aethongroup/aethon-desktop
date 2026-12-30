@@ -114,12 +114,34 @@ load_held() {
   if [ "${n:-1}" != "0" ]; then
     echo "COULD-NOT-RUN: $HELD_FILE has ${n:-?} held entr(ies) with no reason, and a declaration with no reason is a silence wearing a reason's clothes"; return 3
   fi
+  # AN EXPIRY THAT CANNOT BE READ IS NOT AN EXPIRY. A date in the wrong shape would compare as a string and
+  # could stand for ever, which is the state this field exists to end, so a bad one stops the run instead.
+  local b
+  b=$(printf '%s' "$HELD_JSON" | jq -r '[.held | to_entries[] | select(.key|startswith("_")|not) | select(((.value.expires // "")|length) > 0) | select((.value.expires | test("^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$")) | not)] | length' 2>/dev/null)
+  if [ "${b:-1}" != "0" ]; then
+    echo "COULD-NOT-RUN: $HELD_FILE has ${b:-?} held entr(ies) whose expires is not an ISO UTC timestamp, so a date that cannot be read would stand for ever"; return 3
+  fi
   return 0
 }
-held_entry() { # <product> <platform> -> "since<TAB>reason<TAB>source"; a product-scoped key wins over a bare one
-  printf '%s' "$HELD_JSON" | jq -r --arg p "$1" --arg os "$2" '
+held_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+# A DECLARATION WITHOUT A DATE IS A PERMANENT EXEMPTION, AND THAT IS WHAT THIS FILE BECAME. Measured
+# 2026-12-30: the seven product-scoped mac entries had stood since 2026-12-27T07:00:52Z, each saying in its own
+# words that it was not an exemption and that its lane must answer, and three days later none had. An entry now
+# carries `expires`; at or after that moment it explains nothing, and the row it was covering is a disagreement
+# again. The date is read here and nowhere else, so a declaration cannot outrank live state by being old.
+held_entry() { # <product> <platform> [now] -> "since<TAB>reason<TAB>source"; empty when absent or expired
+  printf '%s' "$HELD_JSON" | jq -r --arg p "$1" --arg os "$2" --arg now "${3:-$(held_now)}" '
     (.held[$p + ":" + $os] // .held[$os] // null) as $e
-    | if $e == null then "" else "\($e.since // "no since date")\t\($e.reason)\t\($e.source // "no source recorded")" end' 2>/dev/null | head -1
+    | if $e == null then ""
+      elif (($e.expires // "") | length) > 0 and ($e.expires <= $now) then ""
+      else "\($e.since // "no since date")\t\($e.reason)\t\($e.source // "no source recorded")" end' 2>/dev/null | head -1
+}
+held_expired_entry() { # <product> <platform> [now] -> "expires<TAB>reason" when the date has passed, else empty
+  printf '%s' "$HELD_JSON" | jq -r --arg p "$1" --arg os "$2" --arg now "${3:-$(held_now)}" '
+    (.held[$p + ":" + $os] // .held[$os] // null) as $e
+    | if $e == null then ""
+      elif (($e.expires // "") | length) > 0 and ($e.expires <= $now) then "\($e.expires)\t\($e.reason)"
+      else "" end' 2>/dev/null | head -1
 }
 is_mac_platform() { case "$1" in mac|mac-intel|macos|mac-arm64) return 0 ;; *) return 1 ;; esac; }
 # A HELD MAC ROW EXPLAINS A MAC LEG AGAINST THE OTHER PLATFORMS, NOT TWO MAC LEGS AGAINST EACH OTHER.
@@ -305,6 +327,14 @@ check_all() {
           # release carrying a dmg at any number, so it is not "behind" - it is missing, and the reason it is
           # missing is the one the declaration holds. Both facts print.
           local heldn
+          local hx1
+          hx1=$(held_expired_entry "$p" "$plat")
+          if [ -n "$hx1" ]; then
+            echo "EXPIRED: $plat's declaration ended at ${hx1%%$'\t'*} - ${hx1#*$'\t'}. It explains nothing from that moment, so this row is a disagreement again."
+            echo "MISSING: $f declares $plat and no published release carries a $plat asset, so that platform has never shipped at any number"
+            bad=1
+            continue
+          fi
           heldn=$(held_entry "$p" "$plat")
           if [ -n "$heldn" ]; then
             local hns=${heldn%%$'\t'*}; local hnr=${heldn#*$'\t'}; local hnreason=${hnr%%$'\t'*}; local hnsource=${hnr#*$'\t'}
@@ -336,6 +366,15 @@ check_all() {
           lag_plat=${lag_name##*/}; lead_plat=${lead_name##*/}
           if mac_pair_disagrees "$lag_plat" "$lead_plat"; then
             echo "DISAGREE: $p is $lag_ver on $lag_name and $lead_ver on $lead_name - two macOS families of one product are at two numbers, and the runner hole explains a mac leg lagging the other platforms, never two mac legs disagreeing with each other"
+            bad=1
+            versions="$versions $v"
+            continue
+          fi
+          local hx2
+          hx2=$(held_expired_entry "$p" "$lag_plat")
+          if [ -n "$hx2" ]; then
+            echo "EXPIRED: $lag_plat's declaration ended at ${hx2%%$'\t'*} - ${hx2#*$'\t'}. A declaration that outlives its date is a permanent exemption, so this row is a disagreement again."
+            echo "DISAGREE: $p is $lag_ver on $lag_name and $lead_ver on $lead_name - one product, two numbers"
             bad=1
             versions="$versions $v"
             continue
