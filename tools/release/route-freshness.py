@@ -549,8 +549,16 @@ def report_collisions(found, served, quiet=False):
             summary.append((name, group))
     for name, group in detail:
         basis = "digest" if all(g.get("digest") for g in group) else "size (an asset reported no digest)"
-        print(f"DUPLICATE NAME: {name} is published {len(group)} times with different contents, compared on {basis}")
+        # A DETAIL LINE THAT STATES A CONDITION MUST STATE ITS DISPOSITION IN THE SAME BREATH. Measured 2026-12-30:
+        # five lines read "prism-vXXXXXX-web.zip is published 2 times with different contents" and stopped, while
+        # the summary below said "no file name carries two different files" - both true, because those names are
+        # published twice but not served, and a skimmer had to hold two sentences and work out which was about
+        # serving. So the disposition is in the sentence, and the summary says SERVED.
         hits = served.get(name, [])
+        disposition = ("none of these copies is served" if not hits
+                       else "one of these copies is served by the feed, and the rest are not")
+        print(f"DUPLICATE NAME: {name} is published {len(group)} times with different contents, compared on {basis}; "
+              f"{disposition}")
         matched = False
         for g in group:
             dig = (g.get("digest") or "").split("sha256:")[-1]
@@ -2516,7 +2524,7 @@ def main():
             churn_note = ("; %s moved by %d with no name entering the class (churn, named above)"
                           % ("installer/other" if other_churn else "payload",
                              do if other_churn else dp))
-        print(f"ok: {rows} feed rows, every route serves the newest published release, no file name carries two different files, no new name entered a duplicate class"
+        print(f"ok: {rows} feed rows, every route serves the newest published release, no SERVED file name carries two different files, no new name entered a duplicate class"
               f" (feed generated {feed.get('generated')}, {age_of(feed.get('generated') or '')} old |"
               f" source {source}){churn_note}")
     strict = os.environ.get("RF_STRICT_COMPARE") == "1"
