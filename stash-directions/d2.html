@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>STASH · cinema</title>
+<link rel="stylesheet" href="shell.css">
+<style>
+  /* DIRECTION 2 - STASH AS A CINEMA. Warm amber on near-black, a projector's light, and the library as a strip of
+     frames you move through sideways. The idea is watching, not storing: the shelf is a filmstrip. */
+  :root { --amber: #ffb347; --amber-2: #ff8a3d; --ink: #0b0805; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: radial-gradient(120% 80% at 50% -10%, #2a1a08 0%, var(--ink) 55%);
+    color: #f6e7cf; font-family: "Georgia", "Noto Naskh Arabic", serif;
+  }
+  [data-theme="day"] body { background: radial-gradient(120% 80% at 50% -10%, #fff4e2 0%, #f2e6d2 60%); color: #241606; }
+  .shellbar { color: inherit; }
+  .hero { padding: 4px 18px 10px; }
+  .kicker { font-size: 10px; letter-spacing: .3em; text-transform: uppercase; color: var(--amber); }
+  [dir="rtl"] .kicker { letter-spacing: 0; }
+  h1 { font-size: 26px; line-height: 1.1; margin: 6px 0 2px; font-weight: 400; }
+  h1 em { font-style: italic; color: var(--amber); }
+  .now { padding: 0 18px 8px; font-size: 12px; opacity: .75; }
+  .strip {
+    display: flex; gap: 10px; overflow-x: auto; padding: 12px 18px 18px;
+    scrollbar-width: none; scroll-snap-type: x mandatory;
+  }
+  .strip::-webkit-scrollbar { display: none; }
+  .frame {
+    flex: 0 0 168px; scroll-snap-align: center;
+    border: 1px solid rgba(255,179,71,.35); border-radius: 4px; overflow: hidden;
+    background: #140d06; text-decoration: none; color: inherit;
+  }
+  [data-theme="day"] .frame { background: #fff; border-color: rgba(140,80,10,.3); }
+  .frame .pic { position: relative; aspect-ratio: 4/3; background: #1c1208 center/cover no-repeat; display: grid; place-items: center; }
+  .frame .pic span { font-size: 9px; letter-spacing: .2em; color: rgba(255,179,71,.75); }
+  .frame .cap { padding: 7px 8px 9px; }
+  .frame .cap b { display: block; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .frame .cap i { font-style: normal; font-size: 10px; opacity: .65; }
+  .perf { height: 10px; background: repeating-linear-gradient(90deg, transparent 0 6px, rgba(255,179,71,.35) 6px 12px); }
+  .add { margin: 4px 18px 0; display: flex; gap: 8px; border-top: 1px solid rgba(255,179,71,.25); padding-top: 12px; }
+  .add input {
+    flex: 1; background: transparent; border: 0; border-bottom: 1px solid rgba(255,179,71,.5);
+    color: inherit; font: inherit; font-size: 12px; padding: 6px 0; outline: 0;
+  }
+  .add button {
+    font: inherit; font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+    background: var(--amber); color: #1a1005; border: 0; border-radius: 3px; padding: 8px 14px;
+  }
+  .counters { display: flex; gap: 18px; padding: 14px 18px 26px; font-size: 11px; opacity: .8; }
+  .counters b { display: block; font-size: 17px; color: var(--amber); font-weight: 400; }
+  [data-theme="day"] .counters b { color: #a4550a; }
+  .empty { margin: 0 18px; padding: 26px 12px; text-align: center; border: 1px dashed rgba(255,179,71,.4); border-radius: 4px; font-size: 12px; opacity: .8; }
+</style>
+<link rel="stylesheet" href="fill.css">
+</head>
+<body data-theme="night">
+<div id="shell"></div>
+<div class="hero">
+  <div class="kicker">now showing</div>
+  <h1>Your <em>library</em>, on the reel</h1>
+  <div class="now" id="now">—</div>
+</div>
+<div class="strip" id="strip"></div>
+<div class="reel">
+  <div class="row"><span>on the reel</span><b id="rFiles">0</b></div>
+  <div class="row"><span>held</span><b id="rBytes">0 B</b></div>
+  <div class="row"><span>reels fetched</span><b id="rDl">0</b></div>
+  <div class="note">Every frame above is a real file held in this browser. A frame shows the film's own first
+  second when the browser can decode it, and the word FILM when it cannot - it never shows a picture of something
+  that is not there.</div>
+</div>
+<div class="add">
+  <input id="url" inputmode="url" placeholder="paste a link to add a reel">
+  <button id="go">add</button>
+</div>
+<div class="counters">
+  <div><b id="cFiles">0</b> <span id="cFilesL">reels</span></div>
+  <div><b id="cBytes">0 B</b>on the shelf</div>
+  <div><b id="cDl">0</b>fetched</div>
+</div>
+
+<script src="core.js"></script><script src="shell.js"></script>
+<script>
+(function () {
+  'use strict';
+  var S = window.Stash;
+  Shell.mount('d2', { back: '‹' });
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  function paint() {
+    S.summary().then(function (m) {
+      document.getElementById('cFiles').textContent = m.fileCount;
+      document.getElementById('cFilesL').textContent = m.fileCount === 1 ? 'reel' : 'reels';
+      document.getElementById('cBytes').textContent = S.bytes(m.bytes);
+      document.getElementById('cDl').textContent = m.downloads;
+      document.getElementById('rFiles').textContent = m.fileCount;
+      document.getElementById('rBytes').textContent = S.bytes(m.bytes);
+      document.getElementById('rDl').textContent = m.downloads;
+      document.getElementById('now').textContent = m.fileCount
+        ? (S.lang() === 'ar' ? 'على الرف ' + m.fileCount + ' حاجة، آخرها ' + m.files[0].name : 'On the shelf: ' + m.fileCount + ', most recent ' + m.files[0].name)
+        : (S.lang() === 'ar' ? 'الرف فاضي. الصق رابط تحت.' : 'The shelf is empty. Paste a link below.');
+      var strip = document.getElementById('strip');
+      if (!m.fileCount) {
+        strip.innerHTML = '<div class="empty">' + (S.lang() === 'ar' ? 'مفيش أفلام لسه' : 'No reels yet') + '</div>';
+        return;
+      }
+      strip.innerHTML = m.files.map(function (f) {
+        return '<a class="frame" href="player.html?id=' + encodeURIComponent(f.id) + '">' +
+          '<div class="perf"></div>' +
+          '<div class="pic" data-pic="' + f.id + '"><span>' + (f.type.indexOf('audio') === 0 ? 'AUDIO' : 'FILM') + '</span></div>' +
+          '<div class="cap"><b>' + esc(f.name) + '</b><i>' + S.bytes(f.size) + ' · ' + S.ago(f.addedAt, S.lang()) + '</i></div>' +
+        '</a>';
+      }).join('');
+      m.files.forEach(function (f) { frameOf(f).then(function (url) {
+        if (!url) return;
+        var el = strip.querySelector('[data-pic="' + f.id + '"]');
+        if (el) el.style.backgroundImage = 'url(' + url + ')';
+      }); });
+    });
+  }
+
+  /* A real frame out of the file, the same way the library does it. */
+  function frameOf(f) {
+    return new Promise(function (resolve) {
+      if (f.type.indexOf('video') !== 0 || !f.blob) return resolve(null);
+      var url = URL.createObjectURL(f.blob);
+      var v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.preload = 'auto';
+      var done = false;
+      function fin(val) { if (done) return; done = true; URL.revokeObjectURL(url); resolve(val); }
+      v.addEventListener('loadeddata', function () { try { v.currentTime = Math.min(1, (v.duration || 2) / 3); } catch (e) { fin(null); } });
+      v.addEventListener('seeked', function () {
+        try { var c = document.createElement('canvas'); c.width = 320; c.height = 240;
+          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); fin(c.toDataURL('image/jpeg', .7)); } catch (e) { fin(null); }
+      });
+      v.addEventListener('error', function () { fin(null); });
+      v.src = url;
+      setTimeout(function () { fin(null); }, 5000);
+    });
+  }
+
+  function add() {
+    var input = document.getElementById('url');
+    var url = (input.value || '').trim();
+    if (!/^https?:\/\//i.test(url)) { input.placeholder = S.t('msg.nolink'); return; }
+    document.getElementById('now').textContent = S.t('msg.fetching') + ' …';
+    S.download(url, function (d, t) {
+      document.getElementById('now').textContent = S.t('msg.fetching') + ' ' + S.bytes(d) + (t ? ' / ' + S.bytes(t) : '');
+    }).then(function (f) {
+      input.value = '';
+      document.getElementById('now').textContent = S.t('msg.done') + ' · ' + f.name;
+      paint();
+    }).catch(function (e) {
+      document.getElementById('now').textContent = S.t('msg.failed') + ': ' + e.message;
+    });
+  }
+
+  document.getElementById('go').addEventListener('click', add);
+  document.getElementById('url').addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
+  window.onStashChange = paint;
+  S.setTheme('night'); if (S.lang() !== 'en') S.setLang('en'); else S.apply();
+  paint();
+})();
+</script>
+</body></html>

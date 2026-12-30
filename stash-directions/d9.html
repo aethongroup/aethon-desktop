@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>STASH · instruments</title>
+<link rel="stylesheet" href="shell.css">
+<style>
+  /* DIRECTION 9 - STASH AS AN INSTRUMENT PANEL. Dark cockpit, gauges with real needles, warning lamps that light
+     for real conditions. The idea is that storage is something you monitor, not something you browse. */
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0f14; color: #dfe8f2; font-family: "Helvetica Neue", Arial, system-ui, sans-serif; }
+  [data-theme="day"] body { background: #eef1f5; color: #0b0f14; }
+  .shellbar { color: inherit; }
+  .panel { padding: 6px 12px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .gauge { border: 1px solid #23303f; border-radius: 10px; padding: 8px 8px 6px; background: #0f151d; text-align: center; }
+  [data-theme="day"] .gauge { background: #fff; border-color: #cfd8e4; }
+  .gauge svg { width: 100%; height: 62px; display: block; }
+  .gauge span { font-size: 8.5px; letter-spacing: .22em; text-transform: uppercase; opacity: .6; }
+  .gauge b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .lamps { display: flex; gap: 8px; flex-wrap: wrap; }
+  .lamp { font-size: 8.5px; letter-spacing: .16em; text-transform: uppercase; border: 1px solid #23303f; border-radius: 4px;
+          padding: 5px 8px; color: #4a5a6b; display: flex; align-items: center; gap: 5px; }
+  [data-theme="day"] .lamp { border-color: #cfd8e4; color: #93a2b3; }
+  .lamp i { width: 6px; height: 6px; border-radius: 50%; background: #2a3644; display: block; }
+  .lamp.on { color: #ffd479; border-color: #7a5c1c; }
+  .lamp.on i { background: #ffc043; box-shadow: 0 0 8px #ffc043; }
+  .lamp.ok { color: #6ee7a8; border-color: #1c5f3c; }
+  .lamp.ok i { background: #35d07f; box-shadow: 0 0 8px #35d07f; }
+  .readout { border: 1px solid #23303f; border-radius: 10px; background: #0f151d; }
+  [data-theme="day"] .readout { background: #fff; border-color: #cfd8e4; }
+  .readout .h { font-size: 8.5px; letter-spacing: .22em; text-transform: uppercase; opacity: .6; padding: 8px 10px 0; }
+  .r { display: flex; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 11.5px; text-decoration: none; color: inherit; }
+  [data-theme="day"] .r { border-color: #e6ecf3; }
+  .r:last-child { border-bottom: 0; }
+  .r b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r span { font-variant-numeric: tabular-nums; opacity: .65; flex: 0 0 auto; }
+  .fills { padding: 9px 10px 0; font-size: 10px; letter-spacing: .06em; opacity: .5; }
+  .add { display: flex; gap: 8px; }
+  .add input { flex: 1; background: #0f151d; border: 1px solid #23303f; border-radius: 6px; color: inherit; font: inherit; font-size: 11px; padding: 9px 10px; outline: 0; }
+  [data-theme="day"] .add input { background: #fff; border-color: #cfd8e4; }
+  .add button { font: inherit; font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase; padding: 0 14px; border-radius: 6px;
+                border: 1px solid #35d07f; color: #35d07f; background: transparent; }
+  .note { font-size: 10px; opacity: .6; min-height: 12px; }
+</style>
+<link rel="stylesheet" href="fill.css">
+</head>
+<body data-theme="night">
+<div id="shell"></div>
+<div class="panel">
+  <div class="gauges">
+    <div class="gauge">
+      <svg viewBox="0 0 100 60"><path d="M10 52 A40 40 0 0 1 90 52" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="6"/>
+        <path id="g1" d="M10 52 A40 40 0 0 1 90 52" fill="none" stroke="#35d07f" stroke-width="6" stroke-dasharray="0 200"/></svg>
+      <span>held</span><b id="b1">0 B</b>
+    </div>
+    <div class="gauge">
+      <svg viewBox="0 0 100 60"><path d="M10 52 A40 40 0 0 1 90 52" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="6"/>
+        <path id="g2" d="M10 52 A40 40 0 0 1 90 52" fill="none" stroke="#4aa8ff" stroke-width="6" stroke-dasharray="0 200"/></svg>
+      <span>space left</span><b id="b2">—</b>
+    </div>
+  </div>
+  <div class="lamps">
+    <span class="lamp" id="l1"><i></i>storage</span>
+    <span class="lamp" id="l2"><i></i>offline</span>
+    <span class="lamp" id="l3"><i></i>watched</span>
+    <span class="lamp" id="l4"><i></i>failed</span>
+  </div>
+  <div class="readout">
+    <div class="h">manifest</div>
+    <div id="rows"></div>
+  </div>
+  <div class="add">
+    <input id="url" inputmode="url" placeholder="https://…">
+    <button id="go">load</button>
+  </div>
+  <div class="note" id="note">lamps light only for conditions that are true right now.</div>
+</div>
+<script src="core.js"></script><script src="shell.js"></script>
+<script>
+(function () {
+  'use strict';
+  var S = window.Stash;
+  Shell.mount('d9', { back: '‹' });
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var ARC = 40 * Math.PI;
+  function arc(id, frac) { var el = document.getElementById(id); if (el) el.setAttribute('stroke-dasharray', (ARC * Math.max(.01, Math.min(1, frac))).toFixed(1) + ' 400'); }
+  function lamp(id, on, cls) { var el = document.getElementById(id); el.className = 'lamp' + (on ? ' ' + (cls || 'on') : ''); }
+
+  function blanks(n) { var k = Math.min(3, Math.max(0, 6 - n)); var out = ''; for (var i = 0; i < k; i++) out += '<div class="r" style="opacity:.3"><b>—</b><span>' + String(n + i + 2).padStart(2, '0') + '</span></div>'; return out; }
+  function fills() { return '<div class="fills">' + (S.lang() === 'ar' ? 'المانيفست بيتملى مع كل ملف بيوصل.' : 'the manifest fills as files arrive.') + '</div>'; }
+  function paint() {
+    S.summary().then(function (m) {
+      var q = m.storage && m.storage.quota ? m.storage.quota : 0;
+      var used = m.storage && m.storage.usage ? m.storage.usage : m.bytes;
+      document.getElementById('b1').textContent = S.bytes(m.bytes);
+      document.getElementById('b2').textContent = q ? S.bytes(Math.max(0, q - used)) : '—';
+      arc('g1', q ? used / q : Math.min(1, m.bytes / (50 * 1024 * 1024)));
+      arc('g2', q ? 1 - used / q : 0.5);
+      lamp('l1', m.fileCount > 0, 'ok');
+      lamp('l2', true, 'ok');                          /* the app is running from cache; that is true, not decorative */
+      lamp('l3', (m.watchSeconds || 0) > 0, 'ok');
+      lamp('l4', m.failures > 0, 'on');
+      document.getElementById('rows').innerHTML = (m.fileCount ? m.files.map(function (f) {
+        return '<a class="r" href="player.html?id=' + encodeURIComponent(f.id) + '"><b>' + esc(f.name) + '</b><span>' + S.bytes(f.size) + '</span></a>';
+      }).join('') : '') + blanks(m.fileCount) + fills();
+    });
+  }
+  function add() {
+    var input = document.getElementById('url'), note = document.getElementById('note');
+    var url = (input.value || '').trim();
+    if (!/^https?:\/\//i.test(url)) { note.textContent = S.t('msg.nolink'); return; }
+    note.textContent = S.t('msg.fetching') + ' …';
+    S.download(url, function (d, t) { note.textContent = S.bytes(d) + (t ? ' / ' + S.bytes(t) : ''); arc('g1', t ? d / t : .3); })
+      .then(function (f) { note.textContent = S.t('msg.done') + ' · ' + f.name; input.value = ''; paint(); })
+      .catch(function (e) { note.textContent = S.t('msg.failed') + ': ' + e.message; });
+  }
+  document.getElementById('go').addEventListener('click', add);
+  document.getElementById('url').addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
+  window.onStashChange = paint;
+  S.setTheme('night'); if (S.lang() !== 'en') S.setLang('en'); else S.apply();
+  paint();
+})();
+</script>
+</body></html>

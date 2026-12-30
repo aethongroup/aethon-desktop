@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>STASH · deck</title>
+<link rel="stylesheet" href="shell.css">
+<style>
+  /* DIRECTION 5 - STASH AS A HI-FI DECK. Brushed metal, one display, two meters, a transport row. The idea is
+     hardware: the library is a rack of tracks and the numbers are needles that move with real bytes. */
+  :root { --alu: #c9ccd2; --alu-2: #9aa0a8; --screen: #0d1b12; --lcd: #7dffb0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; color: #14171c;
+    background: linear-gradient(180deg, #e8eaee, var(--alu) 30%, var(--alu-2));
+    font-family: "Helvetica Neue", Arial, system-ui, sans-serif; }
+  [data-theme="night"] body { color: #e7e9ee; background: linear-gradient(180deg, #2a2d33, #1b1e23 40%, #12151a); }
+  .shellbar { color: inherit; }
+  .deck { margin: 4px 14px 0; border-radius: 14px; padding: 14px;
+    background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.25));
+    border: 1px solid rgba(0,0,0,.18); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 8px 24px -14px rgba(0,0,0,.7); }
+  [data-theme="night"] .deck { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); border-color: rgba(255,255,255,.1); }
+  .brand { display: flex; justify-content: space-between; align-items: baseline; font-size: 9px; letter-spacing: .28em; text-transform: uppercase; opacity: .7; }
+  .screen {
+    margin: 10px 0; border-radius: 8px; padding: 12px; background: var(--screen); color: var(--lcd);
+    font-family: ui-monospace, monospace; border: 1px solid #000; box-shadow: inset 0 0 24px rgba(125,255,176,.12);
+  }
+  .screen .big { font-size: 26px; letter-spacing: .04em; }
+  .screen .small { font-size: 10px; opacity: .8; display: flex; justify-content: space-between; margin-top: 4px; }
+  .meters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .meter { background: rgba(0,0,0,.10); border-radius: 8px; padding: 8px; border: 1px solid rgba(0,0,0,.12); }
+  [data-theme="night"] .meter { background: rgba(0,0,0,.35); border-color: rgba(255,255,255,.08); }
+  .meter svg { width: 100%; height: 46px; display: block; }
+  .meter span { display: block; font-size: 8.5px; letter-spacing: .2em; text-transform: uppercase; opacity: .65; text-align: center; margin-top: 2px; }
+  .tracks { border-top: 1px solid rgba(0,0,0,.15); }
+  [data-theme="night"] .tracks { border-color: rgba(255,255,255,.1); }
+  .tr.blank { opacity: .5; }
+  .tr { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid rgba(0,0,0,.08); text-decoration: none; color: inherit; }
+  [data-theme="night"] .tr { border-color: rgba(255,255,255,.06); }
+  .tr .no { font-family: ui-monospace, monospace; font-size: 10px; opacity: .6; width: 20px; }
+  .tr b { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .tr i { font-style: normal; font-size: 10px; opacity: .6; }
+  .transport { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+  .knob { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(0,0,0,.25);
+    background: radial-gradient(circle at 35% 30%, #fff, #b9bec6 60%, #7f858e);
+    box-shadow: 0 2px 6px rgba(0,0,0,.35); flex: 0 0 auto; }
+  .transport input { flex: 1; background: rgba(255,255,255,.6); border: 1px solid rgba(0,0,0,.2); border-radius: 6px; font: inherit; font-size: 11px; padding: 8px 10px; outline: 0; }
+  [data-theme="night"] .transport input { background: rgba(0,0,0,.35); color: inherit; border-color: rgba(255,255,255,.12); }
+  .transport button { font: inherit; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; padding: 9px 14px; border-radius: 6px;
+    border: 1px solid rgba(0,0,0,.25); background: linear-gradient(180deg, #fff, #cfd3d9); }
+  [data-theme="night"] .transport button { background: linear-gradient(180deg, #3a3f47, #23272d); color: #e7e9ee; border-color: rgba(255,255,255,.12); }
+  .note { font-size: 10px; opacity: .65; padding: 10px 2px 26px; }
+  .empty { padding: 18px 2px; font-size: 11px; opacity: .7; }
+</style>
+<link rel="stylesheet" href="fill.css">
+</head>
+<body data-theme="day">
+<div id="shell"></div>
+<div class="deck">
+  <div class="brand"><span>STASH · DECK</span><span id="mode">STANDBY</span></div>
+  <div class="screen">
+    <div class="big" id="big">0</div>
+    <div class="small"><span id="sub">tracks</span><span id="sub2">0 B</span></div>
+  </div>
+  <div class="meters">
+    <div class="meter"><svg viewBox="0 0 100 46" id="m1"><path d="M6 40 A44 44 0 0 1 94 40" fill="none" stroke="rgba(0,0,0,.18)" stroke-width="5"/><path id="n1" d="M6 40 A44 44 0 0 1 94 40" fill="none" stroke="#1f9d55" stroke-width="5" stroke-dasharray="0 200"/></svg><span>held</span></div>
+    <div class="meter"><svg viewBox="0 0 100 46" id="m2"><path d="M6 40 A44 44 0 0 1 94 40" fill="none" stroke="rgba(0,0,0,.18)" stroke-width="5"/><path id="n2" d="M6 40 A44 44 0 0 1 94 40" fill="none" stroke="#c98a1f" stroke-width="5" stroke-dasharray="0 200"/></svg><span>fetched</span></div>
+  </div>
+  <div class="tracks" id="tracks"></div>
+  <div class="transport">
+    <span class="knob"></span>
+    <input id="url" inputmode="url" placeholder="link to record">
+    <button id="go">rec</button>
+  </div>
+  <div class="note" id="note">every figure on this deck is read from what is stored in this browser.</div>
+</div>
+<script src="core.js"></script><script src="shell.js"></script>
+<script>
+(function () {
+  'use strict';
+  var S = window.Stash;
+  Shell.mount('d5', { back: '‹' });
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var ARC = 2 * Math.PI * 44 / 2;   /* half a circle: the needle's full travel */
+
+  function needle(id, frac) {
+    var el = document.getElementById(id);
+    if (el) el.setAttribute('stroke-dasharray', (ARC * Math.max(0.02, Math.min(1, frac))).toFixed(1) + ' 400');
+  }
+
+  function blanks(n) { var out = ''; for (var i = 0; i < Math.max(4, 9 - n); i++) out += '<div class="tr blank"><span class="no">' + String(n + i + 1).padStart(2, '0') + '</span><span class="grow" style="opacity:.35">—</span></div>'; return out; }
+  function paint() {
+    S.summary().then(function (m) {
+      document.getElementById('big').textContent = m.fileCount;
+      document.getElementById('sub').textContent = S.lang() === 'ar' ? 'مقطع' : 'tracks';
+      document.getElementById('sub2').textContent = S.bytes(m.bytes);
+      document.getElementById('mode').textContent = m.downloads ? 'PLAYED ' + m.downloads : 'STANDBY';
+      needle('n1', m.storage && m.storage.quota ? m.storage.usage / m.storage.quota : Math.min(1, m.bytes / (50 * 1024 * 1024)));
+      needle('n2', Math.min(1, m.downloads / 10));
+      var host = document.getElementById('tracks');
+      if (!m.fileCount) { host.innerHTML = '<div class="empty">' + (S.lang() === 'ar' ? 'مفيش مقاطع مسجلة' : 'No tracks recorded') + '</div>'; return; }
+      host.innerHTML = m.files.map(function (f, i) {
+        return '<a class="tr" href="player.html?id=' + encodeURIComponent(f.id) + '">' +
+          '<span class="no">' + String(i + 1).padStart(2, '0') + '</span>' +
+          '<span class="grow"><b>' + esc(f.name) + '</b><i>' + S.bytes(f.size) + ' · ' + S.ago(f.addedAt, S.lang()) + '</i></span>' +
+          '<span style="opacity:.5">▶</span></a>';
+      }).join('') + blanks(m.fileCount);
+    });
+  }
+
+  function add() {
+    var input = document.getElementById('url'), note = document.getElementById('note');
+    var url = (input.value || '').trim();
+    if (!/^https?:\/\//i.test(url)) { note.textContent = S.t('msg.nolink'); return; }
+    note.textContent = S.t('msg.fetching') + ' …';
+    S.download(url, function (d, t) {
+      note.textContent = S.bytes(d) + (t ? ' / ' + S.bytes(t) : '');
+      needle('n2', t ? d / t : 0.4);
+    }).then(function (f) { note.textContent = S.t('msg.done') + ' · ' + f.name; input.value = ''; paint(); })
+      .catch(function (e) { note.textContent = S.t('msg.failed') + ': ' + e.message; });
+  }
+  document.getElementById('go').addEventListener('click', add);
+  document.getElementById('url').addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
+  window.onStashChange = paint;
+  S.setTheme('day'); if (S.lang() !== 'en') S.setLang('en'); else S.apply();
+  paint();
+})();
+</script>
+</body></html>

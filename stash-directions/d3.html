@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>STASH · archive</title>
+<link rel="stylesheet" href="shell.css">
+<style>
+  /* DIRECTION 3 - STASH AS AN ARCHIVE. Paper, ink, catalogue numbers, a ledger. The idea is custody: every file
+     is an accession with a number, a date and a size, and the shelf is a catalogue drawer. */
+  :root { --ink: #14110c; --paper: #f7f4ec; --rule: #cfc7b4; --stamp: #8a2b1f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font-family: "Iowan Old Style", "Palatino Linotype", Georgia, "Noto Naskh Arabic", serif; }
+  [data-theme="night"] body { background: #16150f; color: #ece6d6; --paper: #16150f; --rule: #3a362b; }
+  .shellbar { color: inherit; }
+  .masthead { padding: 2px 20px 10px; border-bottom: 2px solid currentColor; }
+  .masthead .row { display: flex; justify-content: space-between; font-size: 9.5px; letter-spacing: .22em; text-transform: uppercase; opacity: .7; }
+  [dir="rtl"] .masthead .row { letter-spacing: 0; }
+  h1 { font-size: 27px; margin: 8px 0 0; font-weight: 400; letter-spacing: -.01em; }
+  h1 small { display: block; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; opacity: .6; margin-top: 6px; }
+  .ledger { padding: 6px 20px 0; font-size: 11px; display: flex; gap: 20px; opacity: .8; }
+  .card { margin: 14px 20px; border: 1px solid var(--rule); background: transparent; padding: 12px 14px; position: relative; }
+  .card:before { content: ""; position: absolute; inset: 4px; border: 1px solid var(--rule); opacity: .5; pointer-events: none; }
+  .card .no { font-size: 10px; letter-spacing: .18em; opacity: .65; }
+  .card h2 { font-size: 16px; font-weight: 400; margin: 4px 0 6px; line-height: 1.25; }
+  .card .facts { font-size: 11px; opacity: .75; display: flex; gap: 14px; }
+  .card a { color: inherit; }
+  .stamp {
+    position: absolute; inset-inline-end: 12px; top: 12px; transform: rotate(-7deg);
+    border: 2px solid var(--stamp); color: var(--stamp); font-size: 9px; letter-spacing: .18em;
+    padding: 3px 7px; border-radius: 3px; opacity: .85;
+  }
+  [data-theme="night"] .stamp { border-color: #c9584a; color: #c9584a; }
+  .form { margin: 18px 20px 30px; border-top: 1px solid var(--rule); padding-top: 12px; }
+  .form label { display: block; font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; opacity: .6; margin-bottom: 6px; }
+  .form .line { display: flex; gap: 8px; }
+  .form input { flex: 1; background: transparent; border: 0; border-bottom: 1px solid var(--rule); font: inherit; color: inherit; padding: 6px 0; outline: 0; }
+  .form button { font: inherit; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; background: transparent;
+                 border: 1px solid currentColor; color: inherit; padding: 8px 14px; }
+  .empty { margin: 20px; text-align: center; font-size: 12px; opacity: .7; }
+  /* A register with one accession in it still has things to say: how many, how much, when the last one came
+     in, and which number the next one takes. Those are real figures, so they are allowed to fill the page.
+     The ruled paper below them is a short strip of texture, not a table waiting for rows: it is fixed height,
+     a third of its old weight, and it fades out, so nothing on it can be counted. */
+  .sofar { margin: 16px 20px 0; }
+  .sofar-h { font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; opacity: .6;
+             border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+  .sofar-row { display: flex; justify-content: space-between; font-size: 11.5px; padding: 7px 0;
+               border-bottom: 1px dotted var(--rule); }
+  .sofar-row span { opacity: .7; }
+  .sofar-row b { font-weight: 400; font-variant-numeric: tabular-nums; }
+  .voice { font-size: 12px; line-height: 1.55; opacity: .8; margin: 12px 0 0; max-width: 32ch; }
+  .blank { height: 56px; margin: 12px 20px 0;
+    background-image: repeating-linear-gradient(180deg, transparent 0 33px, var(--rule) 33px 33.6px);
+    opacity: .16;
+    -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,.9), rgba(0,0,0,0) 88%);
+    mask-image: linear-gradient(180deg, rgba(0,0,0,.9), rgba(0,0,0,0) 88%); }
+</style>
+<link rel="stylesheet" href="fill.css">
+</head>
+<body data-theme="day">
+<div id="shell"></div>
+<div class="masthead">
+  <div class="row"><span>accession register</span><span id="today"></span></div>
+  <h1>STASH <small data-t="app.tag"></small></h1>
+  <div class="ledger">
+    <span><b id="nFiles">0</b> <span id="nFilesL">entries</span></span>
+    <span><b id="nBytes">0 B</b> held</span>
+    <span><b id="nDl">0</b> acquired</span>
+  </div>
+</div>
+<div id="cards"></div>
+<div class="sofar">
+  <div class="sofar-h">the register, so far</div>
+  <div class="sofar-row"><span>accessions</span><b id="sCount">0</b></div>
+  <div class="sofar-row"><span>shelf weight</span><b id="sBytes">0 B</b></div>
+  <div class="sofar-row"><span>last entry</span><b id="sLast">—</b></div>
+  <div class="sofar-row"><span>next number</span><b id="sNext">№ 0001</b></div>
+  <p class="voice" id="sVoice">Nothing has been accessioned yet. A link pasted below takes number 0001, and this page re-sets itself from the real figures.</p>
+  <div class="blank"></div>
+</div>
+<div class="form">
+  <label for="url">accession a new item</label>
+  <div class="line">
+    <input id="url" inputmode="url" placeholder="https://…">
+    <button id="go">register</button>
+  </div>
+  <div class="facts" id="note" style="font-size:11px;opacity:.7;margin-top:8px"></div>
+</div>
+
+<script src="core.js"></script><script src="shell.js"></script>
+<script>
+(function () {
+  'use strict';
+  var S = window.Stash;
+  Shell.mount('d3', { back: '‹' });
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  function paint() {
+    document.getElementById('today').textContent = new Date().toLocaleDateString(S.lang() === 'ar' ? 'ar-EG' : 'en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+    S.summary().then(function (m) {
+      document.getElementById('nFiles').textContent = m.fileCount;
+      var pad = function (n) { return ('000' + n).slice(-4); };
+      document.getElementById('sCount').textContent = m.fileCount;
+      document.getElementById('sBytes').textContent = S.bytes(m.bytes);
+      document.getElementById('sLast').textContent = m.files.length ? new Date(m.files[0].addedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+      document.getElementById('sNext').textContent = '№ ' + pad(m.fileCount + 1);
+      document.getElementById('sVoice').textContent = m.fileCount
+        ? 'Every line above is a figure this browser reported, not a drawing of one. The next accession takes number ' + pad(m.fileCount + 1) + '.'
+        : 'Nothing has been accessioned yet. A link pasted below takes number 0001, and this page re-sets itself from the real figures.';
+      document.getElementById('nFilesL').textContent = m.fileCount === 1 ? 'entry' : 'entries';
+      document.getElementById('nBytes').textContent = S.bytes(m.bytes);
+      document.getElementById('nDl').textContent = m.downloads;
+      var host = document.getElementById('cards');
+      if (!m.fileCount) { host.innerHTML = '<div class="empty">' + (S.lang() === 'ar' ? 'السجل فاضي' : 'The register is empty') + '</div>'; return; }
+      host.innerHTML = m.files.map(function (f, i) {
+        return '<div class="card">' +
+          '<span class="stamp">held</span>' +
+          '<div class="no">№ ' + String(i + 1).padStart(4, '0') + '</div>' +
+          '<h2><a href="player.html?id=' + encodeURIComponent(f.id) + '" style="text-decoration:none">' + esc(f.name) + '</a></h2>' +
+          '<div class="facts"><span>' + S.bytes(f.size) + '</span><span>' + esc(f.type) + '</span>' +
+          '<span>' + new Date(f.addedAt).toLocaleDateString(S.lang() === 'ar' ? 'ar-EG' : 'en-GB') + '</span></div>' +
+        '</div>';
+      }).join('');
+    });
+  }
+
+  function add() {
+    var input = document.getElementById('url'), note = document.getElementById('note');
+    var url = (input.value || '').trim();
+    if (!/^https?:\/\//i.test(url)) { note.textContent = S.t('msg.nolink'); return; }
+    note.textContent = S.t('msg.fetching') + ' …';
+    S.download(url, function (d) { note.textContent = S.t('msg.fetching') + ' ' + S.bytes(d); })
+      .then(function (f) { note.textContent = S.t('msg.done') + ' · ' + f.name; input.value = ''; paint(); })
+      .catch(function (e) { note.textContent = S.t('msg.failed') + ': ' + e.message; });
+  }
+  document.getElementById('go').addEventListener('click', add);
+  document.getElementById('url').addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
+  window.onStashChange = paint;
+  S.setTheme('day'); if (S.lang() !== 'en') S.setLang('en'); else S.apply();
+  paint();
+})();
+</script>
+</body></html>

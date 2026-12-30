@@ -1,0 +1,14 @@
+/* the shared shell, deliberately plain: each direction restyles these three rules in its own world */
+.shellbar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px 4px;
+}
+.shellback {
+  text-decoration: none; color: inherit; opacity: .6;
+  font-size: 20px; line-height: 1; padding: 4px 8px; border-radius: 8px;
+}
+.shellbtn {
+  font: inherit; font-size: 10px; letter-spacing: .04em;
+  background: transparent; border: 1px solid currentColor; color: inherit; opacity: .55;
+  border-radius: 8px; padding: 4px 8px; cursor: pointer;
+}

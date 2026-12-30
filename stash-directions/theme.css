@@ -1,0 +1,236 @@
+/* STASH directions - the shared skin.
+ *
+ * The language the sheet uses: a near-black violet ground, blue-violet edges that glow, big numbers set in a
+ * tabular face so a column of them lines up, small mono labels in caps, and one card per idea. Day is the same
+ * system with the ground turned over - not a different design.
+ *
+ * Nothing here draws a number or a picture: every value on a page is written by the page from real state.
+ */
+:root {
+  --violet: #7c4dff;
+  --violet-2: #a273ff;
+  --blue: #4d8dff;
+  --glow: 0 0 0 1px rgba(124, 77, 255, .35), 0 12px 40px -12px rgba(124, 77, 255, .55);
+  --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", "Courier New", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", "Noto Naskh Arabic", "Noto Sans Arabic", sans-serif;
+  --r: 18px;
+  --pad: 16px;
+}
+
+[data-theme="night"] {
+  --bg: #07060f;
+  --bg-2: #0c0a1a;
+  --card: rgba(20, 17, 38, .82);
+  --card-2: rgba(28, 23, 54, .72);
+  --line: rgba(124, 77, 255, .22);
+  --line-2: rgba(255, 255, 255, .07);
+  --text: #ece9ff;
+  --dim: #9a93c4;
+  --dim-2: #6f6796;
+  --accent: var(--violet-2);
+  --ok: #3ddc97;
+  --bad: #ff6b8a;
+  --ring-track: rgba(124, 77, 255, .18);
+}
+
+[data-theme="day"] {
+  --bg: #f4f2fb;
+  --bg-2: #ffffff;
+  --card: rgba(255, 255, 255, .92);
+  --card-2: rgba(245, 243, 255, .95);
+  --line: rgba(80, 50, 190, .18);
+  --line-2: rgba(10, 5, 40, .08);
+  --text: #16102e;
+  --dim: #5b5480;
+  --dim-2: #837ca6;
+  --accent: #5a2bd8;
+  --ok: #0f9d63;
+  --bad: #c32347;
+  --ring-track: rgba(90, 43, 216, .16);
+  --glow: 0 0 0 1px rgba(90, 43, 216, .18), 0 14px 34px -18px rgba(40, 20, 110, .45);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+body {
+  min-height: 100vh;
+  background-image:
+    radial-gradient(120% 70% at 12% -10%, rgba(124, 77, 255, .30), transparent 60%),
+    radial-gradient(110% 60% at 92% 0%, rgba(77, 141, 255, .22), transparent 55%);
+  background-repeat: no-repeat;
+  padding-bottom: 84px;
+}
+
+[data-theme="day"] body {
+  background-image:
+    radial-gradient(120% 70% at 12% -10%, rgba(124, 77, 255, .14), transparent 60%),
+    radial-gradient(110% 60% at 92% 0%, rgba(77, 141, 255, .12), transparent 55%);
+}
+
+.wrap { max-width: 520px; margin: 0 auto; padding: var(--pad); }
+
+h1, h2, h3 { margin: 0; font-weight: 700; letter-spacing: -.01em; }
+h1 { font-size: 24px; }
+h2 { font-size: 18px; }
+h3 { font-size: 15px; }
+
+.mono {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+/* ARABIC IS NOT LETTER-SPACED. A monospace face and .12em of tracking are right for "STORAGE" and wrong for
+   "المساحة": the letters of an Arabic word join, and spacing them pulls the word apart into shapes. So in an
+   RTL page the label keeps its size, its colour and its caps role, and loses the two properties that break it. */
+[dir="rtl"] .mono {
+  font-family: var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 11px;
+}
+
+.num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -.02em;
+}
+
+.card {
+  background: linear-gradient(180deg, var(--card), var(--card-2));
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--glow);
+  padding: 14px;
+}
+
+.row { display: flex; align-items: center; gap: 10px; }
+.col { display: flex; flex-direction: column; gap: 10px; }
+.spread { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.grow { flex: 1; min-width: 0; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+
+button.primary {
+  background: linear-gradient(135deg, var(--violet), var(--blue));
+  border: 0;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 10px 26px -12px rgba(124, 77, 255, .9);
+}
+
+button.ghost { background: transparent; }
+
+input, textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 11px 12px;
+  width: 100%;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card-2);
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.chip.on { color: var(--text); border-color: var(--accent); }
+
+.bar { height: 6px; border-radius: 999px; background: var(--ring-track); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--violet), var(--blue)); }
+
+.tag {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  color: var(--dim);
+}
+
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+.dot.bad { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
+.dot.wait { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+
+.empty {
+  border: 1px dashed var(--line);
+  border-radius: var(--r);
+  padding: 22px 16px;
+  text-align: center;
+  color: var(--dim);
+}
+
+/* the tab bar the directions share, so a person can move between them on a phone */
+.tabs {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 8px 6px 10px;
+  background: linear-gradient(180deg, transparent, var(--bg) 40%);
+  border-top: 1px solid var(--line-2);
+  backdrop-filter: blur(10px);
+  z-index: 50;
+}
+
+.tabs::-webkit-scrollbar { display: none; }
+
+.tabs a {
+  flex: 0 0 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 2px;
+  border-radius: 10px;
+  color: var(--dim-2);
+  text-decoration: none;
+  font-size: 9px;
+  font-family: var(--sans);
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 56px;
+}
+
+.tabs a.on { color: var(--accent); background: rgba(124, 77, 255, .10); }
+.tabs svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

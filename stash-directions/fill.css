@@ -1,0 +1,55 @@
+/* Shared layout repair: every direction fills the phone screen instead of stopping halfway down it, and no
+   flex row is allowed to push the page wider than the viewport. */
+html { height: 100%; }
+body { min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
+input, button, select, textarea { min-width: 0; max-width: 100%; }
+#shell { flex: 0 0 auto; }
+h1, h2, p { overflow-wrap: break-word; }
+
+/* d1 console: the log takes the slack, the prompt sits at the bottom like a real terminal */
+body > .log { flex: 1; }
+body > .files { margin-top: auto; }
+
+/* d2 cinema: frames keep their shape; the strip does not stretch them */
+body > .strip { flex: 0 0 auto; }
+body > .counters { margin-top: auto; }
+
+/* d3 archive: the register card area grows and keeps ruled paper under the last entry */
+body > #cards { flex: 1; }
+body > .form { margin-top: auto; }
+
+/* d4 arcade: the cabinet fills the screen */
+body > .cab { flex: 1; display: flex; flex-direction: column; }
+.cab > .tiles { flex: 1; align-content: stretch; }
+.cab .slot { border: 2px dashed #3a2470; border-radius: 14px; min-height: 108px; display: grid; place-items: center; font-size: 9px; letter-spacing: .2em; text-transform: uppercase; opacity: .4; }
+.cab > .foot { margin-top: auto; }
+
+/* d5 deck: the deck is the screen */
+body > .deck { flex: 1; display: flex; flex-direction: column; }
+.deck > .tracks { flex: 1; }
+
+/* d7 issue: the letters box is pinned to the foot of the page */
+body > .letters { margin-top: auto; }
+
+/* d8 tapes: the shelf takes the slack, the recorder sits at the bottom */
+body > .shelf { flex: 1; }
+
+/* d9 instruments: the manifest takes the slack */
+body > .panel { flex: 1; }
+.panel > .readout { flex: 1; display: flex; flex-direction: column; }
+.readout > #rows { flex: 1; }
+
+/* d10 poster: the table takes the slack */
+body > .poster { flex: 1; display: flex; flex-direction: column; }
+.poster > table { flex: 0 0 auto; }
+.poster { }
+.poster > table td { vertical-align: top; }
+.poster > .add { margin-top: auto; }
+
+/* d6 sky is fixed-position and already full bleed */
+
+/* d2: the reel detail sits under the strip and takes the slack, so the page reads top to bottom */
+body > .reel { flex: 1; padding: 0 18px; display: flex; flex-direction: column; gap: 10px; }
+.reel .row { display: flex; justify-content: space-between; font-size: 11px; opacity: .8; border-bottom: 1px solid rgba(255,179,71,.2); padding: 9px 0; }
+.reel .row b { color: var(--amber); font-weight: 400; }
+.reel .note { font-size: 10.5px; opacity: .55; line-height: 1.6; margin-top: auto; padding-bottom: 10px; }

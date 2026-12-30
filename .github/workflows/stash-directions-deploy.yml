@@ -1,0 +1,99 @@
+name: STASH directions, the ten directions on a host that can run them
+
+# These pages are not pictures of an app: each one reads the browser's own storage, fetches a link into a
+# real Blob in IndexedDB, and plays the file back. The File viewer blocks IndexedDB and blob downloads, so a
+# File link can show the look of a direction and never what it does. This publishes the same folder as plain
+# files on its own Pages project, which is the only way the pages can be what they are.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'stash-directions/**'
+      - '.github/workflows/stash-directions-deploy.yml'
+permissions:
+  contents: read
+concurrency:
+  group: stash-directions-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The folder is ten directions and an index, before anything is uploaded
+        run: |
+          set -euo pipefail
+          test -f stash-directions/index.html || { echo "::error title=no index::stash-directions/index.html is not in this tree"; exit 1; }
+          test -f stash-directions/core.js || { echo "::error title=no core::stash-directions/core.js is not in this tree, and every page loads it"; exit 1; }
+          n=$(ls stash-directions/d*.html | wc -l)
+          [ "$n" -eq 10 ] || { echo "::error title=not ten directions::$n direction pages in the tree, expected 10"; exit 1; }
+          echo "ten directions, index and core present: $(ls stash-directions | tr '\n' ' ')"
+
+      - name: The project exists, or is made once, and a refusal is named here
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          OUT=/tmp/create.log
+          # The create is allowed to fail for exactly one reason: the project is already there. Every other
+          # answer - a token that cannot see Pages, a wrong account id, an expired secret - is a real refusal,
+          # and it is named here with the lines wrangler printed rather than three steps later as "the deploy
+          # failed", with the cause in a log nobody opens.
+          bash tools/release/wrangler.sh pages project create stash-directions --production-branch main > "$OUT" 2>&1
+          RC=$?
+          echo "wrangler pages project create exited $RC; what it said:"
+          cat "$OUT" || true
+          if [ "$RC" -eq 0 ]; then
+            echo "the project is there (created now)"
+            exit 0
+          fi
+          if grep -qiE 'already exists|already have a project|already have this project|project with this name' "$OUT"; then
+            echo "the project already exists, which is the normal answer after the first run"
+            exit 0
+          fi
+          echo "::error title=Pages project create was refused::wrangler exited $RC and did not say the project already exists. The lines above are its own words; a token scope, account id or auth problem shows here rather than at the deploy step."
+          exit 1
+
+      - name: Deploy, and refuse a deploy that never said it finished
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          bash tools/release/wrangler.sh pages deploy stash-directions --project-name stash-directions \
+            --branch main --commit-dirty=true --commit-hash "$GITHUB_SHA" \
+            --commit-message "STASH directions from $GITHUB_SHA" 2>&1 | tee /tmp/deploy.txt
+          RC=${PIPESTATUS[0]}
+          if [ "$RC" -ne 0 ]; then
+            echo "::error title=Pages deploy failed::wrangler exited $RC; its last 15 lines follow."
+            tail -15 /tmp/deploy.txt || true
+            exit 1
+          fi
+          grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || {
+            echo "::error title=Pages deploy printed no success::wrangler exited 0 but never said the deployment finished."
+            tail -15 /tmp/deploy.txt || true
+            exit 1
+          }
+          URL=$(grep -oE 'https://[a-z0-9-]+\.pages\.dev' /tmp/deploy.txt | tail -1 || true)
+          echo "DEPLOYED $URL" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Ask the address what it serves, and that a direction is really there
+        run: |
+          set -euo pipefail
+          HOST=https://stash-directions.pages.dev
+          for p in / /d1.html /d6.html /d10.html /core.js; do
+            CODE=$(curl -s -o /tmp/body -w '%{http_code}' "$HOST$p")
+            echo "$p -> $CODE ($(wc -c < /tmp/body) bytes)"
+            [ "$CODE" = "200" ] || { echo "::error title=host does not serve $p::got $CODE from $HOST$p"; exit 1; }
+          done
+          curl -s "$HOST/d10.html" > /tmp/d10
+          grep -q 'the table fills as files arrive' /tmp/d10 || { echo "::error title=d10 served but empty::the poster page answered 200 without its own copy in it"; exit 1; }
+          curl -s "$HOST/" > /tmp/index
+          for n in 1 2 3 4 5 6 7 8 9 10; do
+            grep -q "d$n.html" /tmp/index || { echo "::error title=index is missing d$n::the served index does not link direction $n"; exit 1; }
+          done
+          echo "the host serves the index, all ten directions and the core, and the poster page carries its own words."

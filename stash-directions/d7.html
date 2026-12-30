@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>STASH · issue</title>
+<link rel="stylesheet" href="shell.css">
+<style>
+  /* DIRECTION 7 - STASH AS A PUBLICATION. Newsprint white, one enormous serif headline, an editorial column and a
+     running order. The idea is a magazine issue about your own library, set every time you open it. */
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fffefb; color: #14120f;
+         font-family: "Times New Roman", "Iowan Old Style", Georgia, "Noto Naskh Arabic", serif; }
+  [data-theme="night"] body { background: #100f0d; color: #f2ece0; }
+  .shellbar { color: inherit; }
+  .mast { padding: 2px 18px 0; }
+  .rule { border-top: 3px double currentColor; border-bottom: 1px solid currentColor; padding: 6px 0; display: flex; justify-content: space-between; font-size: 9px; letter-spacing: .2em; text-transform: uppercase; }
+  [dir="rtl"] .rule { letter-spacing: 0; }
+  h1 { font-size: 40px; line-height: .95; margin: 12px 0 6px; font-weight: 700; letter-spacing: -.02em; }
+  .dek { font-size: 13px; line-height: 1.45; font-style: italic; opacity: .8; margin-bottom: 12px; }
+  .cols { padding: 0 18px; }
+  .lead { font-size: 13.5px; line-height: 1.6; }
+  .lead { column-count: 2; column-gap: 16px; }
+  .lead > b { font-weight: 700; }
+  .order { padding: 14px 18px 0; }
+  .order h2 { font-size: 10px; letter-spacing: .24em; text-transform: uppercase; border-bottom: 1px solid currentColor; padding-bottom: 5px; margin: 0 0 8px; font-weight: 400; }
+  .item { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px dotted rgba(0,0,0,.25); text-decoration: none; color: inherit; }
+  [data-theme="night"] .item { border-color: rgba(255,255,255,.2); }
+  .item .n { font-size: 10px; opacity: .55; width: 16px; padding-top: 2px; }
+  .item b { font-size: 13px; font-weight: 600; display: block; }
+  .item i { font-style: normal; font-size: 10.5px; opacity: .6; }
+  .figs { padding: 14px 18px 0; border-top: 1px solid currentColor; margin-top: 14px; }
+  .figs h2 { font-size: 10px; letter-spacing: .24em; text-transform: uppercase; font-weight: 400; margin: 0 0 8px; opacity: .7; }
+  .fig { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; border-bottom: 1px dotted rgba(0,0,0,.3); }
+  .fig b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .fig span { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; opacity: .6; }
+  .letters { padding: 16px 18px 28px; }
+  .letters label { display: block; font-size: 9px; letter-spacing: .22em; text-transform: uppercase; opacity: .6; margin-bottom: 6px; }
+  .letters input { width: 100%; border: 0; border-bottom: 1.5px solid currentColor; background: transparent; font: inherit; font-size: 13px; padding: 6px 0; outline: 0; color: inherit; }
+  .letters .go { margin-top: 10px; font: inherit; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; background: transparent; border: 1.5px solid currentColor; padding: 8px 16px; color: inherit; }
+  .note { font-size: 10.5px; opacity: .65; margin-top: 8px; }
+</style>
+<link rel="stylesheet" href="fill.css">
+</head>
+<body data-theme="day">
+<div id="shell"></div>
+<div class="mast">
+  <div class="rule"><span>vol. <span id="vol">1</span></span><span id="issue">issue —</span><span id="date"></span></div>
+  <h1 id="head">The library<br>you already<br>have.</h1>
+  <div class="dek" id="dek">—</div>
+</div>
+<div class="cols"><div class="lead" id="lead">—</div></div>
+<div class="order">
+  <h2>in this issue</h2>
+  <div id="items"></div>
+</div>
+<div class="figs">
+  <h2>the numbers</h2>
+  <div class="fig"><b id="fFiles">0</b><span id="fFilesL">files held</span></div>
+  <div class="fig"><b id="fBytes">0 B</b><span>on this device</span></div>
+  <div class="fig"><b id="fDl">0</b><span id="fDlL">downloads recorded</span></div>
+  <div class="fig"><b id="fWatch">0s</b><span>watched</span></div>
+</div>
+<div class="letters">
+  <label for="url">send one in</label>
+  <input id="url" inputmode="url" placeholder="https://…">
+  <div><button class="go" id="go">add to the issue</button></div>
+  <div class="note" id="note"></div>
+</div>
+<script src="core.js"></script><script src="shell.js"></script>
+<script>
+(function () {
+  'use strict';
+  var S = window.Stash;
+  Shell.mount('d7', { back: '‹' });
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  /* Singular and plural, both languages. Arabic counts 1, 2, 3-10 and 11+ with different words, so the
+     number and the noun are chosen together rather than glued with a stray s. */
+  function en(n, one, many) { return n === 1 ? one : many; }
+  function arN(n, f) { if (n === 1) return f.one; if (n === 2) return f.two; var r = n % 100; if (r >= 3 && r <= 10) return f.few; return f.many; }
+  var F = { one: 'ملف', two: 'ملفين', few: 'ملفات', many: 'ملف' };
+  var D = { one: 'تحميل', two: 'تحميلين', few: 'تحميلات', many: 'تحميل' };
+
+  function paint() {
+    S.summary().then(function (m) {
+      var ar = S.lang() === 'ar';
+      document.getElementById('date').textContent = new Date().toLocaleDateString(ar ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      document.getElementById('issue').textContent = (ar ? 'عدد ' : 'issue ') + (m.fileCount || 0);
+      document.getElementById('vol').textContent = Math.max(1, m.downloads);
+      document.getElementById('head').innerHTML = m.fileCount
+        ? (ar ? 'المكتبة<br>اللي عندك<br>بالفعل.' : 'The library<br>you already<br>have.')
+        : (ar ? 'المكتبة<br>فاضية<br>لسه.' : 'An empty<br>library,<br>so far.');
+      document.getElementById('dek').textContent = ar
+        ? (m.fileCount + ' ملف، ' + S.bytes(m.bytes) + '، و' + m.downloads + ' تحميل اتسجل على الجهاز ده.')
+        : (m.fileCount + ' ' + en(m.fileCount, 'file', 'files') + ', ' + S.bytes(m.bytes) + ', and ' + m.downloads + ' ' + en(m.downloads, 'download', 'downloads') + ' recorded on this device.');
+      document.getElementById('fFiles').textContent = m.fileCount;
+      document.getElementById('fFilesL').textContent = ar ? arN(m.fileCount, F) + ' في المكتبة' : en(m.fileCount, 'file held', 'files held');
+      document.getElementById('fDlL').textContent = ar ? arN(m.downloads, D) + ' على الجهاز' : en(m.downloads, 'download recorded', 'downloads recorded');
+      document.getElementById('fBytes').textContent = S.bytes(m.bytes);
+      document.getElementById('fDl').textContent = m.downloads;
+      document.getElementById('fWatch').textContent = Math.round(m.watchSeconds || 0) + 's';
+      document.getElementById('lead').textContent = m.fileCount
+        ? (ar ? 'كل اللي في العدد ده جه من الجهاز نفسه: مفيش أرقام مرسومة ولا صور من بره. اضغط أي سطر تحت يفتح الملف، ووقت المشاهدة بيتحسب وبيظهر في العدد الجاي.'
+              : 'Everything in this issue comes from the device itself: no drawn numbers, no pictures from elsewhere. Tap any line below to open the file; the seconds you watch are counted and appear in the next issue.')
+        : (ar ? 'مفيش حاجة في العدد ده لسه. الصق رابط تحت، وهيتحول لملف حقيقي هنا، وبعدها العدد ده بيتكتب من جديد بالأرقام الحقيقية.'
+              : 'Nothing in this issue yet. Paste a link below and it becomes a real file here; the issue then sets itself again from the real numbers.');
+      var host = document.getElementById('items');
+      host.innerHTML = m.fileCount ? m.files.map(function (f, i) {
+        return '<a class="item" href="player.html?id=' + encodeURIComponent(f.id) + '">' +
+          '<span class="n">' + (i + 1) + '</span>' +
+          '<span class="grow"><b>' + esc(f.name) + '</b><i>' + S.bytes(f.size) + ' · ' + S.ago(f.addedAt, S.lang()) + '</i></span></a>';
+      }).join('') : '<div style="font-size:12px;opacity:.6">—</div>';
+    });
+  }
+
+  function add() {
+    var input = document.getElementById('url'), note = document.getElementById('note');
+    var url = (input.value || '').trim();
+    if (!/^https?:\/\//i.test(url)) { note.textContent = S.t('msg.nolink'); return; }
+    note.textContent = S.t('msg.fetching') + ' …';
+    S.download(url, function (d, t) { note.textContent = S.bytes(d) + (t ? ' / ' + S.bytes(t) : ''); })
+      .then(function (f) { note.textContent = S.t('msg.done') + ' · ' + f.name; input.value = ''; paint(); })
+      .catch(function (e) { note.textContent = S.t('msg.failed') + ': ' + e.message; });
+  }
+  document.getElementById('go').addEventListener('click', add);
+  document.getElementById('url').addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
+  window.onStashChange = paint;
+  S.setTheme('day'); if (S.lang() !== 'en') S.setLang('en'); else S.apply();
+  paint();
+})();
+</script>
+</body></html>
