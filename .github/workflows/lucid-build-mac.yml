@@ -196,6 +196,13 @@ jobs:
           PAYLOAD_TAG: ${{ inputs.payload_tag }}
           APP_VERSION: ${{ inputs.version }}
           RELEASE_TAG: ${{ inputs.tag }}
+          # THE COMMIT THIS RELEASE IS OF, PASSED AS ENVIRONMENT AND NEVER AS AN EXPRESSION INSIDE THE SCRIPT.
+          # A run: block that contains no ${{ }} is passed through verbatim; one that contains any becomes an
+          # expression template, and a template over 21,000 characters is refused at parse time. This script is
+          # ~25,000 characters, so writing `--target "${{ inputs.source_sha }}"` into it did not change a flag,
+          # it invalidated the whole workflow: run 52746583412 died with "Exceeded max expression length 21000"
+          # and zero jobs. Through env, the script stays expression-free and the value still reaches it.
+          SRC_SHA: ${{ inputs.source_sha }}
         run: |
           set -e
           cp -r lucid-desk-src work
@@ -414,18 +421,11 @@ jobs:
               echo "release $TAG already exists; uploading to it"
               ;;
             no)
-              # THE OBJECT MUST NAME THE COMMIT IT IS OF, OR EVERY LEG AFTER THIS ONE HAS TO GUESS.
-              # Without --target, GitHub records targetCommitish as the default branch - "main" - and the body
-              # below carries no commit, so tools/release/provenance-step.sh has nothing to compare against and
-              # resolves what main pointed at when this draft was created. On 2026-12-30 (run 52728685108) the
-              # draft was created after main had taken 187374a68 at 10:18:36, while this cut builds 621dbe6
-              # (10:09:15): the linux leg's provenance step ran at 10:18:54, compared 621dbe6 against a branch
-              # that had moved, called its own run's object a stranger and exited 5, and the win leg then hit
-              # the same wall. A release created by our own leg is not foreign because main moved during the
-              # build; the fix is to stop recording a branch as the thing this release is of.
-              # source_sha is validated as a full 40-character commit in the caller's free-tag job before any
-              # leg starts, so this is the commit the bytes were packed from, not a value typed here.
-              gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --target "${{ inputs.source_sha }}" --title "LUCID Desktop $APP_VERSION" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+              # The object names the commit it is of, not the branch. Without --target GitHub records
+              # targetCommitish as "main", and tools/release/provenance-step.sh then compares this run's commit
+              # to whatever main pointed at when the draft was made: on run 52728685108 a commit landed during
+              # the dmg build, both later legs called their own run's object foreign, and the cut died on exit 5.
+              gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --target "$SRC_SHA" --title "LUCID Desktop $APP_VERSION" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
               echo "created $TAG as a draft"
               ;;
             *)
