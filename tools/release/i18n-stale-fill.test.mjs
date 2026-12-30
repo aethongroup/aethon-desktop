@@ -40,7 +40,16 @@ async function run(dir, extra) {
   const { srv, hits } = stub();
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const port = srv.address().port;
-  const child = spawn('node', ['tools/release/i18n_route_fill.mjs', 'sentrix', dir, 'json', '2', '--route', 'instruct', '--no-prove', '--no-spend-check', '--endpoint', 'http://127.0.0.1:' + port, ...extra], { cwd: process.cwd(), env: { ...process.env, AI_SPEND_LEDGER: path.join(dir, 'spend.jsonl') } });
+  const child = spawn('node', ['tools/release/i18n_route_fill.mjs', 'sentrix', dir, 'json', '2', '--route', 'instruct', '--no-prove', '--no-spend-check', '--endpoint', 'http://127.0.0.1:' + port, ...extra], { cwd: process.cwd(), env: { ...process.env, AI_SPEND_LEDGER: path.join(dir, 'spend.jsonl'),
+    /* THE RATION OWNER IS STUBBED THE WAY ITS OWN FILE SAYS TO STUB IT. The fill asks ration.mjs for a
+     * grant before every batch, and ration.mjs reads the account's day through the door's token, which a
+     * stub run does not have - so without this seam the fill refuses "could not read the account: no
+     * token" and exits 3 before a single request, and this proof measures the refusal instead of its own
+     * rule. RATION_DAY_NEURONS is ration.mjs's documented way "a test can run the real fill against the
+     * real owner without a token"; AI_RATION_LEDGER keeps the ledger out of the tree, the same reason
+     * AI_SPEND_LEDGER is set. Measured 2026-12-30: without it, 4 of 11 assertions here failed with
+     * "the door was asked 0 time(s)". */
+    AI_RATION_LEDGER: path.join(dir, 'ration.jsonl'), RATION_DAY_NEURONS: '0' } });
   let out = '';
   child.stdout.on('data', (d) => { out += d; });
   child.stderr.on('data', (d) => { out += d; });
@@ -78,6 +87,13 @@ const touched = after.split('\n').filter(Boolean).map((l) => l.slice(3)).filter(
 for (const f of touched) { try { execFileSync('git', ['checkout', '--', f], { cwd: process.cwd() }); } catch { /* an untracked stamp is reported, not removed silently */ } }
 if (touched.length) console.log('restored after the fill restamped them: ' + touched.join(' '));
 
+/* A REFUSAL BEFORE SPEND IS ITS OWN FAILURE AND MUST BE NAMED AS ITSELF, for the reason given in
+   i18n-rate-skip.test.mjs: without it every assertion below reports "the door was asked 0 time(s)". */
+for (const [tag, o] of [['no-stale-file', a], ['stale-file', b]]) {
+  const early = ((o && o.out || '').match(/REFUSED-BEFORE-SPEND[^\n]*/) || [])[0];
+  if (early) bad.push(`the ${tag} run refused before spending (${early.slice(0, 160)}) - the ration day is stubbed here, so a refusal means the seam stopped working, not a defect in the fill`);
+}
+
 for (const m of bad) console.log('FAIL: ' + m);
-console.log(bad.length ? `FAIL: ${bad.length} of 5 assertion(s) broke` : 'PASS: a stale cell is invisible to a fill with no stale file and is asked once, and written, when the drift gate names it');
+console.log(bad.length ? `FAIL: ${bad.length} assertion(s) broke` : 'PASS: a stale cell is invisible to a fill with no stale file and is asked once, and written, when the drift gate names it');
 process.exit(bad.length ? 1 : 0);
