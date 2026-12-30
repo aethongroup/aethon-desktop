@@ -476,7 +476,14 @@ jobs:
         # Android publish could not run at all until it was fixed. The plant exemption and the feed_only rule are
         # the same condition: the step runs when the run is publishing (so the plant exemption does not apply),
         # or when it is a planted run, AND it is not a feed_only run.
-        if: ${{ (inputs.plant_icon_difference != '1' || inputs.publish == 'true') && inputs.feed_only != true }}
+        # THIS WORKFLOW HAS NO publish INPUT, AND THE CLAUSE THAT READ ONE WAS DEAD. It was copied from a
+        # sibling that declares publish (lucide, eon, cortex); here an undeclared input reads as null, so
+        # `inputs.publish == 'true'` was always false and actionlint refused the file - a condition GitHub
+        # could not load, on the workflow that publishes the room's APK. There is no "unless this run
+        # publishes" case to carve out either: this workflow's publish steps refuse a planted run
+        # unconditionally (the two below), so a planted run here publishes nothing by construction. The
+        # exemption is the plant, and only the plant, and the condition now says exactly that.
+        if: ${{ inputs.plant_icon_difference != '1' && inputs.feed_only != true }}
         # The fleet rule from tonight's STASH downgrade: read the highest published versionCode for this
         # product's family from the releases, derive it from the tag's versionName with the same table
         # check-versioncode.py uses, and refuse a build that is not above it. Unreadable releases are
