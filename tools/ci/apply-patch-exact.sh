@@ -48,37 +48,31 @@ git -C "$root" apply "$patch" || { echo "FAIL: the patch passed --check and then
 # same order. A hunk placed at another offset changes the header numbers and is caught; a hunk placed on a
 # different block of identical text changes them too.
 if ! python3 - "$patch" "$root" $files <<'PYCMP'
-import subprocess, sys
+import re, subprocess, sys
 patch, root, files = sys.argv[1], sys.argv[2], sys.argv[3:]
-def sections(text):
-    out, cur = {}, None
-    for line in text.splitlines():
-        if line.startswith('+++ '):
-            cur = line[4:].strip()
-            if cur.startswith('b/'): cur = cur[2:]
-            out.setdefault(cur, [])
-        elif line.startswith('@@') and cur:
-            out[cur].append([line])
-        elif cur and out[cur] and not line.startswith(('--- ', 'diff --git', 'index ')):
-            if out[cur][-1] and (line[:1] in ' +-'):
-                out[cur][-1].append(line)
-    return out
-want = sections(open(patch, encoding='utf-8').read())
-got = sections(subprocess.run(['git','-C',root,'diff','-U3','--']+files, capture_output=True, text=True).stdout)
-bad = 0
-for f in files:
-    w = [h for h in want.get(f, []) if h]
-    g = [h for h in got.get(f, []) if h]
-    if w != g:
-        bad = 1
-        print('FAIL: %s does not show the hunk the patch asked for.' % f, file=sys.stderr)
-        for i in range(max(len(w), len(g))):
-            a = w[i] if i < len(w) else ['(none)']
-            b = g[i] if i < len(g) else ['(none)']
-            if a != b:
-                print('  asked: %s' % a[0], file=sys.stderr)
-                print('  landed: %s' % b[0], file=sys.stderr)
-sys.exit(1 if bad else 0)
+text = open(patch, encoding='utf-8').read().splitlines()
+# THE POSITIONS ARE THE CLAIM, AT THE SENDER'S OWN CONTEXT WIDTH. A body-for-body comparison is too strict: git
+# re-segments hunks, so a patch can land in exactly the right place and still show different hunk boundaries
+# (measured 2026-12-30 on nur's direction patch). So the width is read from the patch's first hunk and the same
+# width is asked of the tree, and the numbers are compared. An offset changes them; nothing else does.
+n = 3
+for i, line in enumerate(text):
+    if line.startswith('@@'):
+        k = 0
+        for nxt in text[i+1:]:
+            if nxt.startswith(' '): k += 1
+            else: break
+        n = k or 3
+        break
+def headers(t):
+    return re.findall(r'^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@', t, re.M)
+want = headers('\n'.join(text))
+got = headers(subprocess.run(['git','-C',root,'diff',f'-U{n}','--']+files, capture_output=True, text=True).stdout)
+if want != got:
+    print('FAIL: the patch names these hunk positions (old, new): %s' % want, file=sys.stderr)
+    print('FAIL: and the tree shows (old, new): %s' % got, file=sys.stderr)
+    sys.exit(1)
+sys.exit(0)
 PYCMP
 then
   echo "FAIL: the context matched somewhere else, so this is a wrong landing and the tree is put back." >&2
