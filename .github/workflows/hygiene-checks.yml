@@ -613,6 +613,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      # IMAGEMAGICK, BECAUSE TWO OF THESE FIXTURES GENERATE AN ICON. Measured 2026-12-30 on the first push this
+      # job ever ran: icon-determinism-fixture.sh exited 3 with "no ImageMagick, so nothing was generated", and
+      # the job was red for a missing tool rather than for an icon. The shard that carries these steps installs
+      # nothing either, so the same step could not have passed there.
+      - name: ImageMagick and an SVG rasteriser, so the icon fixtures can generate
+        timeout-minutes: 5
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick librsvg2-bin
       - name: Every launcher-icon step still fails a difference, and a cut that could not measure fails it too and says so
         run: bash tools/ci/icon-gate-step-fixture.sh
       - name: The icon-tree refusal still fails a rewritten icon, and still passes a clean tree
@@ -1805,24 +1812,7 @@ jobs:
     # hash-guarded-binary, dialog-gate and desk-copy - so a red in any of them was reported to nobody; the run
     # on 2026-12-26 23:24Z failed in expression-cap and this job never ran. tools/ci/check-reporter-needs.mjs
     # now runs in the touched job above, so the next job added without being listed here is a red in this file.
-    needs:
-      - expression-cap
-      - version-literal-defaults
-      - rule-fixtures
-      - hash-guarded-binary
-      - surface-listener-covers-deploys
-      - pin-and-guard-in-one-commit
-      - dialog-gate
-      - gate-rules-a
-      - icon-scan-push
-      - gate-rules-b
-      - gate-rules-c
-      - gate-rules-d
-      - touched
-      - desk-copy
-      - publish-coverage-record
-      - stuck-runs
-      - fast-lints
+    needs: [expression-cap, version-literal-defaults, rule-fixtures, hash-guarded-binary, surface-listener-covers-deploys, pin-and-guard-in-one-commit, dialog-gate, gate-rules-a, icon-scan-push, gate-rules-b, gate-rules-c, gate-rules-d, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}
@@ -1841,24 +1831,7 @@ jobs:
     # distinction survives. This job only ever runs on a cancel, and the reporter's own cancelled branch
     # says the run measured nothing instead of listing failures it did not have.
     if: cancelled()
-    needs:
-      - expression-cap
-      - version-literal-defaults
-      - rule-fixtures
-      - hash-guarded-binary
-      - surface-listener-covers-deploys
-      - pin-and-guard-in-one-commit
-      - dialog-gate
-      - gate-rules-a
-      - icon-scan-push
-      - gate-rules-b
-      - gate-rules-c
-      - gate-rules-d
-      - touched
-      - desk-copy
-      - publish-coverage-record
-      - stuck-runs
-      - fast-lints
+    needs: [expression-cap, version-literal-defaults, rule-fixtures, hash-guarded-binary, surface-listener-covers-deploys, pin-and-guard-in-one-commit, dialog-gate, gate-rules-a, icon-scan-push, gate-rules-b, gate-rules-c, gate-rules-d, touched, desk-copy, publish-coverage-record, stuck-runs, fast-lints]
     uses: ./.github/workflows/gate-red-reaches-a-person.yml
     with:
       run_id: ${{ github.run_id }}

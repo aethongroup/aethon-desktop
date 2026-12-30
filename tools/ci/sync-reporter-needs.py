@@ -86,8 +86,12 @@ def main(argv):
             print('nothing to write: both reporter lists already match the %d job(s) that exist' % len(expected))
             return 0
         for name in sorted(REPORTERS, key=lambda n: -lists[n][0]):
-            s, e, _items, _shape = lists[name]
-            lines[s:e + 1] = ['    needs:'] + ['      - %s' % j for j in expected]
+            s, e, _items, _shape = lists[n]
+            # THE INLINE FORM, WHICH IS WHAT THE READER ALREADY PARSES. tools/ci/check-reporter-needs.mjs
+            # reads `needs: [...]` and answered "report-red has no needs: [...] line" to the block form this
+            # wrote first - a deriver that writes a shape its own checker cannot read is a second copy of the
+            # problem it was written to end. Measured 2026-12-30 on the push run.
+            lines[s:e + 1] = ['    needs: [%s]' % ', '.join(expected)]
         open(PATH, 'w', encoding='utf-8').write('\n'.join(lines))
         print('wrote %d job(s) into both reporter lists' % len(expected))
         return 0
