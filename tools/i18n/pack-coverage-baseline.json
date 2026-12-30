@@ -1,838 +1,106 @@
 {
- "af": 11,
- "am": 11,
- "az": 11,
- "be": 11,
- "bg": 11,
- "bn": 11,
- "bs": 11,
- "ca": 11,
- "ceb": 11,
- "cs": 11,
- "cy": 11,
- "da": 11,
- "de": 11,
- "el": 11,
- "eo": 11,
- "et": 11,
- "eu": 11,
- "fa": 11,
- "fi": 11,
- "fr": 11,
- "fy": 11,
- "ga": 11,
- "gl": 11,
- "gu": 11,
- "ha": 11,
- "haw": 11,
- "he": 11,
- "hi": 11,
- "hr": 11,
- "ht": 11,
- "hu": 11,
- "hy": 11,
- "id": 11,
- "ig": 11,
- "it": 11,
- "ka": 11,
- "kk": 11,
- "km": 11,
- "kn": 11,
- "ko": 11,
- "ku": 11,
- "ky": 11,
- "la": 11,
- "lb": 11,
- "lo": 11,
- "lt": 11,
- "lv": 11,
- "mg": 11,
- "mk": 11,
- "ml": 11,
- "mn": 11,
- "mr": 11,
- "ms": 11,
- "mt": 11,
- "my": 11,
- "ne": 11,
- "nl": 11,
- "no": 11,
- "ny": 11,
- "pa": 11,
- "pl": 11,
- "ps": 11,
- "pt": 11,
- "ro": 11,
- "ru": 11,
- "rw": 11,
- "sd": 11,
- "si": 11,
- "sk": 11,
- "sl": 11,
- "sm": 11,
- "sn": 11,
- "so": 11,
- "sq": 11,
- "sr": 11,
- "sv": 11,
- "sw": 11,
- "ta": 11,
- "te": 11,
- "tg": 11,
- "th": 11,
- "tl": 11,
- "tr": 11,
- "uk": 11,
- "ur": 11,
- "uz": 11,
- "vi": 11,
- "xh": 11,
- "yi": 11,
- "yo": 11,
- "zu": 11,
- "is": 10,
- "zh-CN": 10,
- "zh-TW": 10,
- "ja": 1,
- "es": 0,
- "cortex/desk-src/app/i18n": {
-  "key_debt": [
-   {
-    "key": "The browser refused it. Allow it in the site settings, then tap Retry.",
-    "reason": "nine keys landed in the English reference and in the Arabic pack on 2026-12-29 (a browser-permission refusal line) and no other pack was filled for them, so every pack's gap grew at once; the packs are not filled yet because the queue is behind the allocation, and a machine fill of a key nobody has read is the thing this lane does not do",
-    "added": "2026-12-29",
-    "expires": "2027-03-31"
-   },
-   {
-    "key": "This device offers no {0} to the browser, so nothing was granted.",
-    "reason": "nine keys landed in the English reference and in the Arabic pack on 2026-12-29 (a browser-permission line) and no other pack was filled for them, so every pack's gap grew at once; the packs are not filled yet because the queue is behind the allocation, and a machine fill of a key nobody has read is the thing this lane does not do",
-    "added": "2026-12-29",
-    "expires": "2027-03-31"
-   },
-   {
-    "key": "The browser could not answer the request ({0}), so nothing was granted.",
-    "reason": "nine keys landed in the English reference and in the Arabic pack on 2026-12-29 (a browser-permission line) and no other pack was filled for them, so every pack's gap grew at once; the packs are not filled yet because the queue is behind the allocation, and a machine fill of a key nobody has read is the thing this lane does not do",
-    "added": "2026-12-29",
-    "expires": "2027-03-31"
-   },
-   {
-    "key": "CANNOT TELL",
-    "reason": "nine keys landed in the English reference and in the Arabic pack on 2026-12-29 (a permission-state label) and no other pack was filled for them, so every pack's gap grew at once; the packs are not filled yet because the queue is behind the allocation, and a machine fill of a key nobody has read is the thing this lane does not do",
-    "added": "2026-12-29",
-    "expires": "2027-03-31"
-   },
-   {
-    "key": "Sites you open in the browser can use the camera. Android asks you each time.",
-    "reason": "nine keys landed in the English reference and in the Arabic pack on 2026-12-29 (a browser-permission line) and no other pack was filled for them, so every pack's gap grew at once; the packs are not filled yet because the queue is behind the allocation, and a machine fill of a key nobody has read is the thing this lane does not do",
-    "added": "2026-12-29",
-    "expires": "2027-03-31"
-   },
-   {
-    "key": "Sites you open in the browser can use the microphone. Android asks you each time.",
-    "reason": "nine keys landed in the English reference and in the Arabic pack on 2026-12-29 (a browser-permission line) and no other pack was filled for them, so every pack's gap grew at once; the packs are not filled yet because the queue is behind the allocation, and a machine fill of a key nobody has read is the thing this lane does not do",
-    "added": "2026-12-29",
-    "expires": "2027-03-31"
-   },
-   {
-    "key": "this space",
-    "reason": "nine keys landed in the English reference and in the Arabic pack on 2026-12-29 (a key that reads like a fragment rather than a string) and no other pack was filled for them, so every pack's gap grew at once; the packs are not filled yet because the queue is behind the allocation, and a machine fill of a key nobody has read is the thing this lane does not do",
-    "added": "2026-12-29",
-    "expires": "2027-03-31"
-   },
-   {
-    "key": "This app could not be opened. Close it and try again.",
-    "reason": "nine keys landed in the English reference and in the Arabic pack on 2026-12-29 (a launch-failure line) and no other pack was filled for them, so every pack's gap grew at once; the packs are not filled yet because the queue is behind the allocation, and a machine fill of a key nobody has read is the thing this lane does not do",
-    "added": "2026-12-29",
-    "expires": "2027-03-31"
-   }
-  ],
-  "co": {
-   "allowed": 2,
-   "reason": "co carries every key the English reference asks for except the nine recorded in key_debt, plus two older cells; co was in the pack directory since 2026-12-06 (commit 95adee82a, the desktop packaging move) and the 2026-12-22 baseline was written without it, so it has never had a number",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ar": {
-   "allowed": 0,
-   "reason": "ar carries every asked key except the one prefix recorded in key_debt; recorded with a number of zero so the one cell stays visible instead of the pack reading as a new pack",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "jw": {
-   "allowed": 11,
-   "reason": "measured 2026-12-29 and recorded as it is, not rounded: this pack's gaps predate today's nine new keys (recorded in key_debt) and the 2026-12-22 baseline either never carried the locale or carried a number the pack had already outgrown",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "gd": {
-   "allowed": 10,
-   "reason": "measured 2026-12-29 and recorded as it is, not rounded: this pack's gaps predate today's nine new keys (recorded in key_debt) and the 2026-12-22 baseline either never carried the locale or carried a number the pack had already outgrown",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "mi": {
-   "allowed": 10,
-   "reason": "measured 2026-12-29 and recorded as it is, not rounded: this pack's gaps predate today's nine new keys (recorded in key_debt) and the 2026-12-22 baseline either never carried the locale or carried a number the pack had already outgrown",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "or": {
-   "allowed": 10,
-   "reason": "measured 2026-12-29 and recorded as it is, not rounded: this pack's gaps predate today's nine new keys (recorded in key_debt) and the 2026-12-22 baseline either never carried the locale or carried a number the pack had already outgrown",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ug": {
-   "allowed": 10,
-   "reason": "measured 2026-12-29 and recorded as it is, not rounded: this pack's gaps predate today's nine new keys (recorded in key_debt) and the 2026-12-22 baseline either never carried the locale or carried a number the pack had already outgrown",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "su": {
-   "allowed": 7,
-   "reason": "measured 2026-12-29 and recorded as it is, not rounded: this pack's gaps predate today's nine new keys (recorded in key_debt) and the 2026-12-22 baseline either never carried the locale or carried a number the pack had already outgrown",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ja": {
-   "allowed": 9,
-   "reason": "measured 2026-12-29 and recorded as it is, not rounded: this pack's gaps predate today's nine new keys (recorded in key_debt) and the 2026-12-22 baseline either never carried the locale or carried a number the pack had already outgrown",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  }
- },
- "prism/desk-src/app/i18n": {
-  "ar": {
-   "allowed": 4,
-   "reason": "ar is short of four update-check lines that the other 96 packs carry; recorded rather than filled because the product's own English source decides the wording",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  }
- },
- "lucid-web/i18n": {
-  "af-ZA": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "am-ET": {
-   "allowed": 6,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ar": {
-   "allowed": 1,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ar-EG": {
-   "allowed": 0,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ar-SA": {
-   "allowed": 1,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "az-AZ": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "be-BY": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "bg-BG": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "bn-BD": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "bs-BA": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ca-ES": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ceb-PH": {
-   "allowed": 6,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "cs-CZ": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "cy-GB": {
-   "allowed": 6,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "da-DK": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "de-DE": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "el-GR": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "eo": {
-   "allowed": 5,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "es-ES": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "et-EE": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "eu-ES": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "fa-IR": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "fi-FI": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "fil-PH": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "fr-FR": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "fy-NL": {
-   "allowed": 86,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ga-IE": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "gl-ES": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "gu-IN": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ha-NG": {
-   "allowed": 4,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "haw-US": {
-   "allowed": 84,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "he-IL": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "hi-IN": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "hr-HR": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ht-HT": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "hu-HU": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "hy-AM": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "id-ID": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ig-NG": {
-   "allowed": 5,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "is-IS": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "it-IT": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ja-JP": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "jv-ID": {
-   "allowed": 5,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ka-GE": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "kk-KZ": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "km-KH": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "kn-IN": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ko-KR": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ku-TR": {
-   "allowed": 6,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ky-KG": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "la": {
-   "allowed": 9,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "lb-LU": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "lo-LA": {
-   "allowed": 4,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "lt-LT": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "lv-LV": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "mg-MG": {
-   "allowed": 6,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "mk-MK": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ml-IN": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "mn-MN": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "mr-IN": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ms-MY": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "mt-MT": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "my-MM": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "nb-NO": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ne-NP": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "nl-NL": {
-   "allowed": 4,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ny-MW": {
-   "allowed": 84,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "pa-IN": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "pl-PL": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ps-AF": {
-   "allowed": 4,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "pt-BR": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "pt-PT": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ro-RO": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ru-RU": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "rw-RW": {
-   "allowed": 6,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "sd-PK": {
-   "allowed": 5,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "si-LK": {
-   "allowed": 4,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "sk-SK": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "sl-SI": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "sm-WS": {
-   "allowed": 85,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "sn-ZW": {
-   "allowed": 86,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "so-SO": {
-   "allowed": 6,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "sq-AL": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "sr-RS": {
-   "allowed": 4,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "su-ID": {
-   "allowed": 6,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "sv-SE": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "sw-KE": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ta-IN": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "te-IN": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "tg-TJ": {
-   "allowed": 4,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "th-TH": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "tk-TM": {
-   "allowed": 4,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "tr-TR": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ug-CN": {
-   "allowed": 5,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "uk-UA": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "ur-PK": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "uz-UZ": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "vi-VN": {
-   "allowed": 2,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "xh-ZA": {
-   "allowed": 5,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "yi": {
-   "allowed": 6,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "yo-NG": {
-   "allowed": 5,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "zh-CN": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "zh-TW": {
-   "allowed": 3,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  },
-  "zu-ZA": {
-   "allowed": 5,
-   "reason": "first baseline for this product's own locale codes - the shared baseline named codes like ar where lucid ships ar-SA and ar-EG, so even a complete pack failed it",
-   "added": "2026-12-29",
-   "expires": "2027-03-31"
-  }
- }
+ "fy-NL": 86,
+ "sn-ZW": 85,
+ "sm-WS": 84,
+ "haw-US": 83,
+ "ny-MW": 83,
+ "la": 8,
+ "so-SO": 6,
+ "am-ET": 5,
+ "ceb-PH": 5,
+ "cy-GB": 5,
+ "ku-TR": 5,
+ "mg-MG": 5,
+ "rw-RW": 5,
+ "sd-PK": 5,
+ "su-ID": 5,
+ "ug-CN": 5,
+ "yi": 5,
+ "yo-NG": 5,
+ "zu-ZA": 5,
+ "eo": 4,
+ "ig-NG": 4,
+ "jv-ID": 4,
+ "lo-LA": 4,
+ "ps-AF": 4,
+ "sr-RS": 4,
+ "tk-TM": 4,
+ "xh-ZA": 4,
+ "ha-NG": 3,
+ "my-MM": 3,
+ "nl-NL": 3,
+ "si-LK": 3,
+ "tg-TJ": 3,
+ "af-ZA": 2,
+ "da-DK": 2,
+ "fa-IR": 2,
+ "fil-PH": 2,
+ "ga-IE": 2,
+ "gu-IN": 2,
+ "ht-HT": 2,
+ "ja-JP": 2,
+ "kk-KZ": 2,
+ "km-KH": 2,
+ "ky-KG": 2,
+ "lb-LU": 2,
+ "mn-MN": 2,
+ "mt-MT": 2,
+ "ne-NP": 2,
+ "pa-IN": 2,
+ "te-IN": 2,
+ "tr-TR": 2,
+ "ur-PK": 2,
+ "uz-UZ": 2,
+ "zh-CN": 2,
+ "zh-TW": 2,
+ "ar": 1,
+ "ar-SA": 1,
+ "az-AZ": 1,
+ "be-BY": 1,
+ "bg-BG": 1,
+ "bn-BD": 1,
+ "bs-BA": 1,
+ "ca-ES": 1,
+ "cs-CZ": 1,
+ "de-DE": 1,
+ "el-GR": 1,
+ "es-ES": 1,
+ "et-EE": 1,
+ "eu-ES": 1,
+ "fi-FI": 1,
+ "fr-FR": 1,
+ "gl-ES": 1,
+ "he-IL": 1,
+ "hi-IN": 1,
+ "hr-HR": 1,
+ "hu-HU": 1,
+ "hy-AM": 1,
+ "id-ID": 1,
+ "is-IS": 1,
+ "it-IT": 1,
+ "ka-GE": 1,
+ "kn-IN": 1,
+ "ko-KR": 1,
+ "lt-LT": 1,
+ "lv-LV": 1,
+ "mk-MK": 1,
+ "ml-IN": 1,
+ "mr-IN": 1,
+ "ms-MY": 1,
+ "nb-NO": 1,
+ "pl-PL": 1,
+ "pt-BR": 1,
+ "pt-PT": 1,
+ "ro-RO": 1,
+ "ru-RU": 1,
+ "sk-SK": 1,
+ "sl-SI": 1,
+ "sq-AL": 1,
+ "sv-SE": 1,
+ "sw-KE": 1,
+ "ta-IN": 1,
+ "th-TH": 1,
+ "uk-UA": 1,
+ "vi-VN": 1,
+ "ar-EG": 0
 }
