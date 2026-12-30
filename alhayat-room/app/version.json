@@ -1,10 +1,10 @@
 {
-  "version": "1.5.341",
-  "webVersion": "1.5.341",
+  "version": "1.5.342",
+  "webVersion": "1.5.342",
   "date": "2026-12-30",
   "notes": {
-    "ar": "لما تعمل خروج، البرنامج بقى بيمسح كمان النسخة اللي الجهاز محفوظها من تسجيلك، مش بس اللي في الصفحة. يعني اللي بعده على نفس التليفون يبدأ من شاشة الدخول زي ما المفروض.",
-    "en": "Signing out now clears the copy the phone kept of your sign-in, not just the page's own, so whoever picks up the same phone starts at the door as they should."
+    "ar": "شاشة البداية بقت تعرض علامة الحياة على كامل الشاشة، والاسم «الحياة» تحتها بحجم يكبر معها، وبعد 1.6 ثانية الصفحة تسيب الشاشة وتدخل البرنامج - مش 2.5 زي قبل كده. ولما تسجّل خروج، النسخة اللي على الجهاز تتمسح كمان.",
+    "en": "The opening now shows the life mark across the whole screen with «الحياة» beneath it, both scaled to the display, and it steps aside after 1.6 seconds instead of 2.5 so the app is what you see next. The back button, the share and voice options and the three account buttons are all one Lift family now, and signing out clears the copy the phone kept."
   },
   "id_def": 4
 }
