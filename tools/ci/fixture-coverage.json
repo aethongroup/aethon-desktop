@@ -4895,6 +4895,17 @@
    "state": "cases",
    "unbacked_delegations": []
   },
+  "tools/release/version-from-release.mjs": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 6,
+   "region": "10b876c9d40d874c",
+   "state": "cases",
+   "unbacked_delegations": []
+  },
   "tools/release/version-has-release.sh": {
    "backed": null,
    "cases": 18,
