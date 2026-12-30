@@ -596,6 +596,7 @@
     "tools/release/embedded-page-is-the-tree-page.py",
     "tools/release/expected-line.py",
     "tools/release/feed-carries-cut.mjs",
+    "tools/release/feed-clear-condition.py",
     "tools/release/feed-dirty.sh",
     "tools/release/feed-due-decide.sh",
     "tools/release/feed-names-release.mjs",
