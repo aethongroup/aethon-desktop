@@ -655,7 +655,7 @@ jobs:
         with:
           name: nur-regenerated-icons
           path: nur-android-src/app/src/main/res
-          retention-days: 7
+          retention-days: 3
           if-no-files-found: warn
 
       # THE TITLE IS WHAT A SCANNER SEES. A planted run's red was read as a genuine defect cascade by another lane
@@ -1437,7 +1437,7 @@ jobs:
           # here, with its own sentence, instead of surfacing three steps later as a cascade somebody has
           # to trace back. The read-back step below still checks the artifact through the API.
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
       # "Save the evidence" reported success on every run tonight and carried nothing, because
       # upload-artifact with if-no-files-found: warn cannot tell an empty directory from a full one.
       # A step that says it saved the frames and saved none is worse than no step: everyone reasons
@@ -1515,7 +1515,7 @@ jobs:
           name: nur-emulator-lastline
           path: emu-lastline.txt
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
 
       # The certificate is the app's identity: Android installs an update only when the key
       # matches, so a build signed by another key cannot install over the app on the phone - the
@@ -1575,7 +1575,7 @@ jobs:
           name: nur-android-${{ env.VERSION }}-release
           path: '*.apk'
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 3
 
       - name: Stop this job's build status lease
         if: ${{ always() }}

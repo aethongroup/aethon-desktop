@@ -15,6 +15,15 @@
 // artifact lived three days. A tree cannot know the repository's maximum, so this check verifies that a value
 // is DECLARED, not that it is honoured. If the maximum is raised, the declaration is where it shows.
 //
+// THE MAXIMUM IS 3, MEASURED 2026-12-30 IN RUN 52846540160. That run's nur-android job printed the platform's
+// sentence twice - "Retention days cannot be greater than the maximum allowed retention set within the
+// repository. Using 3 instead" - against declarations of 7 and 14 in the same file. So a declaration above 3
+// is a claim the platform reduces without failing anything, and the evidence a step exists to carry dies in
+// three days whatever the file says. nur-android.yml was cut to 3 the same night. The rest of the tree is not:
+// 205 declarations say 7, 127 say 14, 3 say 30 and 2 say 90, across files this lane does not own - the number
+// is written here so the next sweep starts from a count rather than from a hunch. If the maximum is raised,
+// this paragraph is what has to change, and the declarations follow it.
+//
 // Usage: node tools/ci/check-artifact-retention.mjs [file...]   (default: every workflow)
 // Exit: 0 every upload-artifact step declares retention-days; 1 at least one does not, named; 2 nothing could be read.
 import { readFileSync, readdirSync } from 'node:fs';
