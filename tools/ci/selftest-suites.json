@@ -453,6 +453,7 @@
     "tools/ci/credential-preflight.test.mjs",
     "tools/ci/datum-tv-publish-proof.py",
     "tools/ci/datum-tv-publish-proof.test.sh",
+    "tools/ci/did-it-land.sh",
     "tools/ci/dvh-sweep.py",
     "tools/ci/expect-refusal.sh",
     "tools/ci/gate-logcat-verdict.sh",
