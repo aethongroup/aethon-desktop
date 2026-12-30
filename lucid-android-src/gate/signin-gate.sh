@@ -214,7 +214,15 @@ if [ -z "$SETTLED" ]; then
   exit 3
 fi
 printf '%s' "$UI" > "$OUT/ui-tree.xml"
-echo "  the tree it read is kept at ui-tree.xml ($NODES node(s)); the nodes that carry a label:"
+printf '%s' "$UI" > "$OUT/ui-tree-before.xml"
+# A COUNT THAT DOES NOT SAY WHICH SIDE IT IS FROM IS HALF A MEASUREMENT. On 2026-12-30 this gate kept only the
+# before dump and printed only the labelled count, so "the labelled nodes are identical" was checkable and "the
+# tree is identical" was not - the after-tree was thrown away. Both dumps are kept now, both total counts are
+# printed, and so is the split between nodes that are on the screen and nodes that exist in the DOM with
+# bounds [0,0][0,0]. Eleven of this app's 29 labelled nodes are that second kind: present in the tree, drawn
+# nowhere, and counted by the old message as if they were on screen.
+onscreen_nodes() { printf '%s' "${1-}" | grep -o '<node[^>]*>' | grep -vc 'bounds="\[0,0\]\[0,0\]"'; }
+echo "  the tree it read is kept at ui-tree-before.xml ($NODES node(s), $(onscreen_nodes "$UI") of them on the screen); the nodes that carry a label:"
 acct_label_list "$UI" | head -25
 
 echo "== tap the account control"
@@ -293,7 +301,10 @@ case "$(resumed)" in *"$PKG"*) ok "the app is still the resumed activity";; *) f
 
 echo "== check 3: the tap opened the sheet"
 UI_AFTER=$(dump_tree)
+printf '%s' "$UI_AFTER" > "$OUT/ui-tree-after.xml"
 LABELLED_AFTER=$(acct_label_list "$UI_AFTER")
+NODES_AFTER=$(acct_label_nodes "$UI_AFTER")
+echo "  the tree after the tap is kept at ui-tree-after.xml ($NODES_AFTER node(s), $(onscreen_nodes "$UI_AFTER") of them on the screen); before it was $NODES node(s), $(onscreen_nodes "$UI") on the screen"
 echo "  the frames are $BEFORE_FILE and $AFTER: $([ "$BEFORE_FILE" = "$AFTER" ] && echo identical || echo different). Kept as evidence, not as the verdict on its own - a screen with an animation on it never gives two identical frames."
 # THE TREE IS THE FIRST INSTRUMENT AND IT IS NOT ALWAYS ABLE TO SEE THE SHEET. On 2026-12-30 the labelled
 # nodes were identical before and after a tap that had opened the sheet: LUCID's sign-in modal comes from
@@ -313,7 +324,7 @@ CLICK=$(adb_t logcat -d 2>/dev/null | grep -E 'probe=click tag=button id=datumAc
 if [ "$LABELLED_BEFORE" != "$LABELLED_AFTER" ]; then
   ok "the labelled nodes changed after the tap, and the tree before it was the settled one this run established"
 else
-  echo "  the labelled nodes are identical before and after the tap ($(printf '%s' "$LABELLED_AFTER" | grep -c . ) node(s)), so this tree cannot see what the tap did; the pixels and the page's own probe decide"
+  echo "  the labelled nodes are identical before and after the tap ($(printf '%s' "$LABELLED_AFTER" | grep -c . ) labelled of $NODES before and $NODES_AFTER after), so this tree cannot see what the tap did; the pixels and the page's own probe decide"
   if [ -z "$CLICK" ]; then
     fail "the tap did not reach the account control: the tree saw no change, and the page's own click probe logged no click on it (the tap went to $X,$Y), so nothing about the sheet was proven"
   else
