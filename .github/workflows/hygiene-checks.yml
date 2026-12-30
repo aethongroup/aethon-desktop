@@ -507,6 +507,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash tools/ci/icon-gate-step-fixture.sh
 
+      # THE CONTROL THAT TOLD A PERSON THEY WERE CURRENT WHILE THE SHELL CHANGED UNDER THEM. The room's update
+      # banner compared version numbers, so a deploy under an unchanged number was announced to nobody - measured
+      # 2026-12-30, two deploys at 1.5.339 with different content ids. The decision now compares content ids and
+      # falls back to the numbers only where one side carries none, and these cases pin both halves plus the
+      # downgrade. It runs here because a decision nobody exercises is the same defect one layer up.
+      - name: The update banner's decision still announces a build that moved under an unchanged version
+        if: ${{ !cancelled() }}
+        run: node tools/tests/update-offer-cases.mjs
+
       # THE SAME LESSON, APPLIED TO THE NEW REFUSING STEP. Five builds generate their icons into a tracked
       # res directory, so tools/release/icon-tree-clean.sh refuses a build that would ship an icon the commit
       # does not carry. That refusal is worth nothing if it cannot fail, so its fixture runs each of the five

@@ -77,5 +77,39 @@
       return { kind: 'error', error: String((e && e.message) || e), doc: null };
     });
   }
-  global.AethonVersionCheck = { fetchDoc: fetchDoc, due: due, KEY: KEY, FOUR_HOURS: FOUR_HOURS };
+  /* IS THE SERVED DOCUMENT A NEWER BUILD THAN THE PAGE READING IT?
+   *
+   * The banner compared version numbers, and a number only moves when a person bumps it - so a deploy that
+   * changed the bytes under an unchanged number was announced to nobody: the person pressed "check for updates"
+   * and was told they were current while the service worker swapped the shell behind them. Measured 2026-12-30:
+   * the room was deployed twice at 1.5.339 with different bytes, and the served content id moved between them.
+   *
+   * So the comparison is by CONTENT ID - the document's `build` against the id this page was built with -
+   * because those move when the bytes move. The version number is a DECLARED FALLBACK for the case where one
+   * side carries no id at all, and the fallback says which side that was rather than happening quietly.
+   *
+   * A page is never offered a DOWNGRADE: an id that differs while the document's version is older means the
+   * host is serving an older tree, which is a fault to fix there and not an update to install here.
+   */
+  function cmp(a, b) {
+    var x = String(a || '0').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+    var y = String(b || '0').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+    for (var i = 0; i < 3; i++) { var d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; }
+    return 0;
+  }
+  function offer(doc, pageBuild, pageVersion) {
+    var servedBuild = String((doc && doc.build) || '').trim();
+    var mine = String(pageBuild || '').trim();
+    var served = String((doc && doc.version) || '').trim();
+    var page = String(pageVersion || '').trim();
+    if (servedBuild && mine) {
+      if (servedBuild === mine) return { offer: false, by: 'build', why: 'the served build is this page' };
+      if (served && page && cmp(served, page) < 0) return { offer: false, by: 'build', why: 'the served build is older than this page, so this is not an update' };
+      return { offer: true, by: 'build', why: 'the served build differs from this page' };
+    }
+    var byVersion = !!(served && page && cmp(served, page) > 0);
+    return { offer: byVersion, by: 'version',
+             why: 'no content id on ' + (servedBuild ? 'this page' : 'the served document') + ', so the version numbers decide' };
+  }
+  global.AethonVersionCheck = { fetchDoc: fetchDoc, due: due, offer: offer, KEY: KEY, FOUR_HOURS: FOUR_HOURS };
 })(typeof window !== 'undefined' ? window : globalThis);

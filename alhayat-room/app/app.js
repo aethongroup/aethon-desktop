@@ -46,6 +46,14 @@ const APP_VERSION = (function () {
   } catch {}
   return "0.0.0";
 })();
+/* THE BUILD THIS PAGE IS, from the stamp the build writes into the head. It is what the update check compares,
+   because it moves when the bytes move and a version number does not - see AethonVersionCheck.offer. */
+const APP_BUILD = (function () {
+  try {
+    const m = document.querySelector('meta[name="build"]');
+    return (m && m.content) || "";
+  } catch { return ""; }
+})();
 function verCmp(a, b) {
   const x = String(a || "0").split(".").map((n) => parseInt(n, 10) || 0);
   const y = String(b || "0").split(".").map((n) => parseInt(n, 10) || 0);
@@ -3311,7 +3319,11 @@ async function checkForUpdate(manual) {
   const reg = await navigator.serviceWorker?.getRegistration();
   if (reg) { try { await reg.update(); } catch {} }
   const v = await serverVersion(manual);
-  if (v && v.version && verCmp(v.version, APP_VERSION) > 0) {
+  /* BY CONTENT, NOT BY NUMBER. A deploy that changes the bytes under an unchanged version is announced now,
+     because the served content id differs from this page's; the version numbers decide only where one side
+     carries no id, and the decision says which. */
+  const decision = v ? AethonVersionCheck.offer(v, APP_BUILD, APP_VERSION) : { offer: false };
+  if (v && decision.offer) {
     state.banner = v;
     state.updateState = "ready";
   } else {
