@@ -15,6 +15,7 @@
  *   node tools/release/datum-oauth-single-source.mjs --self-test  each rule against a fixture that must fail
  *   node tools/release/datum-oauth-single-source.mjs --fix        rewrite every reference to the pin
  *   node tools/release/datum-oauth-single-source.mjs --pin <file> take the pin from a local copy of the handler
+ *   node tools/release/datum-oauth-single-source.mjs --pin-modal <file> take the modal's pin from a local copy
  *   node tools/release/datum-oauth-single-source.mjs --root <dir>   also check another checkout (R8/R9)
  *
  * Exit code 0 means every rule held on every surface. Any other code means at least one did not, and the
@@ -30,6 +31,11 @@ import { eonTreeDir } from './eon-tree.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
 const PIN_PATH = path.join(HERE, 'datum-oauth.pin.json');
+/* THE MODAL IS A SECOND PINNED FILE, NOT A SECOND INSTRUMENT. The shared DATUM sign-in modal is served from
+   the same host and drifts the same way, but it is not a handler: no page in this tree loads it, and the
+   pages that do load it live outside this tree, so there is nothing here for a loader-tag rule to check.
+   What this tree CAN hold is the bytes: a pin, compared against what the host serves. */
+const MODAL_PIN_PATH = path.join(HERE, 'auth-modal.pin.json');
 const TEMPLATE_PATH = path.join(HERE, 'datum-auth-page.html');
 
 /* Every surface that signs people in, the tree it ships from, and where its registered redirect_uri
@@ -95,11 +101,11 @@ const TEXT_EXT = new Set(['.html', '.htm', '.js', '.mjs', '.cjs', '.json', '.txt
    hiding. A test tree does not ship, so the rule says it is out of scope and prints that it did. */
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.cache', 'tests', 'test']);
 
-function readPin() {
-  const raw = fs.readFileSync(PIN_PATH, 'utf8');
+function readPin(pinPath = PIN_PATH) {
+  const raw = fs.readFileSync(pinPath, 'utf8');
   const pin = JSON.parse(raw);
   for (const k of ['url', 'sha256', 'v']) {
-    if (!pin[k]) throw new Error(`pin ${PIN_PATH} has no ${k}`);
+    if (!pin[k]) throw new Error(`pin ${pinPath} has no ${k}`);
   }
   const want = pin.sha256.slice(0, 8);
   if (pin.v !== want) throw new Error(`pin v is ${pin.v} but the first eight hex of its sha256 is ${want}; the query is stamped from the hash, never typed`);
@@ -400,9 +406,20 @@ function stampTree(root, surfaces, pin) {
   return changed;
 }
 
-async function liveCheck(surfaces, pin) {
+async function liveCheck(surfaces, pin, modalPin) {
   const fail = [];
   const canon = pinUrl(pin);
+  /* THE MODAL, HASHED THE SAME WAY THE HANDLER IS. A pin that is only compared on the day it is written is a note,
+     not a check: this reads the served file, hashes it, and names both digests and the byte count when they differ,
+     so a silent change to the sheet a person signs in through is a red build in a tree we can read. */
+  if (modalPin) {
+    const servedModal = await fetch(modalPin.url, { headers: { 'cache-control': 'no-cache' } });
+    const modalBytes = Buffer.from(await servedModal.arrayBuffer());
+    const modalSha = crypto.createHash('sha256').update(modalBytes).digest('hex');
+    if (!servedModal.ok) fail.push(`live: ${modalPin.url} answered ${servedModal.status}`);
+    else if (modalSha !== modalPin.sha256) fail.push(`live: datumhq serves sha256 ${modalSha} (${modalBytes.length} bytes) for ${modalPin.url} but the pin says ${modalPin.sha256}; re-pin with --pin-modal after the deploy, never before`);
+    else console.log(`live: datumhq serves the pinned modal, sha256 ${modalSha.slice(0, 16)}... ${modalBytes.length} bytes`);
+  }
   const served = await fetch(pin.url, { headers: { 'cache-control': 'no-cache' } });
   const bytes = Buffer.from(await served.arrayBuffer());
   const sha = crypto.createHash('sha256').update(bytes).digest('hex');
@@ -592,6 +609,25 @@ if (pinIdx >= 0) {
 }
 
 const pin = readPin();
+const modalPin = readPin(MODAL_PIN_PATH);
+/* Re-pinned only after a deploy, for the same reason the handler's pin is: a pin names what is served, never what is
+   about to be served. The version query is stamped from the hash here too, so it cannot be typed wrong. */
+const modalPinIdx = args.indexOf('--pin-modal');
+if (modalPinIdx >= 0) {
+  const file = args[modalPinIdx + 1];
+  if (!file) { console.error('FAIL: --pin-modal needs the path of a local copy of the modal'); process.exit(2); }
+  const bytes = fs.readFileSync(file);
+  const sha = crypto.createHash('sha256').update(bytes).digest('hex');
+  const next = {
+    url: 'https://datumhq.pages.dev/auth-modal.v1.js',
+    sha256: sha,
+    v: sha.slice(0, 8),
+    _note: 'A pin names what is served, never what is about to be served - re-pin with --pin-modal after the deploy, never before. This tree loads neither this file nor datum-account.js, so no loader-tag rule applies here; the pages that load the modal live outside this tree and nothing here can check their query stamps.'
+  };
+  fs.writeFileSync(MODAL_PIN_PATH, JSON.stringify(next, null, 2) + '\n');
+  console.log(`pinned ${next.url} at sha256 ${sha} (${bytes.length} bytes), query ?v=${next.v}`);
+  process.exit(0);
+}
 
 /* --root <dir> adds another checkout to the pin scan (R8) and, when its directory name is a registered
    repository, runs the named check for that page (R9). Repeatable. */
@@ -631,7 +667,7 @@ if (!treeFails.length) {
 }
 
 if (has('--live')) {
-  const liveFails = await liveCheck(SURFACES, pin);
+  const liveFails = await liveCheck(SURFACES, pin, modalPin);
   for (const f of liveFails) console.log('FAIL ' + f);
   if (!liveFails.length) console.log(`live: ${SURFACES.length} surfaces answered and none serves a copy`);
   process.exit(treeFails.length + liveFails.length ? 1 : 0);

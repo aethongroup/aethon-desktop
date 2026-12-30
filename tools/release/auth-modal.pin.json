@@ -1,0 +1,6 @@
+{
+  "url": "https://datumhq.pages.dev/auth-modal.v1.js",
+  "sha256": "5961d539c7f43feaa33f13d874ced8bd5235237cdb18af332c2b660e8d95f094",
+  "v": "5961d539",
+  "_note": "A pin names what is served, never what is about to be served - re-pin with --pin-modal after the deploy, never before. This pin was taken from the host on 2026-12-31 after the accessibility fix (keyboard trap, Escape, focus return, and a focusin floor) reached it. This tree loads neither this file nor datum-account.js, so no loader-tag rule applies here; the pages that load the modal live outside this tree and nothing here can check their query stamps - the gap is recorded rather than closed."
+}
