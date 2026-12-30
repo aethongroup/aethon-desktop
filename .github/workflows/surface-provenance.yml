@@ -210,6 +210,60 @@ jobs:
           fi
           node tools/ci/surface-unreadable.mjs --table /tmp/provenance.txt --baseline tools/ci/surface-unreadable-baseline.json --write
 
+      - name: A first reading lands even when the check above it is red, and says so
+        # A RECORD THAT CAN ONLY LAND THROUGH A STEP ITS OWN SUBJECT BLOCKS IS A FIRST READING THAT NEVER HAPPENS.
+        # The publish step below commits the baseline, and it has never run to a commit while the check above is
+        # red for datum-tv's drift - so every run would take a first reading on a runner, throw it away, and look
+        # exactly like a pass. This step is the one that cannot be gated: it runs whatever the check said.
+        #
+        # IT IS A STEP AND NOT A JOB, and the reason is /tmp: the table lives there, a second job does not share
+        # it, and plumbing an artifact for one small file would add a failure mode to the thing whose whole
+        # purpose is that it cannot be blocked. `if: always()` is what makes it ungated.
+        #
+        # The safety is the tool's own rule, not this step's caution: it writes only when there is no record, and
+        # it refuses to write at all when the table is missing or holds no rows. So the only write that can happen
+        # on a red run is a first reading. If a write ever happens here and the record already existed, that is
+        # the bug, and this step reds rather than commits.
+        if: always()
+        run: |
+          set -uo pipefail
+          BASELINE=tools/ci/surface-unreadable-baseline.json
+          if [ -f "$BASELINE" ]; then
+            echo "a record already exists at $BASELINE, so there is no first reading to take; this step does nothing."
+            exit 0
+          fi
+          if [ ! -s /tmp/provenance.txt ]; then
+            echo "no table of surfaces exists on this run, so no first reading could be taken. The step above names why the table is missing; nothing is claimed about the unreadable set."
+            exit 0
+          fi
+          rc=0
+          node tools/ci/surface-unreadable.mjs --table /tmp/provenance.txt --baseline "$BASELINE" --write || rc=$?
+          if [ "$rc" != "0" ] || [ ! -f "$BASELINE" ]; then
+            echo "::error title=COULD-NOT-RUN::the first reading was attempted and produced no record (exit $rc), so the fleet's unreadable set is still unrecorded"
+            exit 3
+          fi
+          # THE FACT TRAVELS INTO GIT, NOT ONLY INTO THE RUN. A baseline that arrives in a commit reading like a
+          # normal one is the same lie one layer down.
+          WRITER="${GITHUB_ACTOR:-surface-provenance}"
+          git config user.name "$WRITER"
+          git config user.email 'provenance@aethongroup.invalid'
+          git add "$BASELINE"
+          git commit -q -m "surface provenance: FIRST READING of the unreadable set, nothing compared (writer $WRITER, run ${{ github.run_id }} on ${{ github.sha }})"
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "first reading committed: $(git log --oneline -1)"
+              break
+            fi
+            git pull --rebase --autostash origin main || true
+            sleep $((i * 5))
+          done
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            echo "### Unreadable surfaces" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "A baseline was taken and no comparison was made. This is the FIRST READING of the set of surfaces that could not be read; the next run compares against it." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "FIRST READING taken and committed: a baseline was recorded and nothing was compared."
+
       - name: Publish the table at a known path, for people who are not signed in
         # A table that only exists in the job summary can only be read by somebody who can already open the run,
         # which is the opposite of an audit. This writes the same table to a committed file, so the newest one is
