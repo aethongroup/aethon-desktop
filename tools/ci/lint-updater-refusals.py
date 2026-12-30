@@ -44,12 +44,12 @@ SAYS_REFUSAL = re.compile(r'refus', re.I)
 # A FILE NOTHING BUILDS IS NOT A SUBJECT, AND SAYING SO IS PART OF THE RECORD. Each entry names the file
 # and why it is not live; a file that no longer exists fails the run, so an exemption cannot outlive its
 # subject or quietly cover a renamed live file.
-EXEMPT = {
-    'cortex/site-src/desk-src/updater.cjs':
-        'the source tree a past CORTEX desktop build was made from (commit 8dda35755). No workflow builds '
-        'it, the site publishes only public/ and answers 404 for /desk-src/updater.cjs (probed '
-        '2026-12-19), and rewriting it would rewrite the provenance of a shipped build.',
-}
+# Empty on 2026-12-30. The one entry named cortex/site-src/desk-src/updater.cjs, a path this tree no
+# longer has - the exemption outlived its subject, which is the failure this dict exists to catch, and the
+# lint said so in its own words: "the exemption for cortex/site-src/desk-src/updater.cjs is stale - the file
+# is not there, so the exemption must go". Nothing is exempt now, so every file that defines an update check
+# is read. An entry comes back only with a path that exists and a reason measured against the tree.
+EXEMPT = {}
 
 
 def discover():
