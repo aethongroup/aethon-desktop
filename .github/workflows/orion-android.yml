@@ -1941,9 +1941,25 @@ jobs:
         run: |
           set -e
           TAG="orion-android-v$VERSION"
+          # WHICH OF THE THREE IT WAS, IN WORDS. "the updater proof ended skipped" reads to someone who was not
+          # here as a stuck prerelease rather than a refusal, and skipped is the one word that does not say
+          # whether the build is bad or the run was odd. A skipped proof is still a refusal - a proof that did
+          # not run has not passed - so the condition is unchanged; only the sentence says what happened.
+          say() {
+            case "$2" in
+              success)   echo "passed" ;;
+              failure)   echo "ended failed" ;;
+              cancelled) echo "ended cancelled" ;;
+              skipped)   echo "never ran because its condition was not met" ;;
+              "")        echo "never ran and reported no result" ;;
+              *)         echo "ended $2" ;;
+            esac
+          }
+          LAYOUT=$(say "layout" "$ANDROID")
+          UPD=$(say "updater" "$UPDATER")
           if [ "$ANDROID" != "success" ] || [ "$UPDATER" != "success" ]; then
-            echo "::error::$TAG stays a PRERELEASE and is not offered: the layout proof ended $ANDROID and the updater proof ended $UPDATER. The bytes are downloadable from the prerelease, no feed row and no downloads page offers them, and the next cut carries the fix."
-            echo "NOT OFFERED: $TAG is a prerelease. The layout proof ended $ANDROID, the updater proof ended $UPDATER."
+            echo "::error::$TAG stays a PRERELEASE and is not offered: the layout proof $LAYOUT and the updater proof $UPD. The bytes are downloadable from the prerelease at https://github.com/${{ github.repository }}/releases/tag/$TAG, no feed row and no downloads page offers them, and the next cut carries the fix."
+            echo "NOT OFFERED: $TAG is a prerelease nobody is offered. The layout proof $LAYOUT, the updater proof $UPD."
           else
             echo "PUBLIC: $TAG was promoted by the step above - both proofs passed."
           fi
