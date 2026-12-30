@@ -115,7 +115,17 @@ def code_lines(text):
     docstring - is not a violation. The first version of the copy rule read the adapter's own header
     and called the adapter a copy of itself.
     """
+    inside = False
     for i, line in enumerate(text.splitlines(), 1):
+        # A LINE INSIDE A SINGLE-QUOTED PROGRAM IS NOT SHELL. Measured 2026-12-30 on tools/release/toolchain-floor.sh:
+        # the awk program's own `exit 0 }'; then` was read as a shell exit that turned a could-not-measure into a
+        # pass, and the finding pointed at the awk program rather than at any decision the script made. The state is
+        # carried across lines because the program is the thing that spans them.
+        was_inside = inside
+        if line.count("'") % 2 == 1:
+            inside = not inside
+        if was_inside:
+            continue
         if line.lstrip().startswith(('#', '//')):
             continue
         yield i, line
@@ -237,11 +247,25 @@ def findings(root, files):
                 if any('gate-exit.sh' in t for t in window):
                     found.append({'rule': 'three-to-zero', 'file': f, 'line': i,
                                   'why': 'continue-on-error on a step that runs the adapter makes every code a green at the runner, including 3'})
-    # A DECLARATION ON THE LINE, OR ON THE THREE ABOVE IT, EXCUSES THAT FINDING AND MUST SAY WHY.
+    # A DECLARATION ANYWHERE IN THE CONTIGUOUS COMMENT BLOCK ABOVE THE FINDING EXCUSES IT, AND MUST SAY WHY.
+    # Three lines was an arbitrary number and it bit on 2026-12-30: toolchain-floor.sh's declaration sat five lines
+    # above its finding, inside a comment block that had grown, and the lint reported "three-to-zero ... a
+    # could-not-measure is turned into a pass here" about a line that was already declared. A blank line ends the
+    # block, so a declaration cannot be read as excusing something further down the file.
     raw = dict(candidates(root, files))
     for x in found:
-        marks = declarations(raw.get(x['file'], ''))
-        for cand in (x['line'], x['line'] - 1, x['line'] - 2, x['line'] - 3):
+        text = raw.get(x['file'], '')
+        marks = declarations(text)
+        lines = text.split('\n')
+        block = []
+        k = x['line'] - 1          # the finding's line number is 1-based; the list is 0-based
+        while k - 1 >= 0:
+            above = lines[k - 1]
+            if not above.strip().startswith('#'):
+                break
+            block.append(k)
+            k -= 1
+        for cand in [x['line']] + block:
             if cand in marks:
                 x['declared'] = marks[cand]
                 break
