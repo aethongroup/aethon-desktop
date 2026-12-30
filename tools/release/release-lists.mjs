@@ -15,6 +15,14 @@
  */
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/* THE HEADERS THE READ SENDS, WHICH THE LIFT LEFT BEHIND. derive-downloads.mjs defined
+   `const headers = { accept: 'application/vnd.github+json', 'user-agent': 'datum-downloads-page' }` at module
+   scope, and the read used it; when the read moved into this module the spread came with it and the constant did
+   not, so the first real GraphQL read died with "headers is not defined" (route-cross-check run 52687367759,
+   2026-12-30) and answered COULD-NOT-RUN. Nothing had exercised that line before: the page-number REST fallback
+   it replaced was the path that ran. */
+const headers = { accept: 'application/vnd.github+json', 'user-agent': 'datum-downloads-page' };
+
 export async function readReleaseList(repo, opts = {}) {
   const token = String(opts.token || '');
   const TOKEN_FILE = String(opts.tokenFile || '');
