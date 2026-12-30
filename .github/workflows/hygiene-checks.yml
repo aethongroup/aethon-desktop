@@ -136,6 +136,13 @@ jobs:
           # A RECEIPT THAT QUOTES A SELF-TEST'S EXPECTED REFUSAL AS A FINDING IS A RECEIPT THAT TEACHES PEOPLE
           # TO "FIX" A CLEAN TREE. Measured 2026-12-30; the fixture's first case is that line.
           bash tools/ci/red-lines-with-provenance.test.sh
+          # A STEP THAT GOES RED ON THE RUN PAGE HAS TO SAY WHY THERE. Measured 2026-12-30 on the full run:
+          # 31 of 33 failing jobs carried nothing but the runner's exit-code line, so a lint that fired and an
+          # instrument that could not run looked the same to the person reading. The wrapper annotates; the
+          # lint refuses a sweep step that could go red without it.
+          bash tools/ci/gate-step.test.sh
+          python3 tools/ci/lint-sweep-steps-annotate.py --self-test
+          python3 tools/ci/lint-sweep-steps-annotate.py
   version-literal-defaults:
     name: No proof-shaped workflow offers a version as a dispatch default
     # WHY THIS EXISTS. On 2026-12-28 the alhayat-room desktop update proof went red with "FAIL: no offer of 1.5.329"

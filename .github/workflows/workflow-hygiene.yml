@@ -118,10 +118,12 @@ jobs:
       # touched - and exit 3, a file it could not read, is not swallowed: it fails the step like any non-zero.
       - name: The duplicate-key lint still refuses a duplicate, before it judges the tree
         if: always()
-        run: python3 tools/ci/lint-workflow-duplicate-keys.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The duplicate-key lint still refuses a duplicate, before it judges the tree' python3 tools/ci/lint-workflow-duplicate-keys.py --self-test
       - name: No workflow file carries the same key twice
         if: always()
-        run: python3 tools/ci/lint-workflow-duplicate-keys.py .
+        run: |
+          bash tools/ci/gate-step.sh 'No workflow file carries the same key twice' python3 tools/ci/lint-workflow-duplicate-keys.py .
       # A COMPARISON ON A CRON NOBODY SCHEDULES IS A CHECK THAT NEVER RUNS.
       # Measured 2026-12-27: downloads-page.yml asked for its full release-list read with
       # `github.event.schedule == '37 3 * * *'` after the daily clock had moved to 10:37 on 2026-12-23.
@@ -131,26 +133,36 @@ jobs:
       # tree - a lint that has never been seen to fail is a lint nobody knows the shape of.
       - name: The schedule-name lint refuses the 23 December drift before it judges the tree
         if: always()
-        run: python3 tools/ci/lint-schedule-names.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The schedule-name lint refuses the 23 December drift before it judges the tree' python3 tools/ci/lint-schedule-names.py --self-test
       - name: Every comparison against the schedule event names a cron the same file declares
         if: always()
-        run: python3 tools/ci/lint-schedule-names.py .
+        run: |
+          bash tools/ci/gate-step.sh 'Every comparison against the schedule event names a cron the same file declares' python3 tools/ci/lint-schedule-names.py .
       - name: Every path a workflow runs exists in the tree that runs it
-        run: python3 tools/ci/lint-referenced-paths-exist.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every path a workflow runs exists in the tree that runs it' python3 tools/ci/lint-referenced-paths-exist.py
       - name: A read-back polls the artifact it grades, never a proxy for it
-        run: python3 tools/ci/lint-readback-proxy.py
+        run: |
+          bash tools/ci/gate-step.sh 'A read-back polls the artifact it grades, never a proxy for it' python3 tools/ci/lint-readback-proxy.py
       - name: The skipped-need lint refuses a readback that runs on a skipped deploy, before it judges the tree
-        run: python3 tools/ci/lint-skipped-need.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The skipped-need lint refuses a readback that runs on a skipped deploy, before it judges the tree' python3 tools/ci/lint-skipped-need.py --self-test
       - name: A job that runs when its need was skipped says what it requires of that need
-        run: python3 tools/ci/lint-skipped-need.py
+        run: |
+          bash tools/ci/gate-step.sh 'A job that runs when its need was skipped says what it requires of that need' python3 tools/ci/lint-skipped-need.py
       - name: A release whose bytes are correct is never un-published by a document downstream of it
-        run: python3 tools/ci/lint-no-feed-revert.py
+        run: |
+          bash tools/ci/gate-step.sh 'A release whose bytes are correct is never un-published by a document downstream of it' python3 tools/ci/lint-no-feed-revert.py
       - name: The route check goes red without un-publishing, proved on its own code
-        run: python3 tools/ci/prove-route-no-revert.py
+        run: |
+          bash tools/ci/gate-step.sh 'The route check goes red without un-publishing, proved on its own code' python3 tools/ci/prove-route-no-revert.py
       - name: No workflow file is named for the version it cuts
-        run: python3 tools/ci/lint-workflow-filenames.py
+        run: |
+          bash tools/ci/gate-step.sh 'No workflow file is named for the version it cuts' python3 tools/ci/lint-workflow-filenames.py
       - name: A comment that states the cancel rule matches the key under it
-        run: python3 tools/ci/lint-concurrency-claim.py
+        run: |
+          bash tools/ci/gate-step.sh 'A comment that states the cancel rule matches the key under it' python3 tools/ci/lint-concurrency-claim.py
       - name: A committed output matches a fresh build of the product that generates it
         # THE BUILD NEEDS ITS DEPENDENCIES OR THIS STEP CAN NEVER MEASURE ANYTHING. It ran here without them
         # from the day it landed: cortex/site-src/build.mjs died on `Cannot find package 'esbuild'`, the check
@@ -161,6 +173,7 @@ jobs:
         # then refuses with "this tree is not its commit" - which is a second way to measure nothing.
         # A product added to tools/release/generated-outputs.json needs its install line here too.
         run: |
+          bash tools/ci/gate-step.sh 'A committed output matches a fresh build of the product that generates it' <<'GATE_STEP_163'
           set -euo pipefail
           npm --prefix cortex/site-src ci --no-audit --no-fund --ignore-scripts --loglevel=error
           # AND THE OTHER HALF OF ITS TOOLCHAIN IS PYTHON. With npm ci in place the build got further and
@@ -174,49 +187,59 @@ jobs:
           fi
           python3 -c 'import PIL' || { echo "COULD-NOT-RUN: pillow is not importable after installing it, so the open-mark check cannot run and nothing was compared (exit 3)"; exit 3; }
           node tools/release/committed-generated-check.mjs
+          GATE_STEP_163
       - name: Every product's platforms carry the same version, or the split is recorded
         # Reads the live feed. A product declared "same" whose platforms disagree is a lane that fell
         # behind - 1.5.71 through 1.5.73 shipped Android only while the desktop stayed on 1.5.70 - and a
         # deliberate split is recorded with its reason in tools/release/platform-coverage.json rather
         # than inferred from silence. A feed that cannot be read is COULD-NOT-RUN, exit 3.
-        run: node tools/release/platform-coverage.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'Every product'\''s platforms carry the same version, or the split is recorded' node tools/release/platform-coverage.mjs
       # A credential in a remote URL is written into the clone's .git/config, and a .git/config is copied by
       # caches, archives and artifact steps without anyone deciding to. Measured 2026-12-22: 24 sites across
       # 18 workflows did exactly that, and one wrote a credential helper that carried the token the same way.
       # The fixtures run first: a scan that cannot fail is not a check.
       - name: The credential-in-a-URL scan catches the shape it was written for, before it judges the fleet
-        run: python3 tools/release/no-token-in-url.py --fixtures
+        run: |
+          bash tools/ci/gate-step.sh 'The credential-in-a-URL scan catches the shape it was written for, before it judges the fleet' python3 tools/release/no-token-in-url.py --fixtures
       - name: No workflow puts a credential in a remote URL or in .git/config
-        run: python3 tools/release/no-token-in-url.py
+        run: |
+          bash tools/ci/gate-step.sh 'No workflow puts a credential in a remote URL or in .git/config' python3 tools/release/no-token-in-url.py
       # A placeholder cannot fake its size, and size against the file's own history is the only thing that
       # caught 148 asset paths in the ORION tree on 2026-12-22 - names right, files present, counts balanced.
       # The loop is over every top-level tree that holds a tracked asset, found from git rather than listed,
       # and the guard's fixtures run first: a check that cannot fail is not a check.
       - name: No product tree carries a placeholder where artwork used to be
-        run: bash tools/check-asset-shrink-all.sh
+        run: |
+          bash tools/ci/gate-step.sh 'No product tree carries a placeholder where artwork used to be' bash tools/check-asset-shrink-all.sh
       # The result check sees the tree afterwards; this sees the act, while the commit is the thing under
       # review. 146 assets across four faces went to placeholders in one commit on 2026-12-21 and every check
       # passed, because a placeholder and an icon are both a file with the right name. This one names the
       # commit, the files and the bytes.
       - name: The reader catches a bulk replacement before it judges this push
-        run: node tools/check-asset-collapse.mjs --fixtures
+        run: |
+          bash tools/ci/gate-step.sh 'The reader catches a bulk replacement before it judges this push' node tools/check-asset-collapse.mjs --fixtures
       - name: No commit in this push replaced artwork in bulk
         env:
           BASE: ${{ github.event.before }}
           HEAD: ${{ github.sha }}
-        run: bash tools/check-asset-collapse-push.sh
+        run: |
+          bash tools/ci/gate-step.sh 'No commit in this push replaced artwork in bulk' bash tools/check-asset-collapse-push.sh
       # An updater that calls a refusal "offline" tells a person with full signal to check their internet.
       # The self-test runs first: it proves the check still catches the shape that hid two days of refusals,
       # including the Java shape EON shipped until 2026-12-19.
       - name: The refusal lint catches the shape it was written for, before it judges the fleet
-        run: python3 tools/ci/lint-updater-refusals.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The refusal lint catches the shape it was written for, before it judges the fleet' python3 tools/ci/lint-updater-refusals.py --self-test
       - name: No updater calls a refusal offline, and every updater retries one
-        run: python3 tools/ci/lint-updater-refusals.py
+        run: |
+          bash tools/ci/gate-step.sh 'No updater calls a refusal offline, and every updater retries one' python3 tools/ci/lint-updater-refusals.py
       # RED ON PURPOSE, AND IT IS SUPPOSED TO STAY RED UNTIL THE PRODUCTS ARE FIXED. It reports the offenders
       # per product so each product's lane can take its own; the number going down is the measure of the work,
       # and a baseline would let it sit at the same number forever.
       - name: No surface is hard-coded light outside a theme scope
-        run: python3 tools/ci/lint-literal-light-surfaces.py
+        run: |
+          bash tools/ci/gate-step.sh 'No surface is hard-coded light outside a theme scope' python3 tools/ci/lint-literal-light-surfaces.py
   publish-provenance:
     # A workflow that can publish a release must call tools/release/provenance-step.sh, so the release says
     # which commit built its bytes. Measured 2026-12-19: nur-android-v1.0.14 went public with no provenance
@@ -230,7 +253,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Every publishing workflow calls the guard
-        run: python3 tools/ci/gate-vs-base.py publish-provenance/lint-publish-provenance.py python3 tools/ci/lint-publish-provenance.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every publishing workflow calls the guard' python3 tools/ci/gate-vs-base.py publish-provenance/lint-publish-provenance.py python3 tools/ci/lint-publish-provenance.py
   pin-wiring:
     # Every workflow that restores a signing keystore must compare what it signed to the certificate the
     # product ships under, after the build and before the publish. The script existed and nothing ran it:
@@ -258,31 +282,37 @@ jobs:
       - name: Every refusal in the pin wiring fires when it should
         # The cases come first: a guard whose refusals have never been seen to fire is a guard nobody knows.
         if: always()
-        run: node tests/check-pin-wiring-cases.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'Every refusal in the pin wiring fires when it should' node tests/check-pin-wiring-cases.mjs
       - name: The refusal reader is not fooled by a script echo
         # A passing step whose script mentions a refusal must name nothing, and a real refusal must survive the
         # strip. The gate that consumes this puts a person's name on each file, so both directions are planted.
-        run: node tests/log-refusals-cases.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'The refusal reader is not fooled by a script echo' node tests/log-refusals-cases.mjs
       - name: The feed check reads the feed's own row, not a rebuild's conclusion
         # The mac lane passed "the feed rebuilt from this release" on a rebuild that had concluded before the
         # release existed. The cases plant the row states that matter, including exactly that one.
-        run: bash tests/feed-carries-release-cases.sh
+        run: |
+          bash tools/ci/gate-step.sh 'The feed check reads the feed'\''s own row, not a rebuild'\''s conclusion' bash tests/feed-carries-release-cases.sh
       - name: The download sheet, the feed and the release name one version
         # The comparison runs daily in the route alarm; its cases run here on every change, including the one
         # that says a row the sheet does not offer is not a disagreement and a row it offers at another
         # version is.
-        run: bash tests/dl-three-ways-cases.sh
+        run: |
+          bash tools/ci/gate-step.sh 'The download sheet, the feed and the release name one version' bash tests/dl-three-ways-cases.sh
       - name: Every keystore-restoring workflow pins its certificate after its build
         # Through the adapter, because this guard now has three answers: 0 pins, 1 does not, 3 signs with an
         # instrument it cannot classify. A bare `run:` turns all three into the same red with the number lost, and
         # the difference between "this workflow is wrong" and "I do not know this one" is the whole point of 3.
         shell: bash
         run: |
+          bash tools/ci/gate-step.sh 'Every keystore-restoring workflow pins its certificate after its build' <<'GATE_STEP_280'
           rc=0
           bash tools/release/check-pin-wiring.sh > /tmp/pin-wiring.txt 2>&1 || rc=$?
           cat /tmp/pin-wiring.txt
           bash tools/release/gate-exit.sh "the pin wiring of every keystore-restoring workflow" "$rc" /tmp/pin-wiring.txt || exit $?
 
+          GATE_STEP_280
   no-version-writes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -307,9 +337,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: node tests/no-version-writes.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches an unrecorded write, and still reports a stale entry' node tests/no-version-writes.mjs --self-test
       - name: No workflow writes a version over the package it builds
-        run: python3 tools/ci/gate-vs-base.py no-version-writes/no-version-writes.mjs node tests/no-version-writes.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'No workflow writes a version over the package it builds' python3 tools/ci/gate-vs-base.py no-version-writes/no-version-writes.mjs node tests/no-version-writes.mjs
 
   pressed-state-outranked:
     # A :active rule whose hover sibling outranks it is a pressed state nobody can see: the press happens and
@@ -327,9 +359,11 @@ jobs:
         with:
           node-version: 22
       - name: The reader still finds a pressed state that its hover outranks
-        run: node tools/release/press-outranked.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The reader still finds a pressed state that its hover outranks' node tools/release/press-outranked.mjs --self-test
       - name: No pressed state in the tree is outranked by its own hover
-        run: python3 tools/ci/gate-vs-base.py pressed-state-outranked/press-outranked.mjs node tools/release/press-outranked.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'No pressed state in the tree is outranked by its own hover' python3 tools/ci/gate-vs-base.py pressed-state-outranked/press-outranked.mjs node tools/release/press-outranked.mjs
 
   publisher-call-sites:
     # 10 Dec 2026: e211847c5 routed the three desktop-release publish steps through the shared publisher by
@@ -361,9 +395,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: node tests/publisher-call-sites.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a relative call site, and a /tmp path with no fetch' node tests/publisher-call-sites.mjs --self-test
       - name: Every publisher call site names a path that does not depend on the step's directory
-        run: python3 tools/ci/gate-vs-base.py publisher-call-sites/publisher-call-sites.mjs node tests/publisher-call-sites.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'Every publisher call site names a path that does not depend on the step'\''s directory' python3 tools/ci/gate-vs-base.py publisher-call-sites/publisher-call-sites.mjs node tests/publisher-call-sites.mjs
       # The classifier that tells "this release does not exist" from "this release could not be read"
       # is the thing that was wrong on 11 December: both answers escaped as the same throw, and the
       # step around it turned a missing release into "is public and at least one route does not serve
@@ -372,7 +408,8 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: node tools/release/verify-published.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'A missing release reads as absence, and a 403 reads as could-not-measure' node tools/release/verify-published.mjs --self-test
       # The probe reads an installed app's version out of resources/app.asar, because an app packed into
       # an archive has no resources/app/package.json. A reader that answered "no version" for a file it
       # could not open would put the fleet back where it was on 11 December: two products called broken
@@ -381,13 +418,15 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: node tools/release/read-asar-version.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'A packed app'\''s version is read from its archive, and anything unreadable is exit 3' node tools/release/read-asar-version.mjs --self-test
       # The update check reads the product's own release, not whatever landed last in the repository. Three
       # cases: a product release newest, a non-product release newest with the product second (which the old
       # code answered "the update feed has no version" to), and no product release at all, which must be an
       # error naming the prefix rather than a quiet "you are on the latest".
       - name: The update check reads the product's own release, and says so when there is none
-        run: node tests/sentrix-update-feed.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'The update check reads the product'\''s own release, and says so when there is none' node tests/sentrix-update-feed.mjs
 
   probe-guards:
     # The sixteenth instance of the shape that cost a gate run tonight: a probe assigned in a way
@@ -414,9 +453,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-probe-guards.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' python3 tools/ci/lint-probe-guards.py --self-test
       - name: No probe can kill the step it reports on
-        run: python3 tools/ci/gate-vs-base.py probe-guards/lint-probe-guards.py python3 tools/ci/lint-probe-guards.py
+        run: |
+          bash tools/ci/gate-step.sh 'No probe can kill the step it reports on' python3 tools/ci/gate-vs-base.py probe-guards/lint-probe-guards.py python3 tools/ci/lint-probe-guards.py
 
   kit-downloads:
     # Every workflow that downloads the setup kit has to say what it expects. On 11 December this
@@ -435,10 +476,12 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: node tools/ci/lint-kit-downloads.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' node tools/ci/lint-kit-downloads.mjs --self-test
       - name: The gate runner still separates a verdict from a gate that cannot load
         if: always()
-        run: node tools/ci/gate-run.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The gate runner still separates a verdict from a gate that cannot load' node tools/ci/gate-run.mjs --self-test
       - name: No kit download goes unverified
         # Through gate-run.mjs: on 11 December this lint died at load with a SyntaxError and node exited 1, which
         # the job read as "this push broke the gate" on a tree that was fine. A gate that cannot load is
@@ -446,7 +489,8 @@ jobs:
         # python3, not node: this step ran `node` on a Python file for its whole life, so it died with
         # "SyntaxError: Invalid or unexpected token" at the docstring on line 2 and the kit rule was never
         # actually checked on a push. The step list showed a name and a red, and the red was the runner.
-        run: python3 tools/ci/gate-vs-base.py kit-downloads/lint-kit-downloads.mjs node tools/ci/gate-run.mjs tools/ci/lint-kit-downloads.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'No kit download goes unverified' python3 tools/ci/gate-vs-base.py kit-downloads/lint-kit-downloads.mjs node tools/ci/gate-run.mjs tools/ci/lint-kit-downloads.mjs
 
   step-phases:
     # One step, one phase. A step that gates, uploads, proves, records, tags and pushes can only report that something
@@ -461,9 +505,11 @@ jobs:
         with: { node-version: 22 }
       - name: The check still catches a step that does two phases
         if: always()
-        run: node tools/ci/lint-step-phases.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a step that does two phases' node tools/ci/lint-step-phases.mjs --self-test
       - name: No step does more than one phase
-        run: python3 tools/ci/gate-vs-base.py step-phases/lint-step-phases.mjs node tools/ci/lint-step-phases.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'No step does more than one phase' python3 tools/ci/gate-vs-base.py step-phases/lint-step-phases.mjs node tools/ci/lint-step-phases.mjs
 
   gate-exit-adapter:
     # A step that re-exits a gate's code without tools/release/gate-exit.sh loses the sentence that says WHY: a 3
@@ -478,65 +524,77 @@ jobs:
         with: { node-version: 22 }
       - name: The check still catches a step that re-exits a code
         if: always()
-        run: node tools/ci/lint-gate-exit-adapter.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a step that re-exits a code' node tools/ci/lint-gate-exit-adapter.mjs --self-test
       - name: No step re-exits a gate's code without saying why
-        run: node tools/ci/lint-gate-exit-adapter.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'No step re-exits a gate'\''s code without saying why' node tools/ci/lint-gate-exit-adapter.mjs
       # THE RULE IS ONLY REAL WHEN A FIXTURE MAKES IT FAIL. The lint above reads the shape of a step; this drives
       # the step's own body with a live side that cannot be read and asserts it goes red carrying the gate's
       # sentence. Until 2026-12-23 the dl-worker vars step turned that 3 into a warning and exit 0, so a missing
       # token read as a comparison that agreed.
       - name: The adapter is red when the comparison cannot read the live side, proved on the step's own body
-        run: bash tools/ci/dl-worker-vars-could-not-look.test.sh
+        run: |
+          bash tools/ci/gate-step.sh 'The adapter is red when the comparison cannot read the live side, proved on the step'\''s own body' bash tools/ci/dl-worker-vars-could-not-look.test.sh
       # AND THE MIRROR IMAGE: A COULD-NOT-READ THAT ARRIVES AS A RED. cortex-worker-deploy.yml's vars step
       # turns a 3 into a warning and carries on, and it captured that code with `cmd` on one line and
       # `rc=$?` on the next - dead under `bash -e`, so the 3 ended the step and the deploy lane read a red
       # for a comparison nobody made. This drives the step's own body with the -e GitHub uses, both ways.
       - name: The vars step turns an unreadable live side into a warning, and a disagreement into a red
-        run: bash tools/ci/cortex-worker-vars-could-not-look.test.sh
+        run: |
+          bash tools/ci/gate-step.sh 'The vars step turns an unreadable live side into a warning, and a disagreement into a red' bash tools/ci/cortex-worker-vars-could-not-look.test.sh
       # THE OTHER DIRECTION: A FAILED READ MUST NOT READ AS A CLEAN BILL. Five guards in the tree took a
       # pipeline's status from grep instead of from the read, so a failed ls-remote or gh api read as "no
       # such tag" and "no platform is missing" - and the guard that exists to stop a bad release let it out.
       # This drives those guards' own bytes with a stub git and a stub gh: a failed read is COULD-NOT-RUN,
       # an empty readable one proceeds, and a real hit still refuses.
       - name: A guard whose read fails says so, and only a successful read decides
-        run: bash tools/ci/guard-read-failure.test.sh
+        run: |
+          bash tools/ci/gate-step.sh 'A guard whose read fails says so, and only a successful read decides' bash tools/ci/guard-read-failure.test.sh
       # AND THE DIGEST OF NO BYTES. `curl | sha256sum` answers e3b0c442... when the fetch wrote nothing, and
       # three steps compared that with a release's digest and blamed the host for bytes it never received.
       - name: The fetched-digest helper gives a digest only for bytes it actually read
-        run: bash tools/ci/fetched-digest.test.sh
+        run: |
+          bash tools/ci/gate-step.sh 'The fetched-digest helper gives a digest only for bytes it actually read' bash tools/ci/fetched-digest.test.sh
 
       - name: No workflow defines more inputs than the platform will load
         # MEASURED 2026-12-27: desktop-release.yml went to 26 workflow_dispatch inputs and GitHub stopped loading the file
         # - "you may only define up to 25 inputs for a workflow_dispatch event", invalid workflow file at line 1. PyYAML
         # loads it, the duplicate-key lint reports nothing, and the file is valid YAML; the platform's own limit is the
         # only thing violated. This lint is the only kind that could have caught it.
-        run: node tools/ci/lint-workflow-input-limits.mjs --self-test && node tools/ci/lint-workflow-input-limits.mjs .github/workflows
+        run: |
+          bash tools/ci/gate-step.sh 'No workflow defines more inputs than the platform will load' node tools/ci/lint-workflow-input-limits.mjs --self-test && node tools/ci/lint-workflow-input-limits.mjs .github/workflows
       - name: The mac re-queue loop stops for the right reasons, proved on all of them
         # A cancelled mac leg with zero steps and no runner name is a machine never assigned, not a build that
         # failed; this loop asks again. The five cases are the ones that decide whether it is safe: it must stop
         # after one ask when the leg succeeds, must never re-queue a leg that had a runner, must ask three times
         # and then say so when no runner ever comes, and must report a refused re-queue instead of counting it.
-        run: bash tools/release/mac-requeue-loop.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The mac re-queue loop stops for the right reasons, proved on all of them' bash tools/release/mac-requeue-loop.sh --self-test
       # A DEPLOY MAY NOT INVENT A VERSION. PRISM's web deploy took its label from the desk package, which made
       # three gates refuse each other in a circle on 2026-12-23. This drives the real script both ways: a
       # readable feed pins its version and says so, an unreadable one stops with nothing uploaded.
       - name: The web label comes from the feed, and an unreadable feed stops the deploy
-        run: bash tools/ci/prism-label-from-feed.test.sh
+        run: |
+          bash tools/ci/gate-step.sh 'The web label comes from the feed, and an unreadable feed stops the deploy' bash tools/ci/prism-label-from-feed.test.sh
       # AND THE CHECK THAT REPLACED THE OLD ONE HAS TO BE ABLE TO FAIL. A read-back that only ever goes green is
       # the defect this whole day is about, so this serves a tree from a local host with one file's bytes
       # changed and asserts the tool names it and exits 1.
       - name: The served-bytes read-back goes red on a real difference, proved against a local host
-        run: bash tools/ci/prism-served-bytes-readback.test.sh
+        run: |
+          bash tools/ci/gate-step.sh 'The served-bytes read-back goes red on a real difference, proved against a local host' bash tools/ci/prism-served-bytes-readback.test.sh
       # A DECLARED GAP NEEDS A PLATFORM SET, AND A SILENT ONE IS STILL REFUSED. Two cases, one for each side of
       # the line: a leg skipped by allow_missing produces the block the publisher reads, and a body with no
       # block is still refused. Only the first would let the rule stop catching the silence it was written for.
       - name: A declared gap writes the platform set, and a silent gap is still refused
-        run: bash tools/ci/allow-missing-platform-set.test.sh
+        run: |
+          bash tools/ci/gate-step.sh 'A declared gap writes the platform set, and a silent gap is still refused' bash tools/ci/allow-missing-platform-set.test.sh
       # A MISSING MAC LEG OWES A REASON, AND NEVER SILENCE. Drives the workflow's own note function through
       # skipped, failed, cancelled and unreadable, and asserts each names its cause and the last version that
       # carried a Mac download.
       - name: A missing macOS leg says why, in the run's own words
-        run: bash tools/ci/mac-unrun-note.test.sh
+        run: |
+          bash tools/ci/gate-step.sh 'A missing macOS leg says why, in the run'\''s own words' bash tools/ci/mac-unrun-note.test.sh
 
   release-atomicity:
     # A release must not be public while an asset is still being written: `gh release create <tag> <files>` creates
@@ -554,9 +612,11 @@ jobs:
         with: { node-version: 22 }
       - name: The check still catches a lane that publishes before its assets
         if: always()
-        run: node tools/ci/lint-release-atomicity.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a lane that publishes before its assets' node tools/ci/lint-release-atomicity.mjs --self-test
       - name: No live lane creates a release public before its assets exist
-        run: node tools/ci/lint-release-atomicity.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'No live lane creates a release public before its assets exist' node tools/ci/lint-release-atomicity.mjs
 
   installer-check-copies:
     # The outcome check that makes a silent install fail loudly instead of reporting success lives in one
@@ -570,7 +630,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Every installer-check copy matches the canonical file
-        run: node tools/release/sync-installer-check.mjs --check
+        run: |
+          bash tools/ci/gate-step.sh 'Every installer-check copy matches the canonical file' node tools/release/sync-installer-check.mjs --check
 
   commit-lands:
     # A step that commits and then goes green without the commit landing is how a lane reports "the record
@@ -587,9 +648,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: The check still catches a commit that cannot land, and leaves a guarded one alone
-        run: python3 tools/ci/lint-commit-lands.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a commit that cannot land, and leaves a guarded one alone' python3 tools/ci/lint-commit-lands.py --self-test
       - name: Every step that commits either stops on a failed commit or proves its evidence is there
-        run: python3 tools/ci/lint-commit-lands.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every step that commits either stops on a failed commit or proves its evidence is there' python3 tools/ci/lint-commit-lands.py
 
   surface-record-commit:
     # The step that commits a deployment record line failed once AFTER its line had landed (run 49686326175:
@@ -603,7 +666,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: A moved remote and a dirty worktree end with the line on the remote, and a missing line still fails
-        run: bash tools/ci/commit-record.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'A moved remote and a dirty worktree end with the line on the remote, and a missing line still fails' bash tools/ci/commit-record.sh --self-test
 
   shell-declarations:
     # A step whose body is bash and which declares no shell runs under PowerShell on a Windows runner, where
@@ -630,9 +694,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-shell-declarations.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' python3 tools/ci/lint-shell-declarations.py --self-test
       - name: Every bash body on a Windows-capable job declares its shell
-        run: python3 tools/ci/gate-vs-base.py shell-declarations/lint-shell-declarations.py python3 tools/ci/lint-shell-declarations.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every bash body on a Windows-capable job declares its shell' python3 tools/ci/gate-vs-base.py shell-declarations/lint-shell-declarations.py python3 tools/ci/lint-shell-declarations.py
       # A # inside a line-continued command is not a comment on the next line: bash removes the
       # backslash-newline first, so the # comments out the rest of the command. That killed the publish
       # step of three products on 2026-12-11 with no output at all. The lint has to be able to fail, so
@@ -641,9 +707,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-continuation-comments.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The continuation lint still catches a planted case' python3 tools/ci/lint-continuation-comments.py --self-test
       - name: No line continuation carries a comment inside the command
-        run: python3 tools/ci/lint-continuation-comments.py $(ls .github/workflows/*.yml) $(find tools gate-common -name '*.sh')
+        run: |
+          bash tools/ci/gate-step.sh 'No line continuation carries a comment inside the command' python3 tools/ci/lint-continuation-comments.py $(ls .github/workflows/*.yml) $(find tools gate-common -name '*.sh')
 
   emulator-drift:
     # The name is the claim, not a bare pass: what this job proves is that no NEW file configures an
@@ -676,9 +744,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-emulator-drift.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' python3 tools/ci/lint-emulator-drift.py --self-test
       - name: No new inline emulator is configured without stating cores and RAM (frozen ones named above)
-        run: python3 tools/ci/gate-vs-base.py emulator-drift/lint-emulator-drift.py python3 tools/ci/lint-emulator-drift.py
+        run: |
+          bash tools/ci/gate-step.sh 'No new inline emulator is configured without stating cores and RAM (frozen ones named above)' python3 tools/ci/gate-vs-base.py emulator-drift/lint-emulator-drift.py python3 tools/ci/lint-emulator-drift.py
 
   apk-install-evidence:
     # An APK that goes public with nothing behind it: no device, no emulator, and no sentence saying so.
@@ -694,9 +764,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: The check still catches the planted cases
-        run: python3 tools/ci/apk-install-evidence.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches the planted cases' python3 tools/ci/apk-install-evidence.py --self-test
       - name: No new publisher ships an APK with no install evidence and no statement
-        run: python3 tools/ci/gate-vs-base.py apk-install-evidence/lint-apk-install-evidence.py python3 tools/ci/lint-apk-install-evidence.py
+        run: |
+          bash tools/ci/gate-step.sh 'No new publisher ships an APK with no install evidence and no statement' python3 tools/ci/gate-vs-base.py apk-install-evidence/lint-apk-install-evidence.py python3 tools/ci/lint-apk-install-evidence.py
 
   pagination:
     # The fifth costume of one defect, so it stops being written: a bounded listing reported as a
@@ -722,9 +794,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-pagination.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' python3 tools/ci/lint-pagination.py --self-test
       - name: No listing is read for a fixed number of pages
-        run: python3 tools/ci/gate-vs-base.py pagination/lint-pagination.py python3 tools/ci/lint-pagination.py
+        run: |
+          bash tools/ci/gate-step.sh 'No listing is read for a fixed number of pages' python3 tools/ci/gate-vs-base.py pagination/lint-pagination.py python3 tools/ci/lint-pagination.py
 
   id-def-record:
     # A product's id definition and the record of it must move together. ident moved in products.json and the
@@ -740,9 +814,11 @@ jobs:
           fetch-depth: 2
       - name: The check still catches a planted case
         if: always()
-        run: python3 tools/ci/lint-id-def-record.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' python3 tools/ci/lint-id-def-record.py --self-test
       - name: No definition moves without its record
-        run: python3 tools/ci/gate-vs-base.py id-def-record/lint-id-def-record.py python3 tools/ci/lint-id-def-record.py
+        run: |
+          bash tools/ci/gate-step.sh 'No definition moves without its record' python3 tools/ci/gate-vs-base.py id-def-record/lint-id-def-record.py python3 tools/ci/lint-id-def-record.py
 
   gate-labels:
     # The record's names are what every row reads, and until now nothing asked whether they exist. On
@@ -759,9 +835,11 @@ jobs:
           fetch-depth: 2
       - name: The check still catches a name that answers to nothing
         if: always()
-        run: python3 tools/ci/lint-gate-labels.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a name that answers to nothing' python3 tools/ci/lint-gate-labels.py --self-test
       - name: Every name the two records use is a row this tree runs
-        run: python3 tools/ci/gate-vs-base.py gate-labels/lint-gate-labels.py python3 tools/ci/lint-gate-labels.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every name the two records use is a row this tree runs' python3 tools/ci/gate-vs-base.py gate-labels/lint-gate-labels.py python3 tools/ci/lint-gate-labels.py
 
   web-tree-stamp-all:
     # Every web tree, not only the ones this push touched. The per-push check in hygiene-checks.yml measures a
@@ -783,12 +861,15 @@ jobs:
           fetch-depth: 2
       - name: The check still catches a planted case
         if: always()
-        run: node tools/release/web-tree-stamp.mjs --selftest
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' node tools/release/web-tree-stamp.mjs --selftest
       - name: Every web tree that carries a stamp carries its own bytes
-        run: node tools/release/web-tree-stamp.mjs --tree all
+        run: |
+          bash tools/ci/gate-step.sh 'Every web tree that carries a stamp carries its own bytes' node tools/release/web-tree-stamp.mjs --tree all
       - name: The identity module still refuses a tree that disagrees with itself
         if: always()
-        run: node tools/release/stamp-identity.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The identity module still refuses a tree that disagrees with itself' node tools/release/stamp-identity.mjs --self-test
 
   web-release-selftest:
     # The pair guard in publish-web-release.mjs is what refuses a second tag for one (build, server)
@@ -815,7 +896,8 @@ jobs:
         with:
           node-version: 22
       - name: The pair guard still refuses a second tag for one pair
-        run: node tools/release/publish-web-release.mjs --selftest
+        run: |
+          bash tools/ci/gate-step.sh 'The pair guard still refuses a second tag for one pair' node tools/release/publish-web-release.mjs --selftest
 
   empty-verdict:
     # Two classes this keeps out, both of them a gate that cannot see what it compares.
@@ -862,15 +944,20 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-empty-verdict.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The checks still catch a planted case' python3 tools/ci/lint-empty-verdict.py --self-test
       - name: No comparison can be decided by an empty read
-        run: python3 tools/ci/gate-vs-base.py empty-verdict-empty-read/lint-empty-verdict.py python3 tools/ci/lint-empty-verdict.py --rule empty-read
+        run: |
+          bash tools/ci/gate-step.sh 'No comparison can be decided by an empty read' python3 tools/ci/gate-vs-base.py empty-verdict-empty-read/lint-empty-verdict.py python3 tools/ci/lint-empty-verdict.py --rule empty-read
       - name: No one-shell-per-line block reads a variable from another line or a line it cannot run
-        run: python3 tools/ci/gate-vs-base.py empty-verdict-script-lines/lint-empty-verdict.py python3 tools/ci/lint-empty-verdict.py --rule script-lines
+        run: |
+          bash tools/ci/gate-step.sh 'No one-shell-per-line block reads a variable from another line or a line it cannot run' python3 tools/ci/gate-vs-base.py empty-verdict-script-lines/lint-empty-verdict.py python3 tools/ci/lint-empty-verdict.py --rule script-lines
       - name: No count from a failing read is handed to a flag as a measurement
-        run: python3 tools/ci/gate-vs-base.py empty-verdict-count-to-flag/lint-empty-verdict.py python3 tools/ci/lint-empty-verdict.py --rule count-to-flag
+        run: |
+          bash tools/ci/gate-step.sh 'No count from a failing read is handed to a flag as a measurement' python3 tools/ci/gate-vs-base.py empty-verdict-count-to-flag/lint-empty-verdict.py python3 tools/ci/lint-empty-verdict.py --rule count-to-flag
       - name: No one-shell-per-line block sets -e where the runner gives every line its own shell
-        run: python3 tools/ci/gate-vs-base.py empty-verdict-inert-set-e/lint-empty-verdict.py python3 tools/ci/lint-empty-verdict.py --rule inert-set-e
+        run: |
+          bash tools/ci/gate-step.sh 'No one-shell-per-line block sets -e where the runner gives every line its own shell' python3 tools/ci/gate-vs-base.py empty-verdict-inert-set-e/lint-empty-verdict.py python3 tools/ci/lint-empty-verdict.py --rule inert-set-e
 
   pipefail-pipes:
     # `set -o pipefail` makes a pipeline's status the first non-zero in it, and a reader that stops
@@ -893,9 +980,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: The check still catches a planted case
-        run: python3 tools/ci/lint-pipefail-pipes.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' python3 tools/ci/lint-pipefail-pipes.py --self-test
       - name: No new pipe into grep -q or head under pipefail
-        run: python3 tools/ci/lint-pipefail-pipes.py
+        run: |
+          bash tools/ci/gate-step.sh 'No new pipe into grep -q or head under pipefail' python3 tools/ci/lint-pipefail-pipes.py
 
   defaulted-inputs:
     # The worst thing found tonight, and it was inside the gate being quoted as proof: a blanked
@@ -933,11 +1022,14 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-defaulted-inputs.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' python3 tools/ci/lint-defaulted-inputs.py --self-test
       - name: The three real regressions are still caught on the line that was wrong
-        run: python3 tools/ci/lint-defaulted-inputs.py --prove
+        run: |
+          bash tools/ci/gate-step.sh 'The three real regressions are still caught on the line that was wrong' python3 tools/ci/lint-defaulted-inputs.py --prove
       - name: No fallback turns a missing input into a plausible one
-        run: python3 tools/ci/gate-vs-base.py defaulted-inputs/lint-defaulted-inputs.py python3 tools/ci/lint-defaulted-inputs.py
+        run: |
+          bash tools/ci/gate-step.sh 'No fallback turns a missing input into a plausible one' python3 tools/ci/gate-vs-base.py defaulted-inputs/lint-defaulted-inputs.py python3 tools/ci/lint-defaulted-inputs.py
 
   pack-allowlist:
     # Every .json in i18n/ used to be a pack, so emitPacks wrote a window.__I18NPACK=<report>; sibling for
@@ -953,7 +1045,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: The allowlist refuses a report and keeps a nested pack
-        run: node tools/i18n/pack_source.selftest.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'The allowlist refuses a report and keeps a nested pack' node tools/i18n/pack_source.selftest.mjs
 
   keyboard-lift:
     # The composer sat under the keyboard on the phone (run 51042568196: two frames with the keyboard up
@@ -969,7 +1062,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: The keyboard lift says the measured number and refuses the impossible one
-        run: node tools/lucid/keyboard-inset.selftest.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'The keyboard lift says the measured number and refuses the impossible one' node tools/lucid/keyboard-inset.selftest.mjs
 
   stamp-fixed-point:
     # A build id derives from a tree that contains the version label, and the label is an input to the id
@@ -986,7 +1080,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: The five steps are in order, or the stamp refuses and says which one moved
-        run: node tools/release/stamp-id.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The five steps are in order, or the stamp refuses and says which one moved' node tools/release/stamp-id.mjs --self-test
 
   verdict-summary:
     # Both LUCID gates published their verdict with `case "${GATE_EXIT:-missing}" in ... *) FAILED`, so a
@@ -1014,27 +1109,32 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: bash gate-common/verdict-summary.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The six planted verdicts behave, the absent one included' bash gate-common/verdict-summary.sh --self-test
       - name: The sidecar corpus is shown able to fail, against a reader that accepts everything
         # Independent of its neighbours: one broken fixture must not skip the other four, or a run
         # that names one red would hide four unproven ones behind it.
         if: always()
-        run: bash tools/release/publish-gate-corpus.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The sidecar corpus is shown able to fail, against a reader that accepts everything' bash tools/release/publish-gate-corpus.sh --self-test
       - name: The console gate's verdicts need no device, and an empty log cannot pass
         # Independent of its neighbours: one broken fixture must not skip the other four, or a run
         # that names one red would hide four unproven ones behind it.
         if: always()
-        run: bash tools/release/console-gate.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The console gate'\''s verdicts need no device, and an empty log cannot pass' bash tools/release/console-gate.sh --self-test
       - name: The vendored-copy comparison catches one changed byte and one missing file
         # Independent of its neighbours: one broken fixture must not skip the other four, or a run
         # that names one red would hide four unproven ones behind it.
         if: always()
-        run: bash tools/release/vendored-live-gate.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The vendored-copy comparison catches one changed byte and one missing file' bash tools/release/vendored-live-gate.sh --self-test
       - name: The site probe says which of the three it was, and never calls a site error a network one
         # Independent of its neighbours: one broken fixture must not skip the other four, or a run
         # that names one red would hide four unproven ones behind it.
         if: always()
-        run: bash gate-common/probe-site.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The site probe says which of the three it was, and never calls a site error a network one' bash gate-common/probe-site.sh --self-test
       - name: The NSIS guard refuses the fixed-size read, and answers --classify
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
@@ -1042,7 +1142,8 @@ jobs:
         # The fixture that can make it fail: a template carrying both the bounded copy and the old fixed-size
         # read. A fixed-only template also trips the guard's catch-all, so it cannot tell whether the old-read
         # rule fired or the file merely looked unfamiliar.
-        run: bash gate-common/nsis-template-guard.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The NSIS guard refuses the fixed-size read, and answers --classify' bash gate-common/nsis-template-guard.sh --self-test
 
   swallowed-failures:
     # The same defect with a different word for "I do not want this to stop me". Twice tonight: an OCR
@@ -1075,9 +1176,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-swallowed-failures.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' python3 tools/ci/lint-swallowed-failures.py --self-test
       - name: Every swallow carries a written reason, or is frozen debt that has not grown
-        run: python3 tools/ci/gate-vs-base.py swallowed-failures/lint-swallowed-failures.py python3 tools/ci/lint-swallowed-failures.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every swallow carries a written reason, or is frozen debt that has not grown' python3 tools/ci/gate-vs-base.py swallowed-failures/lint-swallowed-failures.py python3 tools/ci/lint-swallowed-failures.py
 
   pipe-status:
     # A pipeline's exit status is its last command's, and the last command is usually the one nobody cares
@@ -1112,9 +1215,11 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The rule still catches a lost status, and still passes the three shapes that are correct
-        run: python3 tools/ci/lint-pipe-status.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still catches a lost status, and still passes the three shapes that are correct' python3 tools/ci/lint-pipe-status.py --self-test
       - name: The tree-wide count, with the lanes it belongs to
-        run: python3 tools/ci/gate-vs-base.py pipe-status/lint-pipe-status.py python3 tools/ci/lint-pipe-status.py
+        run: |
+          bash tools/ci/gate-step.sh 'The tree-wide count, with the lanes it belongs to' python3 tools/ci/gate-vs-base.py pipe-status/lint-pipe-status.py python3 tools/ci/lint-pipe-status.py
 
   committed-evidence:
     # 2026-12-14: the ORION layout proof went red for a cause the build step had already reported, because
@@ -1145,9 +1250,11 @@ jobs:
       - name: The check still catches a planted case
         # Independent of its neighbours: one broken fixture must not skip the rest.
         if: always()
-        run: python3 tools/ci/lint-committed-evidence.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' python3 tools/ci/lint-committed-evidence.py --self-test
       - name: No evidence directory is committed beyond the ones named with an owner
-        run: python3 tools/ci/lint-committed-evidence.py
+        run: |
+          bash tools/ci/gate-step.sh 'No evidence directory is committed beyond the ones named with an owner' python3 tools/ci/lint-committed-evidence.py
 
   emulator-provenance:
     # A publish must carry the measurement it was allowed on. The rule is enforced where it bites - the
@@ -1176,7 +1283,8 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: bash tools/release/emulator-provenance-gate.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a publish with no measurement behind it' bash tools/release/emulator-provenance-gate.sh --self-test
 
   lost-reason:
     # The same defect one word over: the status is checked and the reason is thrown away, so the log says
@@ -1208,9 +1316,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-lost-reason.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' python3 tools/ci/lint-lost-reason.py --self-test
       - name: No script gained a reader whose failure is reported without its reason
-        run: python3 tools/ci/gate-vs-base.py lost-reason/lint-lost-reason.py python3 tools/ci/lint-lost-reason.py
+        run: |
+          bash tools/ci/gate-step.sh 'No script gained a reader whose failure is reported without its reason' python3 tools/ci/gate-vs-base.py lost-reason/lint-lost-reason.py python3 tools/ci/lint-lost-reason.py
 
   publish-gate:
     # Nur Android 1.0.6 was published on 11 December with two known-red rows - the back row failed and
@@ -1244,9 +1354,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-publish-gate.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' python3 tools/ci/lint-publish-gate.py --self-test
       - name: No publish sits behind a gate that cannot stop it, beyond the frozen list
-        run: python3 tools/ci/gate-vs-base.py publish-gate/lint-publish-gate.py python3 tools/ci/lint-publish-gate.py
+        run: |
+          bash tools/ci/gate-step.sh 'No publish sits behind a gate that cannot stop it, beyond the frozen list' python3 tools/ci/gate-vs-base.py publish-gate/lint-publish-gate.py python3 tools/ci/lint-publish-gate.py
       - name: The first-install probe keeps its three states apart
         # The probe decides whether a built installer actually installs, and it failed closed on EON's
         # 1.12.17 cut with a sentence nobody could act on ("left no  -"). The three planted cases below
@@ -1255,13 +1367,15 @@ jobs:
         # COULD-NOT-RUN. pwsh is on the runner, and the probe's event-log read is guarded, so this runs
         # here without a Windows machine.
         shell: pwsh
-        run: pwsh -NoProfile -File tools/release/first-install-probe.ps1 -SelfTest
+        run: |
+          bash tools/ci/gate-step.sh 'The first-install probe keeps its three states apart' pwsh -NoProfile -File tools/release/first-install-probe.ps1 -SelfTest
       - name: The English-word baseline has one home
         # Two files held this record until 11 December: the one the reader reads, and a copy nothing read
         # which still carried a word the shared list had deliberately dropped. The guard refuses a second
         # home; these two cases prove it refuses, and prove it does not refuse the different record that
         # normalises to the same letters.
-        run: node tools/release/i18n-english-words.mjs --selftest
+        run: |
+          bash tools/ci/gate-step.sh 'The English-word baseline has one home' node tools/release/i18n-english-words.mjs --selftest
       - name: The package read-back still catches a planted case
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
@@ -1269,14 +1383,16 @@ jobs:
         # The read-back compares a built package to the tree its fetcher recorded. One file, renderer/
         # version.json, is written by tools/desktop/assemble.mjs over the fetched copy, so the exemption
         # that lets it differ is printed on every run and is proved here rather than trusted.
-        run: python3 tools/release/check-package-carries-fetched-tree.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The package read-back still catches a planted case' python3 tools/release/check-package-carries-fetched-tree.py --self-test
       - name: The verdict keeps its three states
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
         # A red blocks, a could-not-run blocks, and a waiver is a reviewed line in the repository that
         # names the row, the reason and the date - and never covers a red.
-        run: python3 tools/ci/gate_verdict.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The verdict keeps its three states' python3 tools/ci/gate_verdict.py --self-test
 
   # One question, asked of every baseline and frozen record in tools/ci before it is allowed to exist:
   # does this key name the thing, or where the thing currently sits? A key that names a position goes stale
@@ -1307,21 +1423,27 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-baseline-keys.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted key, in both directions' python3 tools/ci/lint-baseline-keys.py --self-test
       - name: Every baseline in tools/ci is classified, and every key names a thing
-        run: python3 tools/ci/gate-vs-base.py baseline-keys/lint-baseline-keys.py python3 tools/ci/lint-baseline-keys.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every baseline in tools/ci is classified, and every key names a thing' python3 tools/ci/gate-vs-base.py baseline-keys/lint-baseline-keys.py python3 tools/ci/lint-baseline-keys.py
       - name: The local-action rule catches a planted undeclared key
         # Both directions, on a tree it builds: a declared key passes, an undeclared one is refused by
         # name, a remote action is not checked, and an action with no action.yml is COULD-NOT-RUN.
         if: always()
-        run: python3 tools/ci/lint-local-action-inputs.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The local-action rule catches a planted undeclared key' python3 tools/ci/lint-local-action-inputs.py --self-test
       - name: "Every key under with: at a local action call is an input the action declares"
-        run: python3 tools/ci/lint-local-action-inputs.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every key under with: at a local action call is an input the action declares' python3 tools/ci/lint-local-action-inputs.py
       - name: The failing-step rule catches a planted exit with no sentence
         if: always()
-        run: python3 tools/ci/lint-failing-steps-say-why.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The failing-step rule catches a planted exit with no sentence' python3 tools/ci/lint-failing-steps-say-why.py --self-test
       - name: A step that can fail says why in an annotation, per file and never up
-        run: python3 tools/ci/lint-failing-steps-say-why.py
+        run: |
+          bash tools/ci/gate-step.sh 'A step that can fail says why in an annotation, per file and never up' python3 tools/ci/lint-failing-steps-say-why.py
 
   checkout:
     # A job that runs a file out of the repository, in a workspace that never checked the repository
@@ -1358,9 +1480,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-checkout.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case, and the real finalize job when its checkout is removed' python3 tools/ci/lint-checkout.py --self-test
       - name: No job runs a repository file before checking the repository out
-        run: python3 tools/ci/gate-vs-base.py checkout/lint-checkout.py python3 tools/ci/lint-checkout.py
+        run: |
+          bash tools/ci/gate-step.sh 'No job runs a repository file before checking the repository out' python3 tools/ci/gate-vs-base.py checkout/lint-checkout.py python3 tools/ci/lint-checkout.py
 
   forge-desk-source:
     # FORGE desk has no deploy script, and every FORGE workflow is workflow_dispatch, so nothing about
@@ -1397,9 +1521,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: node tools/release/forge-desk-source-gate.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches the six defects it exists for' node tools/release/forge-desk-source-gate.mjs --self-test
       - name: The FORGE desk source still holds what that work established
-        run: python3 tools/ci/gate-vs-base.py forge-desk-source/forge-desk-source-gate.mjs node tools/release/forge-desk-source-gate.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'The FORGE desk source still holds what that work established' python3 tools/ci/gate-vs-base.py forge-desk-source/forge-desk-source-gate.mjs node tools/release/forge-desk-source-gate.mjs
 
   lint-finding-shape:
     # Nine of the twenty-two gates that ran through gate-vs-base on 2026-12-11 printed a finding it could
@@ -1443,9 +1569,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-finding-shape.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still fails on a planted case' python3 tools/ci/lint-finding-shape.py --self-test
       - name: Every gate in this workflow prints a finding its attributor can read
-        run: python3 tools/ci/lint-finding-shape.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every gate in this workflow prints a finding its attributor can read' python3 tools/ci/lint-finding-shape.py
 
   no-stray-packs:
     # forge-desk-src/app/i18n held 96 packs at 160 keys that nothing shipped: every FORGE packaging
@@ -1472,6 +1600,7 @@ jobs:
       - name: The FORGE desktop tree carries no translations of its own
         shell: bash
         run: |
+          bash tools/ci/gate-step.sh 'The FORGE desktop tree carries no translations of its own' <<'GATE_STEP_1474'
           set -e
           n=$(git ls-files 'forge-desk-src/app/i18n' | wc -l)
           if [ "$n" -ne 0 ]; then
@@ -1482,6 +1611,7 @@ jobs:
           fi
           echo "OK: no packs in the tree; the shipped set comes only from the packs release"
 
+          GATE_STEP_1474
   config-reads:
     # A checker that substitutes a plausible default for a missing config reports a number it did not
     # measure. On 9 Dec brand-keys.json was missing from an archive and check-half-strings.mjs counted
@@ -1508,9 +1638,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-config-reads.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' python3 tools/ci/lint-config-reads.py --self-test
       - name: No checker reads a config file through an existence check
-        run: python3 tools/ci/gate-vs-base.py config-reads/lint-config-reads.py python3 tools/ci/lint-config-reads.py
+        run: |
+          bash tools/ci/gate-step.sh 'No checker reads a config file through an existence check' python3 tools/ci/gate-vs-base.py config-reads/lint-config-reads.py python3 tools/ci/lint-config-reads.py
 
   absent-input:
     # The rule sentrix's build taught the fleet: `SITE=${SITE:-}` then `if [ -n "$SITE" ]; then sh
@@ -1543,7 +1675,8 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-absent-input.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still catches a skipped check, and an absent input still exits 3 rather than 0' python3 tools/ci/lint-absent-input.py --self-test
       # The rule asks scripts to say they did not run and exit 3. The step has to do the same, or a
       # rule that could not run reads in the job summary as a rule that found something - and after the
       # third time that happens, people stop opening the run, which is the failure this whole file is
@@ -1589,9 +1722,11 @@ jobs:
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The checker's own cases, then the floor suite with the planted wrong label
         run: |
+          bash tools/ci/gate-step.sh 'The checker'\''s own cases, then the floor suite with the planted wrong label' <<'GATE_STEP_1591'
           python3 tools/check-versioncode.py --self-test
           node tests/versioncode-floor-regression.mjs
 
+          GATE_STEP_1591
   workflow-shape:
     # The worst failure mode found so far, because it cannot describe itself. On 9 Dec a retention
     # edit wrote `retention-days` at the top level of three workflow files instead of inside the
@@ -1628,11 +1763,14 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-workflow-shape.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' python3 tools/ci/lint-workflow-shape.py --self-test
       - name: The three real files are still caught at the commit that broke them
-        run: python3 tools/ci/lint-workflow-shape.py --prove
+        run: |
+          bash tools/ci/gate-step.sh 'The three real files are still caught at the commit that broke them' python3 tools/ci/lint-workflow-shape.py --prove
       - name: Every workflow file is one GitHub will run
-        run: python3 tools/ci/gate-vs-base.py workflow-shape/lint-workflow-shape.py python3 tools/ci/lint-workflow-shape.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every workflow file is one GitHub will run' python3 tools/ci/gate-vs-base.py workflow-shape/lint-workflow-shape.py python3 tools/ci/lint-workflow-shape.py
 
   tree-check:
     # Two commits reached main on 9 Dec with unresolved conflict markers in a Python file - one from a
@@ -1667,6 +1805,7 @@ jobs:
         # is exit 3 with the reason. This is the case the fixture-coverage record asked each of these files
         # for when it counted the guard as a new refusal with no case behind it.
         run: |
+          bash tools/ci/gate-step.sh 'A lint that cannot import yaml stops as could-not-run, not as a green tree' <<'GATE_STEP_1669'
           set -uo pipefail
           # -e off, and that is the whole point of this step: every lint below is expected to exit 3, and
           # the runner's default shell is `bash -e`, which killed this step at the first one. Measured
@@ -1690,8 +1829,10 @@ jobs:
             fi
           done
           exit $rc
+          GATE_STEP_1669
       - name: No conflict markers, every tracked Python file parses, the site gate self-test is green
-        run: sh tools/ci/tree-check.sh
+        run: |
+          bash tools/ci/gate-step.sh 'No conflict markers, every tracked Python file parses, the site gate self-test is green' sh tools/ci/tree-check.sh
 
   feed-order:
     # The feed serves, for each product and platform, the release PUBLISHED last. On 9 Dec that was
@@ -1721,12 +1862,14 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: node tools/release/derive-downloads.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'A lower version published later still trips the ordering check' node tools/release/derive-downloads.mjs --self-test
       - name: A dispatch below the published version is refused, and so is a feed it cannot read
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: bash tools/release/android-dispatch-guard.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'A dispatch below the published version is refused, and so is a feed it cannot read' bash tools/release/android-dispatch-guard.sh --self-test
 
   pipefail-empty:
     # From the Almahdy gate's own finding: REC_PNGS=$(ls /tmp/rec/f*.png 2>/dev/null | wc -l) under
@@ -1761,9 +1904,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-pipefail-empty.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case, and leaves a guarded count alone' python3 tools/ci/lint-pipefail-empty.py --self-test
       - name: No count dies on the empty case it exists to describe
-        run: python3 tools/ci/gate-vs-base.py pipefail-empty/lint-pipefail-empty.py python3 tools/ci/lint-pipefail-empty.py
+        run: |
+          bash tools/ci/gate-step.sh 'No count dies on the empty case it exists to describe' python3 tools/ci/gate-vs-base.py pipefail-empty/lint-pipefail-empty.py python3 tools/ci/lint-pipefail-empty.py
 
   # A gate that reads a count out of a tool it never checked was there reports a measurement of nothing
   # as a measurement of the app. Al-Mahdi's recorder did exactly that on 10 Dec: no ffprobe on the
@@ -1791,9 +1936,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-tool-absence.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case, and still leaves an asserted tool alone' python3 tools/ci/lint-tool-absence.py --self-test
       - name: Every gate asserts the tools it measures with
-        run: python3 tools/ci/gate-vs-base.py tool-absence/lint-tool-absence.py python3 tools/ci/lint-tool-absence.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every gate asserts the tools it measures with' python3 tools/ci/gate-vs-base.py tool-absence/lint-tool-absence.py python3 tools/ci/lint-tool-absence.py
 
   # A gate script nothing runs is not a gate, and its commit message says otherwise. f5555c0e on 10 Dec
   # was titled "the gate reads a moving window: bounded idle wait, photograph fallback, and a probe that
@@ -1827,9 +1974,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-orphan-scripts.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case, and still reaches a library through the script that sources it' python3 tools/ci/lint-orphan-scripts.py --self-test
       - name: Every gate script this push changed is reachable from a workflow
         run: |
+          bash tools/ci/gate-step.sh 'Every gate script this push changed is reachable from a workflow' <<'GATE_STEP_1832'
           set -euo pipefail
           BASE="${{ github.event.before }}"
           # A new branch has no before-sha, and a scheduled or manual run has no push at all: fall back to
@@ -1839,6 +1988,7 @@ jobs:
           echo "comparing against $BASE ($(git rev-parse --short "$BASE"))"
           python3 tools/ci/lint-orphan-scripts.py --base "$BASE"
 
+          GATE_STEP_1832
   # Two ways a gate row can be wrong about the thing it checks, both of which cost a row in two days: it
   # read once and called that the state (the back row judged a stale process id, the landscape row judged
   # a 412 taken mid configuration-change), or it was placed where a failing row before it meant it never
@@ -1865,9 +2015,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-gate-rows.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches planted cases and still leaves correct rows alone' python3 tools/ci/lint-gate-rows.py --self-test
       - name: No new row reads once and calls it the state, and none sits after the exit it guards
-        run: python3 tools/ci/gate-vs-base.py gate-rows/lint-gate-rows.py python3 tools/ci/lint-gate-rows.py
+        run: |
+          bash tools/ci/gate-step.sh 'No new row reads once and calls it the state, and none sits after the exit it guards' python3 tools/ci/gate-vs-base.py gate-rows/lint-gate-rows.py python3 tools/ci/lint-gate-rows.py
 
   # A command handed the text of a cast instead of its value. Run 48472791922's uia-press notice printed
   # `pressed=[string]@{...}.pressed`: in PowerShell a cast without its own parentheses is not a cast in
@@ -1896,9 +2048,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-powershell-casts.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted cast, and leaves a real one alone' python3 tools/ci/lint-powershell-casts.py --self-test
       - name: Every cast in a command argument carries its own parentheses
-        run: python3 tools/ci/gate-vs-base.py powershell-casts/lint-powershell-casts.py python3 tools/ci/lint-powershell-casts.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every cast in a command argument carries its own parentheses' python3 tools/ci/gate-vs-base.py powershell-casts/lint-powershell-casts.py python3 tools/ci/lint-powershell-casts.py
 
   # The gate-rules check is its own workflow (gate-rules.yml) since 2026-12-10, because this workflow
   # cancels in progress and that made the check uncatchable: five runs in a row cancelled after the merge
@@ -1937,9 +2091,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-shared-gate-scripts.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still catches a planted copy and a planted exit 1' python3 tools/ci/lint-shared-gate-scripts.py --self-test
       - name: No copy of a shared gate script, and every absent-tool branch exits 3
-        run: python3 tools/ci/gate-vs-base.py shared-gate-scripts/lint-shared-gate-scripts.py python3 tools/ci/lint-shared-gate-scripts.py
+        run: |
+          bash tools/ci/gate-step.sh 'No copy of a shared gate script, and every absent-tool branch exits 3' python3 tools/ci/gate-vs-base.py shared-gate-scripts/lint-shared-gate-scripts.py python3 tools/ci/lint-shared-gate-scripts.py
 
   red-says-why:
     name: A red gate says why in a line a person can act on
@@ -1973,9 +2129,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-red-says-why.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a silent red exit, and still leaves a FAIL line above one alone' python3 tools/ci/lint-red-says-why.py --self-test
       - name: Every gate this workflow runs prints FAIL before it exits 1
-        run: python3 tools/ci/gate-vs-base.py red-says-why/lint-red-says-why.py python3 tools/ci/lint-red-says-why.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every gate this workflow runs prints FAIL before it exits 1' python3 tools/ci/gate-vs-base.py red-says-why/lint-red-says-why.py python3 tools/ci/lint-red-says-why.py
 
   gate-vs-base:
     name: A gate that fails on the base too is not red for this push
@@ -2003,7 +2161,8 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/gate-vs-base.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The wrapper still tells a new finding from one the base already had' python3 tools/ci/gate-vs-base.py --self-test
 
   workflow-keys:
     name: A workflow file GitHub would reject is caught here, not on the push
@@ -2031,9 +2190,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-workflow-keys.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a repeated key, and still leaves one key alone' python3 tools/ci/lint-workflow-keys.py --self-test
       - name: No workflow file or composite action carries a repeated key
-        run: python3 tools/ci/gate-vs-base.py workflow-keys/lint-workflow-keys.py python3 tools/ci/lint-workflow-keys.py
+        run: |
+          bash tools/ci/gate-step.sh 'No workflow file or composite action carries a repeated key' python3 tools/ci/gate-vs-base.py workflow-keys/lint-workflow-keys.py python3 tools/ci/lint-workflow-keys.py
 
   brand-terms-parity:
     name: The brand list is the same in both repositories
@@ -2064,9 +2225,11 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The check still catches a name on one side only, and still allows a listed form
-        run: node tools/release/brand-terms-parity.mjs --selftest
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a name on one side only, and still allows a listed form' node tools/release/brand-terms-parity.mjs --selftest
       - name: aethon-desktop's brand list and orion-web's hold the same names
-        run: node tools/release/brand-terms-parity.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'aethon-desktop'\''s brand list and orion-web'\''s hold the same names' node tools/release/brand-terms-parity.mjs
 
   workflow-parse:
     name: Every workflow file GitHub has to load parses, and every context it names is allowed there
@@ -2088,12 +2251,14 @@ jobs:
       # actionlint is fetched by the check itself, pinned by version and sha256, and a fetch that
       # cannot happen exits 3 with COULD-NOT-RUN - never a green that measured nothing.
       - name: The parse check still catches a workflow GitHub would refuse to load
-        run: node tools/ci/lint-workflow-parse.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The parse check still catches a workflow GitHub would refuse to load' node tools/ci/lint-workflow-parse.mjs --self-test
       - name: Every workflow file parses, and uses only the contexts its position allows
         # 2026-12-11: a job-level `env: X: ${{ runner.temp }}` made desktop-assemble-smoke.yml stop
         # loading. Nothing went red - each push created a run with zero jobs and the file path as its
         # name, which reads as queue depth. This is the check that would have refused it before the push.
-        run: node tools/ci/lint-workflow-parse.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'Every workflow file parses, and uses only the contexts its position allows' node tools/ci/lint-workflow-parse.mjs
 
   worker-host:
     name: The download Worker's host is written once, and an empty variable stops the run
@@ -2115,7 +2280,8 @@ jobs:
         with:
           fetch-depth: 1
       - name: No literal Worker host, every shim reader uses the variable, every user of it guards it
-        run: python3 tools/ci/gate-vs-base.py worker-host/no-literal-worker-host.mjs . node .github/scripts/no-literal-worker-host.mjs .
+        run: |
+          bash tools/ci/gate-step.sh 'No literal Worker host, every shim reader uses the variable, every user of it guards it' python3 tools/ci/gate-vs-base.py worker-host/no-literal-worker-host.mjs . node .github/scripts/no-literal-worker-host.mjs .
 
   job-permissions:
     name: A job that only looks cannot change things
@@ -2152,16 +2318,20 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-job-permissions.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still flags a check with a write, and still flags a write under a neutral name' python3 tools/ci/lint-job-permissions.py --self-test
       - name: No job that only looks holds a write, and no write hides under a neutral name
-        run: python3 tools/ci/gate-vs-base.py job-permissions/lint-job-permissions.py python3 tools/ci/lint-job-permissions.py
+        run: |
+          bash tools/ci/gate-step.sh 'No job that only looks holds a write, and no write hides under a neutral name' python3 tools/ci/gate-vs-base.py job-permissions/lint-job-permissions.py python3 tools/ci/lint-job-permissions.py
       - name: The stdout rule still flags a non-ASCII print with no guard, and a Windows job with no PYTHONUTF8
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-utf8-stdout.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The stdout rule still flags a non-ASCII print with no guard, and a Windows job with no PYTHONUTF8' python3 tools/ci/lint-utf8-stdout.py --self-test
       - name: No Python tool prints non-ASCII text without the guard, and no Windows job runs Python without UTF-8 mode
-        run: python3 tools/ci/lint-utf8-stdout.py
+        run: |
+          bash tools/ci/gate-step.sh 'No Python tool prints non-ASCII text without the guard, and no Windows job runs Python without UTF-8 mode' python3 tools/ci/lint-utf8-stdout.py
 
   asset-names:
     name: A file name comes from the feed row, never from the tag
@@ -2177,9 +2347,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: The rule still flags a name built from a tag, and still passes a name taken from its own field
         if: always()
-        run: python3 tools/ci/lint-asset-names-from-tags.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still flags a name built from a tag, and still passes a name taken from its own field' python3 tools/ci/lint-asset-names-from-tags.py --self-test
       - name: No tool builds a release asset's name out of its tag
-        run: python3 tools/ci/lint-asset-names-from-tags.py
+        run: |
+          bash tools/ci/gate-step.sh 'No tool builds a release asset'\''s name out of its tag' python3 tools/ci/lint-asset-names-from-tags.py
 
   build-checkout-pin:
     name: A build pins the tree it builds
@@ -2198,9 +2370,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-build-checkout-pin.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still catches a planted case' python3 tools/ci/lint-build-checkout-pin.py --self-test
       - name: Every workflow that builds or ships pins the tree it builds, or says why not
-        run: python3 tools/ci/gate-vs-base.py build-checkout-pin/lint-build-checkout-pin.py python3 tools/ci/lint-build-checkout-pin.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every workflow that builds or ships pins the tree it builds, or says why not' python3 tools/ci/gate-vs-base.py build-checkout-pin/lint-build-checkout-pin.py python3 tools/ci/lint-build-checkout-pin.py
 
   release-guard:
     name: A release guard can tell absent from unreadable
@@ -2218,19 +2392,23 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: bash tools/release/release-exists.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The shared helper answers three ways, and a 403 is not "absent' bash tools/release/release-exists.sh --self-test
       - name: Two legs creating at once leave one release and no empty twin
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: bash tools/release/ensure-release.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'Two legs creating at once leave one release and no empty twin' bash tools/release/ensure-release.sh --self-test
       - name: The rule still catches a planted two-state guard
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-release-guard.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still catches a planted two-state guard' python3 tools/ci/lint-release-guard.py --self-test
       - name: No release is created from a guard that cannot tell absent from unreadable
-        run: python3 tools/ci/lint-release-guard.py
+        run: |
+          bash tools/ci/gate-step.sh 'No release is created from a guard that cannot tell absent from unreadable' python3 tools/ci/lint-release-guard.py
 
   no-has-selector:
     name: No unguarded :has() in a stylesheet this fleet ships
@@ -2249,10 +2427,12 @@ jobs:
           ref: ${{ github.sha }}
       - name: The rule still catches a planted :has(), and a @supports guard is not a finding
         if: always()
-        run: node tools/release/no-has-selector.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still catches a planted :has(), and a @supports guard is not a finding' node tools/release/no-has-selector.mjs --self-test
       - name: No unguarded :has() outside the named debt
         if: always()
-        run: node tools/release/no-has-selector.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'No unguarded :has() outside the named debt' node tools/release/no-has-selector.mjs
 
   eon-web-mirror:
     name: eon-web is the pinned aethongroup/eon commit, not a hand-kept copy
@@ -2272,10 +2452,12 @@ jobs:
           ref: ${{ github.sha }}
       - name: The mirror reader still fails a changed byte, an extra file and a missing file
         if: always()
-        run: python3 tools/release/eon-web-mirror.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The mirror reader still fails a changed byte, an extra file and a missing file' python3 tools/release/eon-web-mirror.py --self-test
       - name: eon-web is the pinned commit's bytes, and the manifest names the commit
         if: always()
-        run: python3 tools/release/eon-web-mirror.py --check
+        run: |
+          bash tools/ci/gate-step.sh 'eon-web is the pinned commit'\''s bytes, and the manifest names the commit' python3 tools/release/eon-web-mirror.py --check
 
   release-stamp:
     name: The stamp reader measures the page, and names the file it read
@@ -2295,10 +2477,12 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: node tools/release/stamp-scan.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The page is the subject, and a stamp outside it is named rather than counted' node tools/release/stamp-scan.mjs --self-test
       - name: The reader still refuses two stamps in the page, and names the file each came from
         if: always()
-        run: bash gate-common/release-notes.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The reader still refuses two stamps in the page, and names the file each came from' bash gate-common/release-notes.sh --self-test
 
   release-document-reads:
     name: A version question is answered by the document, not by walking the releases API
@@ -2315,7 +2499,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: The document's own row answers, and a row it lacks is could-not-run
-        run: bash tools/release/latest-version.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The document'\''s own row answers, and a row it lacks is could-not-run' bash tools/release/latest-version.sh --self-test
 
   dispatch-permission:
     name: 'A dispatch declares actions: write, and a refusal reads as could-not-measure'
@@ -2334,12 +2519,15 @@ jobs:
           ref: ${{ github.sha }}
       - name: A dispatch on the repository token without the scope is red, a PAT dispatch is not
         if: always()
-        run: python3 tools/ci/lint-dispatch-permission.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'A dispatch on the repository token without the scope is red, a PAT dispatch is not' python3 tools/ci/lint-dispatch-permission.py --self-test
       - name: 'Every dispatch is covered by actions: write or uses a token of its own'
-        run: python3 tools/ci/lint-dispatch-permission.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every dispatch is covered by actions: write or uses a token of its own' python3 tools/ci/lint-dispatch-permission.py
       - name: A refused dispatch exits 3 naming the permission, and a server error is a failure
         if: always()
-        run: bash tools/release/ask-router-deploy.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'A refused dispatch exits 3 naming the permission, and a server error is a failure' bash tools/release/ask-router-deploy.sh --self-test
 
   step-token:
     name: A writing step uses a token the job may write with
@@ -2367,9 +2555,11 @@ jobs:
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
       - name: The rule still flags a default-token write in a read job, and still lets a PAT through
-        run: python3 tools/ci/lint-step-token.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still flags a default-token write in a read job, and still lets a PAT through' python3 tools/ci/lint-step-token.py --self-test
       - name: Every writing step's token is one its job may write with, or it is named as unmeasured
-        run: python3 tools/ci/lint-step-token.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every writing step'\''s token is one its job may write with, or it is named as unmeasured' python3 tools/ci/lint-step-token.py
 
   workflow-permissions:
     name: Every workflow declares the token permissions it needs
@@ -2388,9 +2578,11 @@ jobs:
           ref: ${{ github.sha }}
       - name: A workflow with no block is red, a narrow block passes, write-all is red
         if: always()
-        run: python3 tools/ci/lint-workflow-permissions.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'A workflow with no block is red, a narrow block passes, write-all is red' python3 tools/ci/lint-workflow-permissions.py --self-test
       - name: Every workflow declares its permissions, and none of them is write-all
-        run: python3 tools/ci/lint-workflow-permissions.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every workflow declares its permissions, and none of them is write-all' python3 tools/ci/lint-workflow-permissions.py
 
   generated-files:
     name: A generated file matches the sources it is generated from
@@ -2417,12 +2609,16 @@ jobs:
         # this check regenerates are the bytes in the tree, whichever runner it lands on. No product uses
         # the ImageMagick path today; an app that needs it must come with a pinned ImageMagick and say so.
         run: |
+          bash tools/ci/gate-step.sh 'The tools the generators need, installed rather than assumed, at a pinned version' <<'GATE_STEP_2419'
           python3 -m pip install --quiet --disable-pip-version-check 'pillow==12.3.0'
+          GATE_STEP_2419
       - name: Both directions go red - a hand-edited output, and a source that moved
         if: always()
-        run: python3 tools/ci/generated-files.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'Both directions go red - a hand-edited output, and a source that moved' python3 tools/ci/generated-files.py --self-test
       - name: Every declared generated file matches its sources
-        run: python3 tools/ci/gate-vs-base.py generated-files/generated-files.py python3 tools/ci/generated-files.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every declared generated file matches its sources' python3 tools/ci/gate-vs-base.py generated-files/generated-files.py python3 tools/ci/generated-files.py
 
   workflow-readers:
     name: A workflow that exists is one every reader has heard of
@@ -2443,9 +2639,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that
         # names one red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-workflow-readers.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still catches a planted case' python3 tools/ci/lint-workflow-readers.py --self-test
       - name: Every reader names a workflow that exists, and names its family or has a recorded reason not to
-        run: python3 tools/ci/gate-vs-base.py workflow-readers/lint-workflow-readers.py python3 tools/ci/lint-workflow-readers.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every reader names a workflow that exists, and names its family or has a recorded reason not to' python3 tools/ci/gate-vs-base.py workflow-readers/lint-workflow-readers.py python3 tools/ci/lint-workflow-readers.py
 
   scheduled-freshness:
     name: Every scheduled alarm nobody reads has run lately, and passed
@@ -2472,12 +2670,14 @@ jobs:
           fetch-depth: 1
       - name: The rule still catches a planted case
         if: always()
-        run: python3 tools/ci/check-scheduled-freshness.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still catches a planted case' python3 tools/ci/check-scheduled-freshness.py --self-test
       - name: Every watched scheduled workflow has run within its own cadence, and passed
         # A run list this job cannot read is exit 3, never a pass: the tool says COULD-NOT-RUN and names it.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 tools/ci/gate-vs-base.py scheduled-freshness/check-scheduled-freshness.py python3 tools/ci/check-scheduled-freshness.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every watched scheduled workflow has run within its own cadence, and passed' python3 tools/ci/gate-vs-base.py scheduled-freshness/check-scheduled-freshness.py python3 tools/ci/check-scheduled-freshness.py
 
   readback-waits:
     name: A step that reads the host after an upload waits for it
@@ -2492,9 +2692,11 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
       - name: The rule still behaves on all six planted shapes
-        run: python3 tools/ci/lint-readback-waits.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still behaves on all six planted shapes' python3 tools/ci/lint-readback-waits.py --self-test
       - name: Every read after an upload waits, or is named with a reason
-        run: python3 tools/ci/gate-vs-base.py readback-waits/lint-readback-waits.py python3 tools/ci/lint-readback-waits.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every read after an upload waits, or is named with a reason' python3 tools/ci/gate-vs-base.py readback-waits/lint-readback-waits.py python3 tools/ci/lint-readback-waits.py
 
   dispatch-through-guard:
     name: Every dispatch asks whether a run is already waiting
@@ -2511,9 +2713,11 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
       - name: The rule still behaves on all four planted shapes
-        run: python3 tools/ci/lint-dispatch-through-guard.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still behaves on all four planted shapes' python3 tools/ci/lint-dispatch-through-guard.py --self-test
       - name: Every dispatch in this tree goes through the wrapper, or is named with a reason
-        run: python3 tools/ci/gate-vs-base.py dispatch-through-guard/lint-dispatch-through-guard.py python3 tools/ci/lint-dispatch-through-guard.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every dispatch in this tree goes through the wrapper, or is named with a reason' python3 tools/ci/gate-vs-base.py dispatch-through-guard/lint-dispatch-through-guard.py python3 tools/ci/lint-dispatch-through-guard.py
 
   zero-job-runs:
     name: No run was created and given no jobs
@@ -2542,9 +2746,11 @@ jobs:
         # The planted cases first, then the scan: a shape nobody has seen fire is a shape nobody knows the scan
         # can see, and this one was invisible until a private repository's job refused to start eight times.
         run: |
+          bash tools/ci/gate-step.sh 'No run in the last day was given no jobs' <<'GATE_STEP_2544'
           python3 tools/ci/zero-job-runs.py --self-test
           python3 tools/ci/zero-job-runs.py 24 --repos "${GITHUB_REPOSITORY#*/}"
 
+          GATE_STEP_2544
   web-payload-is-a-zip:
     name: Every published web payload is a zip, read from the bytes
     # On 2026-12-14 the /version/prism/web route named prism-web-v329d65a, whose asset began
@@ -2562,11 +2768,13 @@ jobs:
       - name: The gate still catches a planted case
         # Independent of its neighbours: one broken fixture must not skip the rest.
         if: always()
-        run: bash tools/release/web-payload-gate.sh --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The gate still catches a planted case' bash tools/release/web-payload-gate.sh --self-test
       - name: The newest published web payload of each product is a zip
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          bash tools/ci/gate-step.sh 'The newest published web payload of each product is a zip' <<'GATE_STEP_2569'
           set -uo pipefail
           # One release per product: the newest web tag each product published. A product with no web release
           # is not a finding - it is a product that publishes no web payload.
@@ -2588,6 +2796,7 @@ jobs:
           echo "checked $n product(s), $bad not a zip or not readable"
           [ "$bad" = 0 ]
 
+          GATE_STEP_2569
   step-shape:
     name: Every step is exactly one of uses or run, with only with uses, and no key written twice
     # On 2026-12-14 a script inserted a step into thirteen workflow files and, in seven of them, put it
@@ -2616,9 +2825,11 @@ jobs:
         # Independent of its neighbours: one broken fixture must not skip the rest, or a run that names one
         # red hides the others behind it.
         if: always()
-        run: python3 tools/ci/lint-step-shape.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a planted case' python3 tools/ci/lint-step-shape.py --self-test
       - name: Every workflow and composite action step is well-formed, and no key is written twice
-        run: python3 tools/ci/lint-step-shape.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every workflow and composite action step is well-formed, and no key is written twice' python3 tools/ci/lint-step-shape.py
 
   jq-program-is-not-shell-source:
     name: No jq program is built out of shell data
@@ -2632,9 +2843,11 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 1
       - name: The rule still catches a planted case
-        run: python3 tools/ci/lint-jq-program.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still catches a planted case' python3 tools/ci/lint-jq-program.py --self-test
       - name: Every jq program in the tree is a constant
-        run: python3 tools/ci/lint-jq-program.py
+        run: |
+          bash tools/ci/gate-step.sh 'Every jq program in the tree is a constant' python3 tools/ci/lint-jq-program.py
 
   flattened-exit:
     name: No caller throws away a script's could-not-measure
@@ -2652,9 +2865,11 @@ jobs:
           ref: ${{ github.sha }}
       - name: The rule still catches a planted case
         if: always()
-        run: python3 tools/ci/lint-flattened-exit.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still catches a planted case' python3 tools/ci/lint-flattened-exit.py --self-test
       - name: No workflow flattens a gate script's exit 3 into a failure
-        run: python3 tools/ci/gate-vs-base.py flattened-exit/lint-flattened-exit.py python3 tools/ci/lint-flattened-exit.py
+        run: |
+          bash tools/ci/gate-step.sh 'No workflow flattens a gate script'\''s exit 3 into a failure' python3 tools/ci/gate-vs-base.py flattened-exit/lint-flattened-exit.py python3 tools/ci/lint-flattened-exit.py
 
       # THE SHAPE WITH NO VERDICT IN IT. The log reader answers on stdout and repeats itself in its exit; a
       # caller may use either. What is never right is discarding the stdout AND flattening the exit, because
@@ -2664,9 +2879,11 @@ jobs:
       # why the self-test matters more than the scan: it is a guard against the next one.
       - name: The rule still catches a planted case, and still lets both correct shapes through
         if: always()
-        run: python3 tools/ci/lint-verdict-discarded.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still catches a planted case, and still lets both correct shapes through' python3 tools/ci/lint-verdict-discarded.py --self-test
       - name: No workflow runs the log reader and throws its verdict away
-        run: python3 tools/ci/lint-verdict-discarded.py
+        run: |
+          bash tools/ci/gate-step.sh 'No workflow runs the log reader and throws its verdict away' python3 tools/ci/lint-verdict-discarded.py
 
       # A PRODUCT THAT CAN BUILD WITH ANOTHER PRODUCT'S SIGNING KEY CAN SILENTLY BECOME AN UPDATE OF IT.
       # Android installs an update over an app only when the signature matches, so this is not cosmetic:
@@ -2674,9 +2891,11 @@ jobs:
       # whose applicationId is com.datum.maktab. The tree is clean now, so the check goes in with it.
       - name: The borrowed-key rule still catches a tree that borrows, and still lets an owner use its own
         if: always()
-        run: python3 tools/ci/lint-borrowed-keystore.py --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The borrowed-key rule still catches a tree that borrows, and still lets an owner use its own' python3 tools/ci/lint-borrowed-keystore.py --self-test
       - name: No Android tree builds with another product's signing key
-        run: python3 tools/ci/lint-borrowed-keystore.py --root .
+        run: |
+          bash tools/ci/gate-step.sh 'No Android tree builds with another product'\''s signing key' python3 tools/ci/lint-borrowed-keystore.py --root .
 
   needs-and-deploy-order:
     name: No job needs a job that does not exist, and the web deploy asks in the right order
@@ -2700,9 +2919,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
       - name: No job names a dependency the file does not define
-        run: python3 tools/ci/gate-vs-base.py needs-and-deploy-order/lint-workflow-needs.py python3 tools/ci/lint-workflow-needs.py
+        run: |
+          bash tools/ci/gate-step.sh 'No job names a dependency the file does not define' python3 tools/ci/gate-vs-base.py needs-and-deploy-order/lint-workflow-needs.py python3 tools/ci/lint-workflow-needs.py
       - name: The web deploy asks the router first, waits, then asks the feed
-        run: bash tools/ci/web-deploy-order-test.sh
+        run: |
+          bash tools/ci/gate-step.sh 'The web deploy asks the router first, waits, then asks the feed' bash tools/ci/web-deploy-order-test.sh
 
   windows-image:
     name: A Windows leg names the Windows it runs on
@@ -2727,9 +2948,11 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 2
       - name: The rule still flags the crashing label, including through a matrix
-        run: python3 tools/ci/lint-windows-image.py --selftest
+        run: |
+          bash tools/ci/gate-step.sh 'The rule still flags the crashing label, including through a matrix' python3 tools/ci/lint-windows-image.py --selftest
       - name: No Windows job runs on the label the installer crashes on
-        run: python3 tools/ci/gate-vs-base.py windows-image/lint-windows-image.py python3 tools/ci/lint-windows-image.py
+        run: |
+          bash tools/ci/gate-step.sh 'No Windows job runs on the label the installer crashes on' python3 tools/ci/gate-vs-base.py windows-image/lint-windows-image.py python3 tools/ci/lint-windows-image.py
 
   # The record of what covered a cancelled run used to be the last job here, and it was the wrong
   # place for it: a record written by the run it is recording is destroyed by the same cancellation
@@ -2755,9 +2978,11 @@ jobs:
         with:
           node-version: 22
       - name: The check still catches a block that lost its fi, and still passes a block that is fine
-        run: node tools/release/workflow-shell-syntax.mjs --self-test
+        run: |
+          bash tools/ci/gate-step.sh 'The check still catches a block that lost its fi, and still passes a block that is fine' node tools/release/workflow-shell-syntax.mjs --self-test
       - name: Every shell block parses, or this push's broken ones are named
-        run: python3 tools/ci/gate-vs-base.py workflow-shell-syntax/workflow-shell-syntax.mjs node tools/release/workflow-shell-syntax.mjs
+        run: |
+          bash tools/ci/gate-step.sh 'Every shell block parses, or this push'\''s broken ones are named' python3 tools/ci/gate-vs-base.py workflow-shell-syntax/workflow-shell-syntax.mjs node tools/release/workflow-shell-syntax.mjs
       # A SUITE BELOW A RED STEP IS A SUITE THAT NEVER RUNS, AND A SKIP DOES NOT SHOUT. Measured 2026-12-23:
       # two suites were wired into LUCID gate tests and the run recorded both as SKIPPED, because they sat
       # below a step that is red on main - a green-looking run with two suites that never ran, which is the
@@ -2769,9 +2994,11 @@ jobs:
       - name: No suite step sits where a red step above it can hide it
         if: ${{ !cancelled() }}
         run: |
+          bash tools/ci/gate-step.sh 'No suite step sits where a red step above it can hide it' <<'GATE_STEP_2771'
           python3 tools/ci/suite-steps-can-be-skipped.py --selftest
           python3 tools/ci/suite-steps-can-be-skipped.py
 
+          GATE_STEP_2771
   report-red:
     name: Publish a red receipt (files an issue)
     # The receipt for this run, filed by this run.
