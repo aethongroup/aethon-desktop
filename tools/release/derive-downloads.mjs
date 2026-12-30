@@ -811,6 +811,53 @@ const tagOfUrl = (u) => {
   return u || null;
 };
 
+/* A TAGLESS HOP IS NOT AN ANSWER.
+
+   Measured 2026-12-30 on generation 06:45:55: alhayat-room/android named alhayat-room-android-v1.5.340, and
+   the route answered /latest/alhayat-room/android -> /dl/alhayat-room/android ->
+   https://aethon-dl.aethongroup.workers.dev/dl/alhayat-room/android -> /gh/aethongroup/aethon-desktop/
+   alhayat-room-android-v1.5.340/AlHayat-Room-1.5.340.apk, which is exactly the file the row named. The
+   comparison was made against the second hop - a path with no tag in it - so it could never equal a tag,
+   and the row carried a disagreement while its route served the row's own file. The same shape flagged
+   forge/android and nur/android at 02:37 and cleared both at 06:45 with those rows untouched, which is
+   what a flag that measures the moment of the read looks like from outside.
+
+   So the chain is walked to the hop that names a file, and the verdict is taken on that. */
+const FILE_TARGET = /(\/download\/[^/]+\/.+|\/gh\/[^/]+\/[^/]+\/[^/]+\/.+)$/;
+function dispositionFile(d) {
+  const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(String(d || ''));
+  return m ? decodeURIComponent(m[1].trim()) : null;
+}
+/* The artifact itself, which is the only thing that proves the tag: a redirect naming the row's tag is a
+   claim about what will be served, and a 200 whose content-disposition names the row's file is the answer.
+   Redirects are followed here, because the file host answers with its own 302. */
+async function fileArtifact(url) {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), method: 'HEAD', redirect: 'follow' });
+    return { status: res.status, disposition: res.headers.get('content-disposition'), length: res.headers.get('content-length'), url: res.url };
+  } catch (e) {
+    return { status: null, could_not_measure: true, reason: String((e && e.message) || e) };
+  }
+}
+/* Walk a route's hops until one names a file. `ask` takes (base, route) like every asker here, so an
+   absolute Location is split back into origin and path and asked the same way - which is what keeps this
+   drivable by a fixture with no network. */
+async function followToFile(ask, base, first, maxHops = 4) {
+  const via = [];
+  let answer = first;
+  while (answer && answer.location && !FILE_TARGET.test(answer.location) && via.length < maxHops) {
+    const loc = answer.location;
+    via.push(loc);
+    let nextBase = base;
+    let nextRoute = loc;
+    if (!loc.startsWith('/')) {
+      try { const u = new URL(loc); nextBase = u.origin; nextRoute = u.pathname + u.search; } catch { break; }
+    }
+    answer = await ask(nextBase, nextRoute);
+  }
+  return { ...(answer || {}), via, resolved: Boolean(answer && answer.location && FILE_TARGET.test(answer.location)) };
+}
+
 /* Which side of a route comparison is newer, when that can be known at all. A tag that carries a
    dotted version can be ordered; a tag that carries a content id (prism-web-v62471ce) cannot, and
    "cannot order" is recorded as itself rather than guessed at. Only two answers change a decision:
@@ -965,6 +1012,9 @@ export function priorDisagreement(feed, product, os) {
   if (!p) return null;
   const row = (p.platforms && p.platforms[os]) || null;
   const note = row && row.disagreement;
+  /* A row that could not be compared is not a pair to carry forward: its seen_count would grow against a
+     comparison that was never made, and the count is what decides withholding. */
+  if (note && note.not_compared) return null;
   if (note && Number(note.seen_count) > 0) return note;
   const held = (p.unavailable && p.unavailable[os]) || null;
   if (held && held.code === 'layers_disagree' && Number(held.seen_count) > 0) {
@@ -1798,6 +1848,34 @@ if (process.argv.includes('--self-test')) {
     if (older.disagreements.length !== 1 || older.disagreements[0].source !== 'row') failures.push('edge row: a router answering an older build was not recorded as a row disagreement');
     if (older.disagreements[0] && older.disagreements[0].code !== 'layers_disagree') failures.push(`edge row: the older router was classified ${older.disagreements[0].code}`);
     if (older.rules.length) failures.push('edge row: a row disagreement produced a rule');
+    /* THE CHAIN, NOT THE FIRST HOP. Measured 2026-12-30 on generation 06:45:55: alhayat-room/android named
+       alhayat-room-android-v1.5.340 and the route answered /latest -> /dl -> the Worker's /dl -> /gh/.../v1.5.340/,
+       and the disagreement was recorded against the tagless second hop. BOTH DIRECTIONS ARE PLANTED, because a
+       fixture that only proves the agreeing case cannot tell this fix from one that compares nothing. */
+    const room = { product: 'alhayat-room', os: 'android', tag: 'alhayat-room-android-v1.5.340', file: 'AlHayat-Room-1.5.340.apk',
+      url: 'https://github.com/aethongroup/aethon-desktop/releases/download/alhayat-room-android-v1.5.340/AlHayat-Room-1.5.340.apk' };
+    const chain = (tag, file) => async (base, route) => {
+      if (route.startsWith('/latest/')) return { status: 302, location: '/dl/alhayat-room/android' };
+      if (route === '/dl/alhayat-room/android') return { status: 302, location: `https://aethon-dl.aethongroup.workers.dev/gh/aethongroup/aethon-desktop/${tag}/${file}` };
+      return { status: 404, location: null };
+    };
+    const agreeingArtifact = async () => ({ status: 200, disposition: 'attachment; filename=AlHayat-Room-1.5.340.apk', length: '7268512' });
+    const walked = await deriveEdgeRules([], 'https://example.invalid', chain('alhayat-room-android-v1.5.340', 'AlHayat-Room-1.5.340.apk'), { rows: [room], retryMs: 0, fileAsk: agreeingArtifact });
+    if (walked.disagreements.length) failures.push(`edge chain: a route that walks two tagless hops to the row's own tag produced ${walked.disagreements.length} disagreement(s): ${JSON.stringify(walked.disagreements.map((d) => d.reason))}`);
+    if (walked.caughtUp.length) failures.push('edge chain: an agreeing chain was recorded as caught up on a re-read, which it never needed');
+    const olderChain = await deriveEdgeRules([], 'https://example.invalid', chain('alhayat-room-android-v1.5.339', 'AlHayat-Room-1.5.339.apk'), { rows: [room], retryMs: 0, fileAsk: agreeingArtifact });
+    if (olderChain.disagreements.length !== 1) failures.push(`edge chain: a chain that resolves to an OLDER tag produced ${olderChain.disagreements.length} disagreement(s), expected 1 - without this the fixture cannot tell this fix from one that always agrees`);
+    else {
+      if (olderChain.disagreements[0].code !== 'layers_disagree') failures.push(`edge chain: the older chain was classified ${olderChain.disagreements[0].code}`);
+      if (olderChain.disagreements[0].router_tag !== 'alhayat-room-android-v1.5.339') failures.push(`edge chain: the older chain's tag was read as ${olderChain.disagreements[0].router_tag}`);
+    }
+    const deadEnd = await deriveEdgeRules([], 'https://example.invalid', async () => ({ status: 302, location: '/dl/alhayat-room/android' }), { rows: [room], retryMs: 0, fileAsk: agreeingArtifact });
+    if (deadEnd.disagreements.length !== 1 || deadEnd.disagreements[0].code !== 'route_not_compared') failures.push(`edge chain: a chain that never names a file was classified ${(deadEnd.disagreements[0] || {}).code}, not route_not_compared`);
+    if (deadEnd.disagreements[0] && !/^NOT COMPARED/.test(deadEnd.disagreements[0].reason)) failures.push('edge chain: a chain that could not be compared does not say NOT COMPARED in words');
+    /* The artifact is the answer, not the tag in the URL: a chain that names the row's tag and then serves a
+       different file is still a disagreement, and it must not pass as agreement on the URL alone. */
+    const wrongArtifact = await deriveEdgeRules([], 'https://example.invalid', chain('alhayat-room-android-v1.5.340', 'AlHayat-Room-1.5.340.apk'), { rows: [room], retryMs: 0, fileAsk: async () => ({ status: 200, disposition: 'attachment; filename=AlHayat-Room-1.5.338.apk' }) });
+    if (wrongArtifact.disagreements.length !== 1 || wrongArtifact.disagreements[0].code !== 'route_not_compared') failures.push(`edge chain: a chain whose artifact serves a different file produced ${wrongArtifact.disagreements.length} disagreement(s) of code ${(wrongArtifact.disagreements[0] || {}).code}, expected one route_not_compared`);
     const newer = await deriveEdgeRules([], 'https://example.invalid', async () => ({ status: 302, location: 'https://github.com/aethongroup/aethon-desktop/releases/download/eon-android-v1.12.18/EON-Android-1.12.18.apk' }), { rows: [row], retryMs: 0 });
     if (newer.disagreements.length) failures.push('edge row: a router AHEAD of the row was recorded as a disagreement, which would withdraw a download that works');
     if (newer.ahead.length !== 1) failures.push('edge row: a router ahead of the row was not recorded as the feed lagging a release');
@@ -7392,15 +7470,18 @@ const SITE_BASE = 'https://datum-dl.pages.dev';
 async function siteLatest(base, route) {
   const first = await workerLatest(base, route);
   if (!first.location) return first;
-  if (first.location.startsWith('/')) {
-    const second = await workerLatest(base, first.location);
-    return { status: second.location ? second.status : first.status, location: second.location || first.location, via: first.location };
-  }
-  return first;
+  /* EVERY HOP, NOT TWO. The site answers /latest with one splat onto /dl, /dl with a 302 onto the
+     Worker's own /dl, and the Worker's /dl with the /gh/<owner>/<repo>/<tag>/<file> URL that names the
+     file. Two hops stopped on a path with no tag in it; followToFile walks to the file. */
+  const resolved = await followToFile(workerLatest, base, first, 5);
+  return { status: resolved.location ? resolved.status : first.status, location: resolved.location || first.location, via: resolved.via, resolved: resolved.resolved };
 }
 
 export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = workerLatest, opts = {}) {
   const getWitness = opts.witnessAsk || workerBody;
+  /* Injected by the self-test so a case never reaches the network; the generator's own default asks the
+     artifact it resolved to. */
+  const fileAsk = opts.fileAsk || fileArtifact;
   const rowFor = opts.rowFor || (() => null);
   /* The build rows this generation is about, as {product, os, tag, url}. Since 2026-12-14 the served
      tree's /latest family is ONE splat onto /dl (EMIT_PER_PRODUCT_LATEST = false), so the feed carries
@@ -7525,11 +7606,19 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
     if (asked.includes(route)) continue;
     const workerAnswer = await ask(base, route);
     const siteAnswer = getSite ? await getSite(route) : null;
+    /* BOTH SIDES ARE WALKED TO THE FILE BEFORE EITHER IS COMPARED. A route written as a splat answers
+       with tagless hops, and comparing one of those to the row's file compares a path with a tag. */
+    const workerResolved = workerAnswer ? await followToFile(ask, base, workerAnswer) : null;
+    const siteResolved = siteAnswer && siteAnswer.location
+      ? { ...siteAnswer, resolved: Boolean(siteAnswer.resolved || FILE_TARGET.test(siteAnswer.location)) }
+      : null;
     /* The site answers when it has a redirect with a file in it, because it is the path a person
        follows; otherwise the Worker's answer stands, and says so. */
-    const useSite = siteAnswer && [301, 302, 307, 308].includes(siteAnswer.status) && siteAnswer.location;
-    const { status, location } = useSite ? siteAnswer : workerAnswer;
-    const workerLocation = workerAnswer ? workerAnswer.location : null;
+    const useSite = siteResolved && [301, 302, 307, 308].includes(siteResolved.status) && siteResolved.location;
+    const chosen = useSite ? siteResolved : workerResolved;
+    const { status, location } = chosen || { status: null, location: null };
+    const workerLocation = workerResolved ? workerResolved.location || null : null;
+    const hops = (chosen && chosen.via) || [];
     asked.push(route);
     if (![301, 302, 307, 308].includes(status) || !location) {
       disagreements.push({
@@ -7539,8 +7628,34 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
       });
       continue;
     }
-    if (sameTarget(location) === sameTarget(r.url)) continue;
-    deferred.push({ kind: 'row', r, route, location, useSite, workerLocation });
+    /* NOT COMPARED, SAID IN WORDS. The route answered, but every hop it answered with was tagless and the
+       chain never named a file, so the tag it serves was never read. A row served on a comparison nobody
+       could make must not look like a row that agreed, and it must not be withheld for it either. */
+    if (!chosen.resolved) {
+      disagreements.push({
+        product: r.product, os: r.os, route, worker: location, feed: r.url, code: 'route_not_compared', source: 'row',
+        row_tag: r.tag, last_hop: location, hops,
+        reason: `NOT COMPARED: ${route} answered ${[...hops, location].join(' -> ')} and no hop in that chain named a file, so the tag it serves was never read. `
+          + `The row carries ${r.tag} and is served; this is a comparison that could not be made, not an agreement and not a disagreement.`
+      });
+      continue;
+    }
+    if (sameTarget(location) === sameTarget(r.url)) {
+      /* A CHAIN THAT WALKED TO THE ROW'S OWN FILE IS STILL HELD TO THE ARTIFACT. The tag in a URL is a claim;
+         one HEAD, only for the routes that needed walking, asks what actually answers and what it is called. */
+      if (!hops.length) continue;
+      const art = await fileAsk(location);
+      const named = dispositionFile(art && art.disposition);
+      if (art && art.status === 200 && (!named || named === r.file)) continue;
+      disagreements.push({
+        product: r.product, os: r.os, route, worker: location, feed: r.url, code: 'route_not_compared', source: 'row',
+        row_tag: r.tag, last_hop: location, hops, artifact: art || null,
+        reason: `NOT COMPARED: ${route} resolved to ${location}, which names the row's own tag, but the artifact there answered ${art ? (art.status === null ? 'nothing (' + (art.reason || 'no status') + ')' : 'HTTP ' + art.status) : 'nothing'}`
+          + `${named ? ' and calls itself ' + named : ''}. The row carries ${r.file}, so this is a comparison that could not be completed rather than an agreement.`
+      });
+      continue;
+    }
+    deferred.push({ kind: 'row', r, route, location, useSite, workerLocation, hops });
   }
   if (deferred.length) {
     // One pause, for every row that disagreed, however many there are.
@@ -7548,7 +7663,7 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
     for (const d of deferred) {
       const want = d.kind === 'latest' ? d.feedTarget : d.r.url;
       let again = null;
-      if (RETRY_MS > 0) again = await ask(base, d.route);
+      if (RETRY_MS > 0) again = await followToFile(ask, base, await ask(base, d.route));
       const caughtUpOnSecondRead = Boolean(RETRY_MS > 0 && again
         && [301, 302, 307, 308].includes(again.status) && again.location
         && sameTarget(again.location) === sameTarget(want));
@@ -7633,8 +7748,12 @@ export async function deriveEdgeRules(latestLines, base = PUBLIC_BASE, ask = wor
    drifting, it is the Worker being down or never deployed, and a page published in that state would
    offer nothing at all while looking like a decision about each product. */
 export function edgeRefusal(disagreements, total) {
-  if (total > 0 && disagreements.length === total) {
-    return `all ${total} /latest route(s) disagree with the release list (${disagreements[0] && disagreements[0].code}); `
+  /* A ROUTE NOBODY COULD COMPARE IS NOT A ROUTE THAT DISAGREED. The refusal below is for the router being
+     unavailable - every route answering something other than the release list - and a comparison that could
+     not be made is not evidence about the router at all. */
+  const compared = (disagreements || []).filter((d) => d && d.code !== 'route_not_compared');
+  if (total > 0 && compared.length === total) {
+    return `all ${total} /latest route(s) disagree with the release list (${compared[0] && compared[0].code}); `
       + 'that is the router being unavailable or not deployed, not one product drifting, so nothing is written';
   }
   return null;
@@ -7913,6 +8032,7 @@ if (ASSETS_OUT) {
   let couldNotMeasure = 0;
   const couldNotMeasureRows = [];
   const behindFromRow = [];
+  const notCompared = [];
   if (edge.disagreements.length) {
     // The counter lives in the feed this generator published last - the only generation it can read
     // without a new store. Fail open: a run that cannot read it starts every count again and serves the
@@ -7925,6 +8045,20 @@ if (ASSETS_OUT) {
       const body = all[d.product];
       if (!body) continue;
       const row = body.platforms && body.platforms[d.os];
+      if (d.code === 'route_not_compared') {
+        /* A ROW SERVED ON A COMPARISON NOBODY COULD MAKE CARRIES THAT SENTENCE, NOT SILENCE. It is not a
+           disagreement - nothing was found to disagree - and it is not an agreement, because nothing was
+           compared. The next generation asks again; nothing is withheld for it. */
+        if (row) {
+          row.disagreement = {
+            worker_tag: d.last_hop || null, feed_tag: d.row_tag || null, first_seen: generated, seen_count: 1,
+            note: d.reason, asked_from_row: true, not_compared: true
+          };
+        }
+        console.error(`ROUTE NOT COMPARED: ${d.product}/${d.os} - ${d.reason}`);
+        notCompared.push(`${d.product}/${d.os}`);
+        continue;
+      }
       if (d.source === 'row') {
         /* Asked because the served tree's /latest family is one splat, so no /latest line in the feed
            asked it. The row is served either way: its own file answers, and a router that names an
