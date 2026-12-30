@@ -98,6 +98,12 @@ jobs:
             -f ref=main -f "inputs[reason]=pointer: alhayat-room names $VERSION" >/dev/null
           echo "dispatched the room web deploy for the pointer naming $VERSION"
 
+      - name: The retry's own cases, before the retry is trusted with a release
+        # A RETRY THAT HAS NEVER BEEN DRIVEN IS A GUESS ABOUT A LOOP. The readback's retry asks twice, dispatches
+        # exactly once between the asks, and never asks a third time; the test drives all three against a fake host
+        # and a stub gh in about ten seconds. Waiting for a real lagging release to find out is waiting for a fault.
+        run: bash tools/ci/pointer-readback.test.sh
+
       - name: The host serves the pointer this release wrote
         # A RELEASE IS NOT DONE WHEN THE COMMIT LANDS. IT IS DONE WHEN THE DOCUMENT A PERSON DOWNLOADS NAMES IT.
         # Measured 2026-12-27: the pointer commit ca67a8f38 named 1.5.284 / 10784 while
@@ -108,58 +114,22 @@ jobs:
         # for the readback and fails naming what the host actually says, field by field.
         #
         # ONE RETRY, AND IT IS PRINTED. Measured 2026-12-29 on 1.5.337: the six-minute window ran out because the
-        # deploy that would have published this pointer was cancelled by the next push, and the site was not
-        # redeployed for nine minutes. The window is shorter than a push burst, so a single quiet re-dispatch and
-        # one more read is the answer to that, and the run says which of the two reads answered. There is no third
+        # deploy that would have published this pointer was replaced while it waited, and the site was not
+        # redeployed for nine minutes. The window is shorter than a push burst, so one quiet re-dispatch and one
+        # more read is the answer to that, and the run says which of the two reads answered. There is no third
         # attempt: if the second window also runs out, the run fails and says the host did not take the pointer.
         # The window itself is not extended as well - two answers to one question is how a check stops meaning
         # anything.
+        #
+        # The decision lives in tools/ci/pointer-readback.sh so its three behaviours can be driven without a
+        # release; the step above is what drives them.
         env:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -uo pipefail
-          HOST=https://alhayat-room.aethongroup.workers.dev
           VERSION=${TAG#alhayat-room-android-v}
           VC=$(node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); if([a,b,c].some(n=>!Number.isFinite(n))) process.exit(1); process.stdout.write(String(a*10000+b*100+c));' "$VERSION")
-          echo "waiting for $HOST/apk.json to name $VERSION / $VC"
-          poll() {
-          node -e '
-            const [host, want, vc] = process.argv.slice(1);
-            (async () => {
-              const deadline = Date.now() + 6 * 60 * 1000;
-              let last = "nothing was read";
-              while (Date.now() < deadline) {
-                try {
-                  const r = await fetch(host + "/apk.json?cb=" + Date.now(), { cache: "no-store" });
-                  if (r.ok) {
-                    const j = await r.json();
-                    last = `versionName ${j.versionName}, versionCode ${j.versionCode}, size ${j.size}, sha256 ${String(j.sha256).slice(0, 12)}`;
-                    if (j.versionName === want && String(j.versionCode) === vc) {
-                      console.log(`PASS: ${host}/apk.json names ${want} / ${vc}, the bytes this release published`);
-                      process.exit(0);
-                    }
-                  } else {
-                    last = `HTTP ${r.status}`;
-                  }
-                } catch (e) {
-                  last = e.message;
-                }
-                await new Promise((r) => setTimeout(r, 10000));
-              }
-              console.error(`FAIL: the host still names ${last}, not ${want} / ${vc}`);
-              process.exit(1);
-            })();
-          ' "$HOST" "$VERSION" "$VC"
-          }
-          if poll; then exit 0; fi
-          echo "the first readback window ran out with the host naming an older pointer than this release. The deploy that carries the pointer was dispatched above; dispatching it once more and reading again. This is the one retry, and it is the whole retry: there is no third attempt."
-          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/alhayat-room-web-deploy.yml/dispatches" \
-            -f ref=main -f "inputs[reason]=pointer: retry for $VERSION after the first readback window ran out" >/dev/null \
-            || { echo "FAIL: the re-dispatch itself was refused, so the host was never asked a second time"; exit 1; }
-          if poll; then
-            echo "PASS on the SECOND read: the host took $VERSION / $VC after the re-dispatch. The first window was covered by this retry, not by a longer window."
-            exit 0
-          fi
-          echo "FAIL: the host did not take the pointer after a re-dispatch and two readback windows. The release is published and the pointer commit is on main; the document a phone downloads still names an older build."
-          exit 1
+          HOST=https://alhayat-room.aethongroup.workers.dev WANT="$VERSION" VC="$VC" \
+            REPO="$GITHUB_REPOSITORY" GH=gh WINDOW=360 \
+            bash tools/ci/pointer-readback.sh
