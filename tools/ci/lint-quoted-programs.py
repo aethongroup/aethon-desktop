@@ -19,11 +19,11 @@ The denominator is printed, so a run that found nothing to check does not read l
   tools/ci/lint-quoted-programs.py [--root DIR] [--self-test]
   0 every program parsed; 1 a program did not parse; 3 nothing could be read
 
-NOT WIRED INTO HYGIENE YET, ON PURPOSE. On this tree it reports 58 multi-line awk programs, 2 that do not parse
-and 13 it could not read - and at least one of the two is a fixture that deliberately contains a broken awk program
-to prove a check catches it. A gate that reds on a correct tree is the defect this file exists to catch, so it
-stays a tool until the extraction can tell a program from a string that quotes one. Wire it the day it reads this
-tree clean and a planted apostrophe still fails it.
+NOT WIRED INTO HYGIENE YET, AND THE NUMBER THAT DECIDES IT IS THE LAST ONE. On this tree: 52 multi-line programs,
+0 that do not parse, 10 the extractor could not read - each named in the output rather than folded into a total.
+The criterion for wiring is met on the first two and not on the third: a broken program among those 10 would not be
+caught, and a gate that cannot look must say so rather than pass. So it stays a tool until the extraction can read
+every one, at which point it either reads clean or names what does not parse.
 """
 import os
 import re
@@ -43,8 +43,16 @@ def programs(text):
     """
     lines = text.split('\n')
     for i, line in enumerate(lines):
-        m = re.search(r'\b(awk|sed|perl)\b', line)
+        # COMMAND POSITION ONLY. The first cut matched the word anywhere, so `sed 's/if own_has ... && awk/if awk/'`
+        # read as an awk invocation and the sed program was handed to awk - a false finding, and the shape that
+        # would have kept this tool out of the gate forever. A tool is being invoked when it starts a line or
+        # follows a pipe, a list operator, a subshell opener or a negation.
+        m = re.search(r'(?:^|[|&;(!]|\$\()\s*(awk|sed|perl)\b', line)
         if not m:
+            continue
+        # AND NOT INSIDE A QUOTED STRING. `sed 's/if own_has ... && awk/if awk/'` puts awk in command position as
+        # far as a regex can see, but it is text inside a sed program. Counting quotes before the match settles it.
+        if line[:m.start(1)].count("'") % 2 == 1:
             continue
         tool = m.group(1)
         rest = line[m.end():]
@@ -123,10 +131,10 @@ def files(root):
 
 
 def check(root):
-    findings, count, unchecked = [], 0, 0
+    findings, count, unchecked, unreadable, declared = [], 0, 0, [], 0
     paths = files(root)
     if not paths:
-        return None, 0, [], 0
+        return None, 0, [], 0, [], 0
     for path in paths:
         try:
             text = open(path, encoding='utf-8', errors='replace').read()
@@ -137,12 +145,20 @@ def check(root):
             verdict, why = parses(tool, program)
             if verdict == 'unknown':
                 unchecked += 1
+                unreadable.append('%s:%d (%s)' % (os.path.relpath(path, root), line_no, why))
                 continue
             if verdict == 'bad':
+                # A DELIBERATE PROGRAM IS DECLARED WHERE IT LIVES, the way the gate-exit findings are: a comment
+                # naming this file and line, with its reason. Then the count is honest - one declared, zero
+                # undeclared - instead of a number that everyone learns to ignore.
+                decl = 'quoted-program-declared: %s:%d' % (os.path.basename(path), line_no)
+                if decl in text:
+                    declared += 1
+                    continue
                 findings.append('%s:%d: the %s program does not parse (%s) - the shell handed %s a fragment, so '
                                 'whatever this step concludes is about a program it never ran'
                                 % (os.path.relpath(path, root), line_no, tool, why, tool))
-    return paths, count, findings, unchecked
+    return paths, count, findings, unchecked, unreadable, declared
 
 
 def self_test():
@@ -167,7 +183,7 @@ def self_test():
     if r.returncode != 0:
         bad.append('the fixture is wrong: bash -n already refuses it, so this would not prove the lint sees what '
                    'bash cannot')
-    _, count_b, findings_b, _unchecked_b = check(os.path.join(work))
+    _, count_b, findings_b, _unchecked_b, _unreadable_b, _declared_b = check(os.path.join(work))
     if count_b != 2:
         bad.append('expected two programs in the fixtures, found %d' % count_b)
     if not any('broken.sh' in f for f in findings_b):
@@ -189,15 +205,18 @@ def main(argv):
         root = argv[argv.index('--root') + 1]
     if '--self-test' in argv:
         return self_test()
-    paths, count, findings, unchecked = check(root)
+    paths, count, findings, unchecked, unreadable, declared = check(root)
     if paths is None:
         print('COULD-NOT-RUN: no shell file or workflow was found under %s, so nothing was measured' % root)
         return 3
     for f in findings:
         print('FAIL ' + f)
         print('::error title=a quoted program does not parse::' + f)
+    for u in unreadable:
+        print('COULD NOT READ %s - the extractor could not tell a program from a string that quotes one' % u)
     print('%d file(s), %d single-quoted program(s) handed to awk, sed or perl, %d that do not parse, '
-          '%d this extractor could not read' % (len(paths), count, len(findings), unchecked))
+          '%d declared deliberate, %d this extractor could not read'
+          % (len(paths), count, len(findings), declared, unchecked))
     if findings:
         return 1
     print('PASS: every single-quoted program in this tree parses as the program its tool expects')
