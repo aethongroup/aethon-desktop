@@ -108,6 +108,14 @@ jobs:
         # come apart again - a copy back in src/, a wrong-size brand file, a missing one - and requires a fail.
         shell: bash
         run: node tools/ci/console-icons-from-brand.test.mjs
+      - name: The read that judges this deploy is a read
+        # The post-deploy loop decides whether a deploy landed, and it used to fetch into the pre-deploy read's
+        # own path with the failure swallowed: a failed fetch then compared whatever the earlier read had left
+        # there and called the host a mismatch without having read it. Driven with a fake host, the old loop
+        # printed "FAIL: 1 reads ... mismatch" and exited 1 while every fetch failed. This runs the shipped
+        # loop text (extracted from this file, not copied) against four cases before the deploy can use it.
+        shell: bash
+        run: bash tools/ci/ident-console-postread.test.sh
       - name: The web tree is what this console produces
         # ident-web/ is derived from this console, and its own --check is the only thing that notices a
         # page change that never reached the tree - the copy that is not deployed is always the one that
@@ -465,6 +473,10 @@ jobs:
           # The script digest cannot answer "what does a person receive": /workers/scripts/<name> returns the
           # most recently UPLOADED script, not the deployed version, and on 2026-12-13 it reported one build
           # while the page served another. So the record carries the page too, read over HTTPS.
+          # THE MOMENT OF THE READ, KEPT WITH IT. A record of what the host served is only a record if it says
+          # when the host was asked: without it, a reader cannot tell a read from ten seconds ago from one from
+          # the previous attempt, and the post-deploy read below is judged by the same question.
+          served_fetched_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           curl -sS -m 30 "$SITE/" -o /tmp/served-page.html
           # what the commit declared, before this step overwrites it with what the host serves
           # THE DECLARED PAIR, NOT THE SERVED ONE. worker.page.declared_sha256 is the page this tree builds,
@@ -474,7 +486,7 @@ jobs:
           # and the two record-writing steps after it were skipped - measured 2026-12-18 on run 50250256949,
           # which deployed the page correctly and then failed this step against the record's old host pair.
           python3 -c "import json;print(json.load(open('ident-console/provenance.json'))['worker']['page']['declared_sha256'])" > /tmp/declared-page-sha.txt
-          node tools/release/console-record-page.mjs /tmp/served-page.html ident-console/provenance.json
+          node tools/release/console-record-page.mjs /tmp/served-page.html ident-console/provenance.json "$served_fetched_at"
           git add ident-console/provenance.json
           git -c user.name='Instinct CI' -c user.email='ci@datum.local' commit -q -m "ident console: the record names the page this run serves" || true
           # A RECORD THAT NEVER LANDED IS NOT A RECORD. This loop used to end in "|| true", so three
@@ -526,21 +538,42 @@ jobs:
           WAIT="${PAGE_WAIT_SECONDS:-180}"
           deadline=$(( $(date +%s) + WAIT ))
           attempt=0
+          # ITS OWN PATH, AND IT STARTS ABSENT. The pre-deploy read writes /tmp/served-page.html; this loop used
+          # to write the same path with the failure swallowed, so a failed fetch left the PRE-DEPLOY bytes in
+          # place and compared them as if they were what the host serves now. On a fresh runner that was a
+          # missing file; on a reused one it would have been the previous run's. Removing the path first is what
+          # makes every read here a read.
+          AFTER=/tmp/served-page-after.html
+          rm -f "$AFTER"
+          last_fetch=''
+          last_out=''
           while :; do
             attempt=$(( attempt + 1 ))
-            curl -sS -m 30 "$SITE/" -o /tmp/served-page.html || true
-            if out=$(node tools/release/console-page-verify.mjs /tmp/served-page.html "$(cat /tmp/declared-page-sha.txt)" ident-console/provenance.json 2>&1); then
-              printf '%s\n' "$out"
-              [ "$attempt" -gt 1 ] && echo "the host served the declared page on read $attempt, after $(( $(date +%s) - (deadline - WAIT) ))s"
-              break
+            code=$(curl -sS -m 30 -w '%{http_code}' -o "$AFTER" "$SITE/" 2>/dev/null) || code=''
+            if [ "$code" = "200" ] && [ -s "$AFTER" ]; then
+              last_fetch=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+              if out=$(node tools/release/console-page-verify.mjs "$AFTER" "$(cat /tmp/declared-page-sha.txt)" ident-console/provenance.json 2>&1); then
+                printf '%s\n' "$out"
+                echo "the page read at ${last_fetch} carries the declared digest"
+                break
+              fi
+              last_out="$out"
+            else
+              # A FETCH THAT FAILED JUDGED NOTHING. It is not a mismatch, and it cannot stand in for a read: the
+              # path it would have written was removed above and is empty now.
+              echo "read $attempt: the host could not be read (no HTTP 200 body within 30s), so this read judged nothing"
             fi
             now=$(date +%s)
             if [ "$now" -ge "$deadline" ]; then
-              printf '%s\n' "$out"
-              echo "FAIL: $attempt reads over ${WAIT}s and the host still answers bytes other than the page this commit declares - that is a mismatch now, not a propagation"
-              exit 1
+              if [ -n "$last_out" ]; then
+                printf '%s\n' "$last_out"
+                echo "FAIL: every read that answered within ${WAIT}s carried bytes other than the page this commit declares; the last one answered at ${last_fetch}. That is a mismatch now, not a propagation"
+                exit 1
+              fi
+              echo "COULD-NOT-RUN: no read of the host answered within ${WAIT}s, so whether it serves the declared page was not measured. Nothing was compared, so this is not a mismatch."
+              exit 3
             fi
-            echo "the host answered the previous bytes (read $attempt); asking again for up to $(( deadline - now ))s more - a deploy that has not landed yet is not a mismatch"
+            echo "the read at ${last_fetch:-never answered yet} carried the previous bytes (read $attempt); asking again for up to $(( deadline - now ))s more - a deploy that has not landed yet is not a mismatch"
             sleep 15
           done
           if ! git diff --quiet -- ident-console/provenance.json; then

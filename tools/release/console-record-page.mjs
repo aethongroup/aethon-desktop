@@ -27,7 +27,10 @@ const record = JSON.parse(fs.readFileSync(recordPath, 'utf8'));
 record.page = {
   bytes: body.length,
   sha256: crypto.createHash('sha256').update(body).digest('hex'),
-  fetched_at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+  // THE FETCH TIME, NOT THE TIME THIS TOOL RAN. They are seconds apart at best and a different read at
+  // worst: the step fetches the page, and the record is written afterwards. A record of what the host served
+  // is only a record if it says when the host was asked, so the caller passes that moment in.
+  fetched_at: (process.argv[4] || new Date().toISOString().replace(/\.\d+Z$/, 'Z')),
   fetched_by: 'read from the deployed host by ident-console-deploy.yml after the page check passed',
 };
 fs.writeFileSync(recordPath, JSON.stringify(record, null, 1) + '\n');
