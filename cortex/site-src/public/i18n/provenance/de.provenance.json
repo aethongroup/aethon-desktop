@@ -2,11 +2,15 @@
  "locale": "de",
  "pack": "de.json",
  "reviewed": false,
- "keys": 1163,
- "translated": 1096,
+ "keys": 1162,
+ "translated": 1095,
  "echoed": 67,
  "origin": {},
  "reviewed_keys": [],
- "pack_sha256": "1a887fce3b87ed57abaaddf64b9ed884137b96ce748cbfd2ba58ee6dcfc9570f",
- "pack_bytes": 81557
+ "pack_sha256": "c2823024100c724ab23df9d73ff44e50c451ec169dff02af3b31eaace0c8d30e",
+ "pack_bytes": 81305,
+ "shapes": [
+  "de.json",
+  "de.js"
+ ]
 }

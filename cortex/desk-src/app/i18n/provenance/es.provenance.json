@@ -8,5 +8,9 @@
  "origin": {},
  "reviewed_keys": [],
  "pack_sha256": "2684ce48bbb50c695044324a75bc19bec277208d4982db4cb56381a318de536b",
- "pack_bytes": 82189
+ "pack_bytes": 82189,
+ "shapes": [
+  "es.json",
+  "es.js"
+ ]
 }

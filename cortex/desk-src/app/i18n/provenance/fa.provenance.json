@@ -8,5 +8,9 @@
  "origin": {},
  "reviewed_keys": [],
  "pack_sha256": "c27e61a5cff60d918ba28d122ae8a30600732f722ece84583ff4bb4f1e3b7d36",
- "pack_bytes": 100603
+ "pack_bytes": 100603,
+ "shapes": [
+  "fa.json",
+  "fa.js"
+ ]
 }
