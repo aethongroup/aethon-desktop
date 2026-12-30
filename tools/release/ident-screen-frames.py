@@ -92,6 +92,23 @@ def nodes(xml):
     return out
 
 
+def editables(xml):
+    """Centres of every node the dump reports as an editable text field.
+
+    THE SEARCH BOX IS FOUND BY WHAT IT IS, NOT BY WHAT IT SAYS. Until 2026-12-30 add_template looked for a
+    node whose text read "Search templates" - a translated label, in a fleet that ships 98 languages, so the
+    day that string was translated the lookup would find nothing and the frame would photograph whatever
+    screen the search never filtered. A field is an android.widget.EditText; that is a property of the node,
+    and a dump carries it whatever language the placeholder is in.
+
+    Why a class and not an id: this app's page is not in this repository - there is no search input in
+    ident-web, and the string "Search templates" appears nowhere in the tree but this harness - so there is
+    no id here to name with evidence, and a guessed id would be worse than a class.
+    """
+    return [(d["cx"], d["cy"]) for d in nodes(xml)
+            if (d.get("class") or "").endswith("EditText") and d.get("enabled", "true") != "false"]
+
+
 def hits(xml, want):
     """Centres of every node whose visible text or accessibility label reads as `want`.
 
@@ -301,7 +318,18 @@ def nav(name, outdir):
 def add_template(query, name, outdir):
     """Add one template from the library, through the library's own search box and button."""
     xml = nav("Templates", outdir)
-    box = hits(xml, "Search templates")
+    box = editables(xml)
+    if not box:
+        # THE LABEL IS THE FALLBACK, NOT THE RULE, and a screen with neither is a refusal rather than a
+        # typed frame. Nothing is typed when the box cannot be identified.
+        box = hits(xml, "Search templates")
+        if box:
+            sys.stderr.write("note: no editable node on the Templates screen, so the search box was found "
+                             "by its English label - the weaker instrument, and it breaks when translated\n")
+    if not box:
+        fail("there is no editable field on the Templates screen, so nothing was searched for and no "
+             "template was added. A search box resolved from a label alone is one translation from silent.",
+             outdir)
     if box:
         tap(*box[0], settle=0.9)
         sh('adb shell input text "%s"' % query.replace(" ", "%s"))

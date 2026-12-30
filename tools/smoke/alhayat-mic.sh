@@ -40,6 +40,40 @@ if hits:
 PY
 
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml 2>/dev/null > "$1" || true; }
+PROBLEMS=0
+
+# type_into_focused <text> <what> <dump>: type only when the dump shows an editable field holding focus,
+# then read the field back. Until 2026-12-30 these scripts tapped the name field, fell through to a blind
+# `input tap 540 435` when the lookup missed, and typed whatever had focus: on a screen with no name field
+# the tap lands on the page, the text goes nowhere, and the run carries on to photograph the room as if a
+# name had been entered. The rule now is the one lucid-composer-frame.sh already kept: verify the focus,
+# type, read it back, and if any of that cannot be shown, say so and make the run red.
+type_into_focused() {
+  local text="$1" what="$2" where="$3"
+  dump "$where"
+  if ! tr '>' '>\n' < "$where" 2>/dev/null | grep 'EditText' | grep -q 'focused="true"'; then
+    echo "  NOT MEASURED: no editable field holds focus on this screen, so \"$what\" was not typed"
+    PROBLEMS=$((PROBLEMS+1)); return 1
+  fi
+  if ! adb shell input text "$text"; then
+    echo "  NOT MEASURED: adb refused the text for \"$what\""
+    PROBLEMS=$((PROBLEMS+1)); return 1
+  fi
+  sleep 1
+  dump "${where%.xml}-after.xml"
+  if ! tr '>' '>\n' < "${where%.xml}-after.xml" 2>/dev/null | grep -q "text=\"$text\""; then
+    echo "  NOT MEASURED: after typing \"$what\" the field does not read back \"$text\""
+    PROBLEMS=$((PROBLEMS+1)); return 1
+  fi
+  echo "  typed \"$what\": the field reads back \"$text\""
+}
+
+problems_verdict() {
+  if [ "${PROBLEMS:-0}" -gt 0 ]; then
+    echo "::error::this run recorded $PROBLEMS step(s) it could not measure, so it is a red run"
+    exit 1
+  fi
+}
 
 tap_node() {
   local want="$1" where="$2" idx="${3:-0}" xy
@@ -76,9 +110,9 @@ adb exec-out screencap -p > ev/ah2-1-first.png 2>/dev/null || true
 say_screen ev/ah2-ui-first.xml
 
 echo "--- enter the room with a name"
-tap_node 'class:android.widget.EditText' ev/ah2-ui-field.xml || tap_node 'Your name' ev/ah2-ui-field.xml || adb shell input tap 540 435
+tap_node 'class:android.widget.EditText' ev/ah2-ui-field.xml || tap_node 'Your name' ev/ah2-ui-field.xml || echo "  NOT MEASURED: no name field on this screen, by class or by label"
 sleep 2
-adb shell input text "Mina"
+type_into_focused "Mina" "the name field" ev/ah2-ui-field.xml
 sleep 2
 tap_node 'Enter' ev/ah2-ui-enter.xml || adb shell input tap 540 613
 sleep 12
@@ -167,3 +201,5 @@ sleep 6
 adb exec-out screencap -p > ev/ah2-9-after-relaunch.png 2>/dev/null || true
 echo "--- focused window after pressing it again: $(focus)"
 say_screen ev/ah2-ui-after-relaunch.xml
+
+problems_verdict

@@ -185,6 +185,38 @@ shot 1-entry-form
 # the tree - the two things a person could check by looking.
 field_tap() { python3 tools/android/tap-text.py "$1"; }
 field_has() { python3 tools/android/tap-text.py --has "$1" --timeout 10; }
+
+# type_into_field <text> <what>: type, then prove the page holds it. The tap before this may have missed -
+# tap_id prints and records that - and until 2026-12-30 the type ran anyway, so a missed tap typed into
+# whatever had focus and the next step created a file or a folder with no name. field_has is the page's own
+# answer, so the check is the DOM's, not a screenshot's.
+# THE INSTRUMENT IS PROVED BEFORE IT IS USED. field_has is the page's own answer and the typing check leans
+# on it, so if --has exits 0 for a string the page does not carry, every type in this run would "pass"
+# without proving anything - a check that cannot fail, which is what the typing fix exists to remove. It is
+# asked once, for a string nothing on the page could hold, before the first type.
+FIELD_HAS_PROVED=0
+prove_field_has() {
+  local absent="field-has-must-refuse-this-absent-string-7f3a91"
+  if field_has "$absent"; then
+    echo "::error::tap-text.py --has answered 0 for a string that is not on the page, so every typing check in this run would pass without proving anything"
+    exit 1
+  fi
+  FIELD_HAS_PROVED=1
+  echo "  instrument proved: --has refuses a string the page does not carry"
+}
+type_into_field() {
+  local text="$1" what="$2"
+  [ "${FIELD_HAS_PROVED:-0}" = 1 ] || prove_field_has
+  if ! adb shell input text "$text"; then
+    echo "  NOT MEASURED: adb refused the text for $what"; return 1
+  fi
+  sleep 1
+  if ! field_has "$text"; then
+    echo "  NOT MEASURED: after typing $what the page does not hold \"$text\""; return 1
+  fi
+  echo "  typed $what: the page holds \"$text\""
+  return 0
+}
 # the door's own retry, which only exists when the course did not arrive (measured 360x800, failed state)
 RETRY_BOX="522,570"
 ime_dialog() {
@@ -829,7 +861,7 @@ tap_id '[data-wsfiles="1"]' files 3 || true
 shot 3-code-files
 tap_id '[data-wsnew="file"]' file 2 || true
 tap_id '#wsNewName' file 1 || true
-adb shell input text "share-notes.txt"
+type_into_field "share-notes.txt" "the new file's name" || unreached "a file's name" '#wsNewName'
 sleep 1
 tap_id '[data-wsnewok="1"]' file 3 || true
 sleep 3
@@ -837,7 +869,7 @@ ensure_app
 shot 4-file-created
 tap_id '[data-wsnew="dir"]' folder 2 || true
 tap_id '#wsNewName' folder 1 || true
-adb shell input text "notes"
+type_into_field "notes" "the new folder's name" || unreached "a folder's name" '#wsNewName'
 sleep 1
 tap_id '[data-wsnewok="1"]' folder 3 || true
 sleep 3

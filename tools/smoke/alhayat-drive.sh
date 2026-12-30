@@ -37,13 +37,47 @@ tap_edit() {
   adb shell input tap "$cx" "$cy"
 }
 
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml 2>/dev/null > "$1" || true; }
+PROBLEMS=0
+
+# type_into_focused <text> <what> <dump>: type only when the dump shows an editable field holding focus,
+# then read the field back. This script used to fall through to `input tap 540 435` and type whatever had
+# focus. Same rule as lucid-composer-frame.sh: verify the focus, type, read it back, and make the run red
+# when none of that can be shown.
+type_into_focused() {
+  local text="$1" what="$2" where="$3"
+  dump "$where"
+  if ! tr '>' '>\n' < "$where" 2>/dev/null | grep 'EditText' | grep -q 'focused="true"'; then
+    echo "  NOT MEASURED: no editable field holds focus on this screen, so \"$what\" was not typed"
+    PROBLEMS=$((PROBLEMS+1)); return 1
+  fi
+  if ! adb shell input text "$text"; then
+    echo "  NOT MEASURED: adb refused the text for \"$what\""
+    PROBLEMS=$((PROBLEMS+1)); return 1
+  fi
+  sleep 1
+  dump "${where%.xml}-after.xml"
+  if ! tr '>' '>\n' < "${where%.xml}-after.xml" 2>/dev/null | grep -q "text=\"$text\""; then
+    echo "  NOT MEASURED: after typing \"$what\" the field does not read back \"$text\""
+    PROBLEMS=$((PROBLEMS+1)); return 1
+  fi
+  echo "  typed \"$what\": the field reads back \"$text\""
+}
+
+problems_verdict() {
+  if [ "${PROBLEMS:-0}" -gt 0 ]; then
+    echo "::error::this run recorded $PROBLEMS step(s) it could not measure, so it is a red run"
+    exit 1
+  fi
+}
+
 echo "--- the first screen, before any input"
 adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -2
 
 echo "--- tap the name field and type"
-tap_edit ev/ah-ui-name.xml || adb shell input tap 540 435
+tap_edit ev/ah-ui-name.xml || tap_text 'Your name' ev/ah-ui-name.xml || echo "  NOT MEASURED: no text input on this screen, by class or by label"
 sleep 2
-adb shell input text "Mina"
+type_into_focused "Mina" "the name field" ev/ah-ui-name.xml
 sleep 2
 adb exec-out screencap -p > ev/ah-typed.png 2>/dev/null || true
 
@@ -99,3 +133,5 @@ if [ -n "$PID2" ]; then
   echo "--- the second launch, from the app's own log"
   adb logcat -d --pid="$PID2" 2>/dev/null | tail -15
 fi
+
+problems_verdict

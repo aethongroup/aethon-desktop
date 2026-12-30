@@ -38,6 +38,40 @@ if hits:
 PY
 
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml 2>/dev/null > "$1" || true; }
+PROBLEMS=0
+
+# type_into_focused <text> <what> <dump>: type only when the dump shows an editable field holding focus,
+# then read the field back. Until 2026-12-30 these scripts tapped the name field, fell through to a blind
+# `input tap 540 435` when the lookup missed, and typed whatever had focus: on a screen with no name field
+# the tap lands on the page, the text goes nowhere, and the run carries on to photograph the room as if a
+# name had been entered. The rule now is the one lucid-composer-frame.sh already kept: verify the focus,
+# type, read it back, and if any of that cannot be shown, say so and make the run red.
+type_into_focused() {
+  local text="$1" what="$2" where="$3"
+  dump "$where"
+  if ! tr '>' '>\n' < "$where" 2>/dev/null | grep 'EditText' | grep -q 'focused="true"'; then
+    echo "  NOT MEASURED: no editable field holds focus on this screen, so \"$what\" was not typed"
+    PROBLEMS=$((PROBLEMS+1)); return 1
+  fi
+  if ! adb shell input text "$text"; then
+    echo "  NOT MEASURED: adb refused the text for \"$what\""
+    PROBLEMS=$((PROBLEMS+1)); return 1
+  fi
+  sleep 1
+  dump "${where%.xml}-after.xml"
+  if ! tr '>' '>\n' < "${where%.xml}-after.xml" 2>/dev/null | grep -q "text=\"$text\""; then
+    echo "  NOT MEASURED: after typing \"$what\" the field does not read back \"$text\""
+    PROBLEMS=$((PROBLEMS+1)); return 1
+  fi
+  echo "  typed \"$what\": the field reads back \"$text\""
+}
+
+problems_verdict() {
+  if [ "${PROBLEMS:-0}" -gt 0 ]; then
+    echo "::error::this run recorded $PROBLEMS step(s) it could not measure, so it is a red run"
+    exit 1
+  fi
+}
 focus() { adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1 | tr -d '\r'; }
 say() { dump "$1"; python3 - "$1" <<'PY'
 import sys, xml.etree.ElementTree as ET
@@ -114,9 +148,9 @@ fi
 say ev/g-ui-first.xml
 
 echo "--- enter the room"
-tap_any 'class:android.widget.EditText' ev/g-ui-field.xml || tap_any 'Your name' 'اسمك' ev/g-ui-field.xml || true
+tap_any 'class:android.widget.EditText' ev/g-ui-field.xml || tap_any 'Your name' 'اسمك' ev/g-ui-field.xml || echo "  NOT MEASURED: no name field on this screen, by class or by either label"
 sleep 2
-adb shell input text "Mina"
+type_into_focused "Mina" "the name field" ev/g-ui-field.xml
 sleep 2
 tap_any 'Enter' 'دخول' ev/g-ui-enter.xml || true
 sleep 12
@@ -215,3 +249,5 @@ for label in 'الصوت' 'mic' 'Mic' 'المايك' 'voice'; do tap_any "$label
 sleep 4
 adb exec-out screencap -p > ev/g-10-strip-off.png 2>/dev/null || true
 say ev/g-ui-strip-off-after.xml
+
+problems_verdict
