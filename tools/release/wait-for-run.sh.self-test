@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# The loop is only worth having if it reports the right thing in each of the three states it can be in.
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+fail=0
+# A stand-in for gh that replays a scripted sequence of answers, one per call.
+mk_gh() {  # $1 = file of answers, one per line
+  cat > "$tmp/gh" <<SH
+#!/usr/bin/env bash
+n=\$(cat "$tmp/n" 2>/dev/null || echo 0); echo \$((n+1)) > "$tmp/n"
+sed -n "\$((n+1))p" "$1"
+SH
+  chmod +x "$tmp/gh"; rm -f "$tmp/n"
+}
+check() { # $1 name, $2 want rc, $3 got rc, $4 want text, $5 got text
+  if [ "$3" != "$2" ]; then echo "FAIL $1: exit $3, wanted $2"; fail=1; return; fi
+  case "$5" in *"$4"*) : ;; *) echo "FAIL $1: output '$5' does not carry '$4'"; fail=1 ;; esac
+}
+# 1. a run appears pending twice, then completes: the wait names it and the conclusion.
+printf '%s\n' '52x in_progress - 2026-12-30T00:40:00Z' '52x in_progress - 2026-12-30T00:41:00Z' '52x completed success 2026-12-30T00:46:27Z' > "$tmp/seq1"; mk_gh "$tmp/seq1"
+out=$(bash "$here/wait-for-run.sh" --workflow downloads-page.yml --since 2026-12-30T00:37:57Z --interval 1 --ceiling 30 --gh "$tmp/gh" 2>&1); rc=$?
+check "completes" 0 "$rc" '52x completed success 2026-12-30T00:46:27Z' "$out"
+# 2. it never finishes: exit 3, a stall, and it says what it last saw.
+printf '%s\n' '52x in_progress - 2026-12-30T00:40:00Z' > "$tmp/seq2"; mk_gh "$tmp/seq2"
+out=$(bash "$here/wait-for-run.sh" --workflow downloads-page.yml --since 2026-12-30T00:37:57Z --interval 1 --ceiling 2 --gh "$tmp/gh" 2>&1); rc=$?
+check "stalls" 3 "$rc" 'finished inside 2s' "$out"
+# 3. no run appeared at all: exit 3 and it says none, which is not the same as slow.
+printf '%s\n' '' '' > "$tmp/seq3"; mk_gh "$tmp/seq3"
+out=$(bash "$here/wait-for-run.sh" --workflow downloads-page.yml --since 2026-12-30T00:37:57Z --interval 1 --ceiling 2 --gh "$tmp/gh" 2>&1); rc=$?
+check "no run" 3 "$rc" 'last seen: none' "$out"
+if [ "$fail" = 1 ]; then echo "self-test: FAILED"; exit 1; fi
+echo "self-test: all three states behaved - it names a completed run, calls a stall a stall, and calls an absent run absent"

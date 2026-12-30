@@ -339,19 +339,29 @@ else
   FEED_MATCH=''
   if [ "$FEED_PLATFORM" = "web" ]; then FEED_MATCH='--match-tag'; fi
   echo "feed: $FAMILY -> product $FEED_PRODUCT, platform $FEED_PLATFORM, version $FEED_VERSION${FEED_MATCH:+ (matched by tag)}"
+  # THE WAIT IS ON THE RUN THAT DOES THE WORK, NOT ON A CLOCK. MEASURED 2026-12-30, forge-android-v1.0.60:
+  # the release published at 00:37:54Z, feed-due was dispatched at 00:37:57Z and finished in 44s, the run that
+  # actually writes the document only started at 00:42:53Z, and a poll already sending no-cache and a ?cb=
+  # buster still read 1.0.57 at 00:42:39Z. The chain is publish -> feed-due -> downloads-page -> deploy ->
+  # visible, and the old 300s was a guess about it that was wrong in both directions. So: dispatch, watch the
+  # newest downloads-page run created after this ask to completion, then read the feed ONCE. The 900s here is
+  # a stall catcher, not an estimate - it only fires when the run never finishes, and it says so by name.
+  # When the read fails after a run that finished, the sentence can say which run and when, which is a fault
+  # of ours to look at; "I waited 900 seconds" is not.
+  FEED_SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   gh workflow run feed-due.yml --ref main -R "$REPO" >/dev/null 2>&1 \
     && echo "feed: asked feed-due.yml on main to look at the mark" \
     || echo "feed: could not ask feed-due.yml to regenerate (nothing failed here - the publish stands)"
-  # THE BOUND IS MEASURED, NOT CHOSEN, AND IT IS A CHAIN, NOT A CACHE. 2026-12-30, forge-android-v1.0.60,
-  # measured hop by hop: the release published at 00:37:54Z; feed-due was dispatched at 00:37:57Z and finished
-  # in 44s; the document that publishes the feed ("Update feeds stay fresh", run 52648166795) only started at
-  # 00:42:53Z; and this poll, already sending cache-control: no-cache and a ?cb= buster, still read 1.0.57 at
-  # 00:42:39Z. So the wait is publish -> feed-due -> dispatch -> generate -> deploy -> visible, over five
-  # minutes end to end, and the old 300s sat under it. 900s covers the chain with margin. That is a bandage
-  # over three hops of somebody else's latency, not the fix: the structural one is that the cut writes the
-  # pointer it publishes, so there is no chain to wait out. The sentences print the number waited and the
-  # bound it was waited against, so the next person can see which one ran out.
-  FEED_BOUND=900
+  FEED_RUN=''; FEED_RUN_RC=0
+  FEED_RUN=$(GH_TOKEN="${GH_TOKEN:-}" bash "$HERE/wait-for-run.sh" --workflow downloads-page.yml \
+    --since "$FEED_SINCE" --ceiling 900 --interval 15 2>/tmp/feed-run.txt) || FEED_RUN_RC=$?
+  cat /tmp/feed-run.txt
+  if [ "$FEED_RUN_RC" != "0" ]; then
+    echo "feed: no feed run finished to wait on, so the feed is read once and whatever it says is what is recorded"
+  else
+    echo "feed: the run that writes the feed finished: $FEED_RUN"
+  fi
+  FEED_BOUND=120
   FEED_READ=0
   node "$HERE/feed-carries-cut.mjs" --product "$FEED_PRODUCT" --version "$FEED_VERSION" \
     --platform "$FEED_PLATFORM" ${FEED_MATCH:+"$FEED_MATCH"} --timeout "$FEED_BOUND" --interval 20 > /tmp/feed-check.txt 2>&1 || FEED_READ=$?
@@ -360,7 +370,7 @@ else
     echo "feed: the feed carries $FEED_PRODUCT $FEED_PLATFORM $FEED_VERSION"
   elif grep -q 'does not carry it after' /tmp/feed-check.txt; then
     LOOKED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-    echo "::warning title=Feed had not caught up at publish time::$TAG is published and the feed did not carry $FEED_PRODUCT $FEED_PLATFORM $FEED_VERSION when this run looked at $LOOKED. The asset is live; the row is a downstream record and this run does not fail for it."
+    echo "::warning title=Feed had not caught up at publish time::$TAG is published and the feed did not carry $FEED_PRODUCT $FEED_PLATFORM $FEED_VERSION when this run looked at $LOOKED. The feed-writing run was ${FEED_RUN:-not seen}. The asset is live; the row is a downstream record and this run does not fail for it."
     BODY=$(gh release view "$TAG" --repo "$REPO" --json body --jq .body)
     printf '%s\n\nThe feed had not caught up at publish time: this release was public at %s and datum-dl did not yet carry %s %s. The asset above is the published one; the row is a record that follows it.\n' \
       "$BODY" "$LOOKED" "$FEED_PRODUCT" "$FEED_PLATFORM" > /tmp/feed-note.md
