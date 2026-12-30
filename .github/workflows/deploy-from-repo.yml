@@ -164,9 +164,18 @@ jobs:
               print("::error title=COULD NOT MEASURE::the host refused this runner's request, so what it serves "
                     "was not read: " + "; ".join(unmeasured))
               print("This is not a verdict on the deploy. Read the same URLs from somewhere the host answers.")
+          # THE SENTENCE REACHES THE RUN PAGE, FROM INSIDE THE PROGRAM. A step built as a heredoc exits before any
+          # shell line after it could run, so an echo there would never appear on the runs that matter - the
+          # annotation has to be printed by the process that refuses. Measured 2026-12-30 on run 52656012126: the
+          # step failed and the run page carried only "Process completed with exit code 1", while the finding -
+          # which URL answered what - existed only in the log.
           if failures:
-              raise SystemExit("the served side does not match the deploy: " + "; ".join(failures))
+              sentence = "the served side does not match the deploy: " + "; ".join(failures)
+              print("::error title=the served side does not match the deploy::" + sentence)
+              raise SystemExit(sentence)
           if unmeasured:
-              raise SystemExit("could not measure the served side: " + "; ".join(unmeasured))
+              sentence = "could not measure the served side: " + "; ".join(unmeasured)
+              print("::error title=COULD NOT MEASURE::" + sentence)
+              raise SystemExit(sentence)
           print("the served side matches what this run deployed")
           PY
