@@ -3695,7 +3695,10 @@ clock(); setInterval(clock, 20000);
   };
   const firstScreen = drawFirstScreen;
   // The last resort, and it is unconditional: whatever the boot is waiting for, the opening clears.
-  setTimeout(splashAway, 2500);
+  /* THE SPLASH IS CAPPED AT 1600ms, NOT 2500. He said the opening is the mark once and then the app: a splash
+     that waits on a slow boot is the app holding him, so the cap is shorter than the time a slow first paint
+     can take, and the screen behind it is already the app's own ground. */
+  setTimeout(splashAway, 1600);
   if (needsContent(state.route) && !window.CONTENT) {
     /* A reload that lands on a screen made of the course waits for it - but only briefly, and never at the
        cost of the screen. If the course is not here within 700 ms the door goes up (it needs nothing) and
