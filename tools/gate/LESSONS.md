@@ -474,3 +474,27 @@ that same commit - source, packs, and the records that describe the packs. When 
 in opposite directions, the fix belongs in the commit that adds or removes the key, not in the deploy that
 discovers it hours later. Reading the gate list before editing the set is cheaper than reading three red
 runs after.
+
+
+## A report of a file must account for the whole file, or it is a report of the part that fitted.
+
+Measured 2026-12-30, on a file I had open and had every means to read. The Al-Hayat room APK's
+`assets/build-identity.json` is written with `sort_keys=True`, so its keys run `build, builtAt, capabilities,
+commit, pageStamp, payload, ...` - and the `capabilities` array is six rules and about a hundred lines. I read
+the first forty lines, reached the end of that array, and reported that the identity "carries no commit, no
+version and no payload digest". It carries all three, in the fields immediately after the array, and I had
+already sent the conclusion to the person who was about to act on it.
+
+Nothing was hidden and nothing was truncated by the tool: the reader stopped early and described the shape of
+what it had read as the shape of the file. That is the same fault as a red about a host nobody named, in a
+different costume - a claim about a file is a claim about all of it, and "the document carries no X" is not
+established by not having reached X yet.
+
+  before saying a document lacks a field, read the whole document and print its keys; `jq 'keys'` or
+  `python3 -c 'import json,sys; print(sorted(json.load(open(sys.argv[1]))))'` costs one call and settles it.
+  A file whose fields are sorted alphabetically puts the biggest array exactly where the reader gives up.
+
+The cost of the mistake was small only because the correction went out in the same minute: a plan had already
+been approved on the wrong premise (add a commit to the identity) and had to be re-cut to what it actually is
+(read the three fields that were already there). A wrong fact inside a right plan is still a wrong plan.
+
