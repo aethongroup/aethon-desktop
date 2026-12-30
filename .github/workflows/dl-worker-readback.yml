@@ -93,6 +93,12 @@ jobs:
             if ! node "$t"; then echo "FAIL: $(basename "$t") refused"; exit 1; fi
           done
 
+      # THE READERS THAT ONLY NEED JSON MUST NOT START READING THE BODY. This readback's own DIFFER came from
+      # hashing a multipart envelope; the checks beside it read /settings and /deployments and must keep doing so,
+      # because the bare script endpoint is the one that answers with a boundary that moves every fetch.
+      - name: The JSON readers stay on sub-resources, not the script body
+        run: bash tools/tests/worker-readers-do-not-read-the-body.sh
+
       - name: Prove the comparison can say SAME before it is allowed to say DIFFER
         shell: bash
         run: |
