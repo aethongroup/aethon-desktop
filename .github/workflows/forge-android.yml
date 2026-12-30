@@ -566,6 +566,7 @@ jobs:
       # THE TITLE IS WHAT A SCANNER SEES: a planted run's red was read as a genuine defect cascade by another lane
       # because the sentence said PLANTED and the step name did not.
       - name: "The launcher icon inside the built APK is the product's mark ${{ inputs.plant_icon_difference == '1' && '(PLANTED PROOF RUN - a difference is expected, and this step is meant to fail)' || '(a difference fails this job, and so does a cut that could not measure)' }}"
+        id: icon_gate
         # A GATE, AND ITS NAME SAYS WHAT IT GATES. This step fails the job when the icon inside the
         # built APK is not the product's mark. It does not fail the job when it could not measure: the
         # tool exits 0 equal, 1 different, 3 could-not-run, and only 1 is a defect in the product.

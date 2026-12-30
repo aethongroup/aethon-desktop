@@ -37,13 +37,20 @@ extract() { # $1 = workflow file; prints the icon step's run body, dedented by 1
   python3 - "$1" <<'PY'
 import sys
 lines = open(sys.argv[1]).read().splitlines()
+# THE STEP IS FOUND BY ITS ID, NOT BY ITS NAME. The name is an expression on a planted run and reads
+# differently on the run page, and a finder that greps the name went red the moment the name gained a leading
+# quote - measured 2026-12-30, when the naming fix for planted runs broke this fixture on main. An id is a
+# stable handle no expression can break, so every icon step carries "id: icon_gate" and this looks for it.
 start = None
 for i, l in enumerate(lines):
-    if l.strip().startswith('- name: The launcher icon inside the built APK'):
+    if l.strip() == 'id: icon_gate':
         start = i
+        # walk back to the step's "- name:" line so the body is read from the step, not from the id
+        while start > 0 and not lines[start].strip().startswith('- name:'):
+            start -= 1
         break
 if start is None:
-    sys.exit('no launcher-icon step in %s' % sys.argv[1])
+    sys.exit('no launcher-icon step in %s (no "id: icon_gate" on any step)' % sys.argv[1])
 b = None
 for j in range(start, len(lines)):
     if lines[j].strip() == 'run: |':
