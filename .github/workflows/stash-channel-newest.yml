@@ -1,0 +1,29 @@
+name: The STASH channel names the newest published build
+# THE FAILURE THIS ANSWERS IS A STEP THAT NEVER RAN. On 2026-12-29 stash-android-v1.1.6 was published with
+# three APKs and their digests, and stash-channel still carried update.json naming 1.1.5. The release job had
+# failed at a step BEFORE "Point the channel at the build just published", so the pointer step was skipped -
+# and a skipped step reports nothing. Every phone on 1.1.5 checked, was told it was current, and never saw the
+# release, for a day, with every light green.
+#
+# So this does not read the release job. It reads the two facts a phone compares - the newest published build
+# and the channel file - and refuses when they disagree, whether or not anything else was red. The script it
+# runs carries a self-test whose cases include this exact morning, so the check has been seen to fail.
+on:
+  schedule:
+    # Hourly. The pointer is what makes "updates itself from inside" true, and an hour of silence is the most
+    # a person should have to wait before a published build is offered.
+    - cron: '23 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check's own cases, before it is pointed at anything
+        run: python3 tools/release/channel-names-newest.py --self-test
+      - name: The channel names the newest published build
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 tools/release/channel-names-newest.py --repo "$GITHUB_REPOSITORY" --product stash
