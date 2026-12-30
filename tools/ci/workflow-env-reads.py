@@ -35,6 +35,16 @@ BUILTIN = re.compile(r'^(GITHUB_[A-Z_]+|RUNNER_[A-Z_]+|ACTIONS_[A-Z_]+|HOME|PATH
 READ = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)(?::?[-=+?][^}]*)?\}|\$([A-Za-z_][A-Za-z0-9_]*)')
 
 
+CANNOT_FOLLOW = """\
+Not followed by this check, so a name it lists may still be written at runtime:
+  - a script the step calls. lucid-android-src/gate/drive-control-gate.sh:59 writes GATE_EXIT into
+    $GITHUB_ENV and control-gate.sh:901 writes GATE_STOP; a step reading either looks unwritten here.
+  - a name assembled at runtime: eval, indirect ${!ref}, a name built from a variable.
+  - a PowerShell step: skipped entirely, because pwsh assigns with $x = and reads $env:NAME.
+Each of those is something this tool cannot see past. It is not a defect it found, and a list read as
+defects when it is a list of blind spots is worse than no list."""
+
+
 def strip_comments(body):
     """Drop comment text before looking for reads.
 
@@ -177,6 +187,9 @@ jobs:
     print('planted defect found:', [m for _, _, m in f1])
     print('clean fixture findings:', f2)
     ok = f1 and any('PLANT' in m for _, _, m in f1) and not f2
+    if not CANNOT_FOLLOW.strip():
+        print('SELF-TEST FAIL: the output carries no statement of what the check cannot follow')
+        ok = False
     print('SELF-TEST', 'PASS' if ok else 'FAIL')
     return 0 if ok else 1
 
@@ -198,6 +211,9 @@ def main():
         print(f"{rel} :: {job} :: {label[:70]}")
         print(f"    reads a name nothing in the file writes: {', '.join(names)}")
     print(f"workflows: {files} read, {len(findings)} step(s) read a variable nothing in the file writes")
+    if findings:
+        print()
+        print(CANNOT_FOLLOW)
     if fail and findings:
         return 1
     return 0
