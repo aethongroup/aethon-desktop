@@ -44,19 +44,55 @@ export function idFromHtml(text) {
   return m && m[1].trim() ? { id: m[1].trim(), from: 'meta build' } : null;
 }
 
-async function fetchText(url) {
-  const r = await fetch(url, { redirect: 'follow', headers: { 'cache-control': 'no-store' } });
+// A REQUEST HEADER IS NOT A SETTLE. `cache-control: no-store` asks; it does not stop an edge that already
+// holds the previous deployment's answer, which is a real 200 from a real deployment - just not this one. So
+// the first read is the cheap one, and when it is about to be called a disagreement the deployment is read
+// again through a query the edge cannot have cached.
+async function fetchText(url, { bust = false } = {}) {
+  const target = bust ? url + (url.includes('?') ? '&' : '?') + '_settle=' + Date.now() : url;
+  const r = await fetch(target, { redirect: 'follow', headers: { 'cache-control': 'no-store' } });
   if (!r.ok) return null;
   return await r.text();
 }
 
-export async function servedId(url) {
+export async function servedId(url, { read = fetchText, bust = false } = {}) {
   const base = url.replace(/\/+$/, '');
-  const vj = await fetchText(base + '/version.json');
+  const vj = await read(base + '/version.json', { bust });
   if (vj) { const got = idFromVersionJson(vj); if (got) return got; }
-  const page = await fetchText(base + '/');
+  const page = await read(base + '/', { bust });
   if (page) { const got = idFromHtml(page); if (got) return got; }
   return null;
+}
+
+// THE VERDICT, WITH THE SETTLE IN IT. The release tree is the reference: a deployment that answers the tree's
+// id is current, whatever the previous read said. So a first read that disagrees is not a refusal yet - it is
+// a question, asked again past the cache. Only a disagreement that survives the second read is a refusal, and
+// then the sentence carries both reads so a reader can see which answer said what.
+export async function checkServed({ url, tree, read = fetchText, out = console.log } = {}) {
+  const first = await servedId(url, { read });
+  if (!first) {
+    out(`COULD-NOT-RUN: ${url} does not say what build it is (no version.json id and no meta build), so no frame may be called a picture of it`);
+    return { rc: 3, served: null, tree: null, settled: false };
+  }
+  const treeGot = tree ? treeId(tree) : null;
+  if (tree && !treeGot) {
+    out('COULD-NOT-RUN: the release tree carries no version.json id and no meta build, so the served build cannot be tied to it');
+    return { rc: 3, served: first.id, tree: null, settled: false };
+  }
+  if (!treeGot || treeGot.id === first.id) {
+    out(`PASS: the served build is ${first.id}` + (treeGot ? ' and it is the release tree' : ''));
+    return { rc: 0, served: first.id, tree: treeGot ? treeGot.id : null, settled: false };
+  }
+  const second = await servedId(url, { read, bust: true });
+  if (second && second.id === treeGot.id) {
+    out(`  note: the first answer was behind this deployment: it said ${first.id}, the settled read says ${second.id}, and the release tree is ${treeGot.id}. Compared against the settled read.`);
+    out(`PASS: the served build is ${second.id} and it is the release tree`);
+    return { rc: 0, served: second.id, tree: treeGot.id, settled: true };
+  }
+  out(`FAIL: the deployment serves ${first.id} and the release tree is ${treeGot.id}` +
+      (second ? ` (read twice: ${first.id}, then ${second.id})` : ' (the settling read could not be answered)') +
+      ' - this picture would not be of the release it names');
+  return { rc: 1, served: first.id, tree: treeGot.id, settled: Boolean(second) };
 }
 
 export function treeId(dir) {
@@ -89,6 +125,37 @@ async function selftest() {
     const empty = mkdtempSync(join(tmpdir(), 'sbi-empty-'));
     want(treeId(empty) === null, 'a tree with no version document has no id, rather than a made-up one');
     rmSync(empty, { recursive: true, force: true });
+
+    // THE COSTUME THIS FIXTURE EXISTS FOR: an edge answering the previous deployment while the release tree is
+    // the current one. One read calls that a disagreement; the settled read calls it what it is.
+    const relTree = mkdtempSync(join(tmpdir(), 'sbi-tree-'));
+    writeFileSync(join(relTree, 'version.json'), JSON.stringify({ build: 'vAAA111' }));
+    const reader = (answers) => {
+      let call = 0;
+      return async (url, { bust = false } = {}) => {
+        call += 1;
+        const id = bust ? answers.second : answers.first;
+        return id ? JSON.stringify({ build: id }) : null;
+      };
+    };
+    let said = [];
+    let res = await checkServed({ url: 'https://example.invalid', tree: relTree, read: reader({ first: 'vAAA111' }), out: (l) => said.push(l) });
+    want(res.rc === 0 && !res.settled, 'a deployment serving the release tree passes on one read, without settling');
+
+    said = [];
+    res = await checkServed({ url: 'https://example.invalid', tree: relTree, read: reader({ first: 'vOLD000', second: 'vAAA111' }), out: (l) => said.push(l) });
+    want(res.rc === 0 && res.settled, 'a lagging answer that settles onto the release tree passes');
+    want(said.some((l) => l.includes('the first answer was behind this deployment') && l.includes('vOLD000') && l.includes('vAAA111')), 'the settle names both answers and the tree');
+
+    said = [];
+    res = await checkServed({ url: 'https://example.invalid', tree: relTree, read: reader({ first: 'vOLD000', second: 'vOLD000' }), out: (l) => said.push(l) });
+    want(res.rc === 1, 'a disagreement that survives the settling read is still refused');
+    want(said.some((l) => l.includes('read twice: vOLD000, then vOLD000')), 'the refusal says it was read twice, with both answers');
+
+    said = [];
+    res = await checkServed({ url: 'https://example.invalid', tree: relTree, read: async () => null, out: (l) => said.push(l) });
+    want(res.rc === 3, 'a deployment that says nothing is could-not-run, not a pass and not a refusal');
+    rmSync(relTree, { recursive: true, force: true });
   } finally { rmSync(dir, { recursive: true, force: true }); }
   if (fails.length) { console.log('SELF-TEST FAIL: ' + fails.length + ' case(s)'); return 1; }
   console.log(`selftest passed: ${n} cases, none of them needing the network`);
@@ -98,24 +165,8 @@ async function selftest() {
 if (has('selftest')) process.exit(await selftest());
 const url = arg('url');
 if (!url) { console.error('usage: served-build-id.mjs --url <served page> [--tree <extracted release tree>] [--json] | --selftest'); process.exit(2); }
-const got = await servedId(url);
-if (!got) {
-  console.log(`COULD-NOT-RUN: ${url} does not say what build it is (no version.json id and no meta build), so no frame may be called a picture of it`);
-  process.exit(3);
-}
 const tree = arg('tree');
-let treeGot = null;
-if (tree) treeGot = treeId(tree);
-const out = { url, served: got.id, from: got.from, tree: treeGot ? treeGot.id : null, tree_from: treeGot ? treeGot.from : null };
-if (has('json')) console.log(JSON.stringify(out, null, 2));
-else console.log(`served ${url} is ${got.id} (${got.from})` + (treeGot ? `; the release tree is ${treeGot.id} (${treeGot.from})` : ''));
-if (treeGot && treeGot.id !== got.id) {
-  console.log(`FAIL: the deployment serves ${got.id} and the release tree is ${treeGot.id} - this picture would not be of the release it names`);
-  process.exit(1);
-}
-if (tree && !treeGot) {
-  console.log('COULD-NOT-RUN: the release tree carries no version.json id and no meta build, so the served build cannot be tied to it');
-  process.exit(3);
-}
-console.log(`PASS: the served build is ${got.id}` + (treeGot ? ' and it is the release tree' : ''));
-process.exit(0);
+const lines = [];
+const res = await checkServed({ url, tree, out: (line) => { lines.push(line); if (!has('json')) console.log(line); } });
+if (has('json')) console.log(JSON.stringify({ url, served: res.served, tree: res.tree, settled: res.settled }, null, 2));
+process.exit(res.rc);
