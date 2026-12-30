@@ -143,6 +143,9 @@ jobs:
           # GitHub Actions workflow, set the GH_TOKEN environment variable" - a refusal, not a verdict, and
           # the build never started. Require the dedicated release token before building either APK.
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          # THE EXEMPTION BELOW READS THESE TWO; without them ${PLANT:-} is empty and the branch is dead.
+          PLANT: ${{ inputs.plant_icon_difference }}
+          PUBLISH_IN: ${{ inputs.publish }}
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then
@@ -153,7 +156,16 @@ jobs:
           # taken from a default that cannot know it. Nothing is built if this refuses.
           # The guard asks whether the dispatch means the product's own number, and the store build is the one that
           # carries it: the channel number is derived one patch above it, further down this step.
-          bash tools/release/android-dispatch-guard.sh --product sentrix --wanted "$STORE_VN"
+          # A PROOF RUN IS NOT A RELEASE, AND ONLY THE COMPARISON STEPS ASIDE. The guard refuses a dispatch whose
+          # version is not above the one that shipped; a planted run publishes nothing and is dispatched at the
+          # tree's own number, so the comparison is skipped - but everything BELOW it still runs, because the two
+          # versionNames and the two versionCodes are derived there and every later step reads them. TWO
+          # INDEPENDENT INPUTS have to say this run publishes nothing, and the line names both.
+          if [ "${PLANT:-}" = "1" ] && [ "${PUBLISH_IN:-}" != "true" ]; then
+            echo "PLANTED RUN, NOT A PUBLISH RUN: plant_icon_difference=1 and publish=false, so this run publishes nothing and is dispatched at the tree's own number. The above-what-shipped comparison is not applied to it; the version numbers below are still derived."
+          else
+            bash tools/release/android-dispatch-guard.sh --product sentrix --wanted "$STORE_VN"
+          fi
           # The product's number is one number, and it lives in the desktop tree. A dispatch that types a
           # different versionName is how 2.2.31, 2.2.24 and 2.2.16 existed at once: the counter that was
           # ahead was the hand-typed one. Refusing here means the Android build cannot disagree with the
