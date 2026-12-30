@@ -1,0 +1,27 @@
+name: Probe a macOS runner label
+# A THROWAWAY, AND IT SAYS SO. On 2026-12-30 a PRISM mac build asked for macos-15, sat 17 minutes with no host
+# (no runner name, zero steps, no logs) and was cancelled. Whether that is the pool or the label is a measurement,
+# not an opinion: this workflow asks for a label, says which host answered and when, and builds nothing. It is
+# deleted as soon as the three labels have answered, and it writes nothing anywhere.
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: 'The macOS runner label to ask for: macos-15, macos-14 or macos-latest'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ${{ inputs.label }}
+    timeout-minutes: 20
+    steps:
+      - name: Say which host answered, and when
+        shell: bash
+        run: |
+          echo "label asked for: ${{ inputs.label }}"
+          echo "runner name: ${RUNNER_NAME:-unreadable}"
+          echo "runner os: ${RUNNER_OS:-unreadable} ${RUNNER_ARCH:-unreadable}"
+          echo "answered at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          uname -m
