@@ -448,8 +448,12 @@ jobs:
         # A PROOF RUN IS NOT A RELEASE, AND THIS STEP IS THE COMPARISON. A planted run publishes nothing and is
         # dispatched at the tree's own number, so the floor would stop it before an APK existed and the plant would
         # never be compared against anything. It steps aside only when BOTH inputs say the run publishes nothing.
-        if: inputs.plant_icon_difference != '1' || inputs.publish == 'true'
-        if: ${{ inputs.feed_only != true }}
+        # ONE KEY, BOTH CONDITIONS. This was inserted ABOVE the existing condition instead of merged into it on
+        # 2026-12-30 (9e01ee8), which left two `if:` on one step - a file GitHub does not load, so the room's
+        # Android publish could not run at all until it was fixed. The plant exemption and the feed_only rule are
+        # the same condition: the step runs when the run is publishing (so the plant exemption does not apply),
+        # or when it is a planted run, AND it is not a feed_only run.
+        if: ${{ (inputs.plant_icon_difference != '1' || inputs.publish == 'true') && inputs.feed_only != true }}
         # The fleet rule from tonight's STASH downgrade: read the highest published versionCode for this
         # product's family from the releases, derive it from the tag's versionName with the same table
         # check-versioncode.py uses, and refuse a build that is not above it. Unreadable releases are
