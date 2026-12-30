@@ -284,6 +284,37 @@ export function checkLanding(ctx) {
 
 /* 6. The record the fill writes as it goes. A code that does not clear until the day turns was already refused
    today: asking again buys nothing, because the door will refuse it again. */
+
+/* THE STATE BRANCH KNOWS WHAT THE RUNNER'S /tmp FORGETS. The per-cell record lived only in the checkout the
+   fill was about to throw away, so every run printed "no record at ...", spent a run learning nothing, and
+   the cause list on the i18n-fill-state branch was the only memory that survived. The fill now writes its
+   cells into that same state JSON, so this reads them and says what it knows instead of saying it cannot
+   look. Measured 2026-12-30: ident's 29 Dec attempt refused 12 cells in ku with product_cap_reached and the
+   next preflight could not see it. */
+export function cellsFromState(ctx) {
+  if (!ctx.stateFile || !fs.existsSync(ctx.stateFile)) return null;
+  let st = null;
+  try { st = JSON.parse(fs.readFileSync(ctx.stateFile, 'utf8')); } catch { return null; }
+  const mine = (st && st.cells && ctx.product) ? st.cells[String(ctx.product).toLowerCase()] : null;
+  if (!mine) return null;
+  const refused = [];
+  for (const [loc, e] of Object.entries(mine)) {
+    if (!e || typeof e !== 'object') continue;
+    for (const code of (e.codes || (e.code ? [e.code] : []))) {
+      if (DOES_NOT_CLEAR_TODAY.some((c) => String(code).includes(c))) refused.push({ loc, code, at: String(e.at || '').slice(0, 10) });
+    }
+  }
+  if (!refused.length) {
+    const n = Object.keys(mine).length;
+    return { ok: null, line: `the state branch carries ${n} locale(s) of this product's cells and none was refused with a code that does not clear until the day turns` };
+  }
+  const today = refused.filter((r) => r.at === TODAY);
+  const first = refused[0];
+  const line = `${refused.length} cell group(s) were refused with a code that does not clear today - ${first.loc} on ${first.at} with ${first.code}` +
+    (today.length ? `, and ${today.length} of them today` : ', none of them today');
+  return today.length ? { ok: false, line } : { ok: null, line };
+}
+
 export function checkRecord(ctx) {
   /* THE SAME PATH THE FILL WRITES. Measured 2026-12-24: the first nightly run passed this check with "no record at
      (none named)" while the fill it guards wrote ident-web/i18n-fill-record.json. A guard reading a different file
@@ -292,6 +323,8 @@ export function checkRecord(ctx) {
   /* A missing record is what this preflight exists to notice, so it is named before anything is judged. */
   let rec = null;
   if (file && !fs.existsSync(file)) {
+    const fromState = cellsFromState(ctx);
+    if (fromState) return { ok: fromState.ok, code: 'record', line: fromState.line };
     return { ok: null, code: 'record', line: `no record at ${file}, so this run has no memory of what was already refused today` };
   } else if (file) {
     rec = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -671,6 +704,22 @@ function selfTest() {
   t('the queue counts cells across locales and skips metadata', q.cells === 3 && q.locales === 2, JSON.stringify(q));
 
   if (bad) { console.log(`SELF-TEST FAIL: ${bad} case(s) did not hold`); return 1; }
+  /* THE PER-CELL RECORD ON THE STATE BRANCH: a preflight that can answer from it must not say it cannot look,
+     and the answer must still refuse a cap that was reached today. */
+  mk('statecells/ident-web/i18n/keep.json', '{}');
+  const stCells = mk('statecells/i18n-fill-state.json', JSON.stringify({
+    entries: [],
+    cells: { ident: {
+      ku: { asked: 12, filled: 0, refused: 12, code: 'product_cap_reached', codes: ['product_cap_reached'], at: NOW },
+      de: { asked: 40, filled: 40, refused: 0, code: 'filled', codes: [], at: NOW },
+    } },
+  }));
+  const sxA = checkRecord({ product: 'ident', dir: 'statecells/ident-web/i18n', stateFile: stCells, recordFile: 'statecells/ident-web/i18n/i18n-fill-record.json' });
+  t('a cap recorded on the state branch is read and refused, naming the locale', sxA.ok === false && /ku/.test(sxA.line) && /product_cap_reached/.test(sxA.line), JSON.stringify(sxA));
+  mk('stateold/ident-web/i18n/keep.json', '{}');
+  const stOld = mk('stateold/i18n-fill-state.json', JSON.stringify({ entries: [], cells: { ident: { ku: { codes: ['product_cap_reached'], at: '2020-01-01' } } } }));
+  const sxB = checkRecord({ product: 'ident', dir: 'stateold/ident-web/i18n', stateFile: stOld, recordFile: 'stateold/ident-web/i18n/i18n-fill-record.json' });
+  t('a cap from another day is named and does not refuse the run', sxB.ok === null && /2020-01-01/.test(sxB.line) && /none of them today/.test(sxB.line), JSON.stringify(sxB));
   console.log(`self-test passed: ${ran} cases - a missing tree, a tree with no packs, packs counted against what is there, m2m refusing a set it cannot carry, auto splitting, a stale tree of this fill refused and a stale tree elsewhere left alone, an unmeasured invariant, a red gate refused and a green one named and a missing one never a pass, a cap from today refused and one from another day not, a fill read as a fill, a repeat refused and released by a reason and by a success and by the window, a self fill with nowhere to push, a named repository with no checkout, a missing vocabulary refused by name, a check that throws refused as a refusal and not a pass, the queue count, a locale claimed by two pack files refused with both named, and a scheduled run refusing a narrowed scope while a dispatch may name one`);
   return 0;
 }

@@ -720,6 +720,12 @@ jobs:
           fi
           OK=$([ "${JOB_STATUS}" = "success" ] && echo 1 || echo 0)
           node -e 'const fs=require("fs");const [p,product,code,ok,run,line]=process.argv.slice(1);const j=JSON.parse(fs.readFileSync(p,"utf8"));j.entries=(j.entries||[]).concat([{product,code,ok:ok==="1",run,at:new Date().toISOString(),line:(line||"").slice(0,300)}]).slice(-40);fs.writeFileSync(p,JSON.stringify(j,null,1)+"\n")' "$STATE" "$PRODUCT" "$CODE" "$OK" "${{ github.run_id }}" "$LINE"
+          # THE PER-CELL RECORD RIDES WITH THE CAUSE. The checkout's own record dies with the runner, so a run
+          # that refused twelve cells left the next preflight printing "no record at ..." and the twelve had to
+          # be rediscovered - which is what happened to ident's ku on 29 Dec (run 52468055462). The state JSON
+          # that already survives on the i18n-fill-state branch now carries the cells as well, keyed by product
+          # and locale: what was asked, what each got, and when. One writer, one file, no new branch.
+          node -e 'const fs=require("fs");const [p,product,recPath,logPath,at]=process.argv.slice(1);const j=JSON.parse(fs.readFileSync(p,"utf8"));j.cells=j.cells||{};const prod=j.cells[String(product).toLowerCase()]=j.cells[String(product).toLowerCase()]||{};let rec={};try{rec=JSON.parse(fs.readFileSync(recPath,"utf8"))}catch(e){}let log=null;try{log=JSON.parse(fs.readFileSync(logPath,"utf8"))}catch(e){}const filled=(log&&log.filled)||{};const kept=(log&&log.english_kept)||{};const locales=new Set([...Object.keys(rec||{}),...Object.keys(filled),...Object.keys(kept)]);for(const l of locales){if(l.startsWith("_"))continue;const keys=Object.keys(rec[l]||{});const codes=[...new Set(keys.map(k=>rec[l][k]&&rec[l][k].code).filter(Boolean))];const f=filled[l]||0;const k=Array.isArray(kept[l])?kept[l].length:0;prod[l]={asked:keys.length||f+k,filled:f,refused:k||keys.length,code:codes[0]||(f?"filled":undefined),codes,at};}fs.writeFileSync(p,JSON.stringify(j,null,1)+"\n");console.log("cells: "+Object.keys(prod).length+" locale(s) of "+product+" recorded for the next dispatch")' "$STATE" "$PRODUCT" "$(dirname "$FILL_DIR")/i18n-fill-record.json" "/tmp/filllog-$(printf '%s' "$PRODUCT" | tr -cd '[:alnum:]').json" "$(date -u +%Y-%m-%d)"
           if ! git rev-parse --git-dir >/dev/null 2>&1; then
             echo "COULD-NOT-RUN: there is no checkout here, so the cause is not on the state branch for the next run"
             exit 3
