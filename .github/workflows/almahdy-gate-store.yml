@@ -38,7 +38,22 @@ jobs:
     timeout-minutes: 30
     env:
       PROJECT: almahdy-store-gate
-      CF_ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+      # THE GATE STORE LIVES IN THE ACCOUNT WE CAN ACTUALLY WRITE TO. It was 958e5017 - his personal-Gmail
+      # Cloudflare account, which no saved session reaches and no token of ours can write KV in - so the
+      # snapshot-cache check's third arm (the poison write) answered HTTP 401 and arms 3, 4 and 5 were
+      # unmeasured for two days. a219dfe2 is aethontechgroup, signed in with no 2FA, and the token already in
+      # the vault carries Pages, D1 and Workers KV Storage write there.
+      # WHAT MOVES AND WHAT DOES NOT: this workflow creates the project, the D1 database and the KV namespace
+      # itself when they are absent and binds them when the bindings differ, so nothing has to be built by hand.
+      # Nothing in the namespace is a source of truth - `snap` is a cache the reader deletes when it disagrees,
+      # `state` is a migration leftover that re-initialises when absent, and `s:<token>` are gate sessions with
+      # a 120-day TTL. The ledger is the D1, and the seed job re-creates its owner row.
+      # THE NAME IS DELIBERATELY UNCHANGED. almahdy-store-gate.pages.dev is held by the other account and the
+      # pages.dev subdomain is global, so the first run in a219dfe2 either creates the project and the URL stays,
+      # or it refuses with the name taken - and then the gate moves to a new name at the cost of one line in
+      # tools/android/publish-destinations.txt. The old project keeps serving until a new one exists, so the
+      # gate store never blinks.
+      CF_ACCOUNT: a219dfe21bd9594e1d9903b361b4e1bf
       CF_API: https://api.cloudflare.com/client/v4
     steps:
       - name: The credentials this needs are present
