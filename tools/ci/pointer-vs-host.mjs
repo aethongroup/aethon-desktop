@@ -57,7 +57,7 @@ if (args[0] === '--self-test') {
   // the one that has to fire at three in the morning. Each case names the code it must produce.
   const cases = [
     { name: 'the same version', args: ['1.5.339', '1.5.339'], want: 0 },
-    { name: 'main ahead of the host - the 337 and 339 shape', args: ['1.5.339', '1.5.338'], want: 0 },
+    { name: 'main ahead of the host - the 337 and 339 shape', args: ['1.5.339', '1.5.338'], want: 1 },
     { name: 'main far ahead of the host', args: ['1.6.0', '1.5.339'], want: 1 },
     { name: 'the host ahead of main - a rewrite under a published pointer', args: ['1.5.338', '1.5.339'], want: 1 },
     { name: 'main unreadable', args: ['', '1.5.339'], want: 3 },
