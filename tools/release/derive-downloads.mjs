@@ -1552,7 +1552,18 @@ if (process.argv.includes('--self-test')) {
       const causes = { prism: { mac: { code: 'no_runner', measured: '2026-12-27', review_by: '2026-12-31', why: 'no hosted macOS runner was available for the cut' } } };
       const live = buildCauseFor('prism', 'mac', causes, '2026-12-27');
       if (!live || !String(live.why).includes('no hosted macOS runner')) failures.push('a current cause was not used: ' + JSON.stringify(live));
-      if (buildCauseFor('prism', 'mac', causes, '2027-01-01') !== null) failures.push('a cause past its review_by was still used');
+      /* AN EXPIRED CAUSE RENDERS ITS SENTENCE PLUS THE EXPIRY LINE, rather than vanishing. Driven both ways:
+         inside its date it renders the sentence and no expiry line; past it, the sentence plus the line naming
+         the date; and a cell that never declared one still renders the plain why with no expiry line. */
+      const expired = buildCauseFor('prism', 'mac', causes, '2027-01-01');
+      if (!expired || expired.expired !== true) failures.push('a cause past its review_by was not marked expired: ' + JSON.stringify(expired));
+      const liveWhy = behindWhyFor(live);
+      if (!liveWhy.includes('no hosted macOS runner') || liveWhy.includes('expired on')) failures.push('a live cause rendered something other than its own sentence: ' + liveWhy);
+      const expWhy = behindWhyFor(expired);
+      if (!expWhy.includes('no hosted macOS runner')) failures.push('an expired cause lost its own sentence: ' + expWhy);
+      if (!expWhy.includes('expired on 2026-12-31') || !expWhy.includes('has not been re-measured')) failures.push('an expired cause did not say it expired: ' + expWhy);
+      const plainWhy = behindWhyFor(null);
+      if (!plainWhy.includes('was not built for the newest published release') || plainWhy.includes('expired on')) failures.push('an undeclared cause rendered an expiry line: ' + plainWhy);
       if (buildCauseFor('prism', 'windows', causes, '2026-12-27') !== null) failures.push('a cause was applied to a cell that did not declare one');
       if (buildCauseFor('forge', 'mac', causes, '2026-12-27') !== null) failures.push('a cause was applied to a product that did not declare one');
       const caused = { prism: { platforms: { windows: { version: '1.2.0' }, mac: { version: '1.1.0' } } } };
@@ -3048,11 +3059,27 @@ function buildCauses() {
   return BUILD_CAUSES_CACHE;
 }
 
+/* WHAT A BEHIND ROW SAYS, AS A PURE FUNCTION OF ITS CAUSE. Split out so the three shapes can be driven
+   without the real build-causes.json: a live cause gives its sentence, an expired one gives its sentence and
+   the line saying when it expired and that nobody has re-measured, and no cause gives the plain sentence. */
+export function behindWhyFor(cause) {
+  if (!cause) return 'this platform was not built for the newest published release of this product, so the row serves the newest build that platform has';
+  if (cause.expired) return cause.why + ' - this reason expired on ' + cause.review_by + ' and has not been re-measured';
+  return cause.why;
+}
+
 export function buildCauseFor(product, os, causes = null, today = new Date().toISOString().slice(0, 10)) {
   causes = causes || buildCauses();
   const c = (causes[product] || {})[os];
   if (!c || !c.why || !c.review_by) return null;
-  if (String(c.review_by) < today) return null;
+  /* AN EXPIRED CAUSE IS NOT DELETED, IT IS MARKED. Returning null here made a named gap go quiet on its
+     review date: on 1 January PRISM's row would stop saying "no hosted macOS runner was assigned when
+     macos-15 was requested" and start saying "this platform was not built for the newest published
+     release", which is vaguer than the truth already recorded. A reader then sees a limit that needs
+     re-measuring instead of a gap that has gone quiet, and the next person does not have to reconstruct it
+     from a commit. Same rule as the growing debt denominator and the ignored debt field: nothing becomes
+     less true by getting older without saying so. */
+  if (String(c.review_by) < today) return { ...c, expired: true };
   return c;
 }
 
@@ -6510,8 +6537,8 @@ function annotateRowsBehindProduct(products, parity, measuredAt = null) {
         row: row.version,
         newest: newest.version,
         newestPlatform: newest.os,
-        why: cause ? cause.why : 'this platform was not built for the newest published release of this product, so the row serves the newest build that platform has',
-        ...(cause ? { cause: { code: cause.code, measured: cause.measured, review_by: cause.review_by } } : {}),
+        why: behindWhyFor(cause),
+        ...(cause ? { cause: { code: cause.code, measured: cause.measured, review_by: cause.review_by, ...(cause.expired ? { expired: true } : {}) } } : {}),
         ...(measuredAt ? { measuredAt } : {}),
       };
     }
