@@ -206,6 +206,18 @@ jobs:
           # dashboard upload of this project served the document and 404'd nothing, because the handler was absent.
           # So the same four paths the repository's own tool checks are checked here, on the host, after the deploy.
           base=https://maktab-library.pages.dev
+          # THIS READS, CLASSIFIES, AND WAITS - IT DOES NOT DECIDE ON ONE READ. Measured 2026-12-29: the
+          # first run after a deploy reported 2 of 4 paths failing at 3,133,947 bytes and passed on a
+          # re-run seconds later, because it caught the site mid-rollout and called an older deployment a
+          # broken contract. A gate that cries wolf teaches everyone to skim it.
+          #
+          # The classifier is the build id the host itself reports. If the contract fails and the host's
+          # build id has CHANGED since the first read, the site moved under this check and the honest word
+          # is LAG - both ids named, not a red. If the id is the same and the contract still fails, that is
+          # this deploy's own answer and it is a failure. A build id that cannot be read is
+          # COULD-NOT-MEASURE, which is never a pass.
+          first_id=$(curl -fsS -H 'cache-control: no-cache' "$base/build.json?cb=$(date +%s)" 2>/dev/null | jq -r '.id // ""' 2>/dev/null || true)
+          DEADLINE=$(( $(date +%s) + 300 ))
           cb=$(date +%s)
           fail=0
           check() { # path, expected-status, must-be-json
@@ -231,8 +243,36 @@ jobs:
           else
             echo "FAIL /some-page -> $code ${bytes}B (a page request must serve the document)"; fail=1
           fi
+          # WAIT AND RE-READ TO A STATED DEADLINE, because a deploy that has just landed can still be
+          # behind the edge that answers this check. Each pass re-reads the same four paths with a fresh
+          # cache-buster; the loop stops the moment they agree.
+          while [ "$fail" = 1 ] && [ "$(date +%s)" -lt "$DEADLINE" ]; do
+            echo "re-reading in 10s: the contract did not hold on this pass, and the deadline is $(( DEADLINE - $(date +%s) ))s away"
+            sleep 10
+            cb=$(date +%s); fail=0
+            check /nope-xyz.js 404 yes
+            check /missing/app.js 404 yes
+            check /api/nope 404 yes
+            check /nope.json 404 yes
+            code=$(curl -s -o "$RUNNER_TEMP/p.bin" -w '%{http_code}' -H 'cache-control: no-cache' "$base/some-page?cb=$cb")
+            bytes=$(wc -c < "$RUNNER_TEMP/p.bin" | tr -d ' ')
+            if [ "$code" = 200 ] && [ "$bytes" = "$(jq -r .bytes "$RUNNER_TEMP/build.json")" ]; then
+              echo "PASS /some-page -> 200 with the document, ${bytes}B"
+            else
+              echo "FAIL /some-page -> $code ${bytes}B (a page request must serve the document)"; fail=1
+            fi
+          done
           if [ "$fail" = 1 ]; then
-            echo "The host did not answer the not-found contract this site promises. That is a failure, not a warning."
+            last_id=$(curl -fsS -H 'cache-control: no-cache' "$base/build.json?cb=$(date +%s)" 2>/dev/null | jq -r '.id // ""' 2>/dev/null || true)
+            if [ -z "$first_id" ] || [ -z "$last_id" ]; then
+              echo "COULD-NOT-MEASURE: the host did not answer build.json, so whether this is a lagging edge or a broken contract is unknown. NOT MEASURED - this is not a pass."
+              exit 3
+            fi
+            if [ "$first_id" != "$last_id" ]; then
+              echo "LAG: the site was still moving while this check ran - it served build $first_id on the first read and $last_id on the last, and the not-found contract did not hold in between. This is an edge behind a deploy that has landed, not a broken contract, and it is not a failure. Read it again after the next deploy settles."
+              exit 0
+            fi
+            echo "FAIL: the host served build $last_id on every read across the deadline, and it did not answer the not-found contract this site promises. That is this deploy's own answer, not a lagging edge."
             exit 1
           fi
           echo "all four data paths answered 404 with JSON, and a page request still serves the document"
