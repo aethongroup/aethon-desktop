@@ -1,0 +1,25 @@
+{
+  "count": 1,
+  "recorded_at": "2026-12-30T14:58:00Z",
+  "recorded_by": "agent-01M984M71XBNC28GXVTSVEWPZS",
+  "what_this_is": "Payload release tags whose tag commit is not the commit the payload was packed from, each with the reason beside it. The create named no commit, so GitHub cut the tag from whatever main was at that second; the writer now passes --target, so a new one of these is a red in tools/ci/lint-release-create-target.py rather than a new entry here. THE COUNT MAY ONLY SHRINK.",
+  "identity_is_not_the_tag": "A payload's identity is its manifest and its digest (payload.json, lucid-payload-manifest.json, payload.stamp.txt), not the commit its tag points at. A tag here is a name for a set of assets; the digest is what says which bytes they are.",
+  "may_only_shrink": true,
+  "exceptions": [
+    {
+      "tag": "lucide-payload-v1.10.186-v67d7fad16e3a",
+      "points_at": "668f2c6cf56b3a5ac5d50eab397738d2d39626a1",
+      "packed_commit": "c96423daff8a90588b8436c2f0a4ca66207ddde3",
+      "payload_digest": "e996aacbd1d9a1c3bb5b3eb885bc0c4126214329fa24331d0309984b4f7f38b7",
+      "site_build_at_pack": "v67d7fad16e3a",
+      "web_build": "v67d7fad16e3a",
+      "published_at": "2026-12-30T14:42:05Z",
+      "run": 52772289844,
+      "reason": "Run 52772289844 was dispatched for c96423daf and packed that tree; the ORION android commit 668f2c6cf56 landed 43 seconds into the pack, and gh release create named no commit, so GitHub cut the tag from that second's main - a commit with nothing to do with the payload. The provenance check then refused the run's own object after the release was already published, which is how the tag came to be inspected at all. Every payload release in this repository before it has the same shape (target=main), so this is a writer that could not say which commit its bytes were of, not a one-off slip.",
+      "fixed_in": "d375dd3a49304d99ae920300ab5e64e8b4b9f5d6",
+      "fix": "release-payload.yml's gh release create now passes --target \"$GITHUB_SHA\", the tree the version being released lives in, which the pack step already records as TREE_COMMIT. The create-target lint no longer lists that site at all (158 sites, 158 known, 0 new, 0 stale).",
+      "not_moved_because": "It is a published tag with published bytes. Moving it would be a tag move over a published release, and the manifest and digest already say which bytes these are.",
+      "chain_is_recoverable_from_the_artifact": "The APK cut from it records the payload tag in its own assets/build-identity.json, and the release body names the payload, the commit and the web build it packages, so the chain is readable from the artefact when the tag is useless."
+    }
+  ]
+}

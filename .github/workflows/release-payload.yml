@@ -880,7 +880,8 @@ jobs:
           # commit with nothing to do with the payload, and the check refused the run's own object AFTER the
           # release was already published, painting a red run on a release that succeeded. The commit this run
           # publishes is its own sha: the tree the version being released lives in, which the pack step names as
-          # TREE_COMMIT and the bump below commits to.
+          # TREE_COMMIT and the bump below commits to. The one tag this was already wrong for - published before the
+          # fix, never moved - is recorded with its reason in tools/release/payload-tag-commit-exceptions.json.
           gh release create "$PAYLOAD_TAG" --repo "${{ github.repository }}" \
             --target "$GITHUB_SHA" \
             --title "$PRODUCT payload $PAYLOAD_TAG" \
