@@ -69,7 +69,11 @@ const BOOL_FLAGS = new Set(['no-prove', 'no-spend-check', 'self-test', 'selftest
     process.exit(2);
   }
 }
-const codes = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
+/* THE EIGHTEEN CODES m2m100 HAS NO VOCABULARY FOR. This is not the fill's scope any more - the scope is read
+   off the pack, below - but it is still the set the instruct route exists for, and a code in it that the pack
+   does not carry at all is a gap worth naming out loud. Measured 2026-12-30 on ident's pack: it carried 96
+   locales and five of these eighteen were not among them (as dv mi tk ug). */
+const ROUTE_ONLY_CODES = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
 const [,, name, dir, kind, budgetMin] = process.argv;
 /* A DIRECTORY THAT CARRIES A BUNDLE - one JSON file holding every locale, which is how ident ships - is read
    and written through tools/release/i18n-bundle.mjs. The append path below assumes one file per locale and
@@ -80,6 +84,26 @@ const bundleLocale = (code) => {
   try { return JSON.parse(fs.readFileSync(bundleFile, 'utf8'))[code] || null; } catch { return null; }
 };
 if (bundleFile) console.log('bundle: ' + bundleFile + ' holds every locale in one file, so its cells are read and written through it');
+/* THE SCOPE IS THE PACK, NOT A LIST IN THIS FILE. Until 2026-12-30 the default set was the eighteen codes
+   m2m100 has no vocabulary for, held as a literal below. ident's pack carries 96 locales, so 83 of them - 1,330
+   cells still identical to their English key - were never looked at by any run: the queue rule was right inside
+   its scope and the scope was the gap, which is the shape that leaves a product's languages quietly unfilled
+   while every gate says the queue is drained. A locale that needs cells and is not queued is a gap whether or
+   not the rule inside the scope is right, so the default set is now read off the pack and the route map decides
+   which of those locales have a route. */
+const packLocales = () => {
+  if (bundleFile) {
+    try {
+      const b = JSON.parse(fs.readFileSync(bundleFile, 'utf8'));
+      return Object.keys(b).filter((k) => !k.startsWith('_') && b[k] && typeof b[k] === 'object').sort();
+    } catch { return []; }
+  }
+  const ext = new RegExp('\\.' + kind + '$');
+  try {
+    return fs.readdirSync(dir).filter((f) => ext.test(f)).map((f) => f.replace(ext, ''))
+      .filter((c) => /^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,4})?$/.test(c)).sort();
+  } catch { return []; }
+};
 // Usage: node i18n_route_fill.mjs <PRODUCT> <dir> <json|js> <budget-minutes>
 // Fills only the values that are still identical to their English key, in the eighteen locales the
 // m2m100 vocabulary has no codes for, and writes a per-locale record: what was filled, what was kept
@@ -488,7 +512,15 @@ let route = routeMode === 'auto' ? 'translate' : routeMode;
 console.log(`route: ${routeMode === 'auto' ? 'auto - m2m where m2m100 has the language, instruct where it does not' : R.label}`);
 const localesArg = opt('locales');
 const list = (localesArg || '').split(',').filter(Boolean);
-if (!localesArg) console.log('no --locales: running the eighteen route-only codes');
+const packScope = packLocales();
+if (!localesArg) console.log('no --locales: every locale the pack carries (' + packScope.length + '), m2m where m2m100 has the language and instruct where it does not');
+/* A pack with no locale in it is not an empty queue: it is a tree this run cannot read, and the difference
+   between "nothing to do" and "nothing I could see" is the whole of this lane's history. */
+if (!list.length && !packScope.length) {
+  console.error('COULD-NOT-RUN: ' + (bundleFile || dir) + ' names no locale, so there is no scope to fill and an empty queue would mean nothing');
+  console.error('  Nothing was sent and nothing was spent.');
+  process.exit(3);
+}
 
 /* M2M100 DECLARES 100 LANGUAGES AND NONE OF THE EIGHTEEN IS ONE OF THEM. Measured 2026-12-21 from the model
    card's own frontmatter: the eighteen route-only codes are absent from its list. So a dispatch that leaves both
@@ -498,7 +530,14 @@ if (!localesArg) console.log('no --locales: running the eighteen route-only code
 const M2M_DOC = JSON.parse(fs.readFileSync('tools/release/m2m100-languages.json', 'utf8'));
 const M2M_LANGS = M2M_DOC.languages;
 const staleCodes = staleByLocale ? Object.keys(staleByLocale) : [];
-const requested = [...new Set([...(list.length ? list : (staleCodes.length ? [] : codes)), ...staleCodes])];
+const requested = [...new Set([...(list.length ? list : (staleCodes.length ? [] : packScope)), ...staleCodes])];
+/* THE PLAN LIST AND THE PACK DISAGREE, AND THAT IS A FINDING RATHER THAN A SCOPE. The fill used to carry the
+   eighteen as its default set, so a code in it that the pack does not carry was invisible: nothing queued it,
+   nothing named it, and the run read as a complete pass over the languages this product is meant to ship. */
+if (!list.length) {
+  const absentRouteOnly = ROUTE_ONLY_CODES.filter((c) => !packScope.includes(c));
+  if (absentRouteOnly.length) console.log('scope: ' + absentRouteOnly.length + ' of the ' + ROUTE_ONLY_CODES.length + ' codes m2m100 has no vocabulary for are not in this pack at all, so nothing can be filled for them: ' + absentRouteOnly.join(' ') + ' (the pack carries ' + packScope.length + ' locale(s))');
+}
 const bare = (c) => (/^zh-TW$/i.test(c) ? c : (c.includes('-') ? c.split('-')[0] : c));
 /* THREE OF OUR CODES ARE ANOTHER SPELLING OF A LANGUAGE m2m100 DOES HAVE: fil is tl, nb is no, jw is jv. Sending
  * our spelling made them instruct-only and put them on the route that costs about fifteen times more, for a
@@ -767,6 +806,31 @@ function queueFor(code) {
    named with its zero rather than left out, because a locale missing from a log and a locale with an empty queue
    are different facts and the log used to say neither. The budget can still stop the run before it reaches every
    locale; the total is what the run would ask for if it reached them all. */
+/* A LOCALE WITH NO ROUTE, OR NO PACK, IS A STATE THE RECORD CARRIES - not a console line and then a silence.
+   With --route auto every locale has a route, so the route half is empty there; with a named route the narrowing
+   above drops the locales that route cannot carry, and those cells are debt the next dispatch and the product's
+   own gate both need to see. A locale named in --locales that the tree does not carry is the other half: that is
+   not an empty queue, it is a locale this tree cannot answer for. */
+{
+  const unrouted = requested.filter((c) => !targets.includes(c));
+  const noPack = targets.filter((c) => !queueFor(c).pack);
+  if (unrouted.length || noPack.length) {
+    log.no_route = {};
+    for (const c of unrouted) {
+      const q = queueFor(c);
+      log.no_route[c] = { state: 'no-route', route: routeMode, cells: q.keys.length + q.held.length,
+        reason: 'm2m100 has no vocabulary for ' + doorCode(c) + ' and this run named the ' + (routeMode === 'translate' ? 'm2m' : routeMode) + ' route, so its cells were not asked; --route auto or --route instruct carries this locale' };
+    }
+    for (const c of noPack) {
+      log.no_route[c] = { state: 'no-pack', route: routeFor(c), cells: null,
+        reason: 'the scope names this locale but ' + (bundleFile || dir) + ' carries no pack for it, so nothing here can be filled' };
+    }
+    const held = Object.values(log.no_route).reduce((a, r) => a + (r.cells || 0), 0);
+    console.log('no route: ' + Object.keys(log.no_route).length + ' locale(s) cannot be filled by this run, holding ' + held + ' cell(s): '
+      + Object.entries(log.no_route).map(([c, r]) => c + '(' + (r.cells === null ? 'no pack' : r.cells) + ')').join(' ')
+      + ' - each is in the fill log with its count and the reason, so it is reported rather than silent');
+  }
+}
 const plan = new Map();
 {
   let ask = 0, paidTotal = 0, heldTotal = 0, withWork = 0, seen = 0;
