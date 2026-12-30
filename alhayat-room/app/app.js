@@ -2456,7 +2456,12 @@ function render() {
     return render();
   }
   document.documentElement.setAttribute("data-simstyle", LS.get("ah.simstyle", "t1"));
-  document.documentElement.setAttribute("data-btns", LS.get("ah.btns", "5"));
+  /* THE BUTTON SHAPE IS NOT A SETTING, 2026-12-30. He picked treatment 5 - the Lift - once, for every program,
+     and it was read per user out of localStorage, so the same button was the Lift for one person and a raised
+     gradient for another. His sentence that some buttons are not Lift at all is that mechanism. The value is
+     fixed at 5 here; a stored ah.btns is ignored rather than migrated, so an old browser cannot repaint his
+     buttons. */
+  document.documentElement.setAttribute("data-btns", "5");
   const view = document.getElementById("view");
   /* A shell without its view is a shell from another build, and every line below writes into it. Returning
      here rather than throwing keeps that state where the boot can see it: drawFirstScreen finds no view, and
