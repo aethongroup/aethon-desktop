@@ -6,6 +6,12 @@ name: Pins follow the table
 # A report-only check was never going to hold a fleet whose table moves every few minutes.
 #
 # This job is the writer: on a push that changes the table, every consumer's pin moves to that commit, and
+# WHAT IS CHECKED AFTERWARDS IS THE CONTENT, NOT THE COMMIT. A pin is a content pointer: tools/ci/pin-freshness.py
+# asks whether the pinned table carries every product and declares no older rule, so a pin can name an older
+# commit and still be current. Measured 2026-12-30: eon and forge both pinned fedc6d410 while the table main
+# published was 9a00dcb46, and both were right. This paragraph used to promise the pins move to the commit,
+# which is stronger than what is checked - a record saying more than the thing it describes. The reader now
+# prints both commits and says why they may differ, so the gap explains itself instead of confusing a reader.
 # the run names every repository it wrote. A repository that refuses stops the run, because half a fleet
 # moved is worse than none - the next reader cannot tell which half.
 on:

@@ -206,7 +206,16 @@ def main():
 
     for r in rows:
         if r["fresh"]:
-            print("ok    %-10s pin %s carries every product and declares no older rule" % (r["consumer"], r["pin"][:9]))
+            # THE TWO COMMITS ARE PRINTED, because they are usually different and the difference is the whole
+            # answer. A pin is a CONTENT pointer: a consumer is current when its pinned table carries every
+            # product and no older rule, whatever commit that content came from. Saying only "ok" left a reader
+            # looking at a pin sha and a table sha that did not match with nothing to tell them it was fine -
+            # and the workflow's own sentence used to promise the pins move to the table's commit, which this
+            # check never asked. Print both, name which is which, and the gap explains itself.
+            print("ok    %-10s pin %s carries every product and no older rule than the table at %s%s"
+                  % (r["consumer"], r["pin"][:9], table_sha[:9],
+                     "" if r["pin"][:9] == table_sha[:9] else
+                     " - different commits are normal: the pin is a content pointer, and what is compared is the table it carries"))
         else:
             why = []
             if r["products_added_since"]:
@@ -230,7 +239,8 @@ def main():
         print("FAIL: %d consumer pin(s) do not carry the table main publishes (%s): %s"
               % (len(stale), table_sha[:9], ", ".join(stale)))
         return 1
-    print("ok: all %d consumer pin(s) carry the table main publishes at %s" % (len(rows), table_sha[:9]))
+    print("ok: all %d consumer pin(s) carry the CONTENT of the table main publishes at %s - a pin naming an older "
+          "commit is current when its table still carries every product and no older rule" % (len(rows), table_sha[:9]))
     return 0
 
 
