@@ -159,6 +159,28 @@ def leads_to_pass(lines, i, line):
     return False
 
 
+DECLARE = re.compile(r'#\s*gate-exit-bypass:\s*declared\s*(?:-\s*(.*))?$')
+
+
+def declarations(text):
+    """line number -> reason, from `# gate-exit-bypass: declared - <reason>` in the file itself.
+
+    WHY IN THE FILE AND NOT IN THE BASELINE. The baseline is a list of file names with no room for the reason,
+    it lives away from the code, and this lint's own history says what happens then: an entry nobody can
+    re-judge becomes permanent. A declaration sits on the line it excuses, carries the sentence that justifies
+    it, and is printed on every run - so the exceptions are as visible as the findings, and a reader can
+    disagree with one without opening another file.
+
+    A declaration with no reason is a finding, not an exception: the point is that somebody wrote down why.
+    """
+    out = {}
+    for i, line in enumerate(text.splitlines(), 1):
+        m = DECLARE.search(line)
+        if m:
+            out[i] = (m.group(1) or '').strip()
+    return out
+
+
 def findings(root, files):
     found = []
     for f, text in candidates(root, files):
@@ -194,6 +216,14 @@ def findings(root, files):
                 if any('gate-exit.sh' in t for t in window):
                     found.append({'rule': 'three-to-zero', 'file': f, 'line': i,
                                   'why': 'continue-on-error on a step that runs the adapter makes every code a green at the runner, including 3'})
+    # A DECLARATION ON THE LINE, OR ON THE THREE ABOVE IT, EXCUSES THAT FINDING AND MUST SAY WHY.
+    raw = dict(candidates(root, files))
+    for x in found:
+        marks = declarations(raw.get(x['file'], ''))
+        for cand in (x['line'], x['line'] - 1, x['line'] - 2, x['line'] - 3):
+            if cand in marks:
+                x['declared'] = marks[cand]
+                break
     return found
 
 
@@ -212,7 +242,9 @@ def main():
     files = tracked(ROOT)
     found = findings(ROOT, files)
     debt = declared()
-    new = [x for x in found if x['file'] not in debt]
+    excused = [x for x in found if x.get('declared') is not None]
+    unexplained = [x for x in excused if not x['declared']]
+    new = [x for x in found if x['file'] not in debt and x.get('declared') is None]
     stale = sorted(debt - {x['file'] for x in found})
     print('gate-exit bypass: %d file(s) read; %d finding(s); %d declared in %s'
           % (len(files), len(found), len(debt), BASELINE))
@@ -229,10 +261,19 @@ def main():
         for f in stale:
             print('FAIL: %s no longer carries a finding, and is still declared - delete that line, because a'
                   ' baseline that can only grow is an escape hatch' % f)
+    for x in excused:
+        if x['declared']:
+            print('DECLARED: %s:%d  %s - %s' % (x['file'], x['line'], x['rule'], x['declared']))
+    if unexplained:
+        bad = True
+        for x in unexplained:
+            print('FAIL: %s:%d  %s - declared with no reason; a declaration without a sentence is a hiding'
+                  ' place' % (x['file'], x['line'], x['rule']))
     if bad:
         return 1
     print('PASS: nothing new wraps the adapter, nothing copies it, and nothing new turns a 3 into a 0'
-          + ('; %d pre-existing row(s) declared, each with its reason' % len(debt) if debt else ''))
+          + ('; %d declared in the file, each with its reason, printed above' % len(excused) if excused else '')
+          + ('; %d pre-existing row(s) declared in %s' % (len(debt), BASELINE) if debt else ''))
     return 0
 
 
@@ -241,9 +282,11 @@ def self_test():
     import tempfile
 
     fails = 0
+    total = 0
 
     def case(label, want, files):
-        nonlocal fails
+        nonlocal fails, total
+        total += 1
         d = tempfile.mkdtemp()
         os.makedirs(os.path.join(d, 'tools', 'release'))
         os.makedirs(os.path.join(d, 'tools', 'ci'))
@@ -268,6 +311,22 @@ def self_test():
     wrapped = ('#!/usr/bin/env bash\nrc=0\nbash tools/release/thing.sh || rc=$?\n'
                'bash tools/release/gate-exit.sh "a gate" "$rc" /tmp/log\n')
     case('a clean wrapped call passes', 0, {'tools/release/a.sh': wrapped})
+    # THE DECLARATION ITSELF HAS TWO CASES, AND BOTH MATTER. A declaration with a reason turns a finding into a
+    # printed exception; a declaration with no reason is still a finding, because the point is that somebody wrote
+    # down why. Without the second case a marker would become a way of saying nothing at all.
+    bypass = ('#!/usr/bin/env bash\n'
+              'if [ "$rc" = 3 ]; then\n  echo "nothing measured, carrying on"\n  exit 0\nfi\n')
+    case('a three-to-zero with no declaration fails', 1, {'tools/release/b.sh': bypass})
+    case('the same three-to-zero declared with its reason passes', 0,
+         {'tools/release/b.sh': bypass.replace(
+             'if [ "$rc" = 3 ]; then',
+             '# gate-exit-bypass: declared - this probe cannot measure on a runner without a device, and the\n'
+             '# step after it reports the absence; the reason is written here rather than in a list.\n'
+             'if [ "$rc" = 3 ]; then')})
+    case('a declaration with no reason is still a finding', 1,
+         {'tools/release/b.sh': bypass.replace(
+             'if [ "$rc" = 3 ]; then',
+             '# gate-exit-bypass: declared -\nif [ "$rc" = 3 ]; then')})
     case('a call followed by || true fails', 1,
          {'tools/release/a.sh': 'bash tools/release/gate-exit.sh "a gate" "$rc" /tmp/log || true\n'})
     case('a call followed by || : fails', 1,
@@ -296,7 +355,6 @@ def self_test():
          {'.github/workflows/w.yml': ('name: w\non: workflow_dispatch\njobs:\n  j:\n    runs-on: ubuntu-latest\n'
                                       '    steps:\n      - name: g\n        # gate-exit.sh is the one place that translates\n'
                                       '        run: echo hi\n')})
-    total = 13
     print('selftest passed: %d cases' % total if not fails else 'SELF-TEST FAILED: %d case(s)' % fails)
     return 0 if not fails else 1
 

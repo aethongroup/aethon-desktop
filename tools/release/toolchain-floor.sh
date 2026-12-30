@@ -35,6 +35,7 @@ if [ -z "$have" ]; then
 fi
 if ! awk -v h="$have" -v n="$NODE_FLOOR" 'BEGIN{
       split(h,a,"."); split(n,b,".");
+      # gate-exit-bypass: declared - the 3 on this line is awk's own exit inside a version-comparison loop, not the adapter's code: the rule cannot tell arithmetic from a gate code.
       for (i=1;i<=3;i++){ x=a[i]+0; y=b[i]+0; if (x>y) exit 0; if (x<y) exit 1 }
       exit 0 }'; then
   echo "TOOLCHAIN BELOW FLOOR: $TOOL declares Node >= $NODE_FLOOR; this runner resolves node v$have"

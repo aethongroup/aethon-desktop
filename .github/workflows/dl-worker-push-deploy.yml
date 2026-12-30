@@ -566,6 +566,7 @@ jobs:
           rc=${PIPESTATUS[0]}
           if [ "$rc" -eq 0 ]; then
             echo "worker-parity:pass" > "$RUNNER_TEMP/verdict"
+          # gate-exit-bypass: declared - the verdict file records worker-parity:not-measured and the step after this one reports it; failing the deploy here would roll a site back over routes that could not be read.
           elif [ "$rc" -eq 3 ]; then
             echo "worker-parity:not-measured" > "$RUNNER_TEMP/verdict"
             echo "WORKER PARITY NOT MEASURED: some routes answered a copy older than this deploy or could not be read. The routes that did answer agreed with the document, so this is not a reason to roll back - it is a reason to look."

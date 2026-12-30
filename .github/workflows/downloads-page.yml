@@ -2609,6 +2609,7 @@ jobs:
             WHY=$(head -4 /tmp/converge.txt 2>/dev/null | tr '\n' ' ' | sed 's/  */ /g' | cut -c1-400)
             [ -n "$WHY" ] || WHY="the assertion printed nothing at all, so what it refused was not recorded"
             echo "round $round: the feed is behind - $WHY"
+            # gate-exit-bypass: declared - the loop's last round hands the decision to the gate below, which reds and names the row; a second red here would name the same fault twice.
             if [ "$round" = 3 ]; then
               echo "three rounds and the feed is still behind; the gate below decides, and its red will name the row"
               exit 0

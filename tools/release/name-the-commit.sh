@@ -206,6 +206,7 @@ LINE="$(sentence "$COMMIT" "$COMMIT_REPO")"
 # the refusal to write one that pins nothing.
 rc=0
 bash "$HERE/rewrite-body.sh" --repo "$REPO" --tag "$TAG" --require "$COMMIT" --line "$LINE" || rc=$?
+# gate-exit-bypass: declared - with --soft3 the caller asked for a release body that could not be read to be a warning; the sentence printed says nothing about the bytes was measured here.
 if [ "$rc" = 3 ] && [ "$SOFT3" = 1 ]; then
   say "::warning::the body of $TAG was not given its commit sentence because the release or its body could not be read (see above). This is not a finding about the bytes: nothing about them was measured here."
   exit 0

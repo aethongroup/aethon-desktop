@@ -503,6 +503,7 @@ jobs:
           # and a red that says "I could not read the other side" on every push for an hour is a red
           # people learn to ignore. On the schedule there is no such excuse: a watch that cannot read one
           # side is not a watch, and the day it matters is the day it would have been quiet.
+          # gate-exit-bypass: declared - a push run warns and passes when the other repository's mirror is not there yet - the patch that adds it lands on another clock - and the scheduled run fails on the same code, which is where a could-not-measure is a finding.
           if [ "$rc" = "3" ] && [ "${GITHUB_EVENT_NAME:-}" != "schedule" ]; then
             echo "::warning title=label width not compared::$(head -1 /tmp/label-width.txt) - this fails the scheduled run, and it fails this one as soon as the other side exists"
             exit 0

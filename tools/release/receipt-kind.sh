@@ -29,6 +29,7 @@ if [ "${1:-}" = "--self-test" ]; then
   done
   n=$((n + 1))
   bash "$0" "not-a-release" >/dev/null 2>&1; rc=$?
+  # gate-exit-bypass: declared - this is a self-test asserting that a child exited 3, which is the opposite of a bypass.
   if [ "$rc" -eq 3 ]; then echo "PASS: a tag that names neither a release nor a payload is COULD-NOT-RUN"; else echo "FAIL: an unclassifiable tag exited $rc, not 3"; bad=$((bad + 1)); fi
   echo "receipt-kind self-test: $((n - bad)) of $n cases behaved"
   [ "$bad" -eq 0 ] || exit 1
