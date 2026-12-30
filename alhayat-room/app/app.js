@@ -1056,6 +1056,10 @@ function signOut() {
   try { if (state.room.micOn) toggleMic(); } catch (e) {}
   ["ah.token", "ah.pending", "ah.name", "ah.room", "ah.role", "ah.office", "ah.pic", "ah.picAt", "ah.picAsked",
    "ah.progress", "ah.view", "ah.recent", "ah.refusedUntil"].forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} });
+  /* AND THE SHELL'S COPY GOES WITH IT. The four keys are mirrored into the app's preferences (see KEEP above), and a
+     kept copy that survives a sign-out would put the last student's token back at the next launch - a silent sign-in
+     that is worse than the loss this bridge exists to prevent. A web build has no bridge and nothing here changes. */
+  for (const k of KEEP) { try { const n = window.AlHayatNative; if (n && typeof n.forget === "function") n.forget(k); } catch (e) {} }
   state.pic = null; state.picAt = 0; state.picAsk = false;
   state.progress = {}; state.view = {}; state.recent = [];
   state.role = "student"; state.office = false;

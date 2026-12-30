@@ -565,7 +565,40 @@ public class MainActivity extends Activity {
     }
 
     /* ---- the bridge the page talks to ------------------------------------- */
+    /* THE FOUR KEYS THAT MAKE A PERSON, KEPT BY THE PACKAGE AND NOT BY AN ORIGIN.
+       The page mirrors them through this bridge (alhayat-room/app/app.js:91-101) and reads them back at boot
+       (app.js:104-117), because localStorage belongs to an origin and the page's origin is 127.0.0.1 plus a port.
+       The page has done its half since 2026-12-25, with his words quoted above it - «البرنامج لما اسجل مرة يبق خلاص
+       التسجيل تتحفظ مش لازم ادخل اسجل تاني» - and the bridge it calls did not exist: keep and kept were absent, the
+       page's `typeof n.keep === "function"` guard skipped, and the try/catch swallowed it, so the safety net was a
+       no-op in the APK. Measured 2026-12-30 by reading both halves, not by inference.
+       ONLY THESE FOUR NAMES ARE KEPT. A bridge that stores any key a page hands it is an unbounded store in the
+       app's preferences; the page has exactly four it cannot afford to lose, so the list is closed here. */
+    private static final java.util.Set<String> KEEP_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "ah.token", "ah.name", "ah.pic", "ah.picAt"));
+    private static final String KEEP_PREFS = "alhayat-kept";
+
     public class Bridge {
+        @JavascriptInterface
+        public void keep(final String k, final String v) {
+            if (k == null || !KEEP_KEYS.contains(k)) return;
+            getSharedPreferences(KEEP_PREFS, MODE_PRIVATE).edit().putString(k, v == null ? "" : v).apply();
+        }
+
+        @JavascriptInterface
+        public String kept(final String k) {
+            if (k == null || !KEEP_KEYS.contains(k)) return "";
+            return getSharedPreferences(KEEP_PREFS, MODE_PRIVATE).getString(k, "");
+        }
+
+        /* A KEPT COPY THAT SURVIVES A SIGN-OUT WOULD SIGN HIM BACK IN AT THE NEXT LAUNCH, which is worse than the
+           bug this bridge fixes: the page calls forget for each of the four from signOut(). */
+        @JavascriptInterface
+        public void forget(final String k) {
+            if (k == null || !KEEP_KEYS.contains(k)) return;
+            getSharedPreferences(KEEP_PREFS, MODE_PRIVATE).edit().remove(k).apply();
+        }
+
         /* THE CLIPBOARD, SO A CODE BLOCK CAN BE COPIED ON THE PHONE. The page's copyText asks this
            bridge first and falls back to the WebView's own clipboard only when it answers false. Android
            13 and later show its own confirmation chip for a clipboard write; that is the system telling
