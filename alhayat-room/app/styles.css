@@ -3609,3 +3609,39 @@ html[data-theme="light"] .ws-sym{box-shadow:var(--btn-lift-light)}
 .ah-selfsearch input{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:13px;font-family:inherit;color:var(--txt)}
 .ah-selfsearch input:focus{outline:none;border-color:var(--amber);box-shadow:0 0 0 3px rgba(168,98,10,.18)}
 .ah-selfcount{font-size:11.5px;color:var(--dim);white-space:nowrap}
+
+/* ---------- THE BUTTONS HE NAMED ARE LIFT, AND THE SHAPE IS NOT A SETTING ----------
+   2026-12-30, from his own list. The four screen-share and voice options, the three account buttons (camera, from my
+   photos, avatars) and the back button are to be the Lift shape he picked, nothing resized to taste and nothing
+   redesigned. What was measured in the tree: .back is plain 11px text with a 14px glyph and no shape at all
+   (styles.css:369); the three account buttons are .ghost, so the ghost fill with its white overlay painted them a
+   dark pane; and every .btn-sm took whichever of four numbered treatments localStorage said, so the same button was
+   one shape for him and another for the next person.
+   THE LIFT IS TREATMENT 5 - the mint-to-teal gradient with the drop shadow - and this file says so twice: "treatment
+   5 (his pick)" and "HIS LIFT, AS IT WAS DEFINED ON 15 DECEMBER ... the [data-btns="5"] block" further down. These
+   rules carry the theme and shape attributes and two [class] selectors, which is more specificity than the ghost
+   rule at html[data-theme] [class][class].ghost, because that rule is !important and a plain selector loses on the
+   property even when it wins on the selector - the collision this file already solves that way elsewhere. */
+html[data-theme][data-btns="5"] [class].back,
+html[data-theme][data-btns="5"] [class].picbtns [class].btn-sm{
+  background:linear-gradient(135deg,hsl(var(--h) 70% 62%),hsl(calc(var(--h) + 24) 66% 44%)) !important;
+  background-color:hsl(var(--h) 70% 70%) !important;
+  color:#06140E !important;
+  border:0 !important;
+  border-radius:16px !important;
+  font-weight:800 !important;
+  box-shadow:0 8px 20px hsl(var(--h) 65% 38% / .45) !important;
+}
+/* the back control's box: the family fill and ink come from above; this is its size, so it is a button the same
+   height as the Lift buttons rather than a line of text with a chevron in front of it. */
+html[data-theme][data-btns="5"] [class].back{
+  min-height:40px !important; padding:9px 12px !important; gap:7px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  font-size:11px !important; box-sizing:border-box !important; width:auto !important;
+}
+html[data-theme][data-btns="5"] [class].back svg{width:16px !important;height:16px !important}
+/* THE THREE ACCOUNT BUTTONS FILL THEIR ROW. #picCard sets flex:0 0 auto on them, so they were content-width and their
+   edges lined up with nothing above them; equal thirds puts them on the same grid as the four share buttons. */
+html[data-theme][data-btns="5"] [class].picbtns [class].btn-sm{flex:1 1 0 !important;min-width:0 !important}
+html[data-theme][data-btns="5"] [class].back:active,
+html[data-theme][data-btns="5"] [class].picbtns [class].btn-sm:active{transform:translateY(3px) !important}
