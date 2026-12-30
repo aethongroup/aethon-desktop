@@ -276,10 +276,35 @@ jobs:
                # name and a sidecar beside it: the release tag, the asset, the sha256 this run was told to test,
                # the width, and the frame's own hash. The check runs immediately, so a picture cannot be sent
                # on afterwards without one. Audit row 25b; the owner's rule of 2026-12-19.
+               # THE BUILD ID IS READ OUT OF THE ARTEFACT, NEVER TYPED IN. frame-provenance refuses a picture with no
+               # build id, and it is right to. Measured 2026-12-30, run 52803240676: this proof mounted the published
+               # dmg, installed it, opened it and drew (mean pixel 346.6 on a 1920x1080 frame), and the run went red
+               # only because this call site did not pass the argument the tool requires. The app carries its own
+               # identity - {"product":...,"build":"v...","version":...} - inside the asar payload under
+               # Contents/Resources, so the id comes from the same bytes this run photographed. A bundle with no
+               # readable identity is COULD-NOT-RUN: a frame that cannot say which deployment it is of claims nothing,
+               # and must not be attributed to a guess.
+               BID=$(node -e '
+                 const fs = require("fs"), path = require("path");
+                 const dir = process.argv[1];
+                 const res = path.join(dir, "Contents", "Resources");
+                 const files = fs.readdirSync(res).filter((f) => f.endsWith(".asar") || f.endsWith(".json")).map((f) => path.join(res, f));
+                 for (const f of files) {
+                   const data = fs.readFileSync(f, "latin1");
+                   const re = /\{"product":"[a-z-]+".{0,600}?\}/g;
+                   let m;
+                   while ((m = re.exec(data))) {
+                     try { const o = JSON.parse(m[0]); if (o.build) { console.log(o.build); process.exit(0); } } catch (e) {}
+                   }
+                 }
+               ' "$MOUNT/$APP")
+               if [ -z "$BID" ]; then echo "COULD-NOT-RUN: the app carries no build identity this proof could read, so the frame cannot say which deployment it is of; nothing is attributed and this run claims nothing about the picture"; exit 3; fi
+               echo "the app's own build id, read from its own bytes: $BID"
                node tools/release/frame-provenance.mjs --write --dir "$RUNNER_TEMP/proof" \
                  --tag "${{ inputs.tag }}" --asset "${{ inputs.asset }}" --asset-sha256 "${{ inputs.sha256 }}" \
-                 --width 1440 --asset-file "$RUNNER_TEMP/proof/${{ inputs.asset }}" || { echo "FAIL: the screenshot could not be attributed to the release this run tested"; exit 1; }
+                 --build-id "$BID" --width 1440 --asset-file "$RUNNER_TEMP/proof/${{ inputs.asset }}" || { echo "FAIL: the screenshot could not be attributed to the release this run tested"; exit 1; }
                node tools/release/frame-provenance.mjs --check --dir "$RUNNER_TEMP/proof" --asset-file "$RUNNER_TEMP/proof/${{ inputs.asset }}" \
+                 --build-id "$BID" \
                  || { echo "FAIL: a picture in this run has no provenance, or disagrees with the artefact"; exit 1; }
                # The same line into the committed manifest: the sidecar above does not outlive the runner, so the
                # frame would otherwise have no record anyone could read later. Bookkeeping never fails a capture.
