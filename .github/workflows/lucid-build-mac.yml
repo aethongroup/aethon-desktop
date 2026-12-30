@@ -203,6 +203,9 @@ jobs:
           # it invalidated the whole workflow: run 52746583412 died with "Exceeded max expression length 21000"
           # and zero jobs. Through env, the script stays expression-free and the value still reaches it.
           SRC_SHA: ${{ inputs.source_sha }}
+          # See the linux leg: GITHUB_TOKEN cannot create a tag ref in this repository, and the create below
+          # names the commit with --target, which needs one.
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -e
           cp -r lucid-desk-src work
@@ -425,7 +428,7 @@ jobs:
               # targetCommitish as "main", and tools/release/provenance-step.sh then compares this run's commit
               # to whatever main pointed at when the draft was made: on run 52728685108 a commit landed during
               # the dmg build, both later legs called their own run's object foreign, and the cut died on exit 5.
-              gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --target "$SRC_SHA" --title "LUCID Desktop $APP_VERSION" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+              GH_TOKEN="${RELEASE_TOKEN:-$GH_TOKEN}" gh release create "$TAG" --repo aethongroup/aethon-desktop --draft --target "$SRC_SHA" --title "LUCID Desktop $APP_VERSION" --notes "LUCID for macOS, Apple silicon and Intel, built from the current DATUM web app. Not notarized, so macOS may ask you to right-click and choose Open the first time."
               echo "created $TAG as a draft"
               ;;
             *)

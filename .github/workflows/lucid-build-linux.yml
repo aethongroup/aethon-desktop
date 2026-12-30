@@ -202,6 +202,12 @@ jobs:
           # not the tree in the container; ensure-release would otherwise name the harness commit on the tag
           # and leave the release object pointing at the branch.
           SRC_SHA: ${{ inputs.source_sha }}
+          # THE CREATE NEEDS A TOKEN THAT CAN WRITE A TAG REF. Measured 2026-12-30 (run 52755603779): this job's
+          # GITHUB_TOKEN answered 403 "Resource not accessible by integration" both to POST /git/refs and to a
+          # release create carrying --target, while a create without --target succeeded - so the object could
+          # only ever point at "main". RELEASE_TOKEN is the repository's own release token, already used by the
+          # free-tag job and by the publisher; this hands it to the one call that names the commit.
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/release/build-lucid-desktop-linux.sh
       - name: The window dots carry no glyph in any state
         shell: bash

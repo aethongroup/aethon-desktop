@@ -690,7 +690,7 @@ node tools/release/version-stamp.mjs --pkg rb/package.json --also rb/www/version
 # create loses the race it treats the winner as the answer instead of failing or making a second.
 # The object names the payload's commit, not the workflow's - see the same note in build-lucid-desktop-linux.sh.
 [ -n "${SRC_SHA:-}" ] || { echo "FAIL: SRC_SHA is not set, so this leg cannot say which commit the release is of and the object would point at a branch"; exit 1; }
-RELEASE_BUILT_SHA="$SRC_SHA" bash "$(dirname "$0")/ensure-release.sh" "$TAG" aethongroup/aethon-desktop -- \
+RELEASE_BUILT_SHA="$SRC_SHA" GH_TOKEN="${RELEASE_TOKEN:-$GH_TOKEN}" bash "$(dirname "$0")/ensure-release.sh" "$TAG" aethongroup/aethon-desktop -- \
   --draft --target "$SRC_SHA" --title "LUCID Desktop $VERSION" --notes "LUCID desktop for Windows and Linux, built from the current DATUM web app. Unsigned builds; Windows SmartScreen may warn." \
   || { echo "COULD-NOT-RUN: could not establish or create $TAG, so nothing was uploaded"; exit 3; }
 # A gate must never validate one build and ship another: if this release already carries an
