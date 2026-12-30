@@ -69,9 +69,16 @@ permissions:
 # first, because the right answer is that the wrong runs never enter the lane.
 
 jobs:
-  # DID THE PAYLOAD MOVE? One question, answered by a script that is itself checked (tools/ci/payload-changed.sh,
-  # cases in tools/tests/payload-changed-cases.sh). Everything that spends - the account on the live Worker, the
-  # deploy, the readback - hangs off this answer; the checks do not.
+  # DID THE PAYLOAD MOVE? One question, answered by a script that is itself checked (tools/ci/room-payload-changed.py,
+  # cases in tools/tests/room-payload-changed-cases.sh). Everything that spends - the account on the live Worker,
+  # the deploy, the readback - hangs off this answer; the checks do not.
+  # IT IS NOT A PATH LIST ANY MORE. The list watched alhayat-room/app and the android shell, while the job it gates
+  # runs build.sh and wrangler over alhayat-room/deploy - so a push that changed only the build script or only the
+  # Worker deployed nothing. Measured 2026-12-30: aa89fb00c and 7e250d399 both answered "no", and 50 of the last 300
+  # commits touching those paths carried no app/ path at all. The page is now decided by CONTENT: the tree's own id
+  # (build-id.py over alhayat-room/app) against the build the site actually serves. The Worker and the shell keep a
+  # path test, each with its reason in the script, because neither can be compared without something this gate does
+  # not hold.
   changed:
     permissions:
       contents: read
@@ -93,7 +100,7 @@ jobs:
         id: ask
         run: |
           set -euo pipefail
-          OUT=$(bash tools/ci/payload-changed.sh "${{ github.event.before || '' }}" "${{ github.sha }}")
+          OUT=$(python3 tools/ci/room-payload-changed.py --before "${{ github.event.before || '' }}" --head "${{ github.sha }}")
           printf '%s\n' "$OUT"
           printf '%s\n' "$OUT" | grep -q '^payload=true' && echo "payload=true" >> "$GITHUB_OUTPUT" || echo "payload=false" >> "$GITHUB_OUTPUT"
 
@@ -106,7 +113,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          line='**This run published nothing.** No file under alhayat-room/app or alhayat-room-android-src changed in this push, so the deploy, the APK cut and the readback were skipped. The checks above ran and their verdicts stand; this run says nothing about the site.'
+          line='**This run published nothing.** This tree is already what the site serves, and no file under alhayat-room/deploy or alhayat-room-android-src changed, so the deploy, the APK cut and the readback were skipped. The checks above ran and their verdicts stand; this run says nothing about the site.'
           printf '%s\n' "$line" >> "$GITHUB_STEP_SUMMARY"
           printf '%s\n' "$line"
   # THE CHECKS RUN ON EVERY PUSH, INCLUDING A PUSH THAT TOUCHES NOTHING BUT A CHECK. No secrets, no account,
@@ -123,7 +130,7 @@ jobs:
         with:
           node-version: '20'
       - name: The payload-change decision's own cases, before it decides anything
-        run: bash tools/tests/payload-changed-cases.sh
+        run: bash tools/tests/room-payload-changed-cases.sh
   # An account made before the deploy, and the same account read after it. The only thing this proves is
   # the thing that matters: that a student's account and progress are still there once the Worker has been
   # replaced. Durable Object storage should make this true; a green here is the evidence, not the assumption.
