@@ -608,6 +608,15 @@ jobs:
       - name: Read the APK back, and prove what is inside it
         shell: bash
         run: |
+          # THE TWO WIDTHS ARE DECLARED, NOT TYPED HERE. tools/release/content-id.json declares label_hex (the
+          # ?v= cache-buster on asset URLs) and a content width per product (eon: twelve). These checks typed an
+          # 8 in three places, and a matcher that only recognises one width passes over a value of another width
+          # as if there were nothing to check - which is the failure the record's own note names. Read it.
+          LABEL_HEX=$(bash "$GITHUB_WORKSPACE/tools/release/id-shape.sh" --record "$GITHUB_WORKSPACE/tools/release/content-id.json" --width --kind label) \
+            || { echo "COULD-NOT-RUN: the label width could not be read from tools/release/content-id.json, so no ?v= label below is checked"; exit 3; }
+          CONTENT_HEX=$(bash "$GITHUB_WORKSPACE/tools/release/id-shape.sh" --record "$GITHUB_WORKSPACE/tools/release/content-id.json" --width --kind content --product eon) \
+            || { echo "COULD-NOT-RUN: eon's content width could not be read from tools/release/content-id.json, so the build meta below is not checked"; exit 3; }
+          echo "widths: label ${LABEL_HEX} hex, content ${CONTENT_HEX} hex, both read from tools/release/content-id.json"
           set -e
           APK=$(ls "$GITHUB_WORKSPACE"/EON-Android-*.apk 2>/dev/null | head -1 || true)
           test -f "$APK" || { echo "FAIL: the build produced no EON APK in the workspace"; ls -l "$GITHUB_WORKSPACE" | head; exit 1; }
@@ -691,7 +700,7 @@ jobs:
           # The query is a content hash now, not a hand-typed number: match all eight hex
           # digits and compare exactly. "?v=[0-9]*" matched the truncated "?v=29970" of a
           # hash, and the packaged check only passed because it was a substring test.
-          TREEOPEN=$(grep -oE "eon-open\.js\?v=[0-9a-f]{8}" eon-android-src/www/index.html | head -1)
+          TREEOPEN=$(grep -oE "eon-open\.js\?v=[0-9a-f]{$LABEL_HEX}" eon-android-src/www/index.html | head -1)
           test -n "$TREEOPEN" || { echo "FAIL: the tree's index does not load the opening screen"; exit 1; }
           unzip -p "$APK" assets/public/index.html | grep -qF "$TREEOPEN" || { echo "FAIL: the packaged index does not load the opening screen ($TREEOPEN)"; exit 1; }
 
@@ -737,7 +746,7 @@ jobs:
             || { echo "FAIL: the packaged worker caches as '$PKGCACHE' and the site caches as '$LIVECACHE' - the APK would start with an empty cache for bytes it already ships"; exit 1; }
           echo "worker: caches as $PKGCACHE, the payload's own and the site's"
           for A in eon.js eon.css eon-open.js federation-crypto.js; do
-            WANT=$(unzip -p "$APK" assets/public/index.html | grep -oE "$A\?v=[0-9a-f]{8}" | head -1)
+            WANT=$(unzip -p "$APK" assets/public/index.html | grep -oE "$A\?v=[0-9a-f]{$LABEL_HEX}" | head -1)
             test -n "$WANT" || { echo "FAIL: the packaged index does not load $A"; exit 1; }
             grep -qF "$WANT" /tmp/apk-sw.js \
               || { echo "FAIL: the packaged worker does not precache $WANT"; exit 1; }
@@ -745,7 +754,7 @@ jobs:
           echo "worker: $(grep -o "var CACHE = '[^']*'" /tmp/apk-sw.js), precaching the packaged shell"
           # The page must be able to say which build it is: an APK whose page carries
           # no build identity can only be identified by its filename.
-          unzip -p "$APK" assets/public/index.html | grep -qE '<meta name="build" content="[^"]*[0-9a-f]{8}">' \
+          unzip -p "$APK" assets/public/index.html | grep -qE "<meta name=\"build\" content=\"[^\"]*[0-9a-f]{$CONTENT_HEX}\">" \
             || { echo "FAIL: the packaged page carries no build identity"; exit 1; }
           unzip -p "$APK" assets/public/index.html | grep -oE '<meta name="build"[^>]*>'
           # The rule: the APK ships the payload this build fetched. The page's build meta
