@@ -51,5 +51,34 @@ else
   out=$(python3 "$S" --before a --head b --paths-file "$T/none.txt" --served-file "$(served "$real")" --inputs-moved no)
   check false "the real content id against a document serving it" "$out"
 fi
+# 8. THE SERVED COMMIT IS NOT IN THE CLONE, WHICH IS THE NORMAL CASE IN CI. The checkout is shallow, and the
+#    workflow fetches the BEFORE commit by name - but the commit the site says it serves is a third commit,
+#    older than both. On the first run of this gate (52682928886) that made the closure unmeasured and
+#    deployed on a push that changed nothing the site serves. The gate now fetches that one commit itself;
+#    this case builds a real shallow clone, fetches only the before-commit the way the workflow does, and
+#    requires the answer to come from the content rather than from "could not be fetched".
+srcdir=$(mktemp -d)
+( cd "$srcdir" && git init -q . && git config user.email t@t && git config user.name t \
+  && mkdir -p alhayat-room/app && echo one > alhayat-room/app/x.js && echo '#!/usr/bin/env bash' > alhayat-room/build.sh \
+  && git add -A && git commit -qm served && echo two > alhayat-room/app/x.js && git commit -qam before \
+  && echo more > tools-ci-note.txt && git add -A && git commit -qm head )
+C_SERVED=$(git -C "$srcdir" rev-parse HEAD~2); C_BEFORE=$(git -C "$srcdir" rev-parse HEAD^); C_HEAD=$(git -C "$srcdir" rev-parse HEAD)
+shallow=$(mktemp -d)/clone
+git clone -q --depth=1 "file://$srcdir" "$shallow" 2>/dev/null
+git -C "$shallow" fetch -q --depth=1 origin "$C_BEFORE"
+printf '{"build": "v1111", "commit": "%s", "generated": "2026-12-30T00:00:00Z"}\n' "$C_SERVED" > "$srcdir/served-old.json"
+out=$(cd "$shallow" && python3 "$S" --before "$C_BEFORE" --head "$C_HEAD" --tree-id v1111 --served-file "$srcdir/served-old.json")
+check false "a shallow clone whose served commit has to be fetched" "$out"
+if git -C "$shallow" cat-file -e "$C_SERVED^{commit}" 2>/dev/null; then
+  echo "ok   the served commit was fetched into the shallow clone"
+else
+  echo "FAIL the served commit was never fetched, so the answer above came from something else"; fails=$((fails+1))
+fi
+case "$out" in *"could not be fetched"*) echo "FAIL the answer still says the served commit could not be fetched"; fails=$((fails+1));; esac
+# and a served commit that is nowhere in the remote: the answer must say so rather than skip
+printf '{"build": "v1111", "commit": "0123456789abcdef0123456789abcdef01234567", "generated": "2026-12-30T00:00:00Z"}\n' > "$srcdir/served-absent.json"
+out=$(cd "$shallow" && python3 "$S" --before "$C_BEFORE" --head "$C_HEAD" --tree-id v1111 --served-file "$srcdir/served-absent.json")
+check true "a served commit that cannot be fetched" "$out"
+
 if [ "$fails" -eq 0 ]; then echo "room-payload-changed-cases: all cases ok"; exit 0; fi
 echo "room-payload-changed-cases: $fails case(s) failed"; exit 1

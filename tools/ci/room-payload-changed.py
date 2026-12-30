@@ -107,14 +107,34 @@ def served_commit(served_file, served_url):
 INPUTS_OUTSIDE_THE_TREE = ("alhayat-room/build.sh", "tools/release/content-id.json")
 
 
+def have_commit(commit):
+    return subprocess.run(["git", "cat-file", "-e", "%s^{commit}" % commit], capture_output=True).returncode == 0
+
+
+def fetch_commit(commit):
+    """Ask the remote for the one commit the served document names.
+
+    WITHOUT THIS THE CLOSURE IS ALWAYS UNMEASURED, AND THE GATE ALWAYS DEPLOYS. The checkout is shallow, so a
+    served commit older than the pushed tip is absent from the clone - which is the normal case, because the
+    site only moves when a deploy runs. Measured on the first run of this gate (52682928886, 2026-12-30): it
+    answered "the commit the site serves (8b4999d97) is not in this clone ... deploying", and every push to
+    main would have taken the same branch, deployed, and made a throwaway account on the live Worker - the
+    measured failure (250 runs in 14.6 hours) the path list was built to prevent. One targeted fetch is
+    cheaper than a full-history clone and it is the only thing that lets the comparison happen at all.
+    """
+    p = subprocess.run(["git", "fetch", "-q", "--depth=1", "origin", commit], capture_output=True, text=True)
+    return p.returncode == 0
+
+
 def inputs_moved_since(commit, head):
     """(True, sentence) when an input the id cannot see moved after the commit the site names."""
     if not commit:
         return True, ("the served document names no commit, so whether build.sh and content-id.json moved since "
                       "it was published was not measured; deploying")
-    if subprocess.run(["git", "cat-file", "-e", "%s^{commit}" % commit], capture_output=True).returncode != 0:
-        return True, ("the commit the site serves (%s) is not in this clone, so whether build.sh and "
-                      "content-id.json moved since it was published was not measured; deploying" % commit[:9])
+    if not have_commit(commit) and not (fetch_commit(commit) and have_commit(commit)):
+        return True, ("the commit the site serves (%s) is not in this clone and could not be fetched, so whether "
+                      "build.sh and content-id.json moved since it was published was not measured; deploying"
+                      % commit[:9])
     p = subprocess.run(["git", "diff", "--name-only", commit, head, "--", *INPUTS_OUTSIDE_THE_TREE],
                        capture_output=True, text=True)
     if p.returncode != 0:
