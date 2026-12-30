@@ -152,14 +152,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PLANT: ${{ inputs.plant_icon_difference }}
+          PUBLISH_IN: ${{ inputs.publish }}
         run: |
           set -e
           # A PROOF RUN DOES NOT NEED A VERSION OF ITS OWN. This row exists so a cut cannot publish a downgrade;
           # a planted run publishes nothing (the publish job refuses plant_icon_difference) and is dispatched at
           # the version the tree already carries, so the newer-than-published rule is not applied to it and the
           # step says so instead of passing quietly.
-          if [ "${PLANT:-}" = "1" ]; then
-            echo "PLANTED RUN: the newer-than-published rule is not applied, because a planted run publishes nothing and is dispatched at the tree's own version"
+          # TWO INDEPENDENT INPUTS HAVE TO SAY THIS RUN PUBLISHES NOTHING before a guard steps aside. The plant
+          # flag alone is something a person types, and one typo in one input must not be enough to move a rule
+          # that exists to stop a downgrade publishing.
+          if [ "${PLANT:-}" = "1" ] && [ "${PUBLISH_IN:-}" != "true" ]; then
+            echo "PLANTED RUN, NOT A PUBLISH RUN: plant_icon_difference=1 and publish=false, so this run publishes nothing and is dispatched at the tree's own version. The newer-than-published rule is not applied to it."
             echo "WANT=${{ inputs.version }}" >> "$GITHUB_ENV"
             exit 0
           fi
