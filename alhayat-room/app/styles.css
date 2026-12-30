@@ -2643,7 +2643,11 @@ html[data-theme] .ws .ws-acts .btn-sm.ghost:active{
    where a tint cannot cost anyone the ability to see where they type. Held to the message body's own ink rather than
    to a threshold of its own: measured after the change, placeholder and marks both 12.83 in the dark theme and 8.80 in
    the light one against the same surfaces, from 4.56/5.35 and 3.93/1.29. */
-.ah-comp input::placeholder{color:var(--txt)}
+/* ONE STEP BELOW THE BODY, NOT AT IT AND NOT IN THE BROWSER'S DEFAULT. A placeholder at body strength reads as typed
+   text, and a box that looks filled is a defect in one sentence. --txt-80 measures 12.83 in the dark theme and 8.80 in
+   the light one against the same surfaces - a step below the message body's 19.46 and 12.34, and well clear of 4.5 in
+   both. The marks stay at body strength: a camera and a mic are found, not read. */
+.ah-comp input::placeholder{color:var(--txt-80)}
 .ah-comp .ah-att{color:var(--txt)}
 .ah-att{flex:0 0 auto;width:34px;height:34px;border-radius:10px;border:1px solid var(--accent-line);
   background:var(--accent-soft);color:var(--accent);font-size:15px;line-height:1;cursor:pointer;

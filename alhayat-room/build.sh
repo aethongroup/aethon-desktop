@@ -18,6 +18,11 @@ node check/self-notes.mjs || exit 1
 # refused with a sentence, and the teacher's closing note still lands; a room that refuses everything would pass one
 # case and fail the other two, which is why the check carries all of them.
 node check/session-gate.mjs || exit 1
+# AND THE SCREEN FOLLOWS THE DOOR. The server's cases prove the refusal; this drives a real page through the three
+# moments - open, ended, reopened - because the defect it was written for passed every static rule in this build: the
+# ended markup existed, the state answer arrived, and the composer was still drawn, because the markup had landed in
+# the wrong thread. Exit 3 means no browser here: that is said out loud and is not a pass.
+node check/chat-ended-page.mjs || { rc=$?; if [ "$rc" = "3" ]; then echo "NOTE: chat-ended-page could not run here (no browser) - not a pass"; else exit 1; fi; }
 # THE LANGUAGE PACKS AND THE PICKER ARE THE SAME PROMISE. i18n-LANGUAGES.md has said since 2026-12-23 that the
 # picker shows a language only when its key set is complete, and named a build check as the promise; there was
 # none until 2026-12-25. It plants each defect in a scratch copy first, because a gate nobody has seen fail is

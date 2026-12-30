@@ -17,7 +17,11 @@ import http from "node:http";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const PORT = 8139, WEB = 8138, CDP = 9339;
+/* THE ROOM LISTENS ON 8100, AND THAT IS NOT A CHOICE THIS CHECK MAKES. chat.js resolves the room for an http page as
+   127.0.0.1:8100 (its own fallback for a local package), so a check that puts the room on any other port drives a page
+   talking to nothing - which is exactly how this check first failed: the section drew, no groups arrived, and the
+   failure read as "no composer". */
+const PORT = 8100, WEB = 8138, CDP = 9339;
 let cases = 0, failed = 0;
 const check = (n, ok, d) => { console.log(`${ok ? "PASS" : "FAIL"} chat-ended-page: ${n}${ok ? "" : " -> " + JSON.stringify(d)}`); ok ? cases++ : failed++; };
 
@@ -85,12 +89,12 @@ try {
     /* WAIT FOR THE TILE, DO NOT ASSUME IT. The section draws its groups from the stream, so a fixed sleep is a race
        that fails as "no composer" rather than as "the tile was not there yet". */
     let clicked = false;
-    for (let i = 0; i < 30 && !clicked; i++) {
+    for (let i = 0; i < 60 && !clicked; i++) {
       const r = await send("Runtime.evaluate", { expression: `(function(){var t=document.querySelector('[data-chat="open"][data-id="${gid}"]');if(!t)return false;t.click();return true;})()`, returnByValue: true }, sid);
       clicked = !!(r.result && r.result.result && r.result.result.value);
-      if (!clicked) await sleep(200);
+      if (!clicked) await sleep(250);
     }
-    if (!clicked) { const w = await send("Runtime.evaluate", { expression: `JSON.stringify({tiles:document.querySelectorAll('[data-chat="open"]').length,chat:!!document.querySelector('.chatsec')})`, returnByValue: true }, sid); throw new Error("the group tile never appeared: " + (w.result && w.result.result && w.result.result.value)); }
+    if (!clicked) { const w = await send("Runtime.evaluate", { expression: `JSON.stringify({tiles:document.querySelectorAll('[data-chat="open"]').length,chat:!!document.querySelector('.chatsec'),text:(document.querySelector('.chatsec')||document.body).innerText.replace(/\s+/g,' ').slice(0,140),tok:!!localStorage.getItem('ah.token')})`, returnByValue: true }, sid); throw new Error("the group tile never appeared: " + (w.result && w.result.result && w.result.result.value)); }
     await sleep(1800);
   };
   const read = async () => {
