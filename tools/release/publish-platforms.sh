@@ -342,9 +342,16 @@ else
   gh workflow run feed-due.yml --ref main -R "$REPO" >/dev/null 2>&1 \
     && echo "feed: asked feed-due.yml on main to look at the mark" \
     || echo "feed: could not ask feed-due.yml to regenerate (nothing failed here - the publish stands)"
+  # THE BOUND IS MEASURED, NOT CHOSEN. 2026-12-30, forge-android-v1.0.60: the release was published at
+  # 00:37:54Z and the route still served 1.0.57 at 282s, then served 1.0.60 minutes later - so the gap is
+  # longer than the 300s this used to wait, and that wait was a guess. 900s is a bandage over someone else's
+  # latency, not the fix: the structural one is that the cut writes the pointer it publishes, so there is no
+  # gap to wait out. Until then poll past the measured 282s and say the number waited and the bound it was
+  # waited against, so the next person can see which one ran out.
+  FEED_BOUND=900
   FEED_READ=0
   node "$HERE/feed-carries-cut.mjs" --product "$FEED_PRODUCT" --version "$FEED_VERSION" \
-    --platform "$FEED_PLATFORM" ${FEED_MATCH:+"$FEED_MATCH"} --timeout 300 --interval 20 > /tmp/feed-check.txt 2>&1 || FEED_READ=$?
+    --platform "$FEED_PLATFORM" ${FEED_MATCH:+"$FEED_MATCH"} --timeout "$FEED_BOUND" --interval 20 > /tmp/feed-check.txt 2>&1 || FEED_READ=$?
   cat /tmp/feed-check.txt
   if [ "$FEED_READ" = "0" ]; then
     echo "feed: the feed carries $FEED_PRODUCT $FEED_PLATFORM $FEED_VERSION"

@@ -258,7 +258,7 @@ if (IS_PROGRAM) {
       }
       last = v;
       if (Date.now() - started + interval * 1000 > timeout * 1000) {
-        console.error(`FAIL: this cut published ${product} ${version} and the route does not carry it after ${Math.round((Date.now() - started) / 1000)}s: ${v.why}. The release exists and the route is advertising something else, which is how a person installs an old build and reports a bug already fixed.`);
+        console.error(`FAIL: this cut published ${product} ${version} and the route does not carry it after ${Math.round((Date.now() - started) / 1000)}s (waited against a bound of ${timeout}s, reading every ${interval}s): ${v.why}. The release exists and the route is advertising something else, which is how a person installs an old build and reports a bug already fixed.`);
         process.exit(1);
       }
       await new Promise((s) => setTimeout(s, interval * 1000));
@@ -283,7 +283,7 @@ if (IS_PROGRAM) {
     }
     last = v;
     if (Date.now() - started + interval * 1000 > timeout * 1000) {
-      console.error(`FAIL: this cut published ${product} ${version} and the feed does not carry it after ${Math.round((Date.now() - started) / 1000)}s: ${v.reason}. The release exists and the feed is advertising something else, which is how a person installs an old build and reports a bug already fixed.`);
+      console.error(`FAIL: this cut published ${product} ${version} and the feed does not carry it after ${Math.round((Date.now() - started) / 1000)}s (waited against a bound of ${timeout}s, reading every ${interval}s): ${v.reason}. The release exists and the feed is advertising something else, which is how a person installs an old build and reports a bug already fixed.`);
       process.exit(1);
     }
     await new Promise((s) => setTimeout(s, interval * 1000));
