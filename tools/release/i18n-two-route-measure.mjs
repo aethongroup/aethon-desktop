@@ -39,7 +39,7 @@ async function ask(route, strings, target) {
     : { strings, source: 'en', target, model: 'llama', max_tokens: 320, concurrency: 4 };
   const r = await fetch(ENDPOINT + (route === 'm2m' ? M2M.path : INSTRUCT.path), {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
+    headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)', 'x-aethon-product': 'aethon-desktop' },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(60000)
   });

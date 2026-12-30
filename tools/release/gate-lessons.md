@@ -6555,7 +6555,7 @@ to dissolve it.
 The same sweep found a second, quieter defect in the same family: `aethongroup.com` is not ours either. It resolves
 to porkbun hosting and redirects to the investment firm above, and `aethon.group` belongs to a construction
 consultancy. Our surfaces are `*.pages.dev`. Thirty-six user-agent strings in `tools/` still name
-`+https://aethongroup.com` as our contact URL, and two committer identities use an address at that domain
+`+https://datumhq.pages.dev` as our contact URL, and two committer identities use an address at that domain
 (`orion-android.yml:1316`, `nur-web/deploy.sh:642`). None of them is a link a visitor follows - checked the live
 pages, the install page and every release body in six repositories, and none carries the domain - but a contact
 URL that lands on someone else's business is a fact worth fixing on purpose rather than by accident.

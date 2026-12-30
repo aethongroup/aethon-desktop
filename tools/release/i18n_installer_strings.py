@@ -59,7 +59,7 @@ def post(strings, tag, model=MODEL):
                        'max_tokens': 320, 'concurrency': 2}).encode()
     req = urllib.request.Request(WORKER, data=body, headers={
         'content-type': 'application/json',
-        'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)',
+        'user-agent': 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)',
         # ORION's setup wizard: the kit these sentences belong to, so the spend is billed to the product that owns it.
         'x-aethon-product': 'aethon-desktop/orion'})
     with urllib.request.urlopen(req, timeout=180) as r:

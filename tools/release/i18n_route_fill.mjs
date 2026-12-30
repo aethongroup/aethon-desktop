@@ -187,7 +187,7 @@ async function secondRenderings(list, code) {
   try {
     const r = await fetch(ENDPOINT + '/translate-instruct', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
+      headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)', 'x-aethon-product': 'aethon-desktop' },
       body: JSON.stringify({ strings: list.map(String), source: 'en', target: bare(code), model: 'llama', max_tokens: 320, concurrency: 4 }),
       signal: AbortSignal.timeout(60000)
     });
@@ -206,7 +206,7 @@ async function secondRendering(text, code) {
   try {
     const r = await fetch(ENDPOINT + '/translate-instruct', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
+      headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)', 'x-aethon-product': 'aethon-desktop' },
       body: JSON.stringify({ strings: [String(text)], source: 'en', target: bare(code), model: 'llama', max_tokens: 320, concurrency: 1 }),
       signal: AbortSignal.timeout(60000)
     });
@@ -962,7 +962,7 @@ for (const code of targets) {
     for (let attempt = 0; attempt < 2 && !gaveUp; attempt++) {
     try {
       r = await fetch(ENDPOINT + endpoint, {
-        method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
+        method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)', 'x-aethon-product': 'aethon-desktop' },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(60000)
       });
@@ -1099,7 +1099,7 @@ for (const code of targets) {
       });
       if (asked.length) {
         const br = await fetch(ENDPOINT + '/translate', {
-          method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)' },
+          method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)' },
           body: JSON.stringify({ strings: asked.map((x) => String(x.out)), source: target, target: 'en' }),
           signal: AbortSignal.timeout(60000)
         });

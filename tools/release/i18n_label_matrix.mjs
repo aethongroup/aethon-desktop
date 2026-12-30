@@ -63,7 +63,7 @@ for (const code of list) {
     const chunk = missing.slice(i, i + BATCH);
     asked += chunk.length;
     const r = await fetch('https://datum-tr.aethongroup.workers.dev/translate-instruct', {
-      method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
+      method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)', 'x-aethon-product': 'aethon-desktop' },
       body: JSON.stringify({ strings: chunk, source: 'en', target: base, model: 'llama', max_tokens: 320, concurrency: 4 }),
     });
     const j = await r.json().catch(() => ({}));

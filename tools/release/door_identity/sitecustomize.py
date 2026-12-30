@@ -11,7 +11,7 @@ plain URL becomes a Request carrying the headers, and a Request gets the headers
 import os
 
 DOOR = ('datum-tr.aethongroup.workers.dev',)
-UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)'
+UA = 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)'
 PRODUCT = os.environ.get('AETHON_PRODUCT')
 
 

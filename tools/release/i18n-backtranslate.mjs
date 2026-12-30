@@ -40,7 +40,7 @@ for (const [code, keys] of Object.entries(cells)) {
   let out = {}, model = null, err = null;
   try {
     /* This tool reads one tree and that tree is PRISM's, so it can name the product it spends on without asking. */
-    const r = await fetch(WORKER, { method:'POST', headers:{'content-type':'application/json',accept:'application/json','user-agent':'aethon-translate-client/1.0 (+https://aethongroup.com)','x-aethon-product':'aethon-desktop/prism'},
+    const r = await fetch(WORKER, { method:'POST', headers:{'content-type':'application/json',accept:'application/json','user-agent':'aethon-translate-client/1.0 (+https://datumhq.pages.dev)','x-aethon-product':'aethon-desktop/prism'},
       body: JSON.stringify({ source: code, target: 'en', strings }), signal: AbortSignal.timeout(30000) });
     if (!r.ok) { err = 'http ' + r.status; if (r.status === 429 || r.status === 403) refused = err; }
     else { const j = await r.json(); model = j.model || null;

@@ -85,7 +85,7 @@ const CONSEC_FAIL = Number(opt('consec', '6')) || 6;
 import { proveCell, Refusals } from './i18n-prove-gate.mjs';
 const SIDECAR = path.resolve(opt('sidecar', 'tools/release/prism-i18n-provenance.json'));
 const refused = new Refusals(opt('refusals', 'tools/release/prism-i18n-refusals.json'));
-const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
+const UA = 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)';
 /* Every call names the product it fills for: an unlabelled fill arrives at the door as one anonymous
  * client shape, which is why nobody could see that the fill scripts were spending the account's pool. */
 const UA_HEADERS = { 'user-agent': UA, 'x-aethon-product': 'prism' };

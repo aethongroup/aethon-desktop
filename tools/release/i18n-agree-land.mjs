@@ -202,7 +202,7 @@ async function judge(source, candidate, locale) {
   try {
   const r = await fetch(ENDPOINT + '/judge', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop' },
+    headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)', 'x-aethon-product': 'aethon-desktop' },
     body: JSON.stringify({ source, candidate, locale, model: JUDGE_MODEL }),
     signal: AbortSignal.timeout(30000)
   });

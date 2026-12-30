@@ -263,7 +263,7 @@ async function callRoute(url, locale, cells) {
   const t0 = Date.now();
   const r = await fetch(url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'user-agent': 'aethon-i18n-fill/1.0 (+https://aethongroup.com)' },
+    headers: { 'content-type': 'application/json', 'user-agent': 'aethon-i18n-fill/1.0 (+https://datumhq.pages.dev)' },
     body: JSON.stringify({ locale, cells }),
   });
   const text = await r.text();

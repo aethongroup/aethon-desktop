@@ -414,7 +414,7 @@ function recordRefusal(why) {
 /* ---- the route ---- */
 /* Every call names the product it is filling for. Until it did, the whole fleet's fills arrived at the door as
  * one anonymous client shape, so nobody could see that it was the fill scripts spending the account's pool. */
-const UA = { 'content-type': 'application/json', accept: 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop/' + PRODUCT };
+const UA = { 'content-type': 'application/json', accept: 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)', 'x-aethon-product': 'aethon-desktop/' + PRODUCT };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let refusedAll = false;
 let emptyStreak = 0;

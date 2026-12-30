@@ -135,7 +135,7 @@ function judge(src, out) {
 /* The label names the product being filled. --product wins; otherwise it is read off --web, which is the tree this
    fill writes into, so a lucid run says lucid rather than borrowing a name. */
 const PRODUCT = String(opt('product', '') || (String(opt('web', 'lucid-web')).match(/^[a-z]+/) || [''])[0] || 'door-measurement').toLowerCase();
-const DOOR_LABEL = { 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop/' + PRODUCT };
+const DOOR_LABEL = { 'user-agent': 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)', 'x-aethon-product': 'aethon-desktop/' + PRODUCT };
 
 async function callRoute(base, route, target, strings) {
   const t0 = Date.now();

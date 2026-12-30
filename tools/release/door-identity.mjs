@@ -20,7 +20,7 @@
 import os from 'node:os';
 
 const DOOR = /datum-tr\.aethongroup\.workers\.dev|\/translate(-instruct)?(\b|\/|\?|$)/;
-const UA = 'aethon-translate-client/1.0 (+https://aethongroup.com)';
+const UA = 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)';
 
 export const REPO = 'aethon-desktop';
 export const labelFor = (product, script) => {

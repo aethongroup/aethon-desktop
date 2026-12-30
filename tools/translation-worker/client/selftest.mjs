@@ -138,7 +138,7 @@ const checks = [
   ["memory hit counted, not sent", e.from_memory === 1 && e.accepted === 1],
   ["wrote only the new keys", e.wrote === 2 && e.added_keys === 1],
   ["batch carried the English, not the key names", seen.length === 1 && seen[0].strings.join("|") === "Window @@0@@ closed|Save changes|ORION is ready"],
-  ["every request names the client", uaSeen.length === 1 && uaSeen[0] === "aethon-translate-client/1.0 (+https://aethongroup.com)"],
+  ["every request names the client", uaSeen.length === 1 && uaSeen[0] === "aethon-translate-client/1.0 (+https://datumhq.pages.dev)"],
   ["a 1010 stops the run at the first locale that needs a request", rep3.totals.aborted === "cloudflare_1010" && String(rep3.locales.fr.error || "").startsWith("cloudflare_1010") && rep3.locales.it === undefined],
   ["Latin answer refused for a Gujarati pack", pack2.k9 === undefined && rep2.locales.gu.rejected.wrong_script === 1],
 ];

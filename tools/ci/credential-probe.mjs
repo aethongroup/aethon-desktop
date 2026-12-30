@@ -33,7 +33,7 @@ const gh = (token) => ({ Authorization: `Bearer ${token}`, Accept: 'application/
 
 /* A probe measures the door, so it says so: the label is the one the door admits for infrastructure, not a
    product name it would then bill a product for. */
-const DOOR_LABEL = { 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'aethon-desktop/door-measurement' };
+const DOOR_LABEL = { 'user-agent': 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)', 'x-aethon-product': 'aethon-desktop/door-measurement' };
 
 async function ask(url, init = {}) {
   const res = await fetch(url, { ...init, headers: { ...DOOR_LABEL, ...(init.headers || {}) }, redirect: 'error', signal: AbortSignal.timeout(12000) });

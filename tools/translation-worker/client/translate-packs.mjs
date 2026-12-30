@@ -38,7 +38,7 @@ if (!WORKER) {
 }
 // Cloudflare answers a bare programmatic client with 1010 before the worker ever sees the request,
 // and the refusal looks like the worker's own. An explicit, identifiable agent avoids it.
-const UA = "aethon-translate-client/1.0 (+https://aethongroup.com)";
+const UA = "aethon-translate-client/1.0 (+https://datumhq.pages.dev)";
 // The product the packs belong to. AETHON_PRODUCT is set by tools/release/i18n-run.sh; without it this client
 // still says something true about itself (it measures the worker) rather than nothing at all.
 const PRODUCT = String(process.env.AETHON_PRODUCT || "door-measurement").toLowerCase();

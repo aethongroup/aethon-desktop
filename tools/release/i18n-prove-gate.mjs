@@ -22,7 +22,7 @@ import { spawnSync } from 'node:child_process';
 import { verdictTwo } from './i18n_roundtrip_prover.mjs';
 
 const DOOR = process.env.I18N_DOOR || 'https://datum-tr.aethongroup.workers.dev';
-const UA = { 'user-agent': 'aethon-translate-client/1.0 (+https://aethongroup.com)', 'x-aethon-product': 'i18n-prove-gate' };
+const UA = { 'user-agent': 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)', 'x-aethon-product': 'i18n-prove-gate' };
 
 async function post(route, body, tries = 2) {
   for (let i = 0; i < tries; i++) {
