@@ -144,12 +144,6 @@
     "reason": "nine keys landed in the English reference and in the Arabic pack on 2026-12-29 (a launch-failure line) and no other pack was filled for them, so every pack's gap grew at once; the packs are not filled yet because the queue is behind the allocation, and a machine fill of a key nobody has read is the thing this lane does not do",
     "added": "2026-12-29",
     "expires": "2027-03-31"
-   },
-   {
-    "key": "Android 13 and newer keeps the next step greyed out until this is on, because CORTEX was installed from a file",
-    "reason": "REMOVED FROM THE ENGLISH REFERENCE on 2026-12-29 because no code asks for it (the full sentence is referenced at cortex/desk-src/app/app.js:4206 and cortex/site-src/src/shade.js:205, the prefix nowhere). Four packs still carry it, so the union still counts it and every pack that lacks it reads one cell short of a key the program never asks for. The entry is not a fill gap: it stops the gate reporting a dead key as debt, and it goes when the four packs drop the key or when this tool reads the English reference instead of the union.",
-    "added": "2026-12-29",
-    "expires": "2027-03-31"
    }
   ],
   "co": {
