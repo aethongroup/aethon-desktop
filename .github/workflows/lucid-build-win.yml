@@ -263,6 +263,8 @@ jobs:
           VERSION: ${{ inputs.version }}
           TAG: ${{ inputs.tag }}
           REPO: ${{ github.repository }}
+          # See the linux leg: the release object must name the payload's commit, not the workflow's.
+          SRC_SHA: ${{ inputs.source_sha }}
         # Teed, not swallowed: the first-install probe prints its target and its verdict to this log, and the
         # release carries that log as an asset so a reader does not have to sign in to Actions to see what was
         # installed twenty times. pipefail is set so a failing build is still a failing step.
