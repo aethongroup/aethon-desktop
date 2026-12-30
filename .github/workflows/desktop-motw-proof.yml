@@ -162,7 +162,7 @@ jobs:
             }
             default {
               $line = ($out | Where-Object { $_ -match '^FAIL' } | Select-Object -First 1)
-              if (-not $line) { $line = "FAIL: the gate exited $rc and the step above says what it saw" }
+              if (-not $line) { $line = "FAIL: the gate exited $rc and none of its $($out.Count) line(s) began with FAIL, so this row carries the exit code and not a cause; the lines it printed are above" }
               "$line" | Set-Content -Path ev/verdict.txt
             }
           }

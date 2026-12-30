@@ -123,7 +123,7 @@ jobs:
           # that ends this step without reaching a PASS or the explicit COULD-NOT-RUN below is a failure of the
           # claim, so FAIL is written first and overwritten only by something that measured.
           New-Item -ItemType Directory -Force -Path ev | Out-Null
-          "FAIL: the photograph step ended without reaching its own verdict; the step above says what it saw" | Out-File ev/verdict.txt -Encoding utf8
+          "FAIL: this photograph step ended before writing a verdict of its own - this row is written at the start of the step and replaced only by a row that measured, so nothing in it is a finding about the installer" | Out-File ev/verdict.txt -Encoding utf8
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $dir = Join-Path $env:RUNNER_TEMP 'ui-frames'
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
