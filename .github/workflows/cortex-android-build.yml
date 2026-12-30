@@ -272,9 +272,15 @@ jobs:
           # looks like a pass. Read any value, then assert it is a build id, so an empty or wrong stamp
           # still fails.
           stamp_of() { sed -nE 's/.*<meta name="build" content="([^"]*)".*/\1/p' | head -1; }
+          # A BUILD ID IS v AND AT LEAST SEVEN HEX, which is the shape the rest of the fleet already accepts
+          # (tools/ci/served-doc-commit.sh, cortex-site-behind.yml, lucid-web-deploy.yml all spell it {7,}).
+          # This copy pinned exactly seven and the site's ids grew to eleven, so run 52637413912 refused a stamp
+          # that was identical on both sides: "packaged web build: vdbb5110ba951 | live web build: vdbb5110ba951"
+          # followed by "FAIL: the packaged page's stamp is not a build id: vdbb5110ba951". A guard narrower than
+          # the thing it guards does not check the build, it stops every build.
           is_build_id() {
             case "$1" in
-              v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) return 0 ;;
+              v[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*) return 0 ;;
               [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) return 0 ;;
               *) return 1 ;;
             esac
