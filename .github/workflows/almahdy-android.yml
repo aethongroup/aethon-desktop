@@ -1519,6 +1519,65 @@ jobs:
           fi
           command -v ffprobe >/dev/null || { echo "COULD-NOT-RUN: ffmpeg is installed but ffprobe is not on PATH, so nothing here can read a recording"; exit 3; }
           ffprobe -version | head -1
+      # THE FETCH THIS JOB'S STEP READS HAD TO MOVE WITH IT. This job's "Measure the previous build" step reads
+      # steps.prevrelease.outputs.state and the APK at /tmp/prev-release.apk, and both lived in the android job:
+      # a steps context is per job, so the reference was undefined and the state was always empty - the step took
+      # its COULD-NOT-RUN branch on every run and blamed a fetch it had never seen, while the Android 11 pair went
+      # unmeasured and the gate fell back to the recorded baseline. actionlint refused the file for it. The fetch
+      # runs here now, in this job, so the answer and the file are on the same runner as the emulator that reads them.
+      - name: Fetch the previous release, so its opening gap is measured on this same emulator
+        id: prevrelease
+        # THE SECOND ROW THAT MEASURED THE MACHINE. Run 50973634991 read a 448 ms opening gap on a package whose
+        # classes.dex, resources.arsc, AndroidManifest.xml and assets/version.json were byte-for-byte those of the package
+        # that read 111 ms two runs earlier, and the row went red against a fixed 400 ms ceiling. So the previous
+        # release's own APK is fetched here and measured INSIDE the emulator step below, where adb exists - the same
+        # mistake was made once already with the page-paint measurement, and it answered "adb is not on this machine".
+        shell: bash
+        run: |
+          set -uo pipefail
+          rm -f /tmp/prev-release.apk
+          echo "state=unreadable" >> "$GITHUB_OUTPUT"
+          # THIS STEP DECIDES ONCE, AND THE STEP BELOW READS THE ANSWER. It used to fetch the same URL a
+          # second time in its own step, with the same fallback, so the two rows could disagree about what the
+          # feed said and neither could tell "this product has never released" from "the download failed".
+          #
+          # THREE STATES, THREE ANSWERS, and the feed's own answer is what separates them:
+          #   the feed could not be read at all          COULD-NOT-RUN, exit 3
+          #   it answered, and it names no release url    NOT APPLICABLE, exit 0 - there is no previous
+          #                                              release, and the feed is the declaration
+          #   it names one and the download failed        COULD-NOT-RUN, exit 3
+          FEED=$(curl -fsSL --max-time 25 https://datum-dl.pages.dev/version/almahdy/android || true)
+          if [ -z "$FEED" ]; then
+            echo "COULD-NOT-RUN: the downloads feed for almahdy/android answered nothing, so whether a previous release exists - and what its opening gap is - was not measured"
+            exit 3
+          fi
+          PARSED=$(printf '%s' "$FEED" | python3 -c 'import json,sys
+          try:
+              d = json.load(sys.stdin)
+          except Exception:
+              print("bad"); print(""); raise SystemExit(0)
+          print("ok"); print(d.get("url") or "")' 2>/dev/null || true)
+          FEED_STATE=$(printf '%s' "$PARSED" | sed -n 1p)
+          URL=$(printf '%s' "$PARSED" | sed -n 2p)
+          if [ "$FEED_STATE" != "ok" ]; then
+            echo "COULD-NOT-RUN: the downloads feed answered something that is not the version document, so whether a previous release exists was not measured"
+            exit 3
+          fi
+          if [ -z "$URL" ]; then
+            echo "NOT APPLICABLE: the downloads feed answers for almahdy/android and names no release url, so there is no previous release to measure this run's opening gap against. The feed's own answer is the declaration."
+            echo "::notice title=NOT APPLICABLE - the previous release::the feed names no previous release for almahdy/android, so there is no opening gap to measure"
+            echo "state=no-release" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "the previous release is at $URL"
+          if ! curl -fsSL --max-time 120 -o /tmp/prev-release.apk "$URL"; then
+            echo "COULD-NOT-RUN: the feed names a previous release at $URL and its APK could not be downloaded, so its opening gap is not measured on this runner and the row will judge against the ceiling alone and say so"
+            exit 3
+          fi
+          echo "downloaded $(stat -c%s /tmp/prev-release.apk) bytes, sha256 $(sha256sum /tmp/prev-release.apk | cut -d' ' -f1)"
+          echo "state=downloaded" >> "$GITHUB_OUTPUT"
+          echo "it is measured inside the emulator step below, where adb exists"
+
       - name: Measure the previous build on this runner, before the candidate
         # THE MACHINE IS REMOVED, NOT CORRECTED FOR. The page-paint row compared the candidate's number with one recorded
         # from an earlier run on a different machine, and every correction for the difference was wrong in one direction or
