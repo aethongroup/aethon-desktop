@@ -17,8 +17,8 @@
  },
  "alhayat-room-parity.yml": {
   "parity": {
-   "hidden": 1,
-   "suites": 2
+   "hidden": 0,
+   "suites": 1
   }
  },
  "alhayat-room-web-deploy.yml": {
