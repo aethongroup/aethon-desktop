@@ -516,6 +516,7 @@
     "tools/ci/verdict-ledger.sh",
     "tools/ci/version-literal-defaults.test.sh",
     "tools/ci/workflow-checkout-guard.sh",
+    "tools/ci/workflow-env-reads.py",
     "tools/desktop/dot-tones.mjs",
     "tools/desktop/proof/build-record-commit.test.mjs",
     "tools/desktop/proof/build-record-head.mjs",
