@@ -80,11 +80,8 @@ jobs:
           set -uo pipefail
           python3 tools/release/route-freshness.py 2>&1 | tee /tmp/cross-check.txt
           rc=${PIPESTATUS[0]}
-          case "$rc" in
-            0) echo "cross-check: AGREE" ;;
-            1) echo "::error title=the cross-check diverged::the COMPARE line above names the differing names, and the reviewed numbers are printed beside the measured ones" ;;
-            3) echo "::error title=the cross-check could not measure::this is not a pass - the line above says which read failed" ;;
-            124) echo "::error title=the cross-check was cut by the harness::this is not a verdict; re-run it" ;;
-            *) echo "::error title=the cross-check exited $rc::read the output above" ;;
-          esac
-          exit "$rc"
+          # THROUGH THE ADAPTER, NOT RE-EXITED BY HAND. A 3 that arrives as a plain red carries only the number,
+          # and this check's 3 means the lists could not be read: nothing was compared, which is not the same
+          # finding as the lists disagreeing. gate-exit.sh prints that distinction in the annotation and keeps
+          # the two apart, so a reader at 2am does not read "could not look" as "the names differ".
+          bash tools/release/gate-exit.sh "the cross-check against the lists just read" "$rc" /tmp/cross-check.txt
