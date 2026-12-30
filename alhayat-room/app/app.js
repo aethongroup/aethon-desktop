@@ -54,6 +54,49 @@ const APP_BUILD = (function () {
     return (m && m.content) || "";
   } catch { return ""; }
 })();
+/* A PICKER THAT WEARS THE APP, NOT THE OPERATING SYSTEM. Measured 2026-12-30 from his photograph of the code
+   screen: a native <select> opens its list with the OS's own panel - a white sheet in the dark theme, the system
+   font, a blue highlight on the current row, and a fixed height that runs far past its options. `appearance:none`
+   styles the closed control and nothing about the open one, because the open one is not in the document at all.
+   So every picker is drawn from these pieces: a control that shows the current value, a panel that takes the
+   theme's background, text, font, border and accent, and a height that is its own options' height. */
+function pickerHTML(id, cls, items, cur, label) {
+  const now = items.find((i) => i.v === cur) || items[0] || { v: "", label: "" };
+  const rows = items.map((i) =>
+    `<button type="button" class="pick-row${i.v === now.v ? " on" : ""}" data-v="${escH(i.v)}" role="option" aria-selected="${i.v === now.v}">${escH(i.label)}</button>`).join("");
+  return `<div class="pick${cls ? " " + cls : ""}" data-pick="${id}">` +
+    `<button type="button" class="pick-ctl" id="${id}" aria-haspopup="listbox" aria-expanded="false" aria-label="${escH(label || "")}" title="${escH(label || "")}"><span class="pick-cur">${escH(now.label)}</span></button>` +
+    `<div class="pick-panel" role="listbox" hidden>${rows}</div></div>`;
+}
+/* THE PANEL CLOSES ON A CLICK ANYWHERE ELSE, WHICH IS WHAT A POPUP OWES A PERSON. One listener for the whole
+   document rather than one per picker: a screen can be redrawn many times a second and a listener per render is
+   how this file has leaked handlers before. */
+document.addEventListener("click", () => {
+  document.querySelectorAll(".pick-panel:not([hidden])").forEach((p) => {
+    p.hidden = true;
+    const c = p.parentElement && p.parentElement.querySelector(".pick-ctl");
+    if (c) c.setAttribute("aria-expanded", "false");
+  });
+});
+function wirePicker(root, id, onPick) {
+  const box = (root || document).querySelector(`[data-pick="${id}"]`);
+  if (!box) return;
+  const ctl = box.querySelector(".pick-ctl"), panel = box.querySelector(".pick-panel");
+  if (!ctl || !panel) return;
+  const close = () => { panel.hidden = true; ctl.setAttribute("aria-expanded", "false"); };
+  ctl.onclick = (e) => {
+    e.stopPropagation();
+    const wasOpen = !panel.hidden;
+    document.querySelectorAll(".pick-panel:not([hidden])").forEach((p) => { p.hidden = true; });
+    panel.hidden = wasOpen;
+    ctl.setAttribute("aria-expanded", String(!wasOpen));
+  };
+  panel.querySelectorAll(".pick-row").forEach((r) => {
+    r.onclick = (e) => { e.stopPropagation(); close(); onPick(r.dataset.v); };
+  });
+  box.onkeydown = (e) => { if (e.key === "Escape") { close(); ctl.focus(); } };
+}
+
 function verCmp(a, b) {
   const x = String(a || "0").split(".").map((n) => parseInt(n, 10) || 0);
   const y = String(b || "0").split(".").map((n) => parseInt(n, 10) || 0);
@@ -2285,7 +2328,7 @@ function viewCode() {
   return `<div class="codefit"><div class="hd"><div><h1>${t("nav_code")}</h1></div>
     <div class="code-tools">
       ${runBtn}
-      ${list.length ? `<select class="lang-pick" id="codeLang" aria-label="${t("code_lang")}" title="${t("code_lang")}">${opts}</select>` : ""}</div></div>
+      ${list.length ? pickerHTML("codeLang", "lang-pick", list.map((l) => ({ v: l.id, label: l.name })), cur, t("code_lang")) : ""}</div></div>
   <div id="wsHost"></div>
   <!-- THE LIVE CARD IS NOT ON THIS SCREEN. It was the panel that sat under the editor in 1.5.265 and took the code
        area's height, which is the thing he rejected. The explanation he asked for is the sheet the toolbar control
@@ -2677,8 +2720,8 @@ function wire() {
   }
   document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
   /* the code screen's picker: one handler, attached after every render, because the header is redrawn */
-  const lp = document.getElementById("codeLang");
-  if (lp) lp.onchange = () => { try { window.WS.pickLang(lp.value); } catch (e) { console.error("code language", e); } render(); };
+  /* the picker is the app's own now, so it answers to a row click rather than to a change on a control the OS draws */
+  wirePicker(document, "codeLang", (v) => { try { window.WS.pickLang(v); } catch (e) { console.error("code language", e); } render(); });
   document.querySelectorAll("[data-theme]:not(html)").forEach((b) => b.onclick = () => setTheme(b.dataset.theme));
   document.querySelectorAll("[data-booklook]").forEach((b) => b.onclick = () => {
     if (window.LIB) window.LIB.setSetting(b.dataset.booklook);

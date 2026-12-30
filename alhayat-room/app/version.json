@@ -1,10 +1,10 @@
 {
-  "version": "1.5.343",
-  "webVersion": "1.5.343",
+  "version": "1.5.344",
+  "webVersion": "1.5.344",
   "date": "2026-12-30",
   "notes": {
-    "ar": "تغيير الألوان رجع بطيء زي ما طلبت: لون كل 9 ثواني بدل 4.5، واللون بيوصل بالتدريج ويمشي بالتدريج. الألوان نفسها اللي اخترتها ما اتغيرتش.",
-    "en": "The colour change is slow again, as you asked: nine seconds a colour instead of 4.5, each one arriving and leaving gradually. The colour sets themselves are unchanged."
+    "ar": "قائمة اختيار اللغة في شاشة الكود بقت من البرنامج نفسه: خلفية ونص وخط ألوان البرنامج، وطولها على قد اختياراتها مش شيت طويل أبيض.",
+    "en": "The language picker on the code screen is the app's own list now: the app's background, text, font and accent, and a height that is its options rather than a long white sheet."
   },
   "id_def": 4
 }
