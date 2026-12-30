@@ -2,11 +2,11 @@
  "locale": "es",
  "pack": "es.json",
  "reviewed": false,
- "keys": 1164,
- "translated": 1138,
+ "keys": 1163,
+ "translated": 1137,
  "echoed": 26,
  "origin": {},
  "reviewed_keys": [],
- "pack_sha256": "aa5ba0c6b11714946bce96d19909608fe3ff6d8f61f20eea64d61fbc1ff9adab",
- "pack_bytes": 82436
+ "pack_sha256": "2684ce48bbb50c695044324a75bc19bec277208d4982db4cb56381a318de536b",
+ "pack_bytes": 82189
 }

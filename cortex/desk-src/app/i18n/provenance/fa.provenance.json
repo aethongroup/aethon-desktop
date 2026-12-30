@@ -2,11 +2,11 @@
  "locale": "fa",
  "pack": "fa.json",
  "reviewed": false,
- "keys": 1162,
- "translated": 1154,
+ "keys": 1161,
+ "translated": 1153,
  "echoed": 8,
  "origin": {},
  "reviewed_keys": [],
- "pack_sha256": "69fdbde39e26daca091d0f50c3fde995673b47000f47b15d0b8e8fc0df67fd3d",
- "pack_bytes": 100925
+ "pack_sha256": "c27e61a5cff60d918ba28d122ae8a30600732f722ece84583ff4bb4f1e3b7d36",
+ "pack_bytes": 100603
 }
