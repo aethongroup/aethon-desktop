@@ -25,12 +25,21 @@ CHANGED=$(git diff --name-only "$BEFORE" "$HEAD" 2>/dev/null || true)
 if [ -z "$CHANGED" ]; then
   echo "payload=true"; echo "payload-changed: git answered with no paths at all for $BEFORE..$HEAD, which is not the same as nothing changed; assuming the payload moved"; exit 0
 fi
-HIT=$(printf '%s\n' "$CHANGED" | grep -E '^(alhayat-room/app/|alhayat-room-android-src/)' || true)
+# THE WRITERS OF THE PAYLOAD COUNT, NOT ONLY ITS SOURCES. This watched app/ and the android shell, and the
+# deploy job it gates runs `bash alhayat-room/build.sh` and then wrangler over alhayat-room/deploy - so a push
+# that changed only the build script or only the Worker deployed nothing and left the site on the old tree.
+# Measured 2026-12-30 on real commits: aa89fb00c (build.sh's label width, which changes the worker cache name)
+# and 7e250d399 (deploy/src/room.js, the Durable Object) both answered payload=false, and 50 of the last 300
+# commits touching those paths carry no app/ path at all. A comment-only build.sh change now deploys a no-op
+# rather than skipping: the lineage step inside the deploy job already answers "the site serves this tree or a
+# later one" and the job stays green without uploading, which is what that output exists for.
+WATCH='^(alhayat-room/app/|alhayat-room-android-src/|alhayat-room/build\.sh$|alhayat-room/deploy/)'
+HIT=$(printf '%s\n' "$CHANGED" | grep -E "$WATCH" || true)
 if [ -n "$HIT" ]; then
   echo "payload=true"
-  echo "payload-changed: the payload moved - $(printf '%s\n' "$HIT" | wc -l | tr -d ' ') path(s) under alhayat-room/app or alhayat-room-android-src changed, first: $(printf '%s\n' "$HIT" | head -1)"
+  echo "payload-changed: the payload moved - $(printf '%s\n' "$HIT" | wc -l | tr -d ' ') path(s) among the payload's sources and writers changed, first: $(printf '%s\n' "$HIT" | head -1)"
   exit 0
 fi
 echo "payload=false"
-echo "payload-changed: nothing under alhayat-room/app or alhayat-room-android-src changed in this push ($(printf '%s\n' "$CHANGED" | wc -l | tr -d ' ') path(s) changed, none of them the payload), so this run checks and publishes nothing"
+echo "payload-changed: nothing under alhayat-room/app, alhayat-room-android-src, alhayat-room/build.sh or alhayat-room/deploy changed in this push ($(printf '%s\n' "$CHANGED" | wc -l | tr -d ' ') path(s) changed, none of them the payload), so this run checks and publishes nothing"
 exit 0
