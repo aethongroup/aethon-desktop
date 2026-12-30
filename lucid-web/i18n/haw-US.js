@@ -255,5 +255,6 @@ window.LUCIDTR["haw-US"] = {
  "Saved to codes": "Mālama ʻia i nā code",
  "code": "code"
 ,"Follow the phone":"E hahai i ke kelepona","Could not check for updates.":"ʻAʻole hiki ke nānā i nā mea hou.","Could not add the photo":"ʻAʻole hiki ke hoʻohui i ke kiʻi",
- "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works."
+ "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
+ "3D rendering is unavailable here.": "Hoʻokō 3D mai loaʻa ma nei."
 };

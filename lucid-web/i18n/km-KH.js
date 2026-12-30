@@ -316,5 +316,6 @@ window.LUCIDTR["km-KH"] = {
  "The new version is not available yet. What you have still works.": "កំណែថ្មីនេះមិនអាចរកបានទេ។ អ្វីដែលអ្នកមាននៅតែធ្វើការ។",
  "This build cannot open a name field here": "វាត្រូវបានបង្កើតឡើងនៅទីនេះមិនអាចបើកកន្លែងឈ្មោះ",
  "OK": "OK",
- "Download": "ទាញយក"
+ "Download": "ទាញយក",
+ "3D rendering is unavailable here.": "ការ​បង្ហាញ​3D មិន​អាច​រក​បាន​នៅ​ទី​នេះ។"
 };

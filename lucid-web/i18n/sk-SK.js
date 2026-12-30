@@ -317,5 +317,6 @@ window.LUCIDTR["sk-SK"] = {
  "OK": "OK",
  "This build cannot open a name field here": "Táto verzia nemôže tu otvoriť pole mena",
  "Download": "Stiahnuť",
- "The update service is answering with old information. Try again shortly.": "Aktualizačná služba odpovedá starými informáciami. Skúste to znova o chvíľu."
+ "The update service is answering with old information. Try again shortly.": "Aktualizačná služba odpovedá starými informáciami. Skúste to znova o chvíľu.",
+ "3D rendering is unavailable here.": "Tlač 3D je tu nedostupná."
 };

@@ -336,5 +336,6 @@ window.LUCIDTR["bn-BD"] = {
  "OK": "OK",
  "This build cannot open a name field here": "এই বিল্ড এখানে একটি নাম ক্ষেত্র খুলতে পারে না",
  "Download": "ডাউনলোড",
- "The update service is answering with old information. Try again shortly.": "আপডেট পরিষেবা পুরনো তথ্য দিয়ে উত্তর দেয়. শীঘ্রই আবার চেষ্টা করুন।"
+ "The update service is answering with old information. Try again shortly.": "আপডেট পরিষেবা পুরনো তথ্য দিয়ে উত্তর দেয়. শীঘ্রই আবার চেষ্টা করুন।",
+ "3D rendering is unavailable here.": "এখানে 3D রেন্ডারিং অনুপলব্ধ।"
 };

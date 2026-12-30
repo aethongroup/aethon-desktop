@@ -339,5 +339,6 @@ window.LUCIDTR["ka-GE"] = {
  "OK": "OK",
  "This build cannot open a name field here": "ეს ვერსია ვერ გახსნის სახელის ველს აქ",
  "Download": "ჩამოტვირთვა",
- "The update service is answering with old information. Try again shortly.": "განახლების სერვისი ძველ ინფორმაციას აბრუნებს. სცადეთ ცოტა ხანში."
+ "The update service is answering with old information. Try again shortly.": "განახლების სერვისი ძველ ინფორმაციას აბრუნებს. სცადეთ ცოტა ხანში.",
+ "3D rendering is unavailable here.": "3D გამოსახვა აქ უკანონოა"
 };

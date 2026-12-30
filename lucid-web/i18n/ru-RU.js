@@ -320,5 +320,6 @@ window.LUCIDTR["ru-RU"] = {
  "OK": "OK",
  "This build cannot open a name field here": "Эта сборка не может открыть поле имени здесь",
  "Download": "Скачать",
- "The update service is answering with old information. Try again shortly.": "Служба обновлений отвечает устаревшими данными. Попробуйте ещё раз чуть позже."
+ "The update service is answering with old information. Try again shortly.": "Служба обновлений отвечает устаревшими данными. Попробуйте ещё раз чуть позже.",
+ "3D rendering is unavailable here.": "Отображение 3D недоступно здесь."
 };

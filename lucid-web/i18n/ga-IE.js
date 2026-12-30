@@ -338,5 +338,6 @@ window.LUCIDTR["ga-IE"] = {
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "OK": "OK",
  "Download": "Íoslódáil",
- "The update service is answering with old information. Try again shortly.": "Tá an tseirbhís nuashonraithe ag freagairt le seanfhaisnéis. Bain triail as arís gan mhoill."
+ "The update service is answering with old information. Try again shortly.": "Tá an tseirbhís nuashonraithe ag freagairt le seanfhaisnéis. Bain triail as arís gan mhoill.",
+ "3D rendering is unavailable here.": "Níl renderadh 3D ar fáil anseo."
 };

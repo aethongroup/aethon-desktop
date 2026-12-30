@@ -324,5 +324,6 @@ window.LUCIDTR["nl-NL"] = {
  "This build cannot open a name field here": "Deze build kan hier geen naamveld openen",
  "OK": "OK",
  "Download": "Downloaden",
- "The update service is answering with old information. Try again shortly.": "De updatedienst antwoordt met oude informatie. Probeer het zo opnieuw."
+ "The update service is answering with old information. Try again shortly.": "De updatedienst antwoordt met oude informatie. Probeer het zo opnieuw.",
+ "3D rendering is unavailable here.": "3D-weergave is hier niet beschikbaar."
 };

@@ -315,5 +315,6 @@ window.LUCIDTR["sw-KE"] = {
  "OK": "OK",
  "This build cannot open a name field here": "Ujenzi huu hauwezi kufungua uwanja wa jina hapa",
  "Download": "Pakua",
- "The update service is answering with old information. Try again shortly.": "Huduma ya update ni kujibu na habari ya zamani. jaribu tena hivi karibuni."
+ "The update service is answering with old information. Try again shortly.": "Huduma ya update ni kujibu na habari ya zamani. jaribu tena hivi karibuni.",
+ "3D rendering is unavailable here.": "Uchanganuzi wa 3D hauwezi kupatikana hapa."
 };

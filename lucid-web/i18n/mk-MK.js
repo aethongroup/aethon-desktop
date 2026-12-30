@@ -317,5 +317,6 @@ window.LUCIDTR["mk-MK"] = {
  "This build cannot open a name field here": "Оваа конструкција не може да отвори име поле тука",
  "OK": "OK",
  "Download": "Преземи",
- "The update service is answering with old information. Try again shortly.": "Службата за ажурирање одговара со старите информации. Обидете се повторно наскоро."
+ "The update service is answering with old information. Try again shortly.": "Службата за ажурирање одговара со старите информации. Обидете се повторно наскоро.",
+ "3D rendering is unavailable here.": "3D рендирање е недостапно тука."
 };

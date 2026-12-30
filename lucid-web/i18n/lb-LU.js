@@ -316,5 +316,6 @@ window.LUCIDTR["lb-LU"] = {
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "OK": "OK",
  "Download": "Eroflueden",
- "The update service is answering with old information. Try again shortly.": "Den Update-Service äntwert mat alen Informatiounen. Probéiert et geschwënn nach eng Kéier."
+ "The update service is answering with old information. Try again shortly.": "Den Update-Service äntwert mat alen Informatiounen. Probéiert et geschwënn nach eng Kéier.",
+ "3D rendering is unavailable here.": "3D-Renderen ass hei net disponibel."
 };

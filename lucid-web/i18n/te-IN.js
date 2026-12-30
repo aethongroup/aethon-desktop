@@ -313,5 +313,6 @@ window.LUCIDTR["te-IN"] = {
  "The new version is not available yet. What you have still works.": "కొత్త వెర్షన్ ఇంకా అందుబాటులో లేదు. మీరు ఇప్పటికీ ఉపయోగిస్తున్నది పని చేస్తుంది.",
  "OK": "OK",
  "Download": "డౌన్‌లోడ్",
- "The update service is answering with old information. Try again shortly.": "నవీకరణ సేవ పాత సమాచారాన్ని ఇస్తోంది. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి."
+ "The update service is answering with old information. Try again shortly.": "నవీకరణ సేవ పాత సమాచారాన్ని ఇస్తోంది. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.",
+ "3D rendering is unavailable here.": "3D రెండరింగ్ ఇక్కడ అందుబాటులో లేదు."
 };

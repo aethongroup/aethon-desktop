@@ -320,5 +320,6 @@ window.LUCIDTR["id-ID"] = {
  "This build cannot open a name field here": "Build ini tidak dapat membuka bidang nama di sini",
  "OK": "OK",
  "Download": "Unduh",
- "The update service is answering with old information. Try again shortly.": "Layanan pembaruan menjawab dengan informasi lama. Coba lagi sebentar lagi."
+ "The update service is answering with old information. Try again shortly.": "Layanan pembaruan menjawab dengan informasi lama. Coba lagi sebentar lagi.",
+ "3D rendering is unavailable here.": "Rendering 3D tidak tersedia di sini."
 };

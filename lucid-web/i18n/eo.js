@@ -336,5 +336,6 @@ window.LUCIDTR["eo"] = {
  "code": "kodo"
 ,"Follow the phone":"Sekvu la telefonon","Could not check for updates.":"Ne eblis kontroli por ĝisdatigoj.",
  "The new version is not available yet. What you have still works.": "La nova versio ankoraŭ ne haveblas. Kio vi havas ankoraŭ funkcias.",
- "The update service is answering with old information. Try again shortly.": "La ĝisdatiga servo respondas per malnova informo. Reprovu post momento."
+ "The update service is answering with old information. Try again shortly.": "La ĝisdatiga servo respondas per malnova informo. Reprovu post momento.",
+ "3D rendering is unavailable here.": "3D renderado ne haveblas ĉi tie."
 };

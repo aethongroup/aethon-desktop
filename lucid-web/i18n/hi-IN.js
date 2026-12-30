@@ -342,5 +342,6 @@ window.LUCIDTR["hi-IN"] = {
  "OK": "OK",
  "This build cannot open a name field here": "इस निर्माण में यहाँ नाम क्षेत्र नहीं खोला जा सकता",
  "Download": "डाउनलोड",
- "The update service is answering with old information. Try again shortly.": "अपडेट सेवा पुरानी जानकारी लौटा रही है। थोड़ी देर बाद फिर कोशिश करें।"
+ "The update service is answering with old information. Try again shortly.": "अपडेट सेवा पुरानी जानकारी लौटा रही है। थोड़ी देर बाद फिर कोशिश करें।",
+ "3D rendering is unavailable here.": "यहाँ ३डी रेंडरिंग उपलब्ध नहीं है।"
 };

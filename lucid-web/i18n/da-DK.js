@@ -322,5 +322,6 @@ window.LUCIDTR["da-DK"] = {
  "This build cannot open a name field here": "Denne build kan ikke åbne et navnefelt her",
  "OK": "OK",
  "Download": "Download",
- "The update service is answering with old information. Try again shortly.": "Opdateringstjenesten svarer med forældede oplysninger. Prøv igen om lidt."
+ "The update service is answering with old information. Try again shortly.": "Opdateringstjenesten svarer med forældede oplysninger. Prøv igen om lidt.",
+ "3D rendering is unavailable here.": "3D-rendering er ikke tilgængelig her."
 };

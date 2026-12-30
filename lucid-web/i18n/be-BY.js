@@ -338,5 +338,6 @@ window.LUCIDTR["be-BY"] = {
  "This build cannot open a name field here": "Гэтая будынак не можа адкрыць назву поля тут",
  "OK": "OK",
  "Download": "Спампаваць",
- "The update service is answering with old information. Try again shortly.": "Сэрвіс абнаўлення адказвае састарэлымі звесткамі. Паспрабуйце яшчэ раз крыху пазней."
+ "The update service is answering with old information. Try again shortly.": "Сэрвіс абнаўлення адказвае састарэлымі звесткамі. Паспрабуйце яшчэ раз крыху пазней.",
+ "3D rendering is unavailable here.": "3D-рэндэрынг недаступны тут."
 };

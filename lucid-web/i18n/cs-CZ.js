@@ -340,5 +340,6 @@ window.LUCIDTR["cs-CZ"] = {
  "This build cannot open a name field here": "Tato stavba zde nemůže otevřít pole s názvem",
  "OK": "OK",
  "Download": "Stáhnout",
- "The update service is answering with old information. Try again shortly.": "Služba aktualizací odpovídá zastaralými informacemi. Zkuste to znovu za chvíli."
+ "The update service is answering with old information. Try again shortly.": "Služba aktualizací odpovídá zastaralými informacemi. Zkuste to znovu za chvíli.",
+ "3D rendering is unavailable here.": "Třírozměrné vykreslování není zde k dispozici."
 };

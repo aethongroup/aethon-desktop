@@ -316,5 +316,6 @@ window.LUCIDTR["ht-HT"] = {
  "The new version is not available yet. What you have still works.": "Vèsyon an nouvo se pa disponib ankò. Ki sa ou gen toujou ap travay.",
  "This build cannot open a name field here": "Nan konstriksyon sa a pa ka louvri yon jaden non isit la",
  "OK": "OK",
- "The update service is answering with old information. Try again shortly.": "Sèvis mizajou a ap reponn ak ansyen enfòmasyon. Eseye ankò talè."
+ "The update service is answering with old information. Try again shortly.": "Sèvis mizajou a ap reponn ak ansyen enfòmasyon. Eseye ankò talè.",
+ "3D rendering is unavailable here.": "Rendiman 3D pa disponib nan zòn sa a."
 };

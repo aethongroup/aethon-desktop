@@ -314,5 +314,6 @@ window.LUCIDTR["ta-IN"] = {
  "OK": "OK",
  "This build cannot open a name field here": "இந்த கட்டமைப்பு இங்கு ஒரு பெயர் துறையைத் திறக்க முடியாது",
  "Download": "பதிவிறக்கு",
- "The update service is answering with old information. Try again shortly.": "புதுப்பிப்புச் சேவை பழைய தகவலைத் தருகிறது. சிறிது நேரத்தில் மீண்டும் முயலவும்."
+ "The update service is answering with old information. Try again shortly.": "புதுப்பிப்புச் சேவை பழைய தகவலைத் தருகிறது. சிறிது நேரத்தில் மீண்டும் முயலவும்.",
+ "3D rendering is unavailable here.": "3டி வரைதல் இங்கு கிடைக்கவில்லை."
 };

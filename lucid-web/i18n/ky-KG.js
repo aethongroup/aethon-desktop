@@ -316,5 +316,6 @@ window.LUCIDTR["ky-KG"] = {
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "OK": "OK",
  "Download": "Жүктөө",
- "The update service is answering with old information. Try again shortly.": "Жаңыртуу кызматы эски маалыматты кайтарып жатат. Бир аздан кийин кайра аракет кылыңыз."
+ "The update service is answering with old information. Try again shortly.": "Жаңыртуу кызматы эски маалыматты кайтарып жатат. Бир аздан кийин кайра аракет кылыңыз.",
+ "3D rendering is unavailable here.": "Ушул жерде 3D рендеринг жеткиликтүү эмес."
 };

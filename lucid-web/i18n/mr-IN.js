@@ -317,5 +317,6 @@ window.LUCIDTR["mr-IN"] = {
  "OK": "OK",
  "This build cannot open a name field here": "या बिल्डमध्ये इथे नाव फील्ड उघडत नाही",
  "Download": "डाउनलोड",
- "The update service is answering with old information. Try again shortly.": "अद्यतन सेवा जुन्या माहितीसह उत्तर देत आहे. लवकरच पुन्हा प्रयत्न करा."
+ "The update service is answering with old information. Try again shortly.": "अद्यतन सेवा जुन्या माहितीसह उत्तर देत आहे. लवकरच पुन्हा प्रयत्न करा.",
+ "3D rendering is unavailable here.": "येथे ३डी रेंडरिंग उपलब्ध नाही."
 };

@@ -317,5 +317,6 @@ window.LUCIDTR["fil-PH"] = {
  "This build cannot open a name field here": "Ang build na ito ay hindi maaaring mag-open ng isang field ng pangalan dito",
  "OK": "OK",
  "Download": "I-download",
- "The update service is answering with old information. Try again shortly.": "Ang serbisyo ng update ay tumutugon ng lumang impormasyon. Subukang muli mamaya."
+ "The update service is answering with old information. Try again shortly.": "Ang serbisyo ng update ay tumutugon ng lumang impormasyon. Subukang muli mamaya.",
+ "3D rendering is unavailable here.": "Hindi available ang 3D rendering dito."
 };

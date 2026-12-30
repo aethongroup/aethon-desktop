@@ -340,5 +340,6 @@ window.LUCIDTR["gl-ES"] = {
  "This build cannot open a name field here": "Esta construción non pode abrir un campo de nome aquí",
  "OK": "OK",
  "Download": "Descargar",
- "The update service is answering with old information. Try again shortly.": "O servizo de actualización está a responder con información antiga. Téntao de novo en breve."
+ "The update service is answering with old information. Try again shortly.": "O servizo de actualización está a responder con información antiga. Téntao de novo en breve.",
+ "3D rendering is unavailable here.": "A renderizado 3D non está dispoñible aquí."
 };

@@ -340,5 +340,6 @@ window.LUCIDTR["el-GR"] = {
  "OK": "OK",
  "This build cannot open a name field here": "Αυτή η έκδοση δεν μπορεί να ανοίξει ένα πεδίο ονόματος εδώ",
  "Download": "Λήψη",
- "The update service is answering with old information. Try again shortly.": "Η υπηρεσία ενημερώσεων απαντά με παλιές πληροφορίες. Δοκιμάστε ξανά σε λίγο."
+ "The update service is answering with old information. Try again shortly.": "Η υπηρεσία ενημερώσεων απαντά με παλιές πληροφορίες. Δοκιμάστε ξανά σε λίγο.",
+ "3D rendering is unavailable here.": "Η απόδοση 3D δεν είναι διαθέσιμη εδώ."
 };

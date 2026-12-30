@@ -340,5 +340,6 @@ window.LUCIDTR["hr-HR"] = {
  "This build cannot open a name field here": "Ovaj graditelj ne može otvoriti polje imena ovdje",
  "OK": "OK",
  "Download": "Preuzmi",
- "The update service is answering with old information. Try again shortly.": "Služba za ažuriranje odgovara starim informacijama. pokušajte ponovno uskoro."
+ "The update service is answering with old information. Try again shortly.": "Služba za ažuriranje odgovara starim informacijama. pokušajte ponovno uskoro.",
+ "3D rendering is unavailable here.": "3D prikazivanje nije dostupno ovdje."
 };

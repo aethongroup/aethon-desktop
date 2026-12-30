@@ -336,5 +336,6 @@ window.LUCIDTR["jv-ID"] = {
 ,"Follow the phone":"Tindakake telpon","Could not check for updates.":"Ora bisa mriksa nganyari.",
  "The new version is not available yet. What you have still works.": "Versi anyar durung tersedia. Apa sing sampeyan duwe isih karya.",
  "OK": "OK",
- "The update service is answering with old information. Try again shortly.": "Layanan update nganggur karo informasi tua. Coba lagi sawetara wektu."
+ "The update service is answering with old information. Try again shortly.": "Layanan update nganggur karo informasi tua. Coba lagi sawetara wektu.",
+ "3D rendering is unavailable here.": "Rendering 3D tidak tersedia di sini."
 };

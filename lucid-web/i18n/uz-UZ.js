@@ -314,5 +314,6 @@ window.LUCIDTR['uz-UZ'] = {
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "OK": "OK",
   "Download": "Yuklab olish",
- "The update service is answering with old information. Try again shortly.": "Yangilanish xizmati eski ma'lumot qaytarmoqda. Birozdan so'ng qayta urinib ko'ring."
+ "The update service is answering with old information. Try again shortly.": "Yangilanish xizmati eski ma'lumot qaytarmoqda. Birozdan so'ng qayta urinib ko'ring.",
+ "3D rendering is unavailable here.": "Ushbu joyda 3D renderlash mumkin emas."
 };

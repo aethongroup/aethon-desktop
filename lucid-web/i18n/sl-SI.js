@@ -314,5 +314,6 @@ window.LUCIDTR["sl-SI"] = {
  "This build cannot open a name field here": "Ta gradnja ne more odpreti polja z imenom tukaj",
  "OK": "OK",
  "Download": "Prenesi",
- "The update service is answering with old information. Try again shortly.": "Storitev posodabljanja odgovarja s starimi podatki. Poskusite znova kmalu."
+ "The update service is answering with old information. Try again shortly.": "Storitev posodabljanja odgovarja s starimi podatki. Poskusite znova kmalu.",
+ "3D rendering is unavailable here.": "3D renderiranje ni na voljo tukaj."
 };

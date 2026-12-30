@@ -339,5 +339,6 @@ window.LUCIDTR["eu-ES"] = {
  "OK": "OK",
  "This build cannot open a name field here": "Eraikitze honek ezin du izen eremurik ireki hemen",
  "Download": "Deskargatu",
- "The update service is answering with old information. Try again shortly.": "Eguneraketa-zerbitzuak informazio zaharra ematen du. Saiatu berriro laster."
+ "The update service is answering with old information. Try again shortly.": "Eguneraketa-zerbitzuak informazio zaharra ematen du. Saiatu berriro laster.",
+ "3D rendering is unavailable here.": "3D renderizazioa ez dago erabilgarri hemen."
 };

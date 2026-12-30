@@ -338,5 +338,6 @@ window.LUCIDTR["kk-KZ"] = {
  "The new version is not available yet. What you have still works.": "Жаңа нұсқа әлі қолжетімді емес. Сізде бар нұсқа әлі күні бүгін де жұмыс істейді.",
  "OK": "OK",
  "Download": "Жүктеу",
- "The update service is answering with old information. Try again shortly.": "Жаңарту қызметі ескірген ақпаратпен жауап беріп отыр. Сәлден кейін қайталап көріңіз."
+ "The update service is answering with old information. Try again shortly.": "Жаңарту қызметі ескірген ақпаратпен жауап беріп отыр. Сәлден кейін қайталап көріңіз.",
+ "3D rendering is unavailable here.": "Мұнда 3D рендерлеу қол жетімді емес."
 };

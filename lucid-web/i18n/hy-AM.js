@@ -317,5 +317,6 @@ window.LUCIDTR["hy-AM"] = {
  "OK": "OK",
  "This build cannot open a name field here": "Այս կառուցվածքը անուն դաշտ չի կարող բացել այստեղ",
  "Download": "Ներբեռնել",
- "The update service is answering with old information. Try again shortly.": "Թարմացման ծառայությունը հին տեղեկություն է վերադարձնում։ Փորձեք կրկին քիչ անց։"
+ "The update service is answering with old information. Try again shortly.": "Թարմացման ծառայությունը հին տեղեկություն է վերադարձնում։ Փորձեք կրկին քիչ անց։",
+ "3D rendering is unavailable here.": "3D մոդելավորումը այստեղ անհասանելի է:"
 };

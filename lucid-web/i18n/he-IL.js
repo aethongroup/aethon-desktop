@@ -339,5 +339,6 @@ window.LUCIDTR["he-IL"] = {
  "OK": "OK",
  "This build cannot open a name field here": "בנייה זו אינה יכולה לפתוח שדה שם כאן",
  "Download": "הורדה",
- "The update service is answering with old information. Try again shortly.": "שירות העדכונים משיב במידע ישן. נסו שוב בקרוב."
+ "The update service is answering with old information. Try again shortly.": "שירות העדכונים משיב במידע ישן. נסו שוב בקרוב.",
+ "3D rendering is unavailable here.": "הנדסה תלת-ממדית אינה זמינה כאן."
 };

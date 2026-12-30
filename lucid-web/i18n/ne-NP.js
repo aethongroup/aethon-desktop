@@ -313,5 +313,6 @@ window.LUCIDTR["ne-NP"] = {
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "OK": "OK",
  "Download": "डाउनलोड",
- "The update service is answering with old information. Try again shortly.": "अपडेट सेवाले पुरानो जानकारी दिइरहेको छ। केही बेरमा फेरि प्रयास गर्नुहोस्।"
+ "The update service is answering with old information. Try again shortly.": "अपडेट सेवाले पुरानो जानकारी दिइरहेको छ। केही बेरमा फेरि प्रयास गर्नुहोस्।",
+ "3D rendering is unavailable here.": "यहाँ ३डी रेन्डरिङ उपलब्ध छैन ।"
 };

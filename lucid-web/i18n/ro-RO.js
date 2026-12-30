@@ -318,5 +318,6 @@ window.LUCIDTR["ro-RO"] = {
  "This build cannot open a name field here": "Această construcție nu poate deschide un câmp de nume aici",
  "OK": "OK",
  "Download": "Descarcă",
- "The update service is answering with old information. Try again shortly.": "Serviciul de actualizare răspunde cu informații vechi. Încearcă din nou în curând."
+ "The update service is answering with old information. Try again shortly.": "Serviciul de actualizare răspunde cu informații vechi. Încearcă din nou în curând.",
+ "3D rendering is unavailable here.": "Rendarea 3D nu este disponibilă aici."
 };

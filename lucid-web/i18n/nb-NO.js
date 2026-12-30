@@ -317,5 +317,6 @@ window.LUCIDTR["nb-NO"] = {
  "This build cannot open a name field here": "Denne bygningen kan ikke åpne et navnfelt her",
  "OK": "OK",
  "Download": "Last ned",
- "The update service is answering with old information. Try again shortly.": "Oppdateringstjenesten svarer med gammel informasjon. Prøv igjen om litt."
+ "The update service is answering with old information. Try again shortly.": "Oppdateringstjenesten svarer med gammel informasjon. Prøv igjen om litt.",
+ "3D rendering is unavailable here.": "3D-rendering er ikke tilgjengelig her."
 };

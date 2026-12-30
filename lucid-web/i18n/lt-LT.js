@@ -317,5 +317,6 @@ window.LUCIDTR["lt-LT"] = {
  "This build cannot open a name field here": "Šis statinys negali atidaryti pavadinimo lauko čia",
  "OK": "OK",
  "Download": "Atsisiųsti",
- "The update service is answering with old information. Try again shortly.": "Atnaujinimo tarnyba pateikia pasenusią informaciją. Netrukus bandykite dar kartą."
+ "The update service is answering with old information. Try again shortly.": "Atnaujinimo tarnyba pateikia pasenusią informaciją. Netrukus bandykite dar kartą.",
+ "3D rendering is unavailable here.": "Čia 3D renderinimas neprieinamas."
 };

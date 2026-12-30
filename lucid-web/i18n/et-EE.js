@@ -340,5 +340,6 @@ window.LUCIDTR["et-EE"] = {
  "This build cannot open a name field here": "See ülesehitus ei saa siin avada nime",
  "OK": "OK",
  "Download": "Laadi alla",
- "The update service is answering with old information. Try again shortly.": "Uuendusteenus vastab vana teabega. proovige uuesti lühikese aja jooksul."
+ "The update service is answering with old information. Try again shortly.": "Uuendusteenus vastab vana teabega. proovige uuesti lühikese aja jooksul.",
+ "3D rendering is unavailable here.": "3D renderdamine on siin pole saadaval."
 };

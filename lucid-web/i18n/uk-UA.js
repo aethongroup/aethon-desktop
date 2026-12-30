@@ -320,5 +320,6 @@ window.LUCIDTR["uk-UA"] = {
  "OK": "OK",
  "This build cannot open a name field here": "Ця збірка не може відкрити поле імені тут",
  "Download": "Завантажити",
- "The update service is answering with old information. Try again shortly.": "Служба оновлень відповідає застарілими даними. Спробуйте ще раз незабаром."
+ "The update service is answering with old information. Try again shortly.": "Служба оновлень відповідає застарілими даними. Спробуйте ще раз незабаром.",
+ "3D rendering is unavailable here.": "Тут недоступне 3D-відтворення."
 };

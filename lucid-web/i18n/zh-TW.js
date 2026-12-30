@@ -320,5 +320,6 @@ window.LUCIDTR["zh-TW"] = {
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "OK": "OK",
  "Download": "下載",
- "The update service is answering with old information. Try again shortly.": "更新服務回傳的是舊資訊。請稍後再試。"
+ "The update service is answering with old information. Try again shortly.": "更新服務回傳的是舊資訊。請稍後再試。",
+ "3D rendering is unavailable here.": "此處無法使用3D渲染。"
 };

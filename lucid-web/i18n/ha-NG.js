@@ -337,5 +337,6 @@ window.LUCIDTR["ha-NG"] = {
 ,"Follow the phone":"Bi wayar","Could not check for updates.":"An kasa bincika sabuntawa.",
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "OK": "OK",
- "This build cannot open a name field here": "Ginin wannan ba zai iya bude filin suna a nan"
+ "This build cannot open a name field here": "Ginin wannan ba zai iya bude filin suna a nan",
+ "3D rendering is unavailable here.": "3D maso ya kwamfua haiwezi kupatikana hapa."
 };

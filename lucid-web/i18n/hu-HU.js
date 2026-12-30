@@ -318,5 +318,6 @@ window.LUCIDTR["hu-HU"] = {
  "This build cannot open a name field here": "Ez a build nem tudja megnyitni a név mezőt itt",
  "OK": "OK",
  "Download": "Letöltés",
- "The update service is answering with old information. Try again shortly.": "A frissítési szolgáltatás régi információkkal válaszol. Próbálja újra hamarosan."
+ "The update service is answering with old information. Try again shortly.": "A frissítési szolgáltatás régi információkkal válaszol. Próbálja újra hamarosan.",
+ "3D rendering is unavailable here.": "A 3D renderelés nem érhető el itt."
 };

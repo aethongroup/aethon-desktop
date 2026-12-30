@@ -4,7 +4,7 @@
    as if it were. Keys are the English source strings from i18n-src.json. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["az-AZ"] = {
- "_meta": {"date": "2026-12-19", "date_source": "the pack's last change, not the date of the translation", "hand": [], "machine": "", "machine_source": "the header does not name the engine"},
+ "_meta": {"date": "2026-12-30", "date_source": "the pack's last change, not the date of the translation", "hand": [], "machine": "datum-tr.aethongroup.workers.dev/translate-instruct", "machine_source": "named at the fill on 2026-12-30; the cells before it were produced by the same route and were not recorded"},
  "Machine translated, not yet read by a speaker.": "Maşın tərcüməsidir, hələ insan oxumayıb.",
  "New chat": "Yeni söhbət",
  "All": "Hamısı",
@@ -339,5 +339,6 @@ window.LUCIDTR["az-AZ"] = {
  "This build cannot open a name field here": "Bu bina burada bir ad alanı açmaq mümkün deyil",
  "OK": "OK",
  "Download": "Endir",
- "The update service is answering with old information. Try again shortly.": "Yeniləmə xidməti köhnə məlumat qaytarır. Bir azdan yenidən cəhd edin."
+ "The update service is answering with old information. Try again shortly.": "Yeniləmə xidməti köhnə məlumat qaytarır. Bir azdan yenidən cəhd edin.",
+ "3D rendering is unavailable here.": "Burada 3D renderinq mövcud deyil."
 };

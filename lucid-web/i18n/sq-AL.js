@@ -317,5 +317,6 @@ window.LUCIDTR["sq-AL"] = {
  "This build cannot open a name field here": "Ky ndërtim nuk mund të hapë një fushë emri këtu",
  "OK": "OK",
  "Download": "Shkarko",
- "The update service is answering with old information. Try again shortly.": "Shërbimi i përditësimit po përgjigjet me informacion të vjetër. Provo përsëri pas pak."
+ "The update service is answering with old information. Try again shortly.": "Shërbimi i përditësimit po përgjigjet me informacion të vjetër. Provo përsëri pas pak.",
+ "3D rendering is unavailable here.": "Renditja 3D nuk është e disponueshme këtu."
 };

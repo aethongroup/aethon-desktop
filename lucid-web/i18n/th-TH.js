@@ -4,7 +4,7 @@
    as if it were. Keys are the English source strings from i18n-src.json. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["th-TH"] = {
- "_meta": {"date": "2026-12-19", "date_source": "the pack's last change, not the date of the translation", "hand": [], "machine": "", "machine_source": "the header does not name the engine"},
+ "_meta": {"date": "2026-12-30", "date_source": "the pack's last change, not the date of the translation", "hand": [], "machine": "datum-tr.aethongroup.workers.dev/translate-instruct", "machine_source": "named at the fill on 2026-12-30; the cells before it were produced by the same route and were not recorded"},
  "Machine translated, not yet read by a speaker.": "แปลด้วยเครื่อง ยังไม่มีคนอ่าน",
  "New chat": "แชทใหม่",
  "All": "ทั้งหมด",
@@ -317,5 +317,6 @@ window.LUCIDTR["th-TH"] = {
  "OK": "OK",
  "This build cannot open a name field here": "การสร้างนี้ไม่สามารถเปิดช่องสำหรับชื่อในตำแหน่งนี้",
  "Download": "ดาวน์โหลด",
- "The update service is answering with old information. Try again shortly.": "บริการอัปเดตตอบสนองด้วยข้อมูลเก่า ลองอีกครั้งเร็ว ๆ นี้"
+ "The update service is answering with old information. Try again shortly.": "บริการอัปเดตตอบสนองด้วยข้อมูลเก่า ลองอีกครั้งเร็ว ๆ นี้",
+ "3D rendering is unavailable here.": "การแสดงผล 3D ไม่สามารถใช้งานได้ที่นี่"
 };

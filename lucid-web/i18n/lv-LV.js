@@ -317,5 +317,6 @@ window.LUCIDTR["lv-LV"] = {
  "This build cannot open a name field here": "Šis build nevar atvērt vārdu lauku šeit",
  "OK": "OK",
  "Download": "Lejupielādēt",
- "The update service is answering with old information. Try again shortly.": "Atjaunināšanas pakalpojums atbild ar veco informāciju. mēģiniet vēlreiz drīz."
+ "The update service is answering with old information. Try again shortly.": "Atjaunināšanas pakalpojums atbild ar veco informāciju. mēģiniet vēlreiz drīz.",
+ "3D rendering is unavailable here.": "3D atveidošana šeit nav pieejama."
 };

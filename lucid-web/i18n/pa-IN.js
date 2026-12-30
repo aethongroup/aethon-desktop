@@ -313,5 +313,6 @@ window.LUCIDTR["pa-IN"] = {
  "The new version is not available yet. What you have still works.": "ਨਿਊ ਵਰਜਨ ਹੁਣ ਵੀ ਉਪਲੱਬਧ ਨਹੀ ਹੈ. ਤੁਹਾਨੂੰ ਹੈ, ਜੋ ਕਿ ਹੁਣ ਵੀ ਕੰਮ ਕਰਦਾ ਹੈ.",
  "OK": "OK",
  "Download": "ਡਾਊਨਲੋਡ",
- "The update service is answering with old information. Try again shortly.": "ਅੱਪਡੇਟ ਸੇਵਾ ਪੁਰਾਣੀ ਜਾਣਕਾਰੀ ਦੇ ਰਹੀ ਹੈ। ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।"
+ "The update service is answering with old information. Try again shortly.": "ਅੱਪਡੇਟ ਸੇਵਾ ਪੁਰਾਣੀ ਜਾਣਕਾਰੀ ਦੇ ਰਹੀ ਹੈ। ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+ "3D rendering is unavailable here.": "3D ਰੈਂਡਰਿੰਗ ਇੱਥੇ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।"
 };

@@ -337,5 +337,6 @@ window.LUCIDTR["bg-BG"] = {
  "This build cannot open a name field here": "Тази конструкция не може да отвори име на поле тук",
  "OK": "OK",
  "Download": "Изтегляне",
- "The update service is answering with old information. Try again shortly.": "Службата за актуализация отговаря със старата информация.Опитайте отново скоро."
+ "The update service is answering with old information. Try again shortly.": "Службата за актуализация отговаря със старата информация.Опитайте отново скоро.",
+ "3D rendering is unavailable here.": "Визуализацията в 3D не е налична тук."
 };

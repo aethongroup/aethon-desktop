@@ -340,5 +340,6 @@ window.LUCIDTR["ja-JP"] = {
  "The new version is not available yet. What you have still works.": "The new version is not available yet. What you have still works.",
  "OK": "OK",
  "Download": "ダウンロード",
- "The update service is answering with old information. Try again shortly.": "更新サービスが古い情報を返しています。しばらくしてからもう一度お試しください。"
+ "The update service is answering with old information. Try again shortly.": "更新サービスが古い情報を返しています。しばらくしてからもう一度お試しください。",
+ "3D rendering is unavailable here.": "3Dレンダリングはここでは利用できません。"
 };

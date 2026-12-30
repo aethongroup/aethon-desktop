@@ -316,5 +316,6 @@ window.LUCIDTR["cy-GB"] = {
  "The new version is not available yet. What you have still works.": "Fersiwn newydd nad oes ar gael eto. Mae'r hyn sydd gennych yn dal i weithio.",
  "OK": "OK",
  "Download": "Lawrlwytho",
- "The update service is answering with old information. Try again shortly.": "Mae'r gwasanaeth diweddaru yn ateb â hen wybodaeth. Ceisiwch eto cyn bo hir."
+ "The update service is answering with old information. Try again shortly.": "Mae'r gwasanaeth diweddaru yn ateb â hen wybodaeth. Ceisiwch eto cyn bo hir.",
+ "3D rendering is unavailable here.": "Mae 3D rendering ddim ar gael yma."
 };

@@ -318,5 +318,6 @@ window.LUCIDTR["fi-FI"] = {
  "This build cannot open a name field here": "Tämä rakenne ei voi avata nimikenttää täällä",
  "OK": "OK",
  "Download": "Lataa",
- "The update service is answering with old information. Try again shortly.": "Päivityspalvelu vastaa vanhentuneilla tiedoilla. Yritä hetken päästä uudelleen."
+ "The update service is answering with old information. Try again shortly.": "Päivityspalvelu vastaa vanhentuneilla tiedoilla. Yritä hetken päästä uudelleen.",
+ "3D rendering is unavailable here.": "3D-renderointi ei ole käytettävissä täällä."
 };

@@ -317,5 +317,6 @@ window.LUCIDTR["mt-MT"] = {
  "OK": "OK",
  "This build cannot open a name field here": "Dan il-build ma jiftaħx kamp ta' isem hawn",
  "Download": "Niżżel",
- "The update service is answering with old information. Try again shortly.": "Is-servizz tal-aġġornament qed iwieġeb b'informazzjoni qadima. Erġa' pprova dalwaqt."
+ "The update service is answering with old information. Try again shortly.": "Is-servizz tal-aġġornament qed iwieġeb b'informazzjoni qadima. Erġa' pprova dalwaqt.",
+ "3D rendering is unavailable here.": "Il-rendering 3D mhuwiex disponibbli hawn."
 };
