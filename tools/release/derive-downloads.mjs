@@ -89,6 +89,7 @@ import { depthFromTreeDir, effectiveFullRead, tableCoversFeed, fullReadRequiredF
 import { readReleaseList } from './release-lists.mjs';
 import { loadEvents as loadReplacedEvents, classify as classifyReplaced, describeEvent as describeReplacedEvent } from './replaced-exemptions.mjs';
 import { ISO_PARTS, partUrl } from './iso-parts.mjs';
+import { collectTreeAhead } from './tree-ahead-field.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -7043,6 +7044,20 @@ function productCensus(all) {
   }
   return { product_count: live.length, products_counted: live, products_folded: folded };
 }
+
+/* IS THE TREE AHEAD OF THE SITE, per product, in this generation.
+   The question and its tool already existed (tools/release/payload-ahead-of-site.mjs) and its answer lived only in a
+   run summary; on 2026-12-30 a room pointer sat undeployed for forty minutes that way. The field is attached to every
+   product this document describes, and it is never false by default: a product with no declared pointer pair, or a
+   side that cannot be read, says unmeasured with the reason, because a false there would be the feed asserting a
+   comparison it never made. A product mid-deploy reads ahead-within-grace and is not called a gap - the grace is the
+   tool's own line, not a second one written here. */
+const treeAhead = await collectTreeAhead(all);
+for (const [name, v] of Object.entries(all)) {
+  if (!v || typeof v !== 'object') continue;
+  v.tree_ahead_of_site = treeAhead[name] || { state: 'unmeasured', reason: 'this product was not in the map the comparison returned, so nothing was compared' };
+}
+console.log('tree ahead of site: ' + Object.entries(treeAhead).filter(([, f]) => f && f.state === 'ahead').map(([n]) => n).join(', ') || 'none');
 
 const versionsPayload = () => ({
   generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS,

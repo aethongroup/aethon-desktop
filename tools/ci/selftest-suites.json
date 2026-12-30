@@ -403,6 +403,7 @@
     "tools/release/stand-down-if-inflight.sh",
     "tools/release/tag-family.mjs",
     "tools/release/tag-from-url.mjs",
+    "tools/release/tree-ahead-field.mjs",
     "tools/release/tree-drift.mjs",
     "tools/release/ui-node.py",
     "tools/release/update-route-from-bytes.mjs",
