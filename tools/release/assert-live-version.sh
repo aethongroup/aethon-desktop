@@ -64,6 +64,20 @@ self_test() {
   run_flag "download claim: page AHEAD of the download is a record, not a disagreement" 0 '{"version":"1.0.38","build":"forge-vabc1234"}'
   run_flag "download claim: page BEHIND the download refuses" 1 '{"version":"1.0.36","build":"forge-vabc1234"}'
   run_flag "download claim: a wrong build still refuses even when the version is ahead" 1 '{"version":"1.0.38","build":"forge-vffffffff"}'
+  # THE PRODUCT REFUSAL, WHICH NOTHING RAN. Every case above calls this script without a product argument, so
+  # the check that refuses a host answering for the wrong product was never reached: changing its `exit 1` to
+  # `exit 0` left the whole self-test green. Measured 2026-12-30. It is the check that exists because
+  # cortex.pages.dev answers 200 and is not CORTEX.
+  run_product() { # name expected-rc json body-product caller-product
+    local name=$1 want=$2 body=$3 got
+    mkdir -p "$tmp/v"
+    printf '%s' "$body" > "$tmp/v/version.json"
+    bash "$0" "file://$tmp/v" 1.0.37 forge-vabc1234 "$4" >"$tmp/out" 2>&1; got=$?
+    if [ "$got" = "$want" ]; then echo "  ok   $name -> $got"; else echo "  FAIL $name -> $got, wanted $want"; cat "$tmp/out" | sed 's/^/       /'; fails=$((fails+1)); fi
+  }
+  run_product "a host answering for another product is refused" 1 '{"version":"1.0.37","build":"forge-vabc1234","product":"cortex"}' forge
+  run_product "a host answering with no product named is refused" 1 '{"version":"1.0.37","build":"forge-vabc1234"}' forge
+  run_product "a host answering for the named product is compared" 0 '{"version":"1.0.37","build":"forge-vabc1234","product":"forge"}' forge
   run "site serves a different version" 1 '{"version":"1.0.36","build":"forge-vabc1234"}'
   run "site answers no build at all" 3 '{"version":"1.0.37"}'
   run "site cannot be read" 3 ''
