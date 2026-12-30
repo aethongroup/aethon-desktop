@@ -1411,6 +1411,10 @@ jobs:
         id: evidence
         # A PLANTED RUN HAS NOTHING TO CARRY AND MUST NOT ADD TWO MORE REDS. The build stops at the icon gate by
         # design, so there is no evidence directory; failing this step for that reads as a second defect.
+        # WHY THIS NAMES THE PLANT EXPLICITLY: GitHub adds an implicit success() to a step condition ONLY when the
+        # condition carries no status function. A publish step conditioned on inputs.publish alone therefore runs on
+        # a job that failed earlier, and a proof run would publish. Spelling success() out and naming the plant keeps
+        # that from depending on a rule nobody reads; removing either one puts a release inside a proof.
         if: always() && inputs.plant_icon_difference != '1'
         run: |
           set -uo pipefail

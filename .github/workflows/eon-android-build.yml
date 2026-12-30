@@ -922,6 +922,10 @@ jobs:
 
           retention-days: 7
       - name: Publish
+        # WHY THIS NAMES THE PLANT EXPLICITLY: GitHub adds an implicit success() to a step condition ONLY when the
+        # condition carries no status function. A publish step conditioned on inputs.publish alone therefore runs on
+        # a job that failed earlier, and a proof run would publish. Spelling success() out and naming the plant keeps
+        # that from depending on a rule nobody reads; removing either one puts a release inside a proof.
         if: ${{ inputs.publish == 'true'  && inputs.plant_icon_difference != '1' }}
         env:
           # The token the desktop legs upload with, named and not fallen back from. GITHUB_TOKEN here answered
