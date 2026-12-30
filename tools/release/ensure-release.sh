@@ -344,6 +344,15 @@ fi
 # a tree that never produced them. Passing --target <sha> instead is refused by GitHub with a 403 whenever that
 # commit touches .github/workflows, so the tag is created here first, at the built commit, and the release is
 # then created against the tag that already exists.
+# WHETHER THE CALLER NAMED THE COMMIT ITSELF. If it did, the ref below is a second way of saying the same
+# thing and a refusal costs nothing; if it did not, the ref is the ONLY thing naming the commit, and a refusal
+# leaves the release pointing at a branch - which is a defect to stop on, not a warning to read past.
+TARGET_GIVEN=""
+for _a in "$@"; do
+  case "$_a" in
+    --target|--target=*|-t|-t=*) TARGET_GIVEN=1 ;;
+  esac
+done
 built="${RELEASE_BUILT_SHA:-$(git -C "${RELEASE_BODY_REPO:-.}" rev-parse HEAD 2>/dev/null || true)}"
 if [ -z "$built" ]; then
   echo "::error::FAIL: $tag cannot be created, because the commit it was built from is not readable here (no RELEASE_BUILT_SHA, and no commit in ${RELEASE_BODY_REPO:-.}). A tag that names nothing is worse than no release."
@@ -361,10 +370,23 @@ else
     sleep "${RELEASE_GUARD_RECHECK_DELAY:-0.2}"
   done
   if [ -z "$have" ]; then
-    # ANOTHER LEG MAY BE MID-CREATE, and a leg that cannot read the ref yet is not a verdict on the release.
-    # The create below is idempotent and its own re-check decides, and the ref is read back after it, so this
-    # warns rather than refusing - a refusal here would turn a race between two legs into a failed cut.
-    echo "::warning title=the tag could not be read back yet::$tag could not be created ($(tail -1 /tmp/ensure-tag.out 2>/dev/null)) and the ref could not be read; the release create below is idempotent and the tag is read back after it"
+    if [ -n "$TARGET_GIVEN" ]; then
+      # ANOTHER LEG MAY BE MID-CREATE, and a leg that cannot read the ref yet is not a verdict on the release.
+      # The create below is idempotent and its own re-check decides, and the ref is read back after it, so this
+      # warns rather than refusing - a refusal here would turn a race between two legs into a failed cut.
+      # AND WHEN --target WAS GIVEN THE REF IS NOT DOING THE NAMING: the object's target_commitish is what the
+      # provenance step compares, and the create sets it. Measured 2026-12-30 (run 52752614740): POST /git/refs
+      # answered 403 "Resource not accessible by integration" on the linux leg, no tag was created, the create
+      # ran with no --target so the release pointed at "main", and the provenance step refused its own run's
+      # object twenty minutes later. The refusal of the ref is survivable; silence about what it cost is not.
+      echo "::warning title=the tag could not be read back yet::$tag could not be created ($(tail -1 /tmp/ensure-tag.out 2>/dev/null)) and the ref could not be read; --target names the commit on the release itself, so this create does not depend on the tag. The tag is read back after it."
+    else
+      # NO --target AND NO TAG: nothing names the commit this release is of, so the object would point at a
+      # branch and every later leg's provenance step would be comparing two different questions. Fail here,
+      # where the sentence can say why, instead of twenty minutes later in a step that did not cause it.
+      echo "::error::FAIL: $tag could not be created at $built ($(tail -1 /tmp/ensure-tag.out 2>/dev/null)) and no --target was given, so the release would point at a branch and no tag would name the commit it is of. Nothing was created."
+      exit 1
+    fi
   else
   case "$built" in
     "$have"*) echo "tag $tag already points at the built commit $built" ;;
