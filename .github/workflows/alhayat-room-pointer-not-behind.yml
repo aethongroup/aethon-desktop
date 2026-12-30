@@ -107,9 +107,28 @@ jobs:
           want=$(curl -fsS -m 20 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
                   "https://api.github.com/repos/$REPO/contents/alhayat-room/app/apk.json?ref=main" | jq -r '.versionName // empty')
           served=$(curl -fsS -m 20 "$BASE/apk.json" | jq -r '.versionName // empty')
+          # THE TWO FACTS THE GRACE NEEDS, read here rather than inside the comparison, so the comparison stays a
+          # file whose cases can be run without a network. A pointer commit is ahead of the host for the length of
+          # a deploy by construction, and this check runs every thirty minutes: without these two it would call
+          # every legitimate cut-in-flight a stall, which is the false red that gets a check ignored.
+          agedate=$(curl -fsS -m 20 -H "Authorization: Bearer $GH_TOKEN" \
+                  "https://api.github.com/repos/$REPO/commits?path=alhayat-room/app/apk.json&per_page=1" | jq -r '.[0].commit.committer.date // empty')
+          age=""
+          if [ -n "$agedate" ]; then
+            aged=$(date -u -d "$agedate" +%s 2>/dev/null || true)
+            [ -n "$aged" ] && age=$(( $(date -u +%s) - aged ))
+          fi
+          echo "the pointer commit on main is ${age:-unread} second(s) old"
+          flying=$(curl -fsS -m 20 -H "Authorization: Bearer $GH_TOKEN" \
+                  "https://api.github.com/repos/$REPO/actions/workflows/alhayat-room-web-deploy.yml/runs?per_page=10" \
+                  | jq -r '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length')
+          echo "deploys of this product queued or running: ${flying:-unread}"
           echo "main carries '${want}' / the host serves '${served}'"
+          set -- "$want" "$served"
+          [ -n "$age" ] && set -- "$@" --age-seconds "$age"
+          [ "${flying:-0}" != "0" ] && set -- "$@" --deploy-in-flight
           rc=0
-          node tools/ci/pointer-vs-host.mjs "$want" "$served" || rc=$?
+          node tools/ci/pointer-vs-host.mjs "$@" || rc=$?
           case "$rc" in
             0) echo "OK: the host serves the pointer main carries"; exit 0 ;;
             1) echo "::error title=THE HOST IS NOT SERVING THE POINTER MAIN CARRIES::the lines above say which way round it is. A phone is being offered, or not offered, a build the site does not agree with."; exit 1 ;;

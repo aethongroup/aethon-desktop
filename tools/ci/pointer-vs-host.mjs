@@ -14,9 +14,9 @@
 // the same version, 1 when they disagree (printing which way and what that means), and 3 when it could not
 // read one of its two sides - unmeasured is not the same as a mismatch, and the caller must say which it got.
 //
-// usage: node tools/ci/pointer-vs-host.mjs <main-version> <served-version>
+// usage: node tools/ci/pointer-vs-host.mjs <main-version> <served-version> [--age-seconds N] [--deploy-in-flight]
 //        node tools/ci/pointer-vs-host.mjs --self-test
-// exit:  0 they agree · 1 they disagree · 3 one side could not be read
+// exit:  0 they agree, or main is ahead inside the named grace · 1 a stall or a rewrite · 3 unreadable
 
 const cmp = (a, b) => {
   const pa = String(a).split('.').map(Number);
@@ -29,9 +29,13 @@ const cmp = (a, b) => {
   return 0;
 };
 
-export function verdict(mainVersion, servedVersion) {
+export const GRACE_SECONDS = 20 * 60;
+
+export function verdict(mainVersion, servedVersion, opts = {}) {
   const want = String(mainVersion || '').trim();
   const served = String(servedVersion || '').trim();
+  const age = Number.isFinite(opts.ageSeconds) ? opts.ageSeconds : null;
+  const flying = opts.deployInFlight === true;
   if (!want || !served) {
     return { code: 3, lines: [`FAIL: could not read ${!want ? "the pointer on main" : "the pointer the host serves"}, so nothing was compared about it`] };
   }
@@ -44,10 +48,27 @@ export function verdict(mainVersion, servedVersion) {
       `FAIL: the host serves a NEWER pointer (${served}) than main carries (${want}), so main was rewritten under a published pointer. No lane should do that.`,
     ] };
   }
+  // MAIN IS AHEAD: A LAG, OR A STALL? A pointer commit is ahead of the host for the length of a deploy, by
+  // construction, and this check runs every thirty minutes - so without a named grace it would call every
+  // legitimate cut-in-flight a stall, which is the false red that gets a check ignored. The grace is the same
+  // one the host-to-host step uses in spirit: a deploy of this product is running, or the pointer commit is
+  // younger than the window. Both are printed, so a pass says which of them it was.
+  if (flying) {
+    return { code: 0, lines: [
+      `OK, with the reason named: the host serves ${served} and main carries ${want}, and a deploy of this product is queued or running - the lag is a deploy in flight, not a stall.`,
+    ] };
+  }
+  if (age !== null && age <= GRACE_SECONDS) {
+    const mins = Math.floor(age / 60);
+    return { code: 0, lines: [
+      `OK, with the reason named: the host serves ${served} and main carries ${want}, and the pointer commit is ${mins} minute(s) old - inside the ${Math.floor(GRACE_SECONDS / 60)}-minute window a deploy takes, so this is a lag and not a stall.`,
+    ] };
+  }
+  const aged = age === null ? 'the age of the pointer commit was not read' : `the pointer commit is ${Math.floor(age / 60)} minute(s) old`;
   return { code: 1, lines: [
-    `FAIL: main carries ${want} and the host still serves ${served}.`,
-    '  The pointer commit landed and the deploy that would have published it did not run: that is the shape of',
-    '  1.5.337 and 1.5.339 on 2026-12-29. A phone is not being offered the update the site says exists.',
+    `FAIL: main carries ${want} and the host still serves ${served}, and nothing explains the gap: no deploy of this product is running and ${aged}.`,
+    '  That is the shape of 1.5.337 and 1.5.339 on 2026-12-29: the pointer commit landed and the deploy that',
+    '  would have published it did not run. A phone is not being offered the update the site says exists.',
   ] };
 }
 
@@ -57,18 +78,23 @@ if (args[0] === '--self-test') {
   // the one that has to fire at three in the morning. Each case names the code it must produce.
   const cases = [
     { name: 'the same version', args: ['1.5.339', '1.5.339'], want: 0 },
-    { name: 'main ahead of the host - the 337 and 339 shape', args: ['1.5.339', '1.5.338'], want: 1 },
-    { name: 'main far ahead of the host', args: ['1.6.0', '1.5.339'], want: 1 },
-    { name: 'the host ahead of main - a rewrite under a published pointer', args: ['1.5.338', '1.5.339'], want: 1 },
+    { name: 'main ahead, old commit, nothing deploying - the 337 and 339 stall', args: ['1.5.339', '1.5.338'], opts: { ageSeconds: 3600 }, want: 1 },
+    { name: 'main ahead, age not read, nothing deploying', args: ['1.5.339', '1.5.338'], opts: {}, want: 1 },
+    { name: 'main ahead, a deploy is in flight - the named lag', args: ['1.5.339', '1.5.338'], opts: { deployInFlight: true, ageSeconds: 3600 }, want: 0 },
+    { name: 'main ahead, the pointer commit is two minutes old - the named lag', args: ['1.5.339', '1.5.338'], opts: { ageSeconds: 120 }, want: 0 },
+    { name: 'main ahead, exactly at the grace edge', args: ['1.5.339', '1.5.338'], opts: { ageSeconds: GRACE_SECONDS }, want: 0 },
+    { name: 'main ahead, one second past the grace edge', args: ['1.5.339', '1.5.338'], opts: { ageSeconds: GRACE_SECONDS + 1 }, want: 1 },
+    { name: 'main far ahead of the host', args: ['1.6.0', '1.5.339'], opts: { ageSeconds: 3600 }, want: 1 },
+    { name: 'the host ahead of main - a rewrite under a published pointer', args: ['1.5.338', '1.5.339'], opts: {}, want: 1 },
     { name: 'main unreadable', args: ['', '1.5.339'], want: 3 },
     { name: 'the host unreadable', args: ['1.5.339', ''], want: 3 },
     { name: 'both unreadable', args: ['', ''], want: 3 },
-    { name: 'a version that differs only in its last digit', args: ['1.5.339', '1.5.340'], want: 1 },
-    { name: 'ten sorts above nine, not below it', args: ['1.5.3310', '1.5.339'], want: 1 },
+    { name: 'a version that differs only in its last digit', args: ['1.5.339', '1.5.340'], opts: { ageSeconds: 60 }, want: 1 },
+    { name: 'ten sorts above nine, not below it', args: ['1.5.3310', '1.5.339'], opts: { ageSeconds: 3600 }, want: 1 },
   ];
   let bad = 0;
   for (const c of cases) {
-    const got = verdict(c.args[0], c.args[1]);
+    const got = verdict(c.args[0], c.args[1], c.opts || {});
     const ok = got.code === c.want;
     if (!ok) bad++;
     console.log(`${ok ? 'ok  ' : 'FAIL'}  ${c.name}: expected exit ${c.want}, got ${got.code} - ${got.lines[0]}`);
@@ -77,6 +103,17 @@ if (args[0] === '--self-test') {
   process.exit(bad === 0 ? 0 : 1);
 }
 
-const got = verdict(args[0], args[1]);
+const flag = (name) => {
+  const i = args.indexOf(name);
+  if (i < 0) return null;
+  const v = args[i + 1];
+  return v === undefined || v.startsWith('--') ? true : v;
+};
+const ageRaw = flag('--age-seconds');
+const ageSeconds = ageRaw === null || ageRaw === true ? null : Number(ageRaw);
+const got = verdict(args[0], args[1], {
+  ageSeconds: Number.isFinite(ageSeconds) ? ageSeconds : null,
+  deployInFlight: flag('--deploy-in-flight') === true,
+});
 for (const line of got.lines) console.log(line);
 process.exit(got.code);
