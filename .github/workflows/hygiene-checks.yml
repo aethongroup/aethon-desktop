@@ -1859,6 +1859,18 @@ jobs:
       - name: No script carries its own list of product names
         if: ${{ !cancelled() }}
         run: python3 tools/ci/lint-product-lists.py
+      # THE NAME A RELEASE WORKFLOW ASKS THE GATE ABOUT, CHECKED HERE AND NOT AT THE END OF A BUILD. On
+      # 2026-12-30 PRISM mac built its dmg, probed the window and then refused to publish because the family it
+      # asked for, prism-mac, had been removed from products.json two days earlier. The gate's sentence was right
+      # and arrived after the build. This reads every workflow's --family and fails on one the table does not
+      # declare, naming the file, the line and the name it asked for. The self-test runs first, so the check is
+      # seen catching a planted family before it is trusted with the real ones.
+      - name: The release-family lint still catches a workflow asking for a family nothing declares
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/lint-release-families.py --self-test
+      - name: Every family a release workflow asks the gate about is declared
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/lint-release-families.py
   report-red:
     name: Publish a red receipt (files an issue)
     # The receipt for this run, filed by this run.

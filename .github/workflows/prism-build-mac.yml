@@ -55,6 +55,35 @@ jobs:
         with:
           ref: main
 
+      # THE FAMILY AND THE TAG, CHECKED BEFORE ANYTHING IS BUILT. On 2026-12-30 run 52757760271 built the dmg,
+      # probed its window, and then the publish step refused with "no release platform set is declared for the
+      # family 'prism-mac' in tools/release/products.json" - a family removed from that file on 2026-12-28 on
+      # purpose, because PRISM's mac ships under prism-desktop. Two days of disagreement between a workflow and
+      # the data, found by the step that runs last, at the price of a build. The publish step now refuses a
+      # published tag (exit 6); this is the other half, and it costs nothing because it runs before the runner
+      # has fetched a payload: the family this lane names must exist, and the tag it was handed must belong to
+      # that family, or the gate would hold a release for platforms the tag is not in. Each refusal names the
+      # name it was given.
+      - name: The family this lane publishes under exists, and the tag belongs to it
+        run: |
+          set -euo pipefail
+          FAMILY=prism-desktop
+          if [ ! -f tools/release/products.json ]; then
+            echo "COULD-NOT-RUN: tools/release/products.json is not in this tree, so whether the family '$FAMILY' is declared was not measured. Nothing was built."
+            exit 3
+          fi
+          if ! jq -e --arg f "$FAMILY" '.release_platforms[$f] | type == "object"' tools/release/products.json > /dev/null; then
+            FAMS=$(jq -r '.release_platforms | keys[]' tools/release/products.json | grep -v '^_' | tr '\n' ' ')
+            echo "::error title=This lane asks for a family products.json does not declare ($FAMILY)::FAIL: this lane publishes under the family '$FAMILY', and tools/release/products.json declares no such family. The publish step would refuse after the build had run, so nothing was built. Declared families: $FAMS"
+            exit 1
+          fi
+          TAG_FAMILY="${REL_TAG%-v*}"
+          if [ "$TAG_FAMILY" != "$FAMILY" ]; then
+            echo "::error title=The tag $REL_TAG is not in the family this lane publishes under ($FAMILY)::FAIL: the tag '$REL_TAG' belongs to the family '$TAG_FAMILY', and this lane publishes under '$FAMILY'. The gate would hold the release for the platforms of a family the tag is not in, so nothing was built. Dispatch a tag of the family this lane publishes under."
+            exit 1
+          fi
+          echo "$REL_TAG is in the family $FAMILY, which tools/release/products.json declares."
+
       - name: Node 22
         uses: actions/setup-node@v4
         with:
