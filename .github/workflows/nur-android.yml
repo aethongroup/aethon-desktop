@@ -896,96 +896,21 @@ jobs:
           # The live address is read from the same place every other step reads it, so the currency
           # check below compares the package to the site this build was told to package.
           export ENTRY_SITE="${ENTRY_SITE:-$SITE}"
-          python3 - "$WWW" nur-desktop/nur-files.json "$GITHUB_WORKSPACE/bundled-audio.txt" <<'PYAPK'
-          import hashlib, json, os, re, sys
-          www, man, alist = sys.argv[1], sys.argv[2], sys.argv[3]
-          def sha(p):
-              return hashlib.sha256(open(p, 'rb').read()).hexdigest()
-          m = json.load(open(man, encoding='utf-8'))
-          # AAPT strips a .gz suffix and stores the decompressed bytes, so a manifest entry that ends
-          # in .gz has to be carried as <path>.bin - the name AAPT leaves alone, with the bytes still
-          # gzip. The wrapper's asset loader answers a request for <path> from <path>.bin; that one
-          # rule is the only place the two names are related, so nothing here keeps a second list.
-          def packaged(path):
-              return path + '.bin' if path.endswith('.gz') else path
-          missing, wrong = [], []
-          for e in m['files']:
-              p = os.path.join(www, packaged(e['path']))
-              if not os.path.isfile(p):
-                  missing.append(packaged(e['path'])); continue
-              if os.path.getsize(p) != e['bytes'] or sha(p) != e['sha256']:
-                  wrong.append(packaged(e['path']))
-          audio_missing, audio_wrong = [], []
-          audio = []
-          # Defence in depth: the shell above refuses a missing list, and this refuses an empty one, so the
-          # recitation half of this row cannot become a loop over nothing that reports success.
-          if not os.path.isfile(alist) or os.path.getsize(alist) == 0:
-              print("COULD-NOT-RUN: the recitation list %s is missing or empty, so no recitation was checked" % alist)
-              could_not_run_early = True
-          else:
-              could_not_run_early = False
-              for line in open(alist, encoding='utf-8'):
-                  parts = line.rstrip('\n').split('\t')
-                  if len(parts) == 2:
-                      audio.append(parts)
-              if not audio:
-                  print("COULD-NOT-RUN: the recitation list %s holds no usable rows, so no recitation was checked" % alist)
-                  could_not_run_early = True
-          for path, want in audio:
-              p = os.path.join(www, path)
-              if not os.path.isfile(p):
-                  audio_missing.append(path); continue
-              if sha(p) != want:
-                  audio_wrong.append(path)
-          allowed_extra = {'build-stamp.json'}
-          known = set(packaged(e['path']) for e in m['files']) | set(p for p, _ in audio) | allowed_extra
-          extra = []
-          # "A file nothing declared" is a finding only when the declarations are all in hand. With the
-          # recitation list unusable every bundled recitation would be counted as undeclared, which turns a
-          # missing list into a verdict about the package - so this half waits for the list and says so.
-          if could_not_run_early:
-              print("NOTE: the undeclared-file check needs the recitation list, so it was not run")
-          else:
-              for root, _, files in os.walk(www):
-                  for f in files:
-                      rel = os.path.relpath(os.path.join(root, f), www).replace(os.sep, '/')
-                      if rel not in known:
-                          extra.append(rel)
-          print("manifest files in the APK: %d of %d" % (len(m['files']) - len(missing), len(m['files'])))
-          print("bundled recitations in the APK: %d of %d" % (len(audio) - len(audio_missing), len(audio)))
-          # A name that is not there is one finding; a name that is not there while the same path
-          # without its .gz is, is a different one, and which it is decides who fixes it. Run
-          # 48246576425 failed here with 8 of 289 missing and 8 undeclared: every missing name was
-          # data/hd/*.json.gz and every undeclared one was the same stem as .json. Printed with the
-          # size in the package so the next reader does not have to guess whether it is a rename of
-          # the same content or a different file.
-          renamed = []
-          for p in missing:
-              if p.endswith('.gz') and os.path.isfile(os.path.join(www, p[:-3])):
-                  renamed.append((p, os.path.getsize(os.path.join(www, p[:-3]))))
-          if renamed:
-              print("  NAMED DIFFERENTLY IN THE APK: %d, the manifest's name ends in .gz and the package holds the stem:" % len(renamed))
-              for p, n in renamed[:10]:
-                  print("    %s -> %s (%d bytes in the package)" % (p, p[:-3], n))
-          for label, items in (("MISSING from the manifest's tree", missing),
-                               ("NOT THE MANIFEST'S BYTES", wrong),
-                               ("MISSING recitations", audio_missing),
-                               ("RECITATIONS NOT THE BUILD'S BYTES", audio_wrong),
-                               ("FILES NOTHING DECLARED", extra)):
-              if items:
-                  print("  %s: %d, first ten: %s" % (label, len(items), ', '.join(items[:10])))
-          # The package has to be the cut the web is serving now, not the cut that was current when
-          # somebody last touched the pin. 1.0.4 shipped green and serving with a payload six cuts
-          # old: every check above compares the APK to the manifest this build itself resolved, and
-          # none of them compares it to the live site. One fetch settles it, and a release that
-          # ships an older payload than the web is not a version, it is a regression with a number.
-          # A release is a snapshot of a cut, not of the alias. The package is judged against the
-          # deployment it pinned - an immutable address that cannot move under the run - and the alias is
-          # read only to report how far the web has moved since, as a note with a number. Comparing the
-          # package to the alias made this row a race by construction: the web cuts every twenty minutes
-          # and this run takes three, so losing the race produced "correct package, newer web" written up
-          # as a defect. The real FAIL is the one that bit us on 1.0.4 - a package that does not hold the
-          # cut it pinned - and those are different facts.
+          # THE COMPARISON IS A FILE WITH A SELF-TEST, not a heredoc nothing can exercise. It ignores the
+          # manifest's dotfile entries and PRINTS HOW MANY, because nur-files.json describes what the web host
+          # serves and the host serves .gitignore while an APK cannot carry one - two true things the old rule
+          # compared as though one were wrong (run 52846540160: "MISSING from the manifest's tree: 1, first
+          # ten: .gitignore"). A real file the package lacks still fails, and the fixture proves it.
+          python3 tools/release/nur-apk-manifest.py --www "$WWW" --manifest nur-desktop/nur-files.json --audio "$AUDIO_LIST"
+          set +e
+          python3 tools/release/nur-apk-manifest.py --self-test
+          selftest_rc=$?
+          set -e
+          [ "$selftest_rc" -eq 0 ] || { echo "COULD-NOT-RUN: the comparison's own fixture failed, so what this step would report about the APK is not trustworthy"; exit 3; }
+          # THE STAMP HALF, still here because it reads the network and the environment rather than the package.
+          python3 - "$WWW" <<'PYSTAMP'
+          import json, os, re, sys
+          www = sys.argv[1]
           def stamp_of(host):
               if not host:
                   return None
@@ -1015,7 +940,7 @@ jobs:
           # check, and it exits as COULD-NOT-RUN naming what it could not read - a verdict on the product
           # taken from an instrument that never looked is the failure this file exists to prevent.
           behind = False
-          could_not_run = could_not_run_early
+          could_not_run = False
           if not packed_stamp or not pinned:
               print("COULD-NOT-RUN: the %s could not be read, so whether the package holds the cut it pinned was not established. The package passed every other check on this row." % ('package stamp' if not packed_stamp else "pinned deployment's build.json"))
               could_not_run = True
@@ -1041,19 +966,17 @@ jobs:
                   print("NOTE: packaged %s; the alias serves %s at publish, %d cuts behind - that is a wide gap for the update path to close, and the banner rows are what prove it closes" % (packed_stamp, alias, b - a))
           elif not alias:
               print("NOTE: the alias could not be read, so the lag against the web at publish was not counted; the package still holds the cut it pinned")
-          if missing or wrong or audio_missing or audio_wrong or extra or behind:
+          # THE FILE HALF IS THE SCRIPT'S VERDICT; this half only adds the cut the package pinned. So the only
+          # failure left here is "the package is not the cut this build resolved", and the only unmeasured
+          # case is "the live cut could not be read" - the manifest and recitation verdicts were printed by
+          # tools/release/nur-apk-manifest.py, which exits before this runs if either of them failed.
+          if behind:
               print("FAIL: the APK is not the package this build meant to ship")
               sys.exit(1)
           if could_not_run:
-              # Which half was unmeasured decides the sentence: a reader who is told "every recitation is
-              # here" when the list was missing has been told something this run never looked at.
-              if could_not_run_early:
-                  print("COULD-NOT-RUN: the package holds every file the manifest names, and the recitations were not checked because the build's list was unusable, so this row cannot say the release carries them")
-              else:
-                  print("COULD-NOT-RUN: the package holds every file and every recitation, but the live cut was not read, so this row cannot say the release is current")
+              print("COULD-NOT-RUN: the package holds every file and every recitation, but the live cut was not read, so this row cannot say the release is current")
               sys.exit(3)
-          print("PASS: the APK holds every file the manifest names at the manifest's own bytes, and every recitation the build bundled")
-          PYAPK
+          PYSTAMP
 
       - name: The APK's permissions are the ones this product decided on
         uses: ./.github/actions/apk-permissions
