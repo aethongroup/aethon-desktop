@@ -156,3 +156,11 @@
   .nav button{padding:3px 12px !important;line-height:1.4 !important}
   .nav button span{line-height:1.4 !important;display:block;flex:0 0 auto !important;overflow:visible !important}
 }
+
+
+/* ============ THE DEPLOY QUEUES: THIS PAIR IS THE PROOF ============
+   This comment and the one after it are a DELIBERATE PAIR of payload commits pushed seconds apart on
+   2026-12-30, to prove that alhayat-room-web-deploy.yml now queues instead of cancelling. Before that change the
+   second push would have cancelled the first deploy inside two seconds, which is how 1.5.337 and 1.5.339 were
+   both left undownloadable. The proof is two deploy runs, both completed, neither cancelled. If you are reading
+   this a month later and wondering why two comments landed together, that is why. */
