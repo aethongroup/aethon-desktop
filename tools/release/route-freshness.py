@@ -693,6 +693,13 @@ RF_MAX_AGE_MIN = int(os.environ.get("RF_MAX_AGE_MIN", "180"))
 # rewritten every generation. Since 2026-12-14 the served file is only ever a full read (a windowed
 # generation writes duplicate-names.window.json instead), so this is the bound that applies in practice.
 RF_MAX_AGE_FULL_MIN = int(os.environ.get("RF_MAX_AGE_FULL_MIN", "1560"))
+# THE AGE LINE CARRIES ITS VERDICT, AND THE THRESHOLD COMES FROM THE CRON SET, NOT FROM A NUMBER TYPED HERE.
+# Measured 2026-12-30: the hourly pass raised "no generation for 117 minutes" as a stopped generator, when the
+# workflow's own clock asks for one every four hours (`37 */4 * * *`) and release arrivals reach it through
+# feed-freshness's half-hourly sweep. A number without its threshold makes every reader supply the meaning, and
+# the reader will supply the wrong one. So the bound is the longest gap the workflow's crons imply, plus this
+# grace, and the alarm reads the same line rather than restating a figure of its own.
+RF_GENERATION_GRACE_MIN = int(os.environ.get("RF_GENERATION_GRACE_MIN", "60"))
 # Which age bound applies is a question about the lane, not about the file: the hourly run exists to be
 # current, so it refuses at 180 minutes; the daily run is a wider sweep and may tolerate a day, so it uses
 # 1560. Written per lane on 2026-12-16 after the script and the hourly wake's prompt disagreed about it -
@@ -849,6 +856,74 @@ def print_cron_row(crons_state):
     crons = crons_state.get("crons") or []
     full = crons_state.get("full_read_crons") or []
     print(f"CRONS: {len(crons)} cron(s) {crons or '[]'} | takes a full read: {full or 'none'}")
+
+
+def _field_gap_minutes(field, unit, wrap):
+    """The longest gap, in minutes, that one cron field implies. Handles *, */N, lists and plain numbers."""
+    f = (field or "").strip()
+    if f in ("*", "?"):
+        return unit
+    if f.startswith("*/"):
+        try:
+            n = int(f[2:])
+        except ValueError:
+            return None
+        return unit * max(n, 1) if unit > 1 else max(n, 1)
+    vals = []
+    for part in f.split(","):
+        part = part.strip()
+        if "-" in part:
+            a, _, b = part.partition("-")
+            try:
+                a, b = int(a), int(b)
+            except ValueError:
+                return None
+            if b < a:
+                b += wrap
+            vals.extend(range(a, b + 1))
+        else:
+            try:
+                vals.append(int(part))
+            except ValueError:
+                return None
+    if not vals:
+        return None
+    vals = sorted({v % wrap for v in vals})
+    gaps = [(vals[(i + 1) % len(vals)] - vals[i]) % wrap or wrap for i in range(len(vals))]
+    return max(gaps) * unit
+
+
+def generation_cadence(crons_state):
+    """(threshold minutes, note) for "how old may the stamp be before the generator has stopped".
+
+    The bound is the workflow's OWN clock - the longest gap its crons imply - plus the grace above. The
+    half-hourly feed-freshness sweep is named in the note because it dispatches this workflow when the live
+    feed is behind a published release, which is why a real gap is usually shorter than the clock, and why a
+    gap inside the clock is not a finding.
+    """
+    if not crons_state or crons_state.get("error"):
+        return None, f"the workflow's cron set was not read ({(crons_state or {}).get('error') or 'no read'})"
+    crons = crons_state.get("crons") or []
+    if not crons:
+        return None, "the workflow carries no cron, so there is no clock to judge the age against"
+    gaps = []
+    for c in crons:
+        parts = c.split()
+        if len(parts) < 5:
+            continue
+        minute_gap = _field_gap_minutes(parts[0], 1, 60)
+        hour_gap = _field_gap_minutes(parts[1], 60, 24)
+        if hour_gap is None:
+            continue
+        # every-hour crons are driven by their minute field; a fixed hour is driven by the hour field
+        gaps.append(minute_gap if parts[1].strip() in ("*", "?") and minute_gap else hour_gap)
+    if not gaps:
+        return None, f"none of the workflow's crons ({crons}) could be read as a gap"
+    longest = max(gaps)
+    return longest + RF_GENERATION_GRACE_MIN, (
+        f"the workflow's longest cron gap is {longest} min ({', '.join(crons)}) plus a {RF_GENERATION_GRACE_MIN} min grace; "
+        f"release arrivals reach it through feed-freshness's half-hourly sweep, which dispatches this workflow only "
+        f"when the live feed is behind a published release")
 
 
 def classify_publish(jobs):
@@ -1160,7 +1235,18 @@ def source_stamp_guard(dupfeed):
         for _l in _lines:
             print(_l)
         return 1
-    print(f"SOURCE AGE: {age:.0f} min, within the {limit} min limit for a {kind} source on the {lane}")
+    _cad, _cad_note = generation_cadence(crons_state)
+    if _cad is None:
+        print(f"SOURCE AGE: {age:.0f} min old, within the {limit} min limit for a {kind} source on the {lane} - "
+              f"but whether that is the generator's cadence or a stopped generator is UNMEASURED: {_cad_note}")
+    elif age <= _cad:
+        print(f"SOURCE AGE: {age:.0f} min old, within the {limit} min limit for a {kind} source on the {lane}, and "
+              f"within the cadence the generator is asked for ({_cad} min: {_cad_note}) - so this age is the clock "
+              f"working, not a stopped generator")
+    else:
+        print(f"SOURCE AGE: {age:.0f} min old, within the {limit} min limit for a {kind} source on the {lane}, but "
+              f"PAST the cadence the generator is asked for ({_cad} min: {_cad_note}) - so the generator has stopped, "
+              f"or its clock is being missed")
     if last is not None and t < last:
         print(f"SOURCE WENT BACKWARDS: {state.get('last_generated')} -> {gen} - the deploy is older than "
               f"one already seen, so every number below describes an older state; not a green")
