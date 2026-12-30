@@ -271,7 +271,17 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLANT: ${{ inputs.plant_icon_difference }}
+          PUBLISH_IN: ${{ inputs.publish }}
         run: |
+          # A PROOF RUN AT THE TREE'S OWN VERSION IS NOT A DUPLICATE RELEASE. A planted run publishes nothing and is
+          # dispatched at the version the tree already carries, so this row would stop it before an APK existed and
+          # the plant would never be compared against anything - measured 2026-12-30 on run 52656418016, which died
+          # here and whose icon step then said "not in this checkout". TWO INDEPENDENT INPUTS have to say the run
+          # publishes nothing before this rule steps aside, and the line names both.
+          if [ "${PLANT:-}" = "1" ] && [ "${PUBLISH_IN:-}" != "true" ]; then
+            echo "PLANTED RUN, NOT A PUBLISH RUN: plant_icon_difference=1 and publish=false, so this run publishes nothing and is dispatched at the tree's own version. The already-published rule is not applied to it."
+          else
           # Dispatching this workflow with its default inputs builds whatever the defaults say. On
           # 9 Dec a re-run was dispatched with no inputs and built 1.0.9 / code 10 - an older version
           # than the 1.0.11 the lane had just built - and spent ten minutes doing it. The publish step
@@ -286,6 +296,7 @@ jobs:
             exit 1
           fi
           echo "PASS: $TAG does not exist yet, so this run is building something it can publish"
+          fi
 
       - name: Build the page from the payload, never from whatever the site is serving right now
         shell: bash
