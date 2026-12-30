@@ -4732,8 +4732,12 @@ jobs:
             named_evidence=$(printf '%s\n' "${named:-}" | grep -cvE '^(DEPLOY FAILED|REFUSED|STOP|FEED NEWEST FAILED|VERDICT:)' || true)
             if [ "${named_evidence:-0}" -gt 0 ]; then
               { echo; echo "### What the site gate saw"; echo; echo '```'; printf '%s\n' "$named"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-              first3=$(printf '%s\n' "$named" | head -3 | tr '\n' ' ')
-              echo "::error::site gate, the lines above its verdict: ${first3}"
+              # The lines NEAREST the verdict are the ones that lead into it; the first three are a
+              # deploy.sh banner. Measured 2026-12-30, run 52818643140: the annotation spent its three
+              # lines on "== deploy.sh started ... ==" and never reached the sentence that named the
+              # condition, which the run 52815267777 block had carried correctly because it was short.
+              nearest3=$(printf '%s\n' "$named" | tail -3 | tr '\n' ' ')
+              echo "::error::site gate, the lines above its verdict: ${nearest3}"
             else
               { echo; echo "### What the site gate saw"; echo; echo "COULD-NOT-NAME: the deploy log carries a verdict line and no non-blank lines above it, so what the gate compared is not in the log this step holds. The log is kept as this job's artifact."; } >> "$GITHUB_STEP_SUMMARY"
               echo "::warning::site gate: the deploy log carries a verdict and no lines above it, so the run does not name what it compared - the artifact holds the log."
