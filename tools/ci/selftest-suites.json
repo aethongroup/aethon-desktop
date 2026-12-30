@@ -480,6 +480,7 @@
     "tools/ci/lint-product-lists.py",
     "tools/ci/lint-quoted-programs.py",
     "tools/ci/lint-release-create-target.py",
+    "tools/ci/lint-release-families.py",
     "tools/ci/lint-release-triggers.py",
     "tools/ci/lint-reusable-permissions.py",
     "tools/ci/lint-schedule-names.py",
