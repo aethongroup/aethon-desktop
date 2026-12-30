@@ -101,6 +101,11 @@ const STAFF = new Map(String(process.env.AH_STAFF || "").split(",").map((x) => x
   .map((x) => { const i = x.lastIndexOf("="); return i < 0 ? null : [x.slice(0, i).trim(), x.slice(i + 1).trim().toLowerCase()]; })
   .filter((x) => x && x[0] && (x[1] === "admin" || x[1] === "teacher")));
 const roleOf = (name) => STAFF.get(String(name || "").trim()) || "student";
+/* THE CLASS'S SESSION, mirroring the Worker's (deploy/src/room.js). A class ends when the teacher ends the session,
+   not on a clock and not on a token: the gate is read here, at the write, so a token that outlives the end cannot
+   post. No record means open, so a room nobody has closed behaves exactly as it did before this existed. */
+const session = { open: true, at: null, by: null };
+const isStaff = (name) => roleOf(name) !== "student";
 const OFFICE = String(process.env.AH_MAKTAB || "") === "1";         // name -> {name, salt, hash, token, progress}
 const tokens = new Map();           // token -> name
 const officeThreads = new Map();     // lower-cased name -> the student's office thread
@@ -316,6 +321,13 @@ const server = http.createServer((req, res) => {
       const g = gid ? groups.get(gid) : null;
       if (gid && !g) { res.writeHead(404); return res.end(JSON.stringify({ ok: false, error: "no_group" })); }
       if (g && g.members.indexOf(from) < 0) { res.writeHead(403); return res.end(JSON.stringify({ ok: false, error: "not_member" })); }
+      /* THE SESSION DECIDES WHETHER THIS WRITE LANDS. A student is refused with a sentence after the end; the
+         teacher may still post a closing note until the next session starts. */
+      if (!session.open && !isStaff(from)) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ ok: false, error: "class_ended", sayKey: "class_ended",
+          say: "This class has ended, so the message was not posted. It opens again when the teacher starts the next one." }));
+      }
       const kind = String(msg.kind || "msg").slice(0, 12);
       const entry = { id: "m" + nextId++, from, text, at: new Date().toISOString(), clientId,
                       pic: accS && accS.pic ? accS.pic.data : null };
@@ -1010,9 +1022,36 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  /* START OR END A CLASS. Staff only: a student closing the room for everyone is the same defect as a student
+     posting as someone else, one step further out. */
+  if ((url.pathname === "/session/start" || url.pathname === "/session/end") && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 4000) req.destroy(); });
+    req.on("end", () => {
+      let msg = {};
+      try { msg = JSON.parse(body || "{}"); } catch { msg = {}; }
+      const who = msg.token ? tokens.get(String(msg.token)) : null;
+      if (!who) { res.writeHead(401); return res.end(JSON.stringify({ ok: false, error: "no_account" })); }
+      if (!isStaff(who)) {
+        res.writeHead(403);
+        return res.end(JSON.stringify({ ok: false, error: "not_staff", sayKey: "not_staff",
+          say: "Only the teacher can start or end a class." }));
+      }
+      session.open = url.pathname === "/session/start";
+      session.at = new Date().toISOString();
+      session.by = who;
+      broadcast("session", { ...session });
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, session }));
+    });
+    return;
+  }
+
   if (url.pathname === "/state") {
+    const who = url.searchParams.get("token") ? tokens.get(String(url.searchParams.get("token"))) : null;
     res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ count: clients.size, people: presence(), history }, null, 1));
+    return res.end(JSON.stringify({ count: clients.size, people: presence(), history, session,
+      staff: !!(who && isStaff(who)) }, null, 1));
   }
 
   res.writeHead(404); res.end("not found");

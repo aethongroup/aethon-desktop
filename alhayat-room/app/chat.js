@@ -42,6 +42,7 @@
               self: [], selfOpen: false, selfErr: "", selfBusy: false, selfCopied: "", selfLoaded: false, selfQ: "" };
   const T = {
     ar: { unnamed: "جروب بلا اسم", chat: "الشات", groups: "جروبات", members: "أعضاء", messages: "رسايل", newg: "جروب جديد", all: "كل الجروبات",
+          class_ended: "الحصة خلصت، فالرسالة ما اتبعتتش. الشات بيفتح تاني لما المدرس يبدأ الحصة اللي بعدها.", not_staff: "بدء الحصة أو إنهاءها للمدرس بس.",
           nums: "الأرقام", back: "رجوع", add: "إضافة", send: "إرسال", empty: "مفيش جروبات لسه. اعمل جروب وابدأ.",
           att_file: "ملف", att_image: "صورة", att_cam: "كاميرا", att_voice: "تسجيل صوتي",
           att_big: "الحد ٢٥ ميجا. الملف ده أكبر.", att_bad: "النوع ده مش مسموح. الصور والصوت والفيديو والـPDF والملفات النصية بس.",
@@ -62,6 +63,7 @@
           self_copy: "نسخ", self_copied: "تم النسخ", self_del: "مسح", self_fail: "مش قادر أحفظ دلوقتي، جرب تاني",
           self_copy_fail: "مش قادر أنسخ، اختار الكلام وانسخه بنفسك", self_count: "محفوظ", self_search: "دوّر في اللي كتبته", self_nomatch: "مفيش حاجة فيها الكلمة دي", self_plain: "الجهاز ده مش بيدعم التشفير، فالنوتس محفوظة هنا من غير تشفير" },
     en: { unnamed: "Unnamed group", chat: "Chat", groups: "groups", members: "members", messages: "messages", newg: "New group", all: "All groups",
+          class_ended: "This class has ended, so the message was not posted. It opens again when the teacher starts the next one.", not_staff: "Only the teacher can start or end a class.",
           nums: "Numbers", back: "Back", add: "Add", send: "Send", empty: "No groups yet. Make one and start.",
           att_file: "File", att_image: "Photo", att_cam: "Camera", att_voice: "Voice note",
           att_big: "The limit is 25 MB. This file is bigger.", att_bad: "That type is not allowed. Images, audio, video, PDF and plain text only.",
@@ -87,7 +89,8 @@
           self: "Notes personnelles", self_sub: "privé · vous seul le voyez", self_ph: "Écrivez-vous… un lien, un prompt, une idée",
           self_save: "Enregistrer", self_empty: "Rien encore. Tout ce que vous écrivez ici reste, et vous le retrouverez.",
           self_copy: "Copier", self_copied: "Copié", self_del: "Supprimer", self_fail: "Impossible d’enregistrer pour l’instant, réessayez",
-          self_copy_fail: "Impossible de copier, sélectionnez le texte et copiez-le", self_count: "enregistré", self_search: "Rechercher dans vos notes", self_nomatch: "Rien ne correspond", self_plain: "Cet appareil ne peut pas chiffrer : vos notes sont stockées ici sans chiffrement" }
+          self_copy_fail: "Impossible de copier, sélectionnez le texte et copiez-le", self_count: "enregistré", self_search: "Rechercher dans vos notes", self_nomatch: "Rien ne correspond", self_plain: "Cet appareil ne peut pas chiffrer : vos notes sont stockées ici sans chiffrement",
+          class_ended: "Le cours est terminé, le message n'a pas été envoyé. Le chat rouvre quand le professeur commence le cours suivant.", not_staff: "Seul le professeur peut commencer ou terminer un cours." }
   };
   const t = (k) => (T[langOf()] || T.en)[k] || T.en[k] || k;
 
@@ -120,6 +123,12 @@
   }
   async function openGroup(id) {
     S.open = id; S.msgs = []; S.stats = null; S.sheet = false; S.creating = false; S.adding = false; S.err = "";
+    /* the class's session is asked for when a group opens, so the composer knows whether it may speak before a send is
+       tried. The send route decides anyway; this is what draws the ended state and its sentence. */
+    try {
+      const st = await api("/state?token=" + encodeURIComponent(token()));
+      if (st && st.session) { S.ended = st.session.open === false; S.staff = !!st.staff; }
+    } catch (e) {}
     paint();
     const d = await api("/group/msgs?token=" + encodeURIComponent(token()) + "&id=" + encodeURIComponent(id));
     if (d && d.ok) { S.msgs = d.messages || []; }
@@ -174,6 +183,11 @@
     es = new EventSource(ROOM + "/events?name=" + encodeURIComponent(myName()) + "&device=" + encodeURIComponent(device) + "&token=" + encodeURIComponent(token()));
     es.addEventListener("hello", (e) => { try { const d = JSON.parse(e.data); if (d.groups) { S.groups = d.groups; paint(); } } catch (err) {} });
     es.addEventListener("groups", (e) => { try { const d = JSON.parse(e.data); S.groups = d.groups || []; paint(); } catch (err) {} });
+    /* THE CLASS ENDING IS A THING THE ROOM SAYS, not something a screen polls for: the teacher's end reaches every open
+       composer at once, so a student never types a message the door will refuse. */
+    es.addEventListener("session", (e) => {
+      try { const d = JSON.parse(e.data); S.ended = d && d.open === false; paint(); } catch (err) {}
+    });
     es.addEventListener("message", (e) => {
       let m = null; try { m = JSON.parse(e.data); } catch (err) { return; }
       if (!m || !m.group) return;
@@ -578,6 +592,7 @@
         ${S.selfPlain ? `<div class="ah-att-err">${t("self_plain")}</div>` : ""}
         <div class="ah-msgs">${notes || `<div class="pn">${q ? t("self_nomatch") : t("self_empty")}</div>`}</div>
         <div class="ah-fmtbar" id="ahFmt" hidden></div>
+        ${S.ended && !S.staff ? `<div class="ah-ended" role="status">${esc(t("class_ended"))}</div>` : ""}
         <div class="ah-comp">
           <input id="ahSelfMsg" placeholder="${t("self_ph")}" maxlength="4000">
           <button class="ah-btn" data-chat="selfsend">${t("self_save")}</button>
@@ -648,7 +663,7 @@
           <button class="ah-att" data-chat="att-image" title="${t("att_image")}" aria-label="${t("att_image")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.6" width="18" height="14.8" rx="2.6"/><circle cx="8.6" cy="9.8" r="1.7"/><path d="M3.6 17.2l4.9-4.6 3.5 3.2 3.4-3 4.9 4.4"/></svg></button>
           <button class="ah-att" data-chat="att-cam" title="${t("att_cam")}" aria-label="${t("att_cam")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.2" y="6.6" width="19.6" height="13" rx="2.6"/><path d="M8.4 6.6l1.5-2.2h4.2l1.5 2.2"/><circle cx="12" cy="13.2" r="3.6"/></svg></button>
           <button class="ah-att${S.rec ? " rec" : ""}" data-chat="att-voice" title="${t("att_voice")}" aria-label="${t("att_voice")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"/></svg></button>
-          <input id="ahMsg" placeholder="${t("msg_ph")}" maxlength="500"><button class="ah-btn" data-chat="send">${t("send")}</button>
+          <input id="ahMsg" placeholder="${S.ended && !S.staff ? t("class_ended") : t("msg_ph")}" maxlength="500"${S.ended && !S.staff ? " disabled" : ""}><button class="ah-btn" data-chat="send"${S.ended && !S.staff ? " disabled" : ""}>${t("send")}</button>
           <input type="file" id="ahPickFile" hidden>
           <input type="file" id="ahPickImage" accept="image/*" hidden>
           <input type="file" id="ahPickCam" accept="image/*" capture="environment" hidden>
@@ -715,7 +730,13 @@
        { ok:false, error, say } where `error` is a code for a program and `say` is the line written for the person -
        "This is a test account, so it may not post in a class room", or the one that asks the office to add his name.
        This showed the code and kept the words, which is the same as showing nothing. */
-    else { const why = d && (d.say || d.error); S.err = why || "send_failed"; inp.value = text; }
+    else {
+      /* THE CLASS'S OWN ANSWER. When the room says the session has ended, the screen draws the ended state with the
+         same sentence rather than a transient error, and the words stay in the box. */
+      if (d && (d.sayKey === "class_ended" || d.error === "class_ended")) { S.ended = true; S.err = ""; }
+      else { const why = d && (d.sayKey && t(d.sayKey) !== d.sayKey ? t(d.sayKey) : d.say || d.error); S.err = why || "send_failed"; }
+      inp.value = text;
+    }
     paint();
   }
   /* A GROUP LINK, NOT ANY URL. WhatsApp group invites are chat.whatsapp.com/<code>, Telegram ones are t.me/<name>

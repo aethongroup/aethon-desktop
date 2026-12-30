@@ -524,7 +524,7 @@ export class Room {
       String((this.env && this.env.AH_ROOM_DENY) || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean));
     const all = names.concat(staff);
     return {
-      names, deny,
+      names, deny, staff,
       /* DECIDED 2026-12-24, by the owner's own order through main: an account made through the app may post.
          He delivers on Saturday and cannot be the gatekeeper of names tonight, and a chat that refuses the
          student is worse than a chat that admits a stranger who had to install the app and make an account.
@@ -932,7 +932,18 @@ export class Room {
      became live - 0 when it is empty, which the app prints as no clock rather than as zero minutes. */
   async state(request) {
     this.prune();
+    /* THE SESSION IS PART OF THE ROOM'S STATE, so a screen asks one question and gets both answers. A student's
+       composer reads it to draw the ended state; the send route reads the same record and refuses regardless of
+       what the screen drew. */
+    const session = await this.sessionState();
+    /* AND WHOSE ROOM IT IS TO THEM. The composer draws the ended state for a student and leaves the box writable for
+       the teacher, who may still post a closing note; the server's gate does not depend on this answer. */
+    let who = null;
+    try { const b = await request.json(); who = await this.accNameOf(b && b.token); } catch {}
+    if (!who) { try { who = await this.accNameOf(new URL(request.url).searchParams.get("token")); } catch {} }
+    const r2 = await this.roster();
     return new Response(JSON.stringify({ ok: true, people: this.presence(), count: this.clients.size,
+                                         session, staff: !!(who && r2.staff.indexOf(String(who).toLowerCase()) >= 0),
                                          startedAt: this.clients.size > 0 ? (this.liveSince || Date.now()) : 0 }),
       { headers: this.cors({ "content-type": "application/json" }) });
   }
@@ -959,6 +970,49 @@ export class Room {
     return new Response(JSON.stringify({ available: false }),
       { headers: this.cors({ "content-type": "application/json" }) });
   }
+
+  /* ---------- A CLASS IS A SESSION ----------
+     Decided 2026-12-30, by the owner's own order through main: what ends a class is the room's live session closing -
+     not a clock on the group and not the token. The teacher is the person who knows a class ran late or did not
+     happen at all; a time on the group would close a class that never started and keep open one that is still going.
+
+     THE CHECK IS A PROPERTY OF THE SESSION, NOT OF THE TOKEN. A token that outlives the end must not be able to post,
+     so the refusal cannot be decided from the credential: it is decided from the record of the session the send lands
+     in, read at the moment of the write.
+
+     NO RECORD MEANS OPEN. A room that has never had a session ended on it behaves exactly as it did before this
+     existed, so the gate cannot close a class nobody has closed.
+
+     THE TEACHER MAY STILL SPEAK. After the end a student cannot post and the teacher can, until the next session
+     starts: a teacher saying "good work today" after ending the class is not a bug. The ended state and its sentence
+     are shown to students; the teacher sees the room writable and knows why. */
+  async sessionState() {
+    const s = (await this.ctx.storage.get("session")) || null;
+    if (!s || typeof s !== "object") return { open: true, at: null, by: null };
+    return { open: s.open !== false, at: s.at || null, by: s.by || null };
+  }
+  async setSession(open, request) {
+    const json = { "content-type": "application/json" };
+    let body = {};
+    try { body = await request.json(); } catch {}
+    const who = await this.accNameOf(body.token);
+    if (!who) return new Response(JSON.stringify({ ok: false, error: "no_account" }), { status: 401, headers: this.cors(json) });
+    const r = await this.roster();
+    /* ONLY STAFF END OR START A CLASS. A student closing the room for everyone is the same defect as a student
+       posting as another, one step further out. */
+    if (r.staff.indexOf(String(who).toLowerCase()) < 0) {
+      await this.logRefusal(who, request, "not_staff");
+      return new Response(JSON.stringify({ ok: false, error: "not_staff",
+        sayKey: "not_staff", say: "Only the teacher can start or end a class." }), { status: 403, headers: this.cors(json) });
+    }
+    const rec = { open: !!open, at: new Date().toISOString(), by: String(who) };
+    await this.ctx.storage.put("session", rec);
+    /* the room is told, so every open screen draws the new state without waiting for its next poll */
+    try { this.broadcast("session", rec); } catch (e) {}
+    return new Response(JSON.stringify({ ok: true, session: rec }), { headers: this.cors(json) });
+  }
+  async sessionStart(request) { return this.setSession(true, request); }
+  async sessionEnd(request) { return this.setSession(false, request); }
 
   async post(request) {
     let body = {};
@@ -995,6 +1049,18 @@ export class Room {
         say: why === "test_account"
           ? "This is a test account, so it may not post in a class room. Sign in with your own name."
           : "The message was not posted. Try again in a moment.",
+      }), { status: 403, headers: this.cors(json) });
+    }
+    /* THE CLASS'S SESSION DECIDES WHETHER THIS WRITE LANDS, AND IT IS CHECKED HERE - at the write, from the session
+       record - not from the token the sender holds. A student is refused with a sentence; the teacher is not. */
+    const sess = await this.sessionState();
+    if (!sess.open && roster.staff.indexOf(String(from).toLowerCase()) < 0) {
+      await this.logRefusal(from, request, "class_ended");
+      return new Response(JSON.stringify({
+        ok: false,
+        error: "class_ended",
+        sayKey: "class_ended",
+        say: "This class has ended, so the message was not posted. It opens again when the teacher starts the next one.",
       }), { status: 403, headers: this.cors(json) });
     }
     /* A MESSAGE CAN BE A FILE WITH NO WORDS. Measured 2026-12-25: a photo, a voice note or a document is the message,

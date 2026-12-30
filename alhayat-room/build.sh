@@ -14,6 +14,10 @@ node check/chat-section.mjs
 # delete a note, so the check is written as the attack - a second real account asking, deleting and listing - and it
 # carries the planted case that proves the isolation line can fail.
 node check/self-notes.mjs || exit 1
+# THE CLASS'S DOOR, IN BOTH DIRECTIONS AND FOR BOTH PEOPLE. A send before the end lands, a student's send after it is
+# refused with a sentence, and the teacher's closing note still lands; a room that refuses everything would pass one
+# case and fail the other two, which is why the check carries all of them.
+node check/session-gate.mjs || exit 1
 # THE LANGUAGE PACKS AND THE PICKER ARE THE SAME PROMISE. i18n-LANGUAGES.md has said since 2026-12-23 that the
 # picker shows a language only when its key set is complete, and named a build check as the promise; there was
 # none until 2026-12-25. It plants each defect in a scratch copy first, because a gate nobody has seen fail is

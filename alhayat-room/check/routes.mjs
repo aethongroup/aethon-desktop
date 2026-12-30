@@ -27,7 +27,7 @@ const METHOD = { events: "GET", ws: "POST", send: "POST", name: "GET", run: "POS
                  groups: "GET", dm: "POST", stats: "GET",
                  "group/create": "POST", "group/join": "POST", "group/add": "POST",
                  "group/leave": "POST", "group/msgs": "GET", "msg/state": "POST", "msg/delete": "POST", "group/delete": "POST", "link/code": "POST", "link/redeem": "POST", "account/delete": "POST", "account/self-delete": "POST", "turn/ice": "POST", "whoami": "POST", upload: "POST", attach: "GET",
-                 self: "GET", relay: "POST", "self/send": "POST", "self/delete": "POST",
+                 self: "GET", relay: "POST", "self/send": "POST", "self/delete": "POST", "session/start": "POST", "session/end": "POST",
                  /* POST only, like every other write route: the room answers 405 to a GET, so the check has to
                     ask with the method the route documents or it measures its own request instead of the route. */
                  office: "POST" };

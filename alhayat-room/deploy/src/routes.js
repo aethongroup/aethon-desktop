@@ -6,7 +6,7 @@
    has both and the page calls them all under the same /room/<room> prefix. */
 export const ROOM_ROUTES = ["events", "ws", "send", "name", "run", "ping", "state", "signal", "account", "progress", "pic",
                             "groups", "dm", "stats", "whoami", "office", "upload", "attach", "self", "relay"];
-export const ROOM_SUBROUTES = ["group/create", "group/join", "group/add", "group/leave", "group/msgs", "msg/state", "msg/delete", "group/delete", "link/code", "link/redeem", "account/delete", "account/self-delete", "turn/ice",
+export const ROOM_SUBROUTES = ["group/create", "group/join", "group/add", "group/leave", "group/msgs", "msg/state", "msg/delete", "group/delete", "link/code", "link/redeem", "account/delete", "account/self-delete", "turn/ice", "session/start", "session/end",
                                 "self/send", "self/delete"];
 export const ROOM_ALL = ROOM_ROUTES.concat(ROOM_SUBROUTES);
 
@@ -19,7 +19,8 @@ export const ROOM_HANDLERS = {
   "group/create": "groupCreate", "group/join": "groupJoin", "group/add": "groupAdd",
   "group/leave": "groupLeave", "group/msgs": "groupMsgs", "msg/state": "msgState",
   "msg/delete": "msgDelete", "group/delete": "groupDelete",
-  "link/code": "linkCode", "link/redeem": "linkRedeem", "account/delete": "accountDelete", "account/self-delete": "accountSelfDelete", "turn/ice": "turnIce"
+  "link/code": "linkCode", "link/redeem": "linkRedeem", "account/delete": "accountDelete", "account/self-delete": "accountSelfDelete", "turn/ice": "turnIce",
+  "session/start": "sessionStart", "session/end": "sessionEnd"
 };
 
 export const ROOM_PATH = new RegExp("^/room/([A-Za-z0-9_-]{1,40})/(" +
