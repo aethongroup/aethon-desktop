@@ -102,6 +102,21 @@ jobs:
           echo "APK from run $RUNID: $APK"
           echo "bytes: $(stat -c%s "$APK")"
           sha256sum "$APK" | tee /tmp/apk.sha256
+          # THE TAG MUST NAME THE COMMIT THE APK WAS BUILT FROM, NOT THE COMMIT THIS RUN WAS DISPATCHED AT.
+          # Measured 2026-12-29 on stash-android-v1.1.6: the build ran at 150da4935, the release was dispatched
+          # two commits later at d159c32b6, "gh release create --target ${{ github.sha }}" placed the tag on
+          # d159c32b6, and verify-release-exact then refused the release - correctly - because the APK's own
+          # assets/version.json says source_commit 150da4935. The publish job died at that check, the pointer
+          # step after it was skipped, and stash-channel kept naming 1.1.5: every phone was told it was current.
+          # The build run is the only authority on which commit these bytes came from, so the tag is placed there.
+          BUILD_SHA=$(gh api "repos/${{ github.repository }}/actions/runs/$RUNID" --jq .head_sha 2>/dev/null || true)
+          [ -n "$BUILD_SHA" ] || { echo "FAIL: run $RUNID does not answer with a head_sha, so the commit these bytes were built from is unknown and no tag can name it"; exit 1; }
+          case "$BUILD_SHA" in
+            *[!0-9a-fA-F]*) echo "FAIL: run $RUNID answered head_sha [$BUILD_SHA], which is not a commit id"; exit 1;;
+          esac
+          [ ${#BUILD_SHA} -eq 40 ] || { echo "FAIL: run $RUNID answered head_sha [$BUILD_SHA], which is not a full commit id"; exit 1; }
+          echo "the APK in run $RUNID was built from $BUILD_SHA"
+          echo "BUILD_SHA=$BUILD_SHA" >> "$GITHUB_ENV"
           # THE PUBLISHED NAME CARRIES THE VERSION, from this cut on. stash.apk was one of four generic
           # Android asset names in the fleet, so a person holding three of them has three files called
           # stash.apk and no way to tell which build each is. The name belongs to the release, not to the
@@ -298,6 +313,23 @@ jobs:
             # nothing would be replaced and the run may carry on to the pointer and the door read. Anything
             # else is a rewrite and stops here.
             echo "note: $TAG already exists - checking that this publish would replace nothing"
+            # AN EXISTING TAG ON ANOTHER COMMIT IS THE FAULT THIS LANE ALREADY SHIPPED ONCE. It is checked here,
+            # where the reason is still cheap to print, rather than left to the provenance step at the end of
+            # the job - which is where 1.1.6 found it, after the assets were up and before the pointer moved.
+            TAG_OBJ=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha' 2>/dev/null || true)
+            case "$TAG_OBJ" in
+              "") echo "COULD-NOT-RUN: $TAG exists but its ref could not be read, so the commit it names was not measured"; exit 3;;
+              "commit "*) TAG_SHA=${TAG_OBJ#commit };;
+              "tag "*)
+                TAG_SHA=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/${TAG_OBJ#tag }" --jq .object.sha 2>/dev/null || true)
+                [ -n "$TAG_SHA" ] || { echo "COULD-NOT-RUN: the annotated tag $TAG could not be peeled, so the commit it names was not measured"; exit 3;};;
+              *) echo "FAIL: $TAG names [$TAG_OBJ], which is neither a commit nor an annotated tag"; exit 1;;
+            esac
+            if [ "$TAG_SHA" != "$BUILD_SHA" ]; then
+              echo "FAIL: $TAG names commit $TAG_SHA, and the APK this run would publish was built from $BUILD_SHA. A tag that names another commit is a label on a range, and the provenance check will refuse it after the assets are up. Cut a new version from a build run at the commit you want the tag on - or move the tag deliberately, which rewrites a published label and is not this lane's decision to make."
+              exit 1
+            fi
+            echo "the tag names $TAG_SHA, which is the commit the APK was built from"
             GH_ASSETS=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[]|"\(.name) \(.size)"')
             REPLACE=0
             for f in "$APK_PATH" "${UNIVERSAL_PATH:-}" "${X86_PATH:-}"; do
@@ -401,7 +433,7 @@ jobs:
           else
             # --draft: the create uploads after it makes the release public, so a person could open the tag while
             # the three apks were still arriving.
-            gh release create "$TAG" --draft "${ASSETS[@]}" "${SIDECARS[@]}" --title "STASH $VNAME" --notes-file "$NOTES" --target "${{ github.sha }}"
+            gh release create "$TAG" --draft "${ASSETS[@]}" "${SIDECARS[@]}" --title "STASH $VNAME" --notes-file "$NOTES" --target "$BUILD_SHA"
             bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" > /tmp/publish-gate.txt 2>&1 || { rc=$?; cat /tmp/publish-gate.txt; LV=$(node tools/ci/log-verdict.mjs --log /tmp/publish-gate.txt --exit 3 --json 2>/dev/null || true); case "$LV" in *'"line":null'*) echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft rather than going public with an incomplete set" ;; "") echo "COULD-NOT-RUN: the publisher exited $rc and the log reader could not answer, so the cause was not measured; $TAG stays a draft and nothing was published." ;; *) echo "COULD-NOT-RUN: the publisher could not read the release, so nothing about $TAG was measured; it stays a draft and nothing was published. The reader said: $LV" ;; esac; exit "$rc"; }; cat /tmp/publish-gate.txt
           fi
           echo "created $TAG"
