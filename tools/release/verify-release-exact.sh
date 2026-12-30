@@ -221,15 +221,24 @@ verify() { # tag repo asset dir sidecar
   echo "tag $tag names commit $sha"
 
   # 3. The asset's bytes, taken from the release, against the checksum the release also carries.
-  gh release download "$tag" --repo "$repo" --pattern "$asset" --dir "$dir" --clobber >/dev/null 2>&1 \
-    || couldnot "the asset $asset could not be downloaded from $tag, so its bytes were not measured"
+  # THE ASSET ARRIVES AS EITHER A NAME OR A PATH, AND THE PATTERN NEEDS THE NAME. Measured 2026-12-30, run
+  # 52646080922: forge-android.yml passed --asset "$GITHUB_WORKSPACE/FORGE-Android-1.0.60-release.apk", this
+  # asked gh for an asset matching that whole path, gh matched nothing, the download failed with its stderr
+  # thrown away, and the step reported "the asset ... could not be downloaded from forge-android-v1.0.60" about
+  # a published release whose asset was sitting there. A caller naming a path is naming a file, not asking for
+  # a pattern; basename() is what makes both callers mean the same thing, and the sidecar lookup below already
+  # read it that way.
+  local asset_name
+  asset_name=$(basename "$asset")
+  gh release download "$tag" --repo "$repo" --pattern "$asset_name" --dir "$dir" --clobber >/dev/null 2>&1 \
+    || couldnot "the asset $asset_name could not be downloaded from $tag, so its bytes were not measured"
   local got want
-  got=$(sha256sum "$dir/$asset" | cut -d' ' -f1)
+  got=$(sha256sum "$dir/$asset_name" | cut -d' ' -f1)
   # The digest's own name is not the same across this fleet: lucid ships <asset>.sha256, eon ships
   # <stem>.sha256 and nur ships <asset>.txt. So the caller may name it, and the default stays the
   # convention this check was written against - a sidecar that cannot be found is still COULD-NOT-LOOK,
   # never a pass.
-  local sc="${sidecar:-$asset.sha256}"
+  local sc="${sidecar:-$asset_name.sha256}"
   gh release download "$tag" --repo "$repo" --pattern "$sc" --dir "$dir" --clobber >/dev/null 2>&1 \
     || couldnot "the release carries no $sc, so the asset has nothing to be checked against"
   # The first line of a sidecar is not always a hash: desktop-release.yml opens the Windows sidecar with
@@ -247,7 +256,7 @@ verify() { # tag repo asset dir sidecar
   if [ "$got" != "$want" ]; then
     fail "the asset's bytes are $got and the release's own checksum says $want"
   else
-    echo "asset $asset: $got, which is what $sc says"
+    echo "asset $asset_name: $got, which is what $sc says"
   fi
 
   # 4. The build identity inside the APK, which is what the build wrote about itself. Which file that is
@@ -282,7 +291,7 @@ verify() { # tag repo asset dir sidecar
       echo "RESULT: the tag and the commit this release records for its own build do not name one fact. This release does not prove what it carries."
       return 1
     fi
-    echo "RESULT: tag $tag, commit $sha, asset $asset ($got) and the commit $IDENTITY_ASSET records all agree."
+    echo "RESULT: tag $tag, commit $sha, asset $asset_name ($got) and the commit $IDENTITY_ASSET records all agree."
     return 0
   fi
 
@@ -308,7 +317,7 @@ verify() { # tag repo asset dir sidecar
   # stopped here, while the mac and linux legs were green; the publish gate then refused for the missing
   # identity. It is asked here instead, on the path that actually opens an APK.
   command -v "${UNZIP_BIN:-unzip}" >/dev/null 2>&1 || couldnot "unzip is not installed, so the APK's build identity was not read"
-  ident=$("${UNZIP_BIN:-unzip}" -p "$dir/$asset" "$ipath" 2>/dev/null) || ident=""
+  ident=$("${UNZIP_BIN:-unzip}" -p "$dir/$asset_name" "$ipath" 2>/dev/null) || ident=""
   if [ -z "$ident" ]; then
     if [ "$ideclared" = yes ]; then
       fail "products.json declares this family's identity at $ipath and the asset does not carry it, so the commit it was built from was not measured"
@@ -343,7 +352,7 @@ verify() { # tag repo asset dir sidecar
     echo "RESULT: the tag, the asset and the build identity do not name one fact. This release does not prove what it carries."
     return 1
   fi
-  echo "RESULT: tag $tag, commit $sha, asset $asset ($got) and the build identity inside it all agree."
+  echo "RESULT: tag $tag, commit $sha, asset $asset_name ($got) and the build identity inside it all agree."
   return 0
 }
 
@@ -391,6 +400,14 @@ STUBEOF
 
   setup "$C" 1.10.2 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
   rc=$(run lucid-android-v1.10.2); [ "$rc" = 0 ] || { echo "FAIL agreeing release should pass -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
+
+  # A CALLER MAY NAME A PATH, AND THE DOWNLOAD NEEDS THE NAME. Measured 2026-12-30, run 52646080922: forge passed
+  # --asset "$GITHUB_WORKSPACE/FORGE-Android-1.0.60-release.apk", the pattern was that whole path, nothing
+  # matched, and the step reported a published release's own asset as undownloadable. This case passes the path
+  # the way the workflow does, and it fails on the old code - the stub has no fixture for a pattern that is a path.
+  run_path() { ( PATH="$STUB:$PATH" verify "$1" x/y "$FIX/LUCID-1.10.2-release.apk" "$(mktemp -d)" >/tmp/vre.out 2>&1 ); echo $?; }
+  setup "$C" 1.10.2 "{\"object\":{\"type\":\"commit\",\"sha\":\"$C\"}}"
+  rc=$(run_path some-other-android-v1.10.2); [ "$rc" = 0 ] || { echo "FAIL a caller naming a PATH must still match the asset by name -> $rc"; tail -3 /tmp/vre.out; failed=$((failed+1)); }
 
   # A DESKTOP RELEASE WILL NEVER CARRY AN .apk, and defaulting to one made this check say "could not look"
   # about an artifact the release was never going to have - the sentence redline-desktop-v0.8.57 still carries
@@ -609,7 +626,7 @@ STUBEOF
 
   rm -rf "$STUB" "$FIX"
   if [ "$failed" -gt 0 ]; then echo "selftest FAILED: $failed case(s)"; exit 1; fi
-  echo "selftest passed: agreeing release passes (plain and annotated tag); a release with no .apk names the artifacts it does carry instead of asking for one it never had; a DRAFT with no tag ref passes on its own target_commitish, refuses when that names another commit, and is COULD-NOT-LOOK when it names a branch - and a published release whose ref cannot be read is still COULD-NOT-LOOK; a sidecar opening with a \"# built on\" header still passes and one with no hash line is COULD-NOT-LOOK; another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK; and a DESKTOP release is measured from the build record the leg wrote beside the installer - agreeing passes, a record naming another commit refuses naming both, and a release with no record is COULD-NOT-LOOK; a desktop release without unzip on the runner is still NOT APPLICABLE while an APK without unzip is still COULD-NOT-LOOK; and a tag that names another commit now says WHICH KIND it is - a tag placed after the code it names with the commits listed and the product tree untouched, the same ancestry with a product file changed, two diverged trees, an undeclared source scope, and a comparison that could not be read, which is NOT MEASURED rather than guessed"
+  echo "selftest passed: agreeing release passes (plain and annotated tag); a release with no .apk names the artifacts it does carry instead of asking for one it never had; a DRAFT with no tag ref passes on its own target_commitish, refuses when that names another commit, and is COULD-NOT-LOOK when it names a branch - and a published release whose ref cannot be read is still COULD-NOT-LOOK; a sidecar opening with a \"# built on\" header still passes and one with no hash line is COULD-NOT-LOOK; another commit, another version and wrong bytes refuse and name both values; no checksum and an unreadable release are COULD-NOT-LOOK; and a DESKTOP release is measured from the build record the leg wrote beside the installer - agreeing passes, a record naming another commit refuses naming both, and a release with no record is COULD-NOT-LOOK; a desktop release without unzip on the runner is still NOT APPLICABLE while an APK without unzip is still COULD-NOT-LOOK; and a tag that names another commit now says WHICH KIND it is - a tag placed after the code it names with the commits listed and the product tree untouched, the same ancestry with a product file changed, two diverged trees, an undeclared source scope, and a comparison that could not be read, which is NOT MEASURED rather than guessed; and a caller naming a PATH for --asset is matched by name, not asked of gh as a path-shaped pattern"
   exit 0
 fi
 

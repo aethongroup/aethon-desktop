@@ -943,6 +943,15 @@ jobs:
         # The body is the only place a person can read what the bytes are, and the Publish step above can
         # refuse - a run whose publish failed used to leave a release whose body said nothing about its
         # source (nur-android-v1.0.14, repaired by hand). This runs whatever that step did.
+        #
+        # COULD-NOT-LOOK FAILS HERE, AND THAT IS NOT A CONTRADICTION OF THE EXIT-3 RULE. The rule that
+        # separates the two, ruled 2026-12-30: a check that cannot look, where the artefact is left UNPROVEN,
+        # must fail; a check that cannot look, where nothing is left unproven, may exit 3 and say so. NUR's
+        # icon gate could not measure an icon that had not been built yet - nothing shipped unproven, so exit 3.
+        # A provenance check that cannot read the asset leaves a PUBLISHED release with no provenance, and
+        # that must not pass. What it must not do either is call itself a provenance failure: the annotation
+        # says COULD-NOT-RUN and "nothing about this release was measured", so a reader can tell "the record
+        # is wrong" from "we could not read the record". Do not "fix" this arm into an exit 3.
         if: always() && env.PUBLISH == 'true'
         shell: bash
         env:
