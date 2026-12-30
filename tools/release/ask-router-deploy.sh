@@ -31,7 +31,14 @@ if [ "${1:-}" = "--self-test" ]; then
   mkdir -p "$st/bin"
   cat > "$st/bin/gh" <<'STUB'
 #!/usr/bin/env bash
-if [ "$1" = "run" ] && [ "$2" = "list" ]; then echo '[]'; exit 0; fi
+if [ "$1" = "run" ] && [ "$2" = "list" ]; then
+  case "${RUNLIST_MODE:-empty}" in
+    empty)  echo '0'; exit 0 ;;   # a clean read: the --jq this script asks for prints a count, not the array
+    two)    echo '2'; exit 0 ;;
+    junk)   echo 'not-a-number'; exit 0 ;;
+    fail)   echo 'HTTP 500: Internal Server Error' >&2; exit 1 ;;
+  esac
+fi
 if [ "$1" = "workflow" ] && [ "$2" = "run" ]; then
   case "${FAKE_MODE:-ok}" in
     ok) echo "https://github.com/x/y/actions/runs/1"; exit 0 ;;
@@ -44,12 +51,16 @@ echo "stub gh: unexpected call: $*" >&2; exit 99
 STUB
   chmod +x "$st/bin/gh"
   n=0; bad=0
-  t() { # <name> <want rc> <mode> <want text>
-    local name=$1 want_rc=$2 mode=$3 want=$4 out rc
-    out=$(PATH="$st/bin:$PATH" FAKE_MODE="$mode" GITHUB_REPOSITORY=x/y bash "$0" abcdef123456 2>&1) && rc=0 || rc=$?
+  t() { # <name> <want rc> <mode> <want text> [<runlist mode>] [<must also appear>] [<must NOT appear>]
+    local name=$1 want_rc=$2 mode=$3 want=$4 rl=${5:-empty} also=${6:-} not=${7:-} out rc
+    out=$(PATH="$st/bin:$PATH" FAKE_MODE="$mode" RUNLIST_MODE="$rl" GITHUB_REPOSITORY=x/y bash "$0" abcdef123456 2>&1) && rc=0 || rc=$?
     n=$((n+1))
     if [ "$rc" != "$want_rc" ] || ! printf '%s' "$out" | grep -qF "$want"; then
       bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc (wanted $want_rc), wanted '$want'"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif [ -n "$also" ] && ! printf '%s' "$out" | grep -qF "$also"; then
+      bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, but it never printed '$also'"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif [ -n "$not" ] && printf '%s' "$out" | grep -qF "$not"; then
+      bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, but it printed '$not', which it must not when the read was clean"; printf '%s\n' "$out" | sed 's/^/    /'
     else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
   }
   t asked 0 ok 'asked for the router deploy'
@@ -58,8 +69,14 @@ STUB
   t refused-for-permission-quotes-the-api 3 permission 'Resource not accessible by integration'
   t rate-limit-is-could-not-measure 3 ratelimit 'COULD-NOT-MEASURE'
   t server-error-is-a-failure 1 boom 'FAIL: the router deploy could not be dispatched'
+  # THE CASES THAT REACH THE RUN-LIST VERDICT. Without them the check at line 81 was never read: the stub
+  # always answered a clean empty list, so inverting that test left every case green. Measured 2026-12-30.
+  t already-in-flight-is-not-asked-again 0 ok 'already queued or running' two
+  t a-clean-read-does-not-claim-it-could-not-read 0 ok 'asked for the router deploy' empty '' 'note: the run list could not be read'
+  t an-unreadable-run-list-still-asks 0 ok 'asked for the router deploy' fail 'note: the run list could not be read' ''
+  t a-non-numeric-answer-is-not-a-count 0 ok 'asked for the router deploy' junk 'note: the run list could not be read' ''
   if [ "$bad" -gt 0 ]; then echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; fi
-  echo "SELF-TEST PASS: $n cases - a successful ask is 0, a dispatch refused for want of actions: write is COULD-NOT-MEASURE naming the scope and quoting the API, a spent rate limit is COULD-NOT-MEASURE, and a server error is a failure"
+  echo "SELF-TEST PASS: $n cases - a successful ask is 0, a dispatch refused for want of actions: write is COULD-NOT-MEASURE naming the scope and quoting the API, a spent rate limit is COULD-NOT-MEASURE, a server error is a failure, a deploy already queued is not asked for twice, a clean read does not claim it could not read, and an unreadable or non-numeric run list still asks and says so"
   exit 0
 fi
 
