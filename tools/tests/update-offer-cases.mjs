@@ -6,6 +6,15 @@
  * These cases pin both halves of the fix: the content id decides when both sides carry one, and the version
  * number is a declared fallback when they do not - plus the one thing a naive comparison gets wrong, which is
  * offering a page a downgrade.
+ *
+ * WHY THE by=build BRANCH IS PROVED HERE AND NOWHERE ELSE, BY DESIGN. The room's label guard
+ * (tools/ci/page-bytes-need-a-label.mjs) refuses any push where the page's bytes move and version.json does not,
+ * so "same version, different build" cannot be produced through the normal deploy path: a page that changed
+ * always ships under a new label. That makes this branch unreachable in production, and it is kept because the
+ * guard is the thing that could be bypassed - a label reused across an environment, a rebuild outside the guard -
+ * and on that day the banner must not offer a person the wrong thing. So the nine cases below are this branch's
+ * only proof, and that is the design, not an omission: do not try to prove it with a deploy, and do not delete it
+ * for being unreachable.
  */
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
