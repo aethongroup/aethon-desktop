@@ -145,6 +145,13 @@ jobs:
           MANIFEST=$(node -p "require('./tools/release/products.json').cortex.manifest")
           test -n "$MANIFEST" || { echo "FAIL: products.json declares no manifest name for cortex"; exit 1; }
           gh release download "$PT" --repo "$GITHUB_REPOSITORY" --pattern "$MANIFEST" -D /tmp/pl --clobber
+          # THE TWO SIDES NAME THE SAME COUNTER BY DIFFERENT NAMES, and this sentence is here so nobody changes one
+          # document's field and thinks they have changed one thing. A payload manifest's `web_build` IS the site's
+          # build id: the payload release records the web build it was packed from, and /version.json's `build` is
+          # what the host says it is serving. So `PB` (manifest .web_build) and `LIVE` (version.json .build) are one
+          # identifier read from two documents, not two identifiers that happen to be compared - renaming either
+          # field means renaming both sides of this test, and the test is what stops a dmg bundling a tree the site
+          # is not serving.
           PV=$(jq -r .version "/tmp/pl/$MANIFEST")
           PB=$(jq -r .web_build "/tmp/pl/$MANIFEST")
           SITE=$(node -p "require('./tools/release/products.json').cortex.site")
