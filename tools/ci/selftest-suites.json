@@ -491,6 +491,8 @@
     "tools/ci/pin-needs-text-in-same-commit.mjs",
     "tools/ci/previous-published.test.sh",
     "tools/ci/push-paths-name-branches.py",
+    "tools/ci/red-lines-with-provenance.sh",
+    "tools/ci/red-lines-with-provenance.test.sh",
     "tools/ci/refresh-look-default.py",
     "tools/ci/release-cannot-deploy.py",
     "tools/ci/require-url.sh",
