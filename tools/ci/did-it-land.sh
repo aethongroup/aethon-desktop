@@ -18,11 +18,11 @@
 #                    and never proves a commit: a private repo turns the presence check into an inference, and
 #                    this mode says so in its own line rather than letting the stamp stand in for a tree.
 #
-# usage: tools/ci/did-it-land.sh --repo DIR [--branch main] (--commits FILE | --patch FILE | --stamp URL)
+# usage: tools/ci/did-it-land.sh --repo DIR [--branch main] [--allow-dirty] (--commits FILE | --patch FILE | --stamp URL)
 #        tools/ci/did-it-land.sh --self-test
 # exit: 0 everything landed, 1 something did not, 3 could not measure
 set -uo pipefail
-REPO=''; BRANCH=main; COMMITS=''; PATCH=''; STAMP=''; SELF=0
+REPO=''; BRANCH=main; COMMITS=''; PATCH=''; STAMP=''; SELF=0; DIRTY_OK=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO=${2:-}; shift 2 ;;
@@ -30,6 +30,7 @@ while [ $# -gt 0 ]; do
     --commits) COMMITS=${2:-}; shift 2 ;;
     --patch) PATCH=${2:-}; shift 2 ;;
     --stamp) STAMP=${2:-}; shift 2 ;;
+    --allow-dirty) DIRTY_OK=1; shift ;;
     --self-test) SELF=1; shift ;;
     -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
     *) echo "COULD-NOT-RUN: $1 is not an argument this reads" >&2; exit 3 ;;
@@ -115,6 +116,25 @@ mode_patch() {
   local sha256 tip files commit
   sha256=$(sha256sum "$PATCH" | cut -d' ' -f1)
   tip=$(git -C "$REPO" rev-parse --short "$BRANCH" 2>/dev/null) || { echo "COULD-NOT-RUN: $BRANCH does not resolve in $REPO" >&2; return 3; }
+  # THE ANSWER MUST NOT DEPEND ON WHERE YOU ARE STANDING. `git apply --check` reads the working tree, so from a
+  # checkout that already has the patch applied - or has anything else uncommitted - it answers about that tree
+  # while the line above it names the branch. Measured 2026-12-30: from a worktree with the patch applied, this
+  # tool reported DOES-NOT-APPLY against a branch that did not carry the change yet, which is a wrong answer with
+  # the shape of a right one. It refuses now, and --allow-dirty prints the caveat with the answer.
+  local dirty head_tip
+  dirty=$(git -C "$REPO" status --porcelain 2>/dev/null | head -1)
+  head_tip=$(git -C "$REPO" rev-parse HEAD 2>/dev/null || true)
+  if [ -n "$dirty" ] && [ "$DIRTY_OK" = 0 ]; then
+    echo "COULD-NOT-RUN: the working tree at $REPO has uncommitted changes, so 'git apply --check' would answer about this tree and not about $BRANCH. Run it in a clean checkout of $BRANCH, or pass --allow-dirty to accept that the answer is about the tree as it stands." >&2
+    return 3
+  fi
+  if [ -n "$head_tip" ] && [ "$head_tip" != "$(git -C "$REPO" rev-parse "$BRANCH" 2>/dev/null)" ] && [ "$DIRTY_OK" = 0 ]; then
+    echo "COULD-NOT-RUN: HEAD at $REPO is $(git -C "$REPO" rev-parse --short HEAD), not $BRANCH at $tip - the answer would be about the commit you are standing on, not the branch you named. Check out $BRANCH, or pass --allow-dirty." >&2
+    return 3
+  fi
+  if [ "$DIRTY_OK" = 1 ] && { [ -n "$dirty" ] || [ "$head_tip" != "$(git -C "$REPO" rev-parse "$BRANCH" 2>/dev/null)" ]; }; then
+    echo "CAVEAT         --allow-dirty: this answer is about the tree as it stands at $(git -C "$REPO" rev-parse --short HEAD)${dirty:+ (uncommitted changes present)}, not about $BRANCH alone"
+  fi
   echo "patch  sha256 $sha256"
   echo "base   $BRANCH at $tip"
   if git -C "$REPO" apply --check "$PATCH" 2>/tmp/did-it-land.err; then
@@ -187,22 +207,35 @@ self_test() {
   out=$("$0" --repo "$d/r" --patch "$d/fits.patch"); rc=$?
   [ "$rc" -eq 0 ] && grep -q 'APPLIES-CLEAN' <<<"$out" && grep -qE 'sha256 [0-9a-f]{64}' <<<"$out" \
     || { echo "FAIL: a patch that fits was not reported clean with its sha256 ($rc)"; bad=$((bad+1)); }
-  # the same patch against a tree whose a.txt no longer reads "one": the context does not match, so it is refused
-  echo "something else entirely" > "$d/r/a.txt"
+
+  # the same patch against a branch whose a.txt has moved on and committed: it fits nothing and is carried nowhere
+  ( cd "$d/r" && echo "something else entirely" > a.txt && git add a.txt && git commit -qm "move a.txt on" )
   out=$("$0" --repo "$d/r" --patch "$d/fits.patch"); rc=$?
-  [ "$rc" -eq 1 ] && grep -q 'DOES-NOT-APPLY' <<<"$out" || { echo "FAIL: a patch against another tree was not refused ($rc)"; bad=$((bad+1)); }
+  [ "$rc" -eq 1 ] && grep -q 'DOES-NOT-APPLY' <<<"$out" || { echo "FAIL: a patch against another tree was not refused ($rc): $out"; bad=$((bad+1)); }
+
+  # A DIRTY TREE IS A REFUSAL, NOT AN ANSWER: the check would report on the tree you are standing in while naming
+  # the branch, which is how this tool first gave a wrong answer with the shape of a right one.
+  echo scratch >> "$d/r/a.txt"
+  out=$("$0" --repo "$d/r" --patch "$d/fits.patch" 2>&1); rc=$?
+  [ "$rc" -eq 3 ] && grep -q 'COULD-NOT-RUN' <<<"$out" && grep -q 'uncommitted changes' <<<"$out" \
+    || { echo "FAIL: a dirty tree was answered instead of refused ($rc): $out"; bad=$((bad+1)); }
+  out=$("$0" --repo "$d/r" --patch "$d/fits.patch" --allow-dirty 2>&1); rc=$?
+  grep -q '^CAVEAT' <<<"$out" && [ "$rc" -ne 3 ] \
+    || { echo "FAIL: --allow-dirty did not answer with its caveat ($rc): $out"; bad=$((bad+1)); }
   git -C "$d/r" checkout -q -- a.txt
 
   # THE CASE THAT USED TO READ LIKE A FAILURE: the patch really was landed, so it cannot apply again. The tool
   # must say so and name the commit, not leave a reader to run a second command to find out.
-  ( cd "$d/r" && git checkout -q -- . && git apply "$d/fits.patch" && git add -A && git commit -qm "land the patch" )
+  # back to the tree the patch was cut from, so "already landed" is measured on a patch that really did land
+  git -C "$d/r" reset -q --hard HEAD~1
+  ( cd "$d/r" && git apply "$d/fits.patch" && git add -A && git commit -qm "land the patch" )
   local landed_sha; landed_sha=$(git -C "$d/r" rev-parse --short HEAD)
   out=$("$0" --repo "$d/r" --patch "$d/fits.patch"); rc=$?
   [ "$rc" -eq 0 ] && grep -q '^ALREADY-LANDED' <<<"$out" && grep -q "$landed_sha" <<<"$out" \
     || { echo "FAIL: a patch already on the branch was not reported ALREADY-LANDED with its commit ($rc): $out"; bad=$((bad+1)); }
 
   if [ "$bad" -eq 0 ]; then
-    echo "self-test: a commit on main lands, a commit on a side branch does not, a sha this clone never saw is unknown, a patch that fits is clean with its sha256, a patch against another tree is refused, and a patch already on the branch says ALREADY-LANDED and names the commit"
+    echo "self-test: a commit on main lands, a commit on a side branch does not, a sha this clone never saw is unknown, a patch that fits is clean with its sha256, a patch against another tree is refused, a dirty tree is refused rather than answered (and --allow-dirty answers with its caveat), and a patch already on the branch says ALREADY-LANDED and names the commit"
     return 0
   fi
   echo "self-test: $bad case(s) did not behave"

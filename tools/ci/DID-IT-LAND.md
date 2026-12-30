@@ -35,12 +35,15 @@ a tree check.
 ## The procedure, when a route changes hands
 
 1. Fetch the branch, and note its tip - the answer is only true for the tree you read: `git fetch origin main`,
-   `git rev-parse --short origin/main`. Run `--patch` in a CLEAN checkout of that branch: `git apply --check` reads
-   the working tree, so a worktree that already has the patch applied will report it as not applying while the
-   branch does not carry it yet. `--commits` has no such requirement, because it reads the object store.
+   `git rev-parse --short origin/main`. `--patch` REFUSES to answer from a checkout that is not the branch it was
+   asked about: uncommitted changes, or a HEAD that is not the branch tip, are exit 3 with the condition named.
+   `git apply --check` reads the working tree, so from a worktree that already has the patch applied the honest
+   answer is "you are standing in it", not "it does not apply". `--allow-dirty` answers anyway and prints what that
+   answer is worth in the same breath. `--commits` needs neither: it reads the object store.
 2. Put every sha you believe you sent in a file and run `--commits`. `UNKNOWN` lines are the ones to ask about
    first: they were never in this clone, so nothing here can say they landed.
-3. For each patch still in hand, run `--patch`. `APPLIES-CLEAN` means those bytes are not in the tree yet;
+3. For each patch still in hand, run `--patch` from a clean checkout of the branch (or accept the caveat with
+   `--allow-dirty`). `APPLIES-CLEAN` means those bytes are not in the tree yet;
    `ALREADY-LANDED` names the commit that landed them, so nothing is re-sent; `DOES-NOT-APPLY` means the change is
    in neither the tree nor the patch's reach, and it is the one to re-cut.
 4. For a private repository, `--stamp` the host and write down what the lane that cut it reported. Say
