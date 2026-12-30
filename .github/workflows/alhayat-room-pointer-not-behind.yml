@@ -31,6 +31,11 @@ jobs:
   pointer:
     runs-on: ubuntu-latest
     steps:
+      # THE COMPARISON IS A FILE IN THIS REPO, SO THE JOB HAS TO HAVE THE REPO. Measured 2026-12-30: without this
+      # line node could not find tools/ci/pointer-vs-host.mjs and the step died with MODULE_NOT_FOUND, which the
+      # step then reported as "the comparison's own cases do not hold" - a true-sounding sentence about a file it
+      # never ran. The plant that was supposed to prove this check also "failed" that way, and read as a pass.
+      - uses: actions/checkout@v4
       - name: Read the page and the pointer, and decide
         env:
           GH_TOKEN: ${{ github.token }}
