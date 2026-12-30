@@ -40,6 +40,13 @@ jobs:
         # classifier that exits 1 while telling the reader to read again has told them to wait for something
         # that is not coming.
         run: bash tools/tests/not-found-verdict-cases.sh
+      - name: A cut refuses a number nobody has written notes for, and refuses a TODO
+        # THE CASES DRIVE THE REAL cut-release.sh inside a throwaway git repository, because that script writes
+        # the tree and commits it: the only honest way to prove a refusal is to give it a tree and watch what it
+        # does. Three cases: a section still on TODO (refused, and told to write it from the diff), no section
+        # for the version at all (the shape of a number moved by something that was not a bump), and a written
+        # section that must go through - the last one is what keeps this a gate rather than a wall.
+        run: bash tools/release/cut-release.sh --self-test
       - name: A status read that comes from a pipeline is found, and a substitution used as an argument is not
         shell: bash
         # THE FIXTURE FIRST, then the tree. A clean run over 755 clean shell files proves nothing on its own - the point is that the

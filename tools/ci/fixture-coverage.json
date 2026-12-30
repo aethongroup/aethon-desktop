@@ -2374,14 +2374,15 @@
   },
   "tools/release/bump-version.mjs": {
    "backed": null,
-   "cases": 11,
+   "cases": 18,
    "covered": [],
    "declared": null,
    "kind": "suite",
-   "refusals": 15,
-   "region": "39e8c0c103e27f1b",
+   "refusals": 23,
+   "region": "d69ec8ad16ec9555",
    "state": "cases",
-   "unbacked_delegations": []
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/carrier-audit.mjs": {
    "backed": null,
@@ -2729,6 +2730,18 @@
    "region": "313e64706df07cef",
    "state": "cases",
    "unbacked_delegations": []
+  },
+  "tools/release/cut-release.sh": {
+   "backed": null,
+   "cases": 3,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 9,
+   "region": "b1c7090bf1d02690",
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/datum-dl-theme.mjs": {
    "backed": null,

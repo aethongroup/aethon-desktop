@@ -52,7 +52,7 @@ const above = (a, b) => {
   return false;
 };
 
-const CASES_DECLARED = 13;
+const CASES_DECLARED = 16;
 if (argv.includes('--self-test')) {
   const os = await import('node:os');
   const path = await import('node:path');
@@ -152,6 +152,28 @@ if (argv.includes('--self-test')) {
   check('a copy that has already drifted from the number is refused, not overwritten',
     r11.code === 2 && /says 1\.0\.19 and nur is at 1\.0\.21/.test(r11.out), `${r11.code} ${r11.out.slice(0, 200)}`);
 
+  /* THE ENTRY TRAVELS WITH THE NUMBER. Run 52804461581 died at "CHANGELOG.md has no entry for 2.2.102" because
+     the number had been moved by a web fix and nothing moved with it. The section is written here, as a TODO,
+     and the prose is written at the cut from the diff. */
+  const clDir = fs.mkdtempSync(path.join(dir, 'cl-'));
+  const clAuth = path.join(clDir, 'package.json');
+  fs.writeFileSync(clAuth, JSON.stringify({ name: 'p', version: '3.0.0' }, null, 2) + '\n');
+  const clFile = path.join(clDir, 'CHANGELOG.md');
+  fs.writeFileSync(clFile, '# Changelog\n\n## 3.0.0 - 2026-12-01\n- the previous entry // السابق\n');
+  const clProducts = products({ p: { version_from: clAuth, bump: { rebuild: [] } } });
+  const r14 = run(['--product', 'p', '--to', '3.0.1', '--products', clProducts]);
+  const clAfter = fs.readFileSync(clFile, 'utf8');
+  check('a changelog beside the authority gets a section for the new number, in the same run',
+    r14.code === 0 && /^## 3\.0\.1 - \d{4}-\d{2}-\d{2}$/m.test(clAfter) && /- TODO what changed, in English \/\/ TODO بالعربي/.test(clAfter),
+    `${r14.code} ${JSON.stringify(clAfter.slice(0, 200))}`);
+  check('and the new section is above the one it replaces, because the newest entry is the one a release reads',
+    clAfter.indexOf('## 3.0.1') < clAfter.indexOf('## 3.0.0'), 'order');
+
+  const declaredMissing = products({ p: { version_from: clAuth, bump: { rebuild: [], changelog: path.join(clDir, 'NOPE.md') } } });
+  const r16 = run(['--product', 'p', '--to', '3.0.2', '--products', declaredMissing]);
+  check('a changelog the bump block declares and the tree does not have is refused, not skipped',
+    r16.code === 2 && /declares its changelog at .*NOPE\.md and it is not there/.test(r16.out), `${r16.code} ${r16.out.slice(0, 200)}`);
+
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(`CASES RUN: ${cases} of ${CASES_DECLARED}`);
   process.exit(failed || cases !== CASES_DECLARED ? 1 : 0);
@@ -237,6 +259,39 @@ for (const f of (isKv ? [] : FIELDS)) {
 if (next === src) { console.error(`FAIL: ${FROM} carries no "version" field this tool can rewrite, so nothing was changed`); process.exit(2); }
 fs.writeFileSync(FROM, next);
 console.log(`  wrote ${TO} into ${FROM} (${isKv ? 'version, version_code' : FIELDS.join(', ')})`);
+
+/* THE ENTRY TRAVELS WITH THE NUMBER, IN THE SAME COMMIT. Measured 2026-12-30: the IDENT number moved to 2.2.102
+ * inside a web fix at 14:34 and nothing moved with it, so the next cut died at its sixth step with
+ * "CHANGELOG.md has no entry for 2.2.102. Add one before releasing." - a number nobody had written notes for,
+ * found twenty minutes into a build.
+ * The fix is NOT to refuse the move. An entry written before the change is composed from intent, which is how a
+ * changelog acquires a sentence nobody can check against the work; the prose belongs at the cut, when the diff
+ * exists. So the SECTION is written here, with the number, and release-notes.js refuses it while it is still a
+ * TODO, as does tools/release/cut-release.sh - two refusals on one condition, on the two paths a person and a
+ * workflow each take, so a placeholder cannot ship as prose.
+ * A product with no CHANGELOG beside its authority has nothing to keep in step. A product that DECLARES one and
+ * does not have it is a declaration this tool must not skip in silence. */
+const CHANGELOG = bump.changelog === undefined ? path.join(path.dirname(FROM), 'CHANGELOG.md') : bump.changelog;
+if (bump.changelog === null || CHANGELOG === '') {
+  console.log('  changelog: none declared for this product, so no entry travels with the number');
+} else if (!fs.existsSync(CHANGELOG)) {
+  if (bump.changelog !== undefined) {
+    console.error(`FAIL: ${PRODUCT} declares its changelog at ${CHANGELOG} and it is not there, so the number would move and its entry would not`);
+    process.exit(2);
+  }
+  console.log(`  changelog: no CHANGELOG.md beside ${FROM}, so no entry travels with the number`);
+} else {
+  const clText = fs.readFileSync(CHANGELOG, 'utf8');
+  if (new RegExp('^##\\s+' + TO.replace(/\./g, '\\.') + '(\\s|$)', 'm').test(clText)) {
+    console.log(`  changelog: ${CHANGELOG} already carries a section for ${TO}, left as it is`);
+  } else {
+    const day = new Date().toISOString().slice(0, 10);
+    const section = `## ${TO} - ${day}\n- TODO what changed, in English // TODO بالعربي\n\n`;
+    const at = clText.search(/^##\s/m);
+    fs.writeFileSync(CHANGELOG, at < 0 ? clText.replace(/\s*$/, '\n\n') + section : clText.slice(0, at) + section + clText.slice(at));
+    console.log(`  changelog: wrote the ${TO} section into ${CHANGELOG} as a TODO, to be written from the diff at the cut`);
+  }
+}
 
 /* AND THE COPIES THAT DERIVE FROM IT, WHICH HAD NO WRITER EITHER. "the gradle copy follows" was a sentence in
  * a commit message: nur-android-src/app/build.gradle and forge-android-src/AndroidManifest.xml each carry

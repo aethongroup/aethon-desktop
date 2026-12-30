@@ -28,6 +28,56 @@
 # could not be read.
 set -uo pipefail
 
+# --self-test drives the three cases for the changelog refusals below, in throwaway git repositories, because
+# this script writes the tree and commits it: the only honest way to prove a refusal is to give it a tree and
+# watch what it does to that tree. A refusal nobody has seen fire is a refusal that may not work.
+self_test() {
+  local fails=0 tmp tree out rc self
+  self=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")
+  tmp=$(mktemp -d)
+  fixture() { # fixture <name> <changelog body> -> prints the tree path
+    local d="$tmp/$1"
+    mkdir -p "$d/app"
+    printf '{\n  "name": "fixture",\n  "version": "1.0.0"\n}\n' > "$d/app/package.json"
+    printf '%s' "$2" > "$d/app/CHANGELOG.md"
+    ( cd "$d" && git init -q && git config user.email t@example.com && git config user.name t && git add -A && git commit -qm fixture ) >/dev/null 2>&1
+    printf '%s' "$d/app/package.json"
+  }
+  tree=$(fixture todo '# Changelog
+
+## 1.0.1 - 2026-12-30
+- TODO what changed, in English // TODO بالعربي
+
+## 1.0.0 - 2026-12-01
+- the previous entry // السابق
+')
+  out=$( ( cd "$(dirname "$tree")/.." && bash "$self" --tree "$tree" --version 1.0.1 --version-code 10001 --format json --name-key version ) 2>&1 ); rc=$?
+  [ $rc -eq 1 ] && printf '%s' "$out" | grep -q 'is still a TODO' && printf '%s' "$out" | grep -q 'Write it from the diff' \
+    && echo "ok 1 - a TODO entry is refused, exit 1, and it says to write it from the diff" || { echo "FAIL 1 (rc=$rc): $out"; fails=$((fails+1)); }
+  tree=$(fixture nosection '# Changelog
+
+## 1.0.0 - 2026-12-01
+- the previous entry // السابق
+')
+  out=$( ( cd "$(dirname "$tree")/.." && bash "$self" --tree "$tree" --version 1.0.1 --version-code 10001 --format json --name-key version ) 2>&1 ); rc=$?
+  [ $rc -eq 1 ] && printf '%s' "$out" | grep -q 'has no "## 1.0.1" section' \
+    && echo "ok 2 - no section for the version is refused, exit 1, naming the section it wanted" || { echo "FAIL 2 (rc=$rc): $out"; fails=$((fails+1)); }
+  tree=$(fixture written '# Changelog
+
+## 1.0.1 - 2026-12-30
+- the console stops drawing a glow in the dark theme // الكونسول مبقاش بيرسم جلو في الوضع الغامق
+
+## 1.0.0 - 2026-12-01
+- the previous entry // السابق
+')
+  out=$( ( cd "$(dirname "$tree")/.." && bash "$self" --tree "$tree" --version 1.0.1 --version-code 10001 --format json --name-key version ) 2>&1 ); rc=$?
+  grep -q '"version": "1.0.1"' "$tree" && [ $rc -eq 0 ] && printf '%s' "$out" | grep -q 'committed:' \
+    && echo "ok 3 - a written section cuts: the tree carries the number and the commit is made" || { echo "FAIL 3 (rc=$rc): $out"; fails=$((fails+1)); }
+  rm -rf "$tmp"
+  [ $fails -eq 0 ] && echo "cut-release-changelog: 3 case(s) ok" || { echo "cut-release-changelog: $fails case(s) failed"; return 1; }
+}
+if [ "${1:-}" = "--self-test" ]; then self_test; exit $?; fi
+
 TREE=""; VERSION=""; VCODE=""; LABEL=""; PUSH=0; FORMAT="gradle"; NAME_KEY=""; CODE_KEY=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -46,6 +96,26 @@ done
   echo "COULD-NOT-RUN: --tree, --version and --version-code are all required, so nothing was cut"; exit 3; }
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+# THE ENTRY TRAVELS WITH THE NUMBER, AND THIS IS THE SECOND LOCK. tools/release/bump-version.mjs writes the
+# section with the number, in the same commit; this refuses to cut while that section is still a TODO, and it
+# refuses when there is no section at all - which is what a number moved by anything other than a bump looks
+# like. Measured 2026-12-30: a web fix moved IDENT to 2.2.102 at 14:34 and nothing moved with it, and the cut
+# died twenty minutes in at "CHANGELOG.md has no entry for 2.2.102". A person running this by hand and a
+# workflow running it for them must hit the same wall in the same words, which is why this is here as well as
+# in release-notes.js at the far end of the pipeline.
+CL="$(dirname "$TREE")/CHANGELOG.md"
+if [ -f "$CL" ]; then
+  if ! grep -qE "^##[[:space:]]+${VERSION//./\\.}([[:space:]]|$)" "$CL"; then
+    echo "FAIL: $CL has no \"## $VERSION\" section, and this cut would move the tree to a number nobody has written notes for. Whatever moved the number should have written the section - tools/release/bump-version.mjs writes it in the same commit - so add it, then cut."
+    exit 1
+  fi
+  SECTION=$(awk -v v="$VERSION" '/^## /{ if (hit) exit; split($0,a," "); if (a[2]==v) { hit=1; next } } hit{ print }' "$CL")
+  if printf '%s' "$SECTION" | grep -q 'TODO'; then
+    echo "FAIL: the $VERSION section in $CL is still a TODO. Write it from the diff between the last release and this tree - what a person gets, not what the repository did - then cut. A release published on a TODO entry ships notes that say nothing."
+    exit 1
+  fi
+fi
 [ -n "$LABEL" ] || LABEL=$(basename "$TREE" | sed 's/\.gradle$//')
 
 EXTRA=(--format "$FORMAT")
