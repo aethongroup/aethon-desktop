@@ -41,7 +41,15 @@ export function analyse(text) {
   for (const r of present) {
     const report = body.slice(body.indexOf('\n  ' + r + ':'));
     const needsLine = /^    needs: \[([^\]]*)\]$/m.exec(report);
-    if (!needsLine) return { couldNotRun: `${r} has no "needs: [...]" line` };
+    if (!needsLine) {
+      // WHICH SHAPES THIS READS, IN THE SENTENCE. Measured 2026-12-30: tools/ci/sync-reporter-needs.py wrote a
+      // block list, this reader answered "has no needs: [...] line", and the gate read as a missing line rather
+      // than as a shape it could not read - so the writer's mistake looked like the file's. It accepts exactly
+      // one shape, the inline flow list on one line at this indentation, and says so by name.
+      return { couldNotRun: `${r} has no "needs: [...]" line - this reads one shape only: a flow list on a `
+                            + `single line at four spaces, needs: [job-a, job-b]. A block list (needs: followed `
+                            + `by "- job" lines) is a different shape and is not read here` };
+    }
     const needs = needsLine[1].split(',').map((x) => x.trim()).filter(Boolean);
     perReporter.push({
       reporter: r,
