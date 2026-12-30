@@ -136,13 +136,18 @@ jobs:
           cat /tmp/ahead.txt
           case "$rc" in
             0) tail -1 /tmp/ahead.txt >> "$GITHUB_STEP_SUMMARY" ;;
-            3) echo "COULD-NOT-RUN: the site or the tree could not be read, so whether this tree is ahead of the site was not measured - this run deployed nothing and cannot say the site is in step"
-               echo "COULD-NOT-RUN: the tree-versus-site comparison could not be made this run" >> "$GITHUB_STEP_SUMMARY" ;;
+            3) # COULD-NOT-MEASURE, not COULD-NOT-RUN: this run deployed nothing and must not be failed for a comparison
+               # the network would not let it make. The two are different verdicts in this repository and the
+               # distinction is the whole point - a could-not-run that exits 0 reads as a pass (tools/ci/could-not-run-exits.py
+               # found exactly that in this step's catch-all arm on run 52753132880), and a could-not-measure that says so
+               # is the honest third state.
+               echo "COULD-NOT-MEASURE: the site or the tree could not be read, so whether this tree is ahead of the site was not measured - this run deployed nothing and cannot say the site is in step"
+               echo "COULD-NOT-MEASURE: the tree-versus-site comparison could not be made this run" >> "$GITHUB_STEP_SUMMARY" ;;
             1) echo "::error title=HOLD - the tree is ahead of the site::$(tail -1 /tmp/ahead.txt)"
                tail -1 /tmp/ahead.txt >> "$GITHUB_STEP_SUMMARY"
                exit 1 ;;
-            *) echo "COULD-NOT-RUN: the comparison exited $rc, which is not one of its verdicts, so nothing was compared"
-               echo "COULD-NOT-RUN: the tree-versus-site comparison returned an unrecognised code ($rc)" >> "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "COULD-NOT-MEASURE: the comparison exited $rc, which is not one of its verdicts, so nothing was compared - the deploy is not held on it"
+               echo "COULD-NOT-MEASURE: the tree-versus-site comparison returned an unrecognised code ($rc)" >> "$GITHUB_STEP_SUMMARY" ;;
           esac
 
   # THE CHECKS RUN ON EVERY PUSH, INCLUDING A PUSH THAT TOUCHES NOTHING BUT A CHECK. No secrets, no account,
@@ -219,7 +224,10 @@ jobs:
             # unmeasured comparison, not a refusal - so it says so and deploys. It does not re-exit the code: a code
             # passed through unchanged reaches the runner as a bare number, which is the shape
             # tools/ci/lint-gate-exit-unadopted.py exists to find, and this step has nothing to add by carrying it.
-            *) echo "COULD-NOT-RUN: the tip guard exited $rc, which is not one of its three verdicts, so whether this run is superseded was not measured - deploying, because a guard that could not answer must not hold a deploy"
+            # COULD-NOT-MEASURE, because this branch deploys: a could-not-run that exits 0 reads as a pass, and
+            # tools/ci/could-not-run-exits.py found exactly that shape here on run 52753132880. The tip could not be
+            # compared, the run is not held on it, and the sentence says which of the two it is.
+            *) echo "COULD-NOT-MEASURE: the tip guard exited $rc, which is not one of its three verdicts, so whether this run is superseded was not measured - deploying, because a guard that could not answer must not hold a deploy"
                echo "is_tip=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
           esac
 
