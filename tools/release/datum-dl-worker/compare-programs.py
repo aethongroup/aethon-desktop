@@ -33,8 +33,35 @@ def unwrap_multipart(text):
     if text.lstrip().startswith('--') and 'Content-Disposition' in text[:600]:
         head = text.find('\n\n')
         if head != -1:
-            return text[head + 2:]
+            text = text[head + 2:]
+            # THE ENVELOPE HAS A TAIL AS WELL AS A HEAD. The closing boundary line is part of the response, not of
+            # the script, and it carries a random boundary string, so leaving it in makes the "live body" hash
+            # different on every fetch and unequal to any build - a comparison that can never say SAME.
+            tail = text.rfind('\n--')
+            if tail != -1:
+                text = text[:tail]
+            return text
     return text
+
+
+def unwrap_multipart_bytes(data):
+    """The same unwrap, on bytes, because the thing being hashed is a file and not a string.
+
+    Measured 2026-12-30, readback run 52766418825: --unwrap reported "unwrapped 132928 byte(s)" and the step then
+    hashed a 132945-byte file. Two faults, both in the envelope handling: the payload was written in text mode, so
+    every non-ASCII character became two or three bytes, and the closing boundary was left on the end, so the hash
+    changed with the boundary Cloudflare happened to pick. The comparison was therefore never comparing the
+    deployed script with the bundle; it was comparing an envelope with a bundle, and it could only ever say DIFFER.
+    """
+    if data.lstrip().startswith(b'--') and b'Content-Disposition' in data[:600]:
+        head = data.find(b'\r\n\r\n')
+        if head != -1:
+            body = data[head + 4:]
+            tail = body.rfind(b'\r\n--')
+            if tail != -1:
+                body = body[:tail]
+            return body
+    return data
 
 
 ESCAPES = {'n': '\n', 'r': '\r', 't': '\t', 'b': '\b', 'f': '\f', 'v': '\v', '0': '\0',
@@ -244,7 +271,22 @@ function route(product) { return "version/" + product; }
             if listed:
                 bad += 1
                 print('FAIL %-62s a DIFFER still lists absences past the divergence: %r' % (name, listed[:3]))
-    print('self-test: %d/%d' % (len(cases) - bad, len(cases)))
+    # THE ENVELOPE, IN BYTES. A body wrapped the way Cloudflare wraps it must unwrap to exactly the payload, with
+    # a trailing boundary of any random shape stripped and non-ASCII bytes untouched. The payload here carries a
+    # middle dot and an em dash, which text mode turns into five bytes where the file has three.
+    payload = ('var S = "\u00b7 a \u2014 b";\nfunction f() { return "x"; }\n').encode('utf-8')
+    for boundary in (b'--abc123', b'--95c8381afae419c85c70c24fad286707f8cc0b51d1877269c4b4cb2fd41d'):
+        wrapped = (b'--' + boundary[2:] + b'\r\nContent-Disposition: form-data; name="worker.js"\r\n\r\n'
+                   + payload + b'\r\n' + boundary + b'--\r\n')
+        got = unwrap_multipart_bytes(wrapped)
+        ok = got == payload
+        print('%s %-62s expected the payload byte for byte, got %d byte(s) against %d'
+              % ('ok  ' if ok else 'FAIL', 'a wrapped body unwraps to its payload, tail and all', len(got), len(payload)))
+        if not ok:
+            bad += 1
+            print('       first difference: %r against %r'
+                  % (got[:80], payload[:80]))
+    print('self-test: %d/%d' % (len(cases) + 2 - bad, len(cases) + 2))
     return 1 if bad else 0
 
 
@@ -258,9 +300,9 @@ def main(argv):
         if len(argv) < at + 3:
             print('usage: compare-programs.py --unwrap <in> <out>')
             return 2
-        with open(argv[at + 1], encoding='utf-8', errors='replace') as handle:
-            body = unwrap_multipart(handle.read())
-        with open(argv[at + 2], 'w', encoding='utf-8') as handle:
+        with open(argv[at + 1], 'rb') as handle:
+            body = unwrap_multipart_bytes(handle.read())
+        with open(argv[at + 2], 'wb') as handle:
             handle.write(body)
         print('unwrapped %d byte(s) to %s' % (len(body), argv[at + 2]))
         return 0
