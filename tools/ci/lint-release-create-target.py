@@ -49,7 +49,14 @@ def sites(paths):
             # command to start the line lost nineteen real sites when it was tried.
             if 'gh release create' not in line:
                 continue
-            if re.match(r'^(ann|echo|printf)\s', stripped):
+            # THE EXEMPTION IS PER COMMAND, NOT PER LINE. "echo packaging; gh release create "$T" --draft" opens
+            # with prose and creates a release, and a line-level rule read that as prose and left the create
+            # unmeasured - the shape somebody writes when they add a progress line to a script that already worked.
+            # So the line is split into the commands it runs, and only a segment that OPENS with ann, echo or printf
+            # is prose. A create after a semicolon, after && or in a substitution is still a create.
+            segments = re.split(r';|&&|\|\||\|', stripped)
+            creates = [seg.strip() for seg in segments if 'gh release create' in seg]
+            if not creates or all(re.match(r'^(ann|echo|printf)\s', seg) for seg in creates):
                 continue
             # THE COMMAND, NOT THE NEXT FOUR LINES. The first version looked at a window of four lines, so a
             # create with no target that happened to sit above one with a target read as having one - its own
@@ -140,10 +147,28 @@ def self_test():
         print('self-test FAILED: a create that moved down a line reads as another site: %r vs %r'
               % (sites([moved]), got))
         fails += 1
+    # A COMPOUND LINE: the first command is prose and a later one creates a release. A line-level prose exemption
+    # read this as prose and lost the create; the exemption is per command.
+    work3 = tempfile.mkdtemp()
+    compound = os.path.join(work3, 'compound.yml')
+    open(compound, 'w', encoding='utf-8').write(
+        'jobs:\n  a:\n    steps:\n      - run: |\n'
+        '          echo packaging; gh release create v9 out/* --repo x/y\n'
+        '          ann "gh release create failed for v8"; gh release create v8 out/* --repo x/y\n'
+        '          ann "gh release create failed for $T (exit $cr)" "$(lastline "$out")"\n'
+        '          echo " gh release create v7 out/* --repo x/y"\n')
+    got3 = sites([compound])
+    if len(got3) != 2:
+        print('self-test FAILED: a prose command followed by a create must still be found (wanted 2, got %r)' % got3)
+        fails += 1
+    elif not any('v9' in k for k in got3) or not any('v8' in k for k in got3):
+        print('self-test FAILED: the compound findings do not name the creates: %r' % got3)
+        fails += 1
     if fails:
         return 1
     print('SELF-TEST PASS: a create with no target is found, one with a target on the same line or the next '
-          'is not, a commented-out create is ignored, and a create that moves down a line is the same site')
+          'is not, a commented-out create is ignored, a create that moves down a line is the same site, and a '
+          'create after a prose command on the same line is still a create')
     return 0
 
 
