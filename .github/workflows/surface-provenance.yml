@@ -208,7 +208,7 @@ jobs:
             echo "COULD-NOT-RUN: the check step did not run to a verdict (its outcome was '$outcome'), so there is no table of surfaces to hold against the baseline. The step above names the cause; this run decided nothing about the unreadable set."
             exit 3
           fi
-          node tools/ci/surface-unreadable.mjs --table /tmp/provenance.txt --baseline tools/ci/surface-unreadable-baseline.json --write
+          node tools/ci/surface-unreadable.mjs --table /tmp/provenance.txt --baseline tools/ci/surface-unreadable-baseline.json --declared tools/ci/surfaces.json --write
 
       - name: A first reading lands even when the check above it is red, and says so
         # A RECORD THAT CAN ONLY LAND THROUGH A STEP ITS OWN SUBJECT BLOCKS IS A FIRST READING THAT NEVER HAPPENS.
@@ -237,7 +237,7 @@ jobs:
             exit 0
           fi
           rc=0
-          node tools/ci/surface-unreadable.mjs --table /tmp/provenance.txt --baseline "$BASELINE" --write || rc=$?
+          node tools/ci/surface-unreadable.mjs --table /tmp/provenance.txt --baseline "$BASELINE" --declared tools/ci/surfaces.json --write || rc=$?
           if [ "$rc" != "0" ] || [ ! -f "$BASELINE" ]; then
             echo "::error title=COULD-NOT-RUN::the first reading was attempted and produced no record (exit $rc), so the fleet's unreadable set is still unrecorded"
             exit 3

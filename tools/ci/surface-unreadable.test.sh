@@ -57,11 +57,25 @@ echo '{"unreadable":["s-two","s-old"]}' > "$TMP/base.json"
 run 0 'a surface that recovered is green' --table "$TMP/table.txt" --baseline "$TMP/base.json" --write
 if grep -q 's-old' "$TMP/base.json"; then echo "FAIL  the record still lists the recovered surface after --write"; bad=$((bad + 1)); else echo "ok    the record was rewritten to the set that holds"; fi
 
-# 4. the unmeasured paths exit 3, never 0
+# 4. a short table is refused when the declared list is given
+cat > "$TMP/declared.json" <<'JSON'
+{ "surfaces": [ { "surface": "s-one" }, { "surface": "s-two" }, { "surface": "s-three" } ] }
+JSON
+table
+echo '{"unreadable":["s-two"]}' > "$TMP/base.json"
+run 3 'a table that does not cover the declared surfaces is unmeasured, not a baseline' --table "$TMP/table.txt" --baseline "$TMP/base.json" --declared "$TMP/declared.json"
+case "$LAST" in *'Missing: s-three'*) ;; *) echo "FAIL  the refusal did not name the missing surface"; bad=$((bad + 1));; esac
+# and the same table passes once the declared list it covers is the one it is held against
+cat > "$TMP/declared-two.json" <<'JSON'
+{ "surfaces": [ { "surface": "s-one" }, { "surface": "s-two" } ] }
+JSON
+run 0 'the same table covers a declared list of two, and the set holds' --table "$TMP/table.txt" --baseline "$TMP/base.json" --declared "$TMP/declared-two.json"
+
+# 5. the unmeasured paths exit 3, never 0
 run 3 'no table at all is unmeasured, not green' --table "$TMP/nothing.txt" --baseline "$TMP/base.json"
 rm -f "$TMP/missing.json"
 run 3 'no record and no --write is unmeasured, not green' --table "$TMP/table.txt" --baseline "$TMP/missing.json"
 
-if [ "$bad" -eq 0 ]; then echo "self-test: 4 paths hold"; exit 0; fi
+if [ "$bad" -eq 0 ]; then echo "self-test: 5 paths hold"; exit 0; fi
 echo "self-test: $bad check(s) failed"
 exit 1

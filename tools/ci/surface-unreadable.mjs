@@ -111,6 +111,33 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     console.error(`COULD-NOT-RUN: ${tableFile} holds no surface rows, so the unreadable set is unknown rather than empty`);
     process.exit(3);
   }
+  /* A SHORT TABLE IS NOT A SMALL FLEET. The table is written by a check that can die partway, and every surface it
+     did not reach is then absent from it - which the first-reading path would record as "not unreadable" and no
+     later run would ever expect again. Measured 2026-12-30 on main's own point: a baseline taken from a table of
+     two rows prints "2 of 2" and looks complete whether the fleet has two surfaces or twelve.
+     So when the declared list is given, the table must cover it. Coverage, not a count: a count cannot tell a
+     missing surface from a renamed one, and it is the names the record holds. */
+  const declaredFile = opt('declared', '');
+  if (declaredFile) {
+    let names = [];
+    try {
+      const doc = JSON.parse(fs.readFileSync(declaredFile, 'utf8'));
+      names = (doc.surfaces || []).map((x) => x.surface).filter(Boolean);
+    } catch (e) {
+      console.error(`COULD-NOT-RUN: the declared surface list (${declaredFile}) could not be read: ${e.message}`);
+      process.exit(3);
+    }
+    if (names.length === 0) {
+      console.error(`COULD-NOT-RUN: ${declaredFile} declares no surfaces, so whether this table covers the fleet is unknown`);
+      process.exit(3);
+    }
+    const present = new Set(rows.map((r) => r.surface));
+    const missing = names.filter((n) => !present.has(n));
+    if (missing.length > 0) {
+      console.error(`COULD-NOT-RUN: the table covers ${names.length - missing.length} of ${names.length} declared surfaces, so it is a short read and not a fleet reading. Missing: ${missing.join(', ')}. Recording a baseline from this would make every one of them a surface nothing expects to hear from again.`);
+      process.exit(3);
+    }
+  }
   let baseline = null;
   let baselineMissing = false;
   try { baseline = JSON.parse(fs.readFileSync(baselineFile, 'utf8')); } catch (e) { baseline = null; baselineMissing = true; }
