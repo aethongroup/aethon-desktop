@@ -1,10 +1,10 @@
 {
-  "version": "1.5.340",
-  "webVersion": "1.5.340",
+  "version": "1.5.341",
+  "webVersion": "1.5.341",
   "date": "2026-12-30",
   "notes": {
-    "ar": "التحديث بقى بيسأل على البناء نفسه مش على رقم النسخة: لو الصفحة اتغيّرت والرقم زي ما هو، الشريط هيقولك إن فيه تحديث. وكمان مبقاش يعرض تراجع ولا \"تحديث\" مفيهوش جديد.",
-    "en": "The update banner now decides by the build the page carries, not by its version number, so a rebuilt page at the same version still offers you the reload. It also refuses a downgrade and refuses an \"update\" whose content is identical."
+    "ar": "لما تعمل خروج، البرنامج بقى بيمسح كمان النسخة اللي الجهاز محفوظها من تسجيلك، مش بس اللي في الصفحة. يعني اللي بعده على نفس التليفون يبدأ من شاشة الدخول زي ما المفروض.",
+    "en": "Signing out now clears the copy the phone kept of your sign-in, not just the page's own, so whoever picks up the same phone starts at the door as they should."
   },
   "id_def": 4
 }
