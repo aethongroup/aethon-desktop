@@ -53,12 +53,6 @@ ALLOWED = {
         "the download-feed lane: the token probe addresses the worker by the name under test",
     ".github/workflows/lucid-build-refusal.yml":
         "the LUCID lane: a branch preview host is <branch>.lucid-aethon.pages.dev, one per branch",
-    ".github/workflows/lucid-web-deploy.yml":
-        "the LUCID lane: a preview is served at preview-<run id>.lucid-aethon.pages.dev, one host per run, so a "
-        "static table cannot hold the address. CHECKED BY HAND 2026-12-30 and it does not hold cleanly: the base "
-        "lucid-aethon.pages.dev could come from product-hosts.json and the run-id prefix be prepended to it, "
-        "which would retire this entry. That is a three-line change in the LUCID lane's workflow, not this "
-        "lane's to make, and the entry stays until it does.",
     ".github/workflows/retire-pages-host.yml":
         "the deploy lane: this workflow retires a host BY NAME, so the name it builds is its subject",
     "tools/ci/lint-readback-proxy.py":

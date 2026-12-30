@@ -741,13 +741,19 @@ jobs:
           # URL cannot be a typo because nobody types it. Pages serves a branch deploy at
           # <branch>.lucid-aethon.pages.dev, and the proof steps below read $SITE, so the same
           # verification runs against whichever site was deployed rather than against production always.
+          # The base host is not spelled out here. It is one value in tools/release/product-hosts.json, read
+          # through that file's only reader, which exits 3 rather than falling back to a string: a base that
+          # quietly becomes a plausible production host is the failure the indirection exists to stop, and a
+          # refusal here stops the step before wrangler is called. No override variable on purpose - a deploy
+          # target is decided by the run id, never typed by a person.
+          HOST=$(bash tools/release/host-from-config.sh lucid) || { echo "FAIL: $HOST"; exit 1; }
           if [ "$PREVIEW" = 1 ]; then
             BRANCH="preview-$GITHUB_RUN_ID"
-            SITE="https://$BRANCH.lucid-aethon.pages.dev"
+            SITE="https://$BRANCH.$HOST"
             echo "PREVIEW DEPLOY: $BRANCH -> $SITE. This run publishes nothing; the publish steps refuse."
           else
             BRANCH=main
-            SITE=https://lucid-aethon.pages.dev
+            SITE="https://$HOST"
             echo "PRODUCTION DEPLOY: $BRANCH -> $SITE"
           fi
           echo "SITE=$SITE" >> "$GITHUB_ENV"
@@ -762,7 +768,7 @@ jobs:
             echo "$WHY"; echo "::error title=$WHY::$(tail -12 /tmp/deploy.txt | tr '\n' ' ')"
             exit 1
           fi
-          if ! grep -qF 'lucid-aethon.pages.dev' /tmp/deploy.txt; then
+          if ! grep -qF "$HOST" /tmp/deploy.txt; then
             WHY='FAIL: the deploy output named no pages.dev URL, so which site this run touched cannot be established'
             echo "$WHY"; echo "::error title=the deploy named no site::$WHY"
             exit 1
