@@ -103,7 +103,13 @@ self_test_settle() {
   echo "selftest: 5/5 case(s) behaved"
   return 0
 }
-if [ "${1:-}" = "--self-test" ]; then self_test_settle; exit $?; fi
+if [ "${1:-}" = "--self-test" ]; then
+  self_test_settle || exit $?
+  # The frame reader's own cases, in both directions: identical frames are 0 percent, a sheet over the
+  # screen is above the threshold, a spinner is below it, and a file that is not a screencap is refused.
+  python3 "$(cd "$(dirname "$0")" && pwd)/raw-frame-diff.py" --self-test || exit $?
+  exit 0
+fi
 
 echo "== install"
 adb_t install -r "$APK" >/dev/null 2>&1 || { echo "FAIL: the apk did not install"; exit 1; }
@@ -263,11 +269,16 @@ esac
 # beside it, because on a screen that animates the frame cannot tell a tap that landed from one that did
 # not - and a check that always passes is not a check.
 shot signin-00-home
+# THE RAW FRAME, for the pixel judgement below. `screencap` without -p writes a 12-byte header and then
+# RGBA, which is the only form this gate can compare without a decoder on the runner.
+raw_shot() { adb_t exec-out screencap > "$OUT/$1.raw" 2>/dev/null; local sz; sz=$(stat -c%s "$OUT/$1.raw" 2>/dev/null || echo 0); echo "  raw $1.raw ($sz bytes)"; }
+raw_shot signin-00-home
 BEFORE_FILE=$(md5sum "$OUT/signin-00-home.png" | cut -d' ' -f1)
 LABELLED_BEFORE=$(acct_label_list "$UI")
 adb_t shell input tap "$X" "$Y"
 sleep 8
 shot signin-01-after-tap
+raw_shot signin-01-after-tap
 
 AFTER=$(md5sum "$OUT/signin-01-after-tap.png" | cut -d' ' -f1)
 
@@ -280,14 +291,44 @@ else
 fi
 case "$(resumed)" in *"$PKG"*) ok "the app is still the resumed activity";; *) fail "the app is not the resumed activity after the tap ($(resumed))";; esac
 
-echo "== check 3: the screen changed from the settled before-frame"
+echo "== check 3: the tap opened the sheet"
 UI_AFTER=$(dump_tree)
 LABELLED_AFTER=$(acct_label_list "$UI_AFTER")
-echo "  the frames are $BEFORE_FILE and $AFTER: $([ "$BEFORE_FILE" = "$AFTER" ] && echo identical || echo different). Kept as evidence, not as the verdict - a screen with an animation on it never gives two identical frames, and the tap is judged on the tree."
-if [ "$LABELLED_BEFORE" = "$LABELLED_AFTER" ]; then
-  fail "the labelled nodes are identical before and after the tap ($(printf '%s' "$LABELLED_AFTER" | grep -c . ) node(s)), so the tap did not reach the account control and nothing was proven"
-else
+echo "  the frames are $BEFORE_FILE and $AFTER: $([ "$BEFORE_FILE" = "$AFTER" ] && echo identical || echo different). Kept as evidence, not as the verdict on its own - a screen with an animation on it never gives two identical frames."
+# THE TREE IS THE FIRST INSTRUMENT AND IT IS NOT ALWAYS ABLE TO SEE THE SHEET. On 2026-12-30 the labelled
+# nodes were identical before and after a tap that had opened the sheet: LUCID's sign-in modal comes from
+# datumhq's auth-modal.v1.js and is drawn in an iframe, which uiautomator does not expose as labelled nodes,
+# and the run's own screenshot showed "Welcome back", Email, Password, Sign in and Continue with DATUM. The
+# gate called that "the tap did not reach the account control" - a red over a working app, which is worse
+# than no gate. So there are three answers now, and none of them is a free pass:
+#   the tree changed                    the strongest evidence, unchanged from before
+#   the tree did not, but the page's own click probe names the control it clicked AND the screen changed by
+#                                       more than an animation can (measured on the pixels, threshold and
+#                                       grid printed with the number), so the tap landed and something was drawn
+#   neither                             FAIL, with the sentence a person can act on
+# The probe alone cannot pass, because a click that opens nothing is the defect this gate is for; the pixels
+# alone cannot pass, because a spinner moves pixels and a probe that names the control is what says the tap
+# went where this gate aimed it.
+CLICK=$(adb_t logcat -d 2>/dev/null | grep -E 'probe=click tag=button id=datumAccountBtn' | grep -E 'ev=click' | tail -1)
+if [ "$LABELLED_BEFORE" != "$LABELLED_AFTER" ]; then
   ok "the labelled nodes changed after the tap, and the tree before it was the settled one this run established"
+else
+  echo "  the labelled nodes are identical before and after the tap ($(printf '%s' "$LABELLED_AFTER" | grep -c . ) node(s)), so this tree cannot see what the tap did; the pixels and the page's own probe decide"
+  if [ -z "$CLICK" ]; then
+    fail "the tap did not reach the account control: the tree saw no change, and the page's own click probe logged no click on it (the tap went to $X,$Y), so nothing about the sheet was proven"
+  else
+    echo "  the page's click probe: $(printf '%s' "$CLICK" | sed 's/.*Msg: //')"
+    RDIFF="$OUT/signin-01-after-tap.raw"
+    python3 "$(cd "$(dirname "$0")" && pwd)/raw-frame-diff.py" "$OUT/signin-00-home.raw" "$RDIFF" --threshold=25 --stride=24 --delta=12
+    case $? in
+      0) ok "the tap reached the account control (the page logged the click) and the screen changed by more than an animation can, so the sheet was drawn where this tree does not label it" ;;
+      1) fail "the tap reached the account control, and the screen did not change beyond what an animation does, so the sheet was not drawn and nothing was proven" ;;
+      *) echo "COULD-NOT-MEASURE: the two frames could not be compared, so whether the sheet was drawn was not measured. That is this instrument on this image, not the app."
+         echo "NOT VERIFIED: the sheet, because the frames it is read from could not be read."
+         echo "RESULT: FAIL ($FAILS failure(s))"
+         exit 3 ;;
+    esac
+  fi
 fi
 
 echo "== what the page logged"
