@@ -257,12 +257,54 @@ jobs:
           fi
           echo "--- app.log tail"; tail -20 app.log || true
 
+      # AN HOUR OF BUILD MUST SURVIVE A PUBLISH FAILURE. Measured 2026-12-30, run 52757760271: the build and the
+      # launch probe passed, the publish step refused on the family name, and the dmg went with the runner -
+      # there was nothing to download, so the only way to get those bytes back was another hour of build. The
+      # artifact goes up before anything is published, because the publish step is the part that can refuse.
+      # if: always() so a later failure still keeps it; if-no-files-found: warn so a build that produced no dmg
+      # is not reported as a second, different failure.
+      - name: Keep the dmg and its digest before anything is published
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-mac-dmg-${{ github.run_id }}
+          path: |
+            work/dist/*.dmg
+            PRISM-macOS.sha256
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 14
+
       - name: Publish only what this run produced
+        shell: bash
+        # EVERY WAY THIS STEP CAN DIE SAYS SO IN AN ANNOTATION, WITH THE SENTENCE IT DIED ON.
+        #
+        # Measured 2026-12-30 on run 52757760271: the step failed at 13:39:18Z after 26 seconds, every step
+        # before it green, and the only thing an anonymous reader could get from GitHub was "Process completed
+        # with exit code 1" - the log needs admin rights, the run page loads its log from a signed-in fetch,
+        # and the run carried no artifacts. So the one surface that reaches everyone is the ::error:: line, and
+        # a step that exits without one costs a 20-minute queue and a re-run to learn a single sentence.
+        #
+        # The exit codes are unchanged on purpose: 3 for could-not-run, 5 from the provenance preflight, 1 for a
+        # failure gh or a gate reported, and each path still exits with what it exited with before. What is new
+        # is that the sentence travels with it - the object it named, and gh's own words where gh produced them.
         run: |
           set -euo pipefail
+          # THE ANNOTATION CARRIES THE SENTENCE, NOT A CATEGORY. "preflight refused" tells a reader nothing they
+          # did not already know from the red; the object, its author and gh's message are what make the run
+          # page answer the question. Newlines are flattened because an annotation is one line.
+          ann() { # <title> <sentence>
+            local t="$1" s="${2:-no sentence was printed}"
+            s="${s//$'\r'/ }"; s="${s//$'\n'/ }"
+            printf '::error title=%s::%s\n' "$t" "${s:0:900}"
+          }
+          lastline() { printf '%s\n' "${1:-}" | sed '/^[[:space:]]*$/d' | tail -1; }
+
           # Three states, not two: a 403 from the API reads exactly like "no such release" to a two-state
           # guard, and creating on a 403 makes a second release carrying this tag.
-          bash tools/release/release-exists.sh "$REL_TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
+          rel=0
+          rel_out=$(bash tools/release/release-exists.sh "$REL_TAG" "$GITHUB_REPOSITORY" 2>&1) || rel=$?
+          printf '%s\n' "$rel_out"
           if [ "$rel" = 4 ]; then
             # --draft: the release was public before its dmg existed, and the upload below is a separate call.
             # THE OBJECT THIS RUN IS ABOUT TO FILL MUST NOT ALREADY EXIST UNLESS IT SAYS IT MEANS TO REUSE
@@ -270,29 +312,100 @@ jobs:
             # publish lane gets it without remembering it: measured 2026-12-28, a release object was created
             # by the shared PAT seven minutes before the run that filled it, and the row that said so was printed
             # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
-            bash tools/release/provenance-step.sh "$REL_TAG" --preflight --repo "${GITHUB_REPOSITORY}"
-            gh release create "$REL_TAG" --repo "$GITHUB_REPOSITORY" --draft \
+            pf=0
+            pf_out=$(bash tools/release/provenance-step.sh "$REL_TAG" --preflight --repo "${GITHUB_REPOSITORY}" 2>&1) || pf=$?
+            printf '%s\n' "$pf_out"
+            if [ "$pf" != 0 ]; then
+              ann "Provenance preflight refused $REL_TAG (exit $pf)" "$(lastline "$pf_out")"
+              exit "$pf"
+            fi
+            cr=0
+            cr_out=$(gh release create "$REL_TAG" --repo "$GITHUB_REPOSITORY" --draft \
               --title "PRISM $VERSION (macOS)" \
-              --notes "PRISM $VERSION for macOS, built by CI run $GITHUB_RUN_ID from payload $PAYLOAD_TAG. Unsigned: right-click the app and choose Open on first launch."
+              --notes "PRISM $VERSION for macOS, built by CI run $GITHUB_RUN_ID from payload $PAYLOAD_TAG. Unsigned: right-click the app and choose Open on first launch." 2>&1) || cr=$?
+            printf '%s\n' "$cr_out"
+            if [ "$cr" != 0 ]; then
+              ann "gh release create failed for $REL_TAG (exit $cr)" "$(lastline "$cr_out")"
+              exit "$cr"
+            fi
           elif [ "$rel" != 0 ]; then
-            echo "COULD-NOT-RUN: could not read whether $REL_TAG exists, so nothing was created and nothing was uploaded"; exit 3
+            ann "Could not read whether $REL_TAG exists (release-exists exit $rel)" "COULD-NOT-RUN: could not read whether $REL_TAG exists, so nothing was created and nothing was uploaded"
+            exit 3
           fi
-          # Same guard as desktop and Android: a previous attempt's dmg or checksum under this tag is
-          # deleted loudly before this run uploads, so the published file is never one a different build
-          # produced. A re-run that finds its own asset already there must not upload over it silently.
+          # A RE-RUN MUST NOT SWAP PUBLISHED BYTES IN SILENCE. Measured 2026-12-30, run 52757760271: this step
+          # deleted the macOS dmgs from prism-desktop-v1.0.159 - a release published on 28 December - uploaded its
+          # own, and only then refused on the family name. The published assets changed at 13:38:55Z and nothing on
+          # the release said so. The old comment called the delete "so the published file is never one a different
+          # build produced", which is true only while the release is a draft this lane is still filling: on a
+          # published release the same code replaces bytes under a tag that cannot move. So the draft state is
+          # read first, and a published release with a dmg or a digest on it stops the run here, naming both.
+          # Exit 6 is this refusal, kept apart from 1 (a step failed), 3 (could not run) and 5 (provenance), so a
+          # reader can tell "these bytes are published and must not be swapped" from "something broke".
+          DRAFT=$(gh release view "$REL_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2>/dev/null || echo "")
           OLD=$(gh release view "$REL_TAG" --repo "$GITHUB_REPOSITORY" --json assets \
                   --jq '.assets[].name' 2>/dev/null | grep -E '\.dmg$|PRISM-macOS\.sha256$' || true)
+          if [ "$DRAFT" = "false" ] && [ -n "$OLD" ]; then
+            ann "Refused to replace published assets on $REL_TAG (exit 6)" "REFUSED: $REL_TAG is published, and this run would delete $(printf '%s' "$OLD" | tr '\n' ' ') to upload its own. A tag that cannot move does not get new bytes from a later run. Publish a new version, or fill a draft."
+            exit 6
+          fi
+          if [ -z "$DRAFT" ]; then
+            ann "Could not read whether $REL_TAG is a draft (exit 3)" "COULD-NOT-RUN: could not read whether $REL_TAG is a draft, so whether this run may replace assets under it was not measured. Nothing was deleted and nothing was uploaded."
+            exit 3
+          fi
           if [ -n "$OLD" ]; then
             echo "deleting assets a previous attempt left under $REL_TAG: $OLD"
-            for a in $OLD; do gh release delete-asset "$REL_TAG" "$a" --repo "$GITHUB_REPOSITORY" --yes; done
+            for a in $OLD; do
+              da=0
+              da_out=$(gh release delete-asset "$REL_TAG" "$a" --repo "$GITHUB_REPOSITORY" --yes 2>&1) || da=$?
+              printf '%s\n' "$da_out"
+              if [ "$da" != 0 ]; then
+                ann "gh release delete-asset failed for $a on $REL_TAG (exit $da)" "$(lastline "$da_out")"
+                exit "$da"
+              fi
+            done
           fi
-          gh release upload "$REL_TAG" work/dist/*.dmg PRISM-macOS.sha256 --repo "$GITHUB_REPOSITORY"
-          # Public only once the dmgs and the digest are on it. The family is named because this lane's tag is
-          # not the desktop family's tag, and a family read off the wrong prefix is a check about nothing.
-          bash tools/release/publish-platforms.sh "$REL_TAG" --repo "$GITHUB_REPOSITORY" --family prism-mac > /tmp/publish-gate.txt 2>&1 || { rc=$?; cat /tmp/publish-gate.txt; LV=$(node tools/ci/log-verdict.mjs --log /tmp/publish-gate.txt --exit 3 --json 2>/dev/null || true); case "$LV" in *'"line":null'*) echo "FAIL: publish-platforms refused to publish $REL_TAG (exit $rc), so it stays a draft" ;; "") echo "COULD NOT MEASURE: the publisher exited $rc and the log reader could not answer, so the cause was not measured; $REL_TAG stays a draft and nothing was published." ;; *) echo "COULD NOT MEASURE: the publisher could not read the release, so nothing about $REL_TAG was measured; it stays a draft and nothing was published. The reader said: $LV" ;; esac; exit "$rc"; }; cat /tmp/publish-gate.txt
-          gh release view "$REL_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\\(.name) \\(.size)"'
+          up=0
+          up_out=$(gh release upload "$REL_TAG" work/dist/*.dmg PRISM-macOS.sha256 --repo "$GITHUB_REPOSITORY" 2>&1) || up=$?
+          printf '%s\n' "$up_out"
+          if [ "$up" != 0 ]; then
+            ann "gh release upload failed for $REL_TAG (exit $up)" "$(lastline "$up_out")"
+            exit "$up"
+          fi
+          # Public only once the dmgs and the digest are on it. THE FAMILY IS THE PRODUCT, NOT THE WORKFLOW.
+          # Measured 2026-12-30, run 52757760271: this step refused with "no release platform set is declared for
+          # the family 'prism-mac' in tools/release/products.json" after the build and the launch probe had both
+          # passed, because this workflow had invented a family name for a product that already has one. PRISM's
+          # desktop family is prism-desktop in products.json, and one product does not get two families because two
+          # workflows disagree about its name - so products.json stays the source of truth and this asks for
+          # prism-desktop. This lane's TAG is still its own (prism-macOS-*); the family is not.
+          pub=0
+          bash tools/release/publish-platforms.sh "$REL_TAG" --repo "$GITHUB_REPOSITORY" --family prism-desktop > /tmp/publish-gate.txt 2>&1 || pub=$?
+          cat /tmp/publish-gate.txt
+          if [ "$pub" != 0 ]; then
+            LV=$(node tools/ci/log-verdict.mjs --log /tmp/publish-gate.txt --exit 3 --json 2>/dev/null || true)
+            case "$LV" in
+              *'"line":null'*) ann "publish-platforms refused to publish $REL_TAG (exit $pub)" "FAIL: publish-platforms refused to publish $REL_TAG (exit $pub), so it stays a draft. $(lastline "$(cat /tmp/publish-gate.txt)")" ;;
+              "") ann "The publisher exited $pub and the log reader could not answer" "COULD NOT MEASURE: the publisher exited $pub and the log reader could not answer, so the cause was not measured; $REL_TAG stays a draft and nothing was published. $(lastline "$(cat /tmp/publish-gate.txt)")" ;;
+              *) ann "The publisher could not read the release (exit $pub)" "COULD NOT MEASURE: the publisher could not read the release, so nothing about $REL_TAG was measured; it stays a draft and nothing was published. The reader said: $LV. $(lastline "$(cat /tmp/publish-gate.txt)")" ;;
+            esac
+            exit "$pub"
+          fi
+          vw=0
+          vw_out=$(gh release view "$REL_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"' 2>&1) || vw=$?
+          printf '%s\n' "$vw_out"
+          if [ "$vw" != 0 ]; then
+            ann "gh release view failed for $REL_TAG after publishing (exit $vw)" "$(lastline "$vw_out")"
+            exit "$vw"
+          fi
 
-          bash tools/release/provenance-step.sh $REL_TAG
+          pv=0
+          pv_out=$(bash tools/release/provenance-step.sh $REL_TAG 2>&1) || pv=$?
+          printf '%s\n' "$pv_out"
+          if [ "$pv" != 0 ]; then
+            ann "provenance-step refused $REL_TAG (exit $pv)" "$(lastline "$pv_out")"
+            exit "$pv"
+          fi
+
       - name: Ask the download feed to rebuild
         shell: bash
         env:
