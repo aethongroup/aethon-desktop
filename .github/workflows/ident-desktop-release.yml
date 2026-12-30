@@ -1646,45 +1646,94 @@ jobs:
           const EXE=process.env.RUNNER_TEMP+'\\proof\\${{ inputs.product }}.exe';
           const LANGFILE=process.env.RUNNER_TEMP+'\\proof\\setup-language.txt';
           const kill=()=>{try{execSync('taskkill /F /T /IM IDENT.exe 1>nul 2>nul')}catch(e){}};
+          // IS THE PORT FREE, SO THAT WHOEVER ANSWERS IT IS THE PROCESS THIS PROBE LAUNCHED? Measured
+          // 2026-12-30 on run 52806921646: si and ko timed out at 90s with every value '?', and an attach
+          // that lands on the instance launched for the language before reads the previous language and
+          // times out exactly like a page that never switched. The debugger port is exclusive, so a refused
+          // connection before the spawn is a fact about the new process rather than an assumption about the
+          // old one.
+          const portAnswers=()=>new Promise(r=>{const q=http.get('http://127.0.0.1:9336/json',s=>{s.resume();r(true)});q.on('error',()=>r(false));q.setTimeout(1500,()=>{try{q.destroy()}catch(e){}r(false)});});
+          const portFree=async ms=>{const until=Date.now()+ms;while(Date.now()<until){if(!(await portAnswers()))return true;await sleep(1000);}return !(await portAnswers());};
+          // AND WHO OWNS THE PORT, BECAUSE A FREE PORT BEFORE THE SPAWN DOES NOT PROVE WHO ANSWERED AFTER IT. The
+          // gap a free-port wait cannot close: something else can start the app in that window (the installer's
+          // relaunch, the updater, a second copy) and bind 9336 before this probe's own process does. Then the
+          // probe is alive, the page answers, and it is reading an instance it did not launch. The listening
+          // socket names the process that owns it, so that is the fact to compare against the pid this probe
+          // spawned. If netstat cannot name an owner the row says which proof it had rather than pretending.
+          const listenPid=()=>{try{const out=execSync('netstat -ano',{encoding:'utf8'});const hit=out.split(/\r?\n/).find(l=>/(^|[^0-9]):9336\s/.test(l)&&/LISTENING/i.test(l));if(!hit)return null;const cols=hit.trim().split(/\s+/);const last=cols[cols.length-1];return /^[0-9]+$/.test(last)?last:null;}catch(e){return null;}};
           let ws=null,id=0;const pend={};
           const attach=async()=>{const l=JSON.parse(await get('http://127.0.0.1:9336/json'));const t=l.find(x=>x.type==='page'&&x.url.startsWith('http://127.0.0.1:'));if(!t)return false;ws=new WebSocket(t.webSocketDebuggerUrl);ws.on('message',m=>{m=JSON.parse(m);if(m.id&&pend[m.id]){pend[m.id](m);delete pend[m.id];}});await new Promise((r,j)=>{ws.on('open',r);ws.on('error',j)});return true;};
           const send=(method,params={},ms=30000)=>new Promise((r,j)=>{const i=++id;pend[i]=m=>r(m);const to=setTimeout(()=>{delete pend[i];j(new Error('cdp-timeout-'+method));},ms);pend[i]=m=>{clearTimeout(to);r(m)};try{ws.send(JSON.stringify({id:i,method,params}))}catch(e){clearTimeout(to);delete pend[i];j(e)}});
           const ev=async e=>{try{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});return r.result&&r.result.result?r.result.result.value:null;}catch(x){return null;}};
           (async()=>{
           const all="en ar es fr de pt it nl sv da no fi pl cs sk hu ro bg el hr sr sl uk ru be lt lv et tr az ka hy he fa ur ps ku hi bn pa gu mr ta te kn ml si ne zh-CN zh-TW ja ko th vi id ms tl my km lo mn kk uz ky tg sw am ha yo ig zu xh af so sn mg ny rw ht ceb haw sm la eo is ga cy mt sq mk bs ca eu gl lb fy yi sd".split(" ").slice(0, +(process.env.LANG_LIMIT||0)||undefined);
-          const RTL=['ar','he','fa','ur','ps','ku','sd','yi'];let bad=0;const rows=[];let en=null;
-          kill();await sleep(1500);kill();
-          for(const c of all){
-            kill();await sleep(1200);
+          const RTL=['ar','he','fa','ur','ps','ku','sd','yi'];let en=null;
+          const rows=[];let passed=0,failed=0,unmeasured=0;
+          const STATE='JSON.stringify({rs:document.readyState,lang:document.documentElement.lang,v:(document.querySelector("select.g")||{}).value||"",tl:localStorage.getItem("sx-tl")||""})';
+          const MEASURE='JSON.stringify({lang:document.documentElement.lang,d:document.documentElement.dir,t:document.body.innerText,ov:document.documentElement.scrollWidth>innerWidth+2,tl:localStorage.getItem("sx-tl")||"",ls:(function(){let s=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);s+=k.length+((localStorage.getItem(k)||"").length);}return s;})()})';
+          // ONE LAUNCH, ONE LANGUAGE: PASS, FAIL, or UNMEASURED with the reason nothing was measured. The
+          // difference matters: FAIL says the app serves this language wrong, UNMEASURED says the probe
+          // never got a reading, and only one of those is a fact about the product.
+          const attempt=async c=>{
+            const A={state:'UNMEASURED',why:'',proof:'',r:null,same:false};
+            kill();
+            if(!(await portFree(30000))){A.why='the instance before it never released the debugger port within 30s, so an attach could not be told apart from that one';return A;}
             fs.writeFileSync(LANGFILE,c);
-            let r=null,ok=false,same=false,sw=false;
+            let child=null;
             try{
-              spawn(EXE,['--remote-debugging-port=9336'],{stdio:'ignore'});
+              child=spawn(EXE,['--remote-debugging-port=9336'],{stdio:'ignore'});
               let up=false;
               for(let i=0;i<90&&!up;i++){try{up=await attach();}catch(e){}if(!up)await sleep(1000);}
-              if(!up){console.log('ROW-FAIL '+c+': no page after 90s');}
-              else{
-                for(let w=0;w<90;w++){await sleep(1000);try{const st=JSON.parse(await ev('JSON.stringify({rs:document.readyState,lang:document.documentElement.lang,v:(document.querySelector("select.g")||{}).value||"",tl:localStorage.getItem("sx-tl")||""})'));if(st&&st.rs==='complete'&&st.lang===c&&st.v===c){sw=true;break;}}catch(e){}}
-                if(!sw)console.log('ROW-FAIL '+c+': language not applied in 90s');
+              if(!up){A.why='no page answered the debugger within 90s';return A;}
+              if(child.exitCode!==null){A.why='the process this probe launched had already exited when it attached';return A;}
+              const owner=listenPid();
+              if(owner===null)A.proof='the port was refused before the spawn and the process this probe launched was still running, but netstat did not name an owner for the listening socket';
+              else if(String(owner)!==String(child.pid)){A.why='the debugger port is held by process '+owner+' and this probe launched '+child.pid+', so the page it reached is not the one it started';return A;}
+              else A.proof='the listening socket on 9336 is owned by pid '+owner+', the process this probe launched';
+              let sw=false,loaded=false;
+              for(let w=0;w<90;w++){await sleep(1000);try{const st=JSON.parse(await ev(STATE));if(st&&st.rs==='complete')loaded=true;if(st&&st.rs==='complete'&&st.lang===c&&st.v===c){sw=true;break;}}catch(e){}}
+              if(!sw){
+                // A page that finished loading and never switched is the app's answer; a page that never
+                // finished loading is the probe's problem.
+                A.state=loaded?'FAIL':'UNMEASURED';
+                A.why=loaded?'the page finished loading and never switched to '+c+' within 90s':'the page never finished loading within 90s';
+              }else{
+                await sleep(1500);
+                let r=null;try{r=JSON.parse(await ev(MEASURE));}catch(e){}
+                if(!r||r.lang!==c){A.why='the page answered but its measurement could not be read back';}
                 else{
-                  await sleep(1500);
-                  try{r=JSON.parse(await ev('JSON.stringify({lang:document.documentElement.lang,d:document.documentElement.dir,t:document.body.innerText,ov:document.documentElement.scrollWidth>innerWidth+2,tl:localStorage.getItem("sx-tl")||"",ls:(function(){let s=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);s+=k.length+((localStorage.getItem(k)||"").length);}return s;})()})'));}catch(e){}
-                  if(!r||r.lang!==c)console.log('ROW-FAIL '+c+': measure failed');
-                  else{
-                    if(c==='en'&&en===null)en=r.t;
-                    same=c!=='en'&&en!==null&&r.t===en;const rtlok=(RTL.indexOf(c)>=0)===(r.d==='rtl');
-                    ok=!same&&rtlok&&!r.ov&&r.t.length>50;
-                  }
+                  A.r=r;if(c==='en'&&en===null)en=r.t;
+                  A.same=c!=='en'&&en!==null&&r.t===en;
+                  const rtlok=(RTL.indexOf(c)>=0)===(r.d==='rtl');
+                  const ok=!A.same&&rtlok&&!r.ov&&r.t.length>50;
+                  A.state=ok?'PASS':'FAIL';
+                  if(!ok)A.why=!rtlok?('direction is '+r.d+', which is not what '+c+' needs'):A.same?'the page reads the same as English':r.ov?'the page overflows at this width':'the page carries almost no text in this language';
                 }
-                try{const s2=await send('Page.captureScreenshot',{format:'png'},45000);fs.writeFileSync('evidence/lang/'+c+'.png',Buffer.from(s2.result.data,'base64'));}catch(e){}
               }
-            }catch(e){console.log('ROW-FAIL '+c+': '+e.message);}
-            try{if(ws)ws.close()}catch(e){}ws=null;
-            try{fs.unlinkSync(LANGFILE)}catch(e){}
-            if(!ok)bad++;const row=(ok?'PASS':'FAIL')+' | '+c+' | dir='+(r?r.d:'?')+' | sameAsEnglish='+same+' | overflow='+(r?r.ov:'?')+' | tl='+(r?r.tl:'?')+' | lsbytes='+(r?r.ls:'?');rows.push(row);console.log('ROW '+row);fs.appendFileSync('evidence/lang/table.txt',row+'\n');}
+              try{const s2=await send('Page.captureScreenshot',{format:'png'},45000);fs.writeFileSync('evidence/lang/'+c+'.png',Buffer.from(s2.result.data,'base64'));}catch(e){}
+            }catch(e){A.why='the launch threw: '+e.message;}
+            finally{try{if(ws)ws.close()}catch(e){}ws=null;try{fs.unlinkSync(LANGFILE)}catch(e){}}
+            return A;
+          };
           kill();
-          console.log(rows.join('\n'));console.log('LANGS '+all.length+' FAILED '+bad);
-          process.exit(bad?1:0);})().catch(e=>{console.log('FAIL '+e);process.exit(1)});
+          for(const c of all){
+            let A=await attempt(c);
+            // AN UNMEASURED ROW GETS ONE FRESH LAUNCH BEFORE IT COUNTS. One retry, not a loop: a second
+            // failure to measure is a fact about the harness and is reported as one, not as a language.
+            if(A.state==='UNMEASURED'){console.log('RETRY '+c+': '+A.why);await sleep(1500);const first=A.why;const B=await attempt(c);if(B.state!=='UNMEASURED')B.why='(measured on a second launch, after the first said: '+first+')';A=B;}
+            if(A.state==='PASS')passed++;else if(A.state==='FAIL')failed++;else unmeasured++;
+            const row=A.state+' | '+c+' | dir='+(A.r?A.r.d:'?')+' | sameAsEnglish='+A.same+' | overflow='+(A.r?A.r.ov:'?')+' | tl='+(A.r?A.r.tl:'?')+' | lsbytes='+(A.r?A.r.ls:'?')+(A.why?' | '+A.why:'')+(A.proof?' | identity: '+A.proof:'');
+            rows.push(row);console.log('ROW '+row);fs.appendFileSync('evidence/lang/table.txt',row+'\n');
+          }
+          kill();
+          console.log(rows.join('\n'));
+          console.log('LANGS '+all.length+' PASSED '+passed+' FAILED '+failed+' UNMEASURED '+unmeasured);
+          if(unmeasured)console.log('UNMEASURED ROWS: '+rows.filter(x=>x.startsWith('UNMEASURED')).map(x=>x.split(' | ')[1]+' - '+x.split(' | ').slice(7).join(' | ')).join('; '));
+          // THREE OUTCOMES, NOT TWO. Exit 1 says a language the app serves is wrong; exit 3 says nothing was
+          // measured for the rows named. Both stop the cut, and each prints the sentence a reader can act on.
+          if(failed)process.exit(1);
+          if(unmeasured)process.exit(3);
+          process.exit(0);})().catch(e=>{console.log('COULD-NOT-MEASURE: the sweep itself threw: '+e);process.exit(3)});
           '@
 
 
@@ -1701,12 +1750,21 @@ jobs:
             exit 3
           }
           $env:AETHON_NOGPU = "1"
-          node langall.js 2>&1 | Tee-Object -FilePath evidence\lang\log.txt | Select-Object -Last 12
+          node langall.js 2>&1 | Tee-Object -FilePath evidence\lang\log.txt | Select-Object -Last 20
           $code = $LASTEXITCODE
           Get-Process | Where-Object { $_.ProcessName -eq 'IDENT' } | ForEach-Object { try { $_.Kill() } catch {} }
           if ((Test-Path evidence\lang\log.txt) -and (Select-String -Path evidence\lang\log.txt -Pattern 'MODULE_NOT_FOUND' -Quiet)) {
             Write-Host "COULD-NOT-MEASURE: the harness could not load a module it requires, so these rows say nothing about the app:"
             Select-String -Path evidence\lang\log.txt -Pattern 'Cannot find module|MODULE_NOT_FOUND' | ForEach-Object { Write-Host ("  " + $_.Line) }
+            exit 3
+          }
+          # THE SWEEP'S OWN EXIT CODE DECIDES THE SENTENCE, because a row that never measured is not a row
+          # that failed. Measured 2026-12-30 on run 52806921646: si and ko printed '?' in every column and the
+          # step threw "language check failed", which reads as a product finding in the only place a reader
+          # looks. 1 means the app serves a language wrong; 3 means nothing about the app was measured for the
+          # rows named, and the rows are named on the UNMEASURED ROWS line above.
+          if ($code -eq 3) {
+            Write-Host "COULD-NOT-MEASURE: rows that never measured are named on the UNMEASURED ROWS line above. Nothing in them is a finding about the app, so this cut stops here rather than publishing on a sweep that could not finish."
             exit 3
           }
           if ($code -ne 0) { throw "language check failed" }
