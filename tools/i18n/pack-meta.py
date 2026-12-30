@@ -372,7 +372,11 @@ def main():
     ap.add_argument('--only', default='')
     ap.add_argument('--dir', default='', help='scan one pack directory (used by a matrix job); the baseline '
                     'name for it is the product whose path it is, or the path itself')
-    ap.add_argument('--strict', action='store_true')
+    ap.add_argument('--advisory', action='store_true',
+                    help='report findings and exit 0. The gate itself is strict by default: a gate whose '
+                         'default is its permissive mode is a second opinion that arrives first, and the '
+                         'person running it by hand reads a zero the gate does not agree with')
+    ap.add_argument('--strict', action='store_true', help='kept for old callers; strict is the default now')
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--fixtures', action='store_true')
     ap.add_argument('--claims', default='tools/i18n/pack-claims-baseline.json',
@@ -387,6 +391,7 @@ def main():
     ap.add_argument('--record-baseline', action='store_true',
                     help='write the baseline from the packs that are unrecorded today')
     a = ap.parse_args()
+    a.strict = not a.advisory
 
     if a.fixtures:
         import tempfile
