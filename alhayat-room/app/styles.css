@@ -1625,7 +1625,10 @@ html[data-theme] [class].ah-tile.new:active:not(:disabled){
 .ah-who{flex:1;min-width:0;display:flex;flex-direction:column}
 .ah-who b{font-size:13px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
 .ah-who small{font-size:10px;color:var(--txt-55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
-.ah-msgs{max-height:clamp(200px,38vh,300px);overflow:auto;overscroll-behavior:contain;padding:8px 0;display:flex;flex-direction:column;gap:7px}
+/* THE LAST MESSAGE IS NOT UNDER THE BOX. The composer is sticky over the message list, so the list has to carry the
+   room the box takes: measured 2026-12-30 at 390x844, the newest message sat behind the input row. The padding is the
+   box's own height plus the list's own 8px, and it is inside the scroller so the last message can still be read. */
+.ah-msgs{max-height:clamp(200px,38vh,300px);overflow:auto;overscroll-behavior:contain;padding:8px 0 66px;display:flex;flex-direction:column;gap:7px}
 /* HE PICKED THE CAPSULE: every bubble is a pill, and the shape alone is what changes - no tail, no
    soft corner, no material. The horizontal padding carries the curve, so a one-line message is a capsule
    and a long one is a stadium, not a rounded rectangle. */
@@ -1645,7 +1648,10 @@ html[data-theme] [class].ah-tile.new:active:not(:disabled){
    live page 2026-12-24: at 390 the composer's quick buttons sat under the dock. The office composer already
    sits "at the bottom of the screen, directly above the tab bar"; this is the same rule for the room's thread,
    so the field is never half hidden while a student is typing in it. */
-.ah-comp{display:flex;gap:6px;position:sticky;bottom:calc(64px + 12px + 8px + var(--sa-b));z-index:5;
+/* THE COMPOSER CLEARS THE BAR BY THE BAR'S OWN HEIGHT, not by a number typed once. Measured 2026-12-30 at 390x844:
+   the sticky composer was pinned at 64px while the bar is 76px tall, so the last message and the box sat under the
+   nav. --navh is the number the view's own padding already uses, so the two cannot drift apart again. */
+.ah-comp{display:flex;gap:6px;position:sticky;bottom:calc(var(--navh,76px) + 12px + 8px + var(--sa-b));z-index:5;
   background:var(--glass-2);backdrop-filter:blur(14px);border-radius:14px;padding:6px;margin:0 -6px}
 .ah-comp input{flex:1;min-width:0;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--s3);color:var(--txt);padding:0 11px;font-family:inherit;font-size:12px}
 .ah-comp .ah-btn{flex:0 0 78px}
@@ -3605,6 +3611,9 @@ html[data-theme="dark"] [class][class].ah-btn.ghost{
 .ah-ended{margin:8px 0 0;padding:10px 12px;border-radius:12px;border:1px solid var(--accent-line);
   background:var(--accent-soft);color:var(--txt-80);font-size:12.5px;font-weight:700;line-height:1.6}
 html[data-theme="light"] .ah-ended{background:hsl(var(--h) var(--s) var(--l) / .18);color:rgba(12,26,32,.82)}
+/* hidden BEATS THE COMPOSER'S OWN display:flex. The attribute rule is the user agent's and loses to any author rule
+   that sets display, so the ended state sets it explicitly rather than trusting `hidden` on its own. */
+.ah-comp[hidden]{display:none}
 .ah-comp input[disabled]{opacity:.55;cursor:not-allowed}
 .ah-comp .ah-btn[disabled]{opacity:.5;cursor:not-allowed;box-shadow:none}
 

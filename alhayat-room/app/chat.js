@@ -121,14 +121,21 @@
     const d = await api("/groups?token=" + encodeURIComponent(token()));
     if (d && d.ok) { S.groups = d.groups || []; paint(); }
   }
+  /* WHETHER THE CLASS IS OVER, ASKED OF THE ROOM ITSELF. Called when the section mounts and whenever the stream says
+     the session changed, so a student who reloads after the end lands on the ended composer without having to try a
+     send first - reloading is what a phone does. */
+  let sessionAsked = 0;
+  async function loadSession() {
+    if (!token()) return;
+    sessionAsked++;
+    const st = await api("/state?token=" + encodeURIComponent(token()));
+    if (st && st.session) { S.ended = st.session.open === false; S.staff = !!st.staff; paint(); }
+  }
   async function openGroup(id) {
     S.open = id; S.msgs = []; S.stats = null; S.sheet = false; S.creating = false; S.adding = false; S.err = "";
     /* the class's session is asked for when a group opens, so the composer knows whether it may speak before a send is
        tried. The send route decides anyway; this is what draws the ended state and its sentence. */
-    try {
-      const st = await api("/state?token=" + encodeURIComponent(token()));
-      if (st && st.session) { S.ended = st.session.open === false; S.staff = !!st.staff; }
-    } catch (e) {}
+    try { await loadSession(); } catch (e) {}
     paint();
     const d = await api("/group/msgs?token=" + encodeURIComponent(token()) + "&id=" + encodeURIComponent(id));
     if (d && d.ok) { S.msgs = d.messages || []; }
@@ -181,7 +188,7 @@
     let device = LSGET("ah.device", null);
     if (!device) { device = Math.random().toString(36).slice(2, 8); try { localStorage.setItem("ah.device", JSON.stringify(device)); } catch (e) {} }
     es = new EventSource(ROOM + "/events?name=" + encodeURIComponent(myName()) + "&device=" + encodeURIComponent(device) + "&token=" + encodeURIComponent(token()));
-    es.addEventListener("hello", (e) => { try { const d = JSON.parse(e.data); if (d.groups) { S.groups = d.groups; paint(); } } catch (err) {} });
+    es.addEventListener("hello", (e) => { try { const d = JSON.parse(e.data); if (d.groups) { S.groups = d.groups; paint(); } } catch (err) {} loadSession(); });
     es.addEventListener("groups", (e) => { try { const d = JSON.parse(e.data); S.groups = d.groups || []; paint(); } catch (err) {} });
     /* THE CLASS ENDING IS A THING THE ROOM SAYS, not something a screen polls for: the teacher's end reaches every open
        composer at once, so a student never types a message the door will refuse. */
@@ -649,7 +656,8 @@
         <div class="ah-kind">
           ${["msg", "ask", "task", "issue"].map((k) => `<button class="ah-k ${S.kind === k ? "on" : ""}" data-chat="kind" data-kind="${k}">${k === "msg" ? t("messages") : t(k)}</button>`).join("")}
         </div>
-        <div class="ah-comp">
+        ${S.ended && !S.staff ? `<div class="ah-ended" role="status">${esc(t("class_ended"))}</div>` : ""}
+        <div class="ah-comp"${S.ended && !S.staff ? " hidden" : ""}>
           <!-- TWO OF THESE DREW NOTHING. Measured 2026-12-27: rendered in the app's own font stack at the composer's
                own size, the paperclip (U+1F4CE) and the microphone (U+1F3A4) came out as the missing-glyph box - a
                hollow rectangle - while the camera and the picture drew. An emoji is a glyph the device's font has to
@@ -663,7 +671,7 @@
           <button class="ah-att" data-chat="att-image" title="${t("att_image")}" aria-label="${t("att_image")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.6" width="18" height="14.8" rx="2.6"/><circle cx="8.6" cy="9.8" r="1.7"/><path d="M3.6 17.2l4.9-4.6 3.5 3.2 3.4-3 4.9 4.4"/></svg></button>
           <button class="ah-att" data-chat="att-cam" title="${t("att_cam")}" aria-label="${t("att_cam")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.2" y="6.6" width="19.6" height="13" rx="2.6"/><path d="M8.4 6.6l1.5-2.2h4.2l1.5 2.2"/><circle cx="12" cy="13.2" r="3.6"/></svg></button>
           <button class="ah-att${S.rec ? " rec" : ""}" data-chat="att-voice" title="${t("att_voice")}" aria-label="${t("att_voice")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"/></svg></button>
-          <input id="ahMsg" placeholder="${S.ended && !S.staff ? t("class_ended") : t("msg_ph")}" maxlength="500"${S.ended && !S.staff ? " disabled" : ""}><button class="ah-btn" data-chat="send"${S.ended && !S.staff ? " disabled" : ""}>${t("send")}</button>
+          <input id="ahMsg" placeholder="${t("msg_ph")}" maxlength="500"><button class="ah-btn" data-chat="send">${t("send")}</button>
           <input type="file" id="ahPickFile" hidden>
           <input type="file" id="ahPickImage" accept="image/*" hidden>
           <input type="file" id="ahPickCam" accept="image/*" capture="environment" hidden>

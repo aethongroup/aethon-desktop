@@ -29,11 +29,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # THE SAME COUNTER ON BOTH SIDES. This compared the tree's webVersion (the page's number) with the room's
+          # versionName (the APK's number), which are two different counters served in the same document - measured
+          # 2026-12-30 on the red run of 213bbcf: the room served versionName 1.5.343 and webVersion 1.5.346 at the
+          # same moment, so the comparison could only pass when the two happened to be equal. Both sides read
+          # webVersion now, and each line says which one it printed so nobody can read it as one number again.
           WANT=$(python3 -c "import json;print(json.load(open('alhayat-room/app/version.json'))['webVersion'])")
-          echo "this tree carries $WANT"
+          echo "this tree carries webVersion $WANT"
           for i in $(seq 1 36); do
-            GOT=$(curl -sS --max-time 20 https://alhayat-room.aethongroup.workers.dev/version.json | python3 -c "import json,sys;print(json.load(sys.stdin).get('versionName',''))" 2>/dev/null || true)
-            echo "  attempt $i: the room serves ${GOT:-<nothing>}"
+            GOT=$(curl -sS --max-time 20 https://alhayat-room.aethongroup.workers.dev/version.json | python3 -c "import json,sys;print(json.load(sys.stdin).get('webVersion',''))" 2>/dev/null || true)
+            echo "  attempt $i: the room serves webVersion ${GOT:-<nothing>}"
             [ "$GOT" = "$WANT" ] && { echo "PASS: the room serves $WANT"; exit 0; }
             sleep 10
           done
