@@ -1043,15 +1043,19 @@ var PLATFORMS = ["windows", "linux", "linux-deb", "mac", "mac-intel", "android",
 // live site IS the web version of CORTEX, and a second package would pretend to be something it is
 // not. Same for ORION on Windows: the Simulator is a different product with its own route.
 var NO_BUILD_REASON = {
-  /* ORION Simulator is in the table because ORION OS is active and the simulator may be built; nothing of it
-     has shipped. Measured 2026-12-15: all four /latest/orion-sim/<platform> routes answer 404, the feed
-     carries an orion-sim document with zero platforms, and neither the site root nor the install page
-     mentions it. So it is planned, not shipped - and it stays out of every download surface until it has a
-     build, rather than reading either as a defect or as a mystery to whoever opens this table next. */
-  "orion-sim:desk": "ORION Simulator is planned and not published: no release of it exists, so there is no build to serve yet.",
-  "orion-sim:windows": "ORION Simulator is planned and not published: no release of it exists, so there is no build to serve yet.",
-  "orion-sim:mac": "ORION Simulator is planned and not published: no release of it exists, so there is no build to serve yet.",
-  "orion-sim:android": "ORION Simulator is planned and not published: no release of it exists, so there is no build to serve yet.",
+  /* ORION Simulator has shipped, four times, and none of it is offered. Re-measured 2026-12-30: the four
+     releases orion-sim-v0.1.0, v0.2.0, v0.2.1 and v0.3.4 are all marked prerelease on the repository, each
+     carries one Windows x64 .exe and nothing else, all four /latest/orion-sim/<platform> routes answer 404,
+     the feed carries an orion-sim document with zero platforms and a prerelease_only reason on every cell,
+     and neither the site root nor the install page mentions it. So the sentence is about a release policy
+     working, not about a product that never shipped - the earlier version of this note said "nothing of it
+     has shipped" and "no release of it exists", and both were false by 2026-12-30. It stays out of every
+     download surface until a release is not a prerelease, rather than reading either as a defect or as a
+     mystery to whoever opens this table next. */
+  "orion-sim:desk": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads.",
+  "orion-sim:windows": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads.",
+  "orion-sim:mac": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads. Its releases carry one Windows program each and no macOS asset, so there would be nothing to offer here past that rule.",
+  "orion-sim:android": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads. Its releases carry one Windows program each and no Android asset, so there would be nothing to offer here past that rule.",
   "cortex:web": "CORTEX's web version is the live site itself, which the desktop package mirrors at build time. There is no separate web package to download, on purpose."
 };
 

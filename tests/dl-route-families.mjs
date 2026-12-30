@@ -84,7 +84,7 @@ globalThis.fetch = async (input, init) => {
         lucid: { platforms: { web: LUCID_WEB_ROW,
                               android: row('1.9.78', 'lucid-android-v1.9.78', 'LUCID-1.9.78-release.apk') } },
         stash: { platforms: {}, unavailable: { android: withheld('STASH is built for the device gate: its only release so far (stash-android-v9.9.9) is a prerelease, and prereleases are not offered as downloads', 'prerelease_only') } },
-        'orion-sim': { platforms: {}, unavailable: { windows: withheld('ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads', 'prerelease_only') } },
+        'orion-sim': { platforms: {}, unavailable: { windows: withheld('prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads.', 'prerelease_only') } },
       },
     });
   }

@@ -41,6 +41,9 @@ const arg = (name, fallback) => {
 const WORKER = arg('worker', 'https://aethon-dl.aethongroup.workers.dev').replace(/\/+$/, '');
 const PAGES = arg('pages', 'https://datum-dl.pages.dev').replace(/\/+$/, '');
 const CONTROL = process.argv.includes('--control');
+/* The one word a withheld prerelease shows. A client prints cell.reason as-is, so this is the part of the
+   sentence that has to be true and first. */
+const LABEL_PRERELEASE = 'prerelease - not offered';
 
 const ATTEMPTS = 4;
 const TIMEOUT_MS = 20000;
@@ -87,6 +90,17 @@ function judge(cell) {
   const out = [];
   if (cell.status === 'not_available' && cell.code === 'not_published') {
     out.push(`status not_available with code not_published, so a gap is published as a decision - the file's own header says not_published is "no build exists yet (a gap)" and not_available is "not part of this product by decision or release policy"`);
+  }
+  /* 3. Can a client show the reason in one word? A prerelease_only cell exists because a real build is being
+     withheld by release policy, and every surface prints cell.reason as its whole sentence: the router's 404
+     body, the feed's unavailable block, the page's absent note, the unlisted list. Asked for on 2026-12-30,
+     when ORION Simulator had no row anywhere a person could read and the row was to read "prerelease - not
+     offered". The same measurement found the sentence itself false: it said "its only release so far
+     (orion-sim-v0.3.4)" while four releases existed (v0.1.0, v0.2.0, v0.2.1, v0.3.4, all marked prerelease on
+     the repository). So the label rule is not decoration - it is the part of the sentence that was missing
+     while the rest of it was wrong. */
+  if (cell.code === 'prerelease_only' && !String(cell.reason || '').startsWith(LABEL_PRERELEASE)) {
+    out.push(`code prerelease_only and the reason does not open with "${LABEL_PRERELEASE}", so the state a client has to show a person is buried inside a sentence instead of leading it`);
   }
   return out;
 }
@@ -138,6 +152,21 @@ async function real() {
    check has to catch the contradiction. If it does not, the check is agreeing with the table it reads
    rather than testing it. */
 async function control() {
+  /* THE LABEL RULE, PROVED BEFORE ANY NETWORK IS TOUCHED. A rule that has only ever seen a compliant table
+     cannot be shown to refuse anything, so the unlabelled cell is judged here and has to come back with the
+     finding, and the labelled one has to come back clean. */
+  const unlabelled = judge({ status: 'not_available', code: 'prerelease_only', kind: 'release_policy', reason: 'every release so far is a prerelease' });
+  const labelled = judge({ status: 'not_available', code: 'prerelease_only', kind: 'release_policy', reason: `${LABEL_PRERELEASE}: every release so far is a prerelease` });
+  if (!unlabelled.length) {
+    console.log(`FAIL: a prerelease_only cell whose reason does not open with "${LABEL_PRERELEASE}" was not caught, so the label rule cannot fail and cannot hold anything either.`);
+    return 1;
+  }
+  if (labelled.length) {
+    console.log(`FAIL: a correctly labelled prerelease_only cell was failed (${labelled.join('; ')}), so the rule refuses the shape it asks for.`);
+    return 1;
+  }
+  console.log(`control: the label rule caught the unlabelled cell and passed the labelled one ("${unlabelled[0].slice(0, 90)}...")`);
+
   const feed = await get(`${PAGES}/versions.json`);
   if (!feed.ok) {
     console.log(`COULD-NOT-RUN: the feed at ${feed.url} could not be read (${feed.why}) after ${feed.waited}s, so the control could not find a route that carries a build.`);

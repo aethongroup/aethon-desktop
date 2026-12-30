@@ -34,7 +34,7 @@
   {
    "product": "orion-sim",
    "since": "2026-12-25",
-   "reason": "no build to offer: ORION Simulator is built for the device gate, and its only release so far (orion-sim-v0.3.4) is a prerelease, which this page does not offer as a download."
+   "reason": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), which this page does not offer as a download."
   }
  ]
 }

@@ -256,13 +256,13 @@
      "status": "not_available",
      "code": "prerelease_only",
      "kind": "release_policy",
-     "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
+     "reason": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads."
     },
     "windows": {
      "status": "not_available",
      "code": "prerelease_only",
      "kind": "release_policy",
-     "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
+     "reason": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads."
     },
     "linux": {
      "status": "not_available",
@@ -284,19 +284,19 @@
      "status": "not_available",
      "code": "prerelease_only",
      "kind": "release_policy",
-     "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
+     "reason": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads. Its releases carry one Windows program each and no macOS asset, so there would be nothing to offer here past that rule."
     },
     "mac-intel": {
      "status": "not_available",
      "code": "prerelease_only",
      "kind": "release_policy",
-     "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
+     "reason": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads. Its releases carry one Windows program each and no macOS Intel asset, so there would be nothing to offer here past that rule."
     },
     "android": {
      "status": "not_available",
      "code": "prerelease_only",
      "kind": "release_policy",
-     "reason": "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads"
+     "reason": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads. Its releases carry one Windows program each and no Android asset, so there would be nothing to offer here past that rule."
     }
    }
   },

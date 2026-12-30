@@ -2713,7 +2713,7 @@ export function retiredPrefixFindings(declared, parityProducts = PARITY_PRODUCTS
 // Why a product has no build at all, in the product's own terms. Only products that genuinely have
 // nothing to download belong here; the feed writes the reason beside an empty platforms map.
 const NO_BUILD_REASON = {
-  'orion-sim': 'ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads'
+  'orion-sim': 'prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads.'
 };
 const PLATFORMS = R.PLATFORMS;
 import { readHeld } from './held-marker.mjs';

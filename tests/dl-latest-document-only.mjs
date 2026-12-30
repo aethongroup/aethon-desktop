@@ -110,9 +110,9 @@ document = {
       product: "orion-sim",
       platforms: {},
       unavailable: {
-        windows: { state: "withheld", status: "not_available", code: "prerelease_only", kind: "release_policy", reason: "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads" },
+        windows: { state: "withheld", status: "not_available", code: "prerelease_only", kind: "release_policy", reason: "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads." },
       },
-      no_builds: { reason: "ORION Simulator is built for the device gate: its only release so far (orion-sim-v0.3.4) is a prerelease, and prereleases are not offered as downloads", platforms_checked: 7 },
+      no_builds: { reason: "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads.", platforms_checked: 7 },
     },
   },
 };
