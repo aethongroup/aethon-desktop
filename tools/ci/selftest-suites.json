@@ -535,6 +535,7 @@
     "tools/ident/ident-cycle.test.mjs",
     "tools/release/account-control-name.mjs",
     "tools/release/ai-day-total.mjs",
+    "tools/release/amend-release-body.test.sh",
     "tools/release/ancestry-of-named-commits.sh",
     "tools/release/android-screen-text.py",
     "tools/release/apk-cut-scope.mjs",
