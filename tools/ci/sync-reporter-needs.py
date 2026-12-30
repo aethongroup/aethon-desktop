@@ -85,8 +85,10 @@ def main(argv):
         if not problems:
             print('nothing to write: both reporter lists already match the %d job(s) that exist' % len(expected))
             return 0
-        for name in sorted(REPORTERS, key=lambda n: -lists[n][0]):
-            s, e, _items, _shape = lists[n]
+        # THE LOOP VARIABLE IS name, NOT n. Measured 2026-12-30: this read lists[n] while the loop bound name, so
+        # the writer died with NameError the moment there was something to write - the one moment it mattered.
+        for name in sorted(REPORTERS, key=lambda k: -lists[k][0]):
+            s, e, _items, _shape = lists[name]
             # THE INLINE FORM, WHICH IS WHAT THE READER ALREADY PARSES. tools/ci/check-reporter-needs.mjs
             # reads `needs: [...]` and answered "report-red has no needs: [...] line" to the block form this
             # wrote first - a deriver that writes a shape its own checker cannot read is a second copy of the
