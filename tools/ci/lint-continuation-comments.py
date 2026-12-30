@@ -46,6 +46,29 @@ def strip_quoted(line):
 HEREDOC = re.compile(r'(?<!<)<<(-?)(?!<)[ \t]*(?:\'([^\']+)\'|"([^"]+)"|\\?([A-Za-z_][A-Za-z0-9_]*))')
 
 
+def code_part(line):
+    """The line up to a `#` that starts a comment: at the start, or after whitespace, outside quotes.
+
+    A heredoc opener inside a comment is prose, not a redirect. Measured 2026-12-30 on the full run: this lint
+    read tools/release/assert-tag-is-free.sh:248 - a comment that quotes the line it replaced, `python3 -
+    "$TAG" <<'PYID'` - as an opener, found no PYID anywhere in the file, and reported that the guard's second
+    half was inside an unclosed heredoc. `bash -n` parses the file. A reader that reports a fixed bug as a live
+    one is the reader lying, and the cost is a release guard sent for repair while it works.
+    """
+    quote = None
+    for i, ch in enumerate(line):
+        if quote:
+            if ch == quote:
+                quote = None
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            continue
+        if ch == '#' and (i == 0 or line[i - 1] in ' \t'):
+            return line[:i]
+    return line
+
+
 def heredocs_on(line):
     """The heredoc bodies this line opens, in order, as (delimiter, strip_leading_tabs).
 
@@ -106,7 +129,7 @@ def scan(path):
                 # comment case (run 52077935367, tools/android/six-behaviours.sh:674).
                 hits.append(f"{path}:{i + 1}: a line ending in a backslash is followed by a blank line, so the "
                             f"command ends there and everything after it is lost: {stripped.strip()[:80]}")
-        opened = heredocs_on(line)
+        opened = heredocs_on(code_part(line))
         if opened:
             pending.extend(opened)
             opened_at = i + 1
@@ -197,6 +220,14 @@ def self_test():
                               "gh release view y \\\n"
                               "  # a real comment\n"
                               "  || gh release create y\n")
+    # A COMMENT that quotes a heredoc opener opens nothing. This is the shape that reported a working release
+    # guard as having its second half inside an unclosed heredoc: the comment below is the real line, quoted.
+    comment_open = write("comment-open.sh",
+                         "# THE PROGRAM CANNOT COME IN ON STDIN. This was `python3 - \"$TAG\" <<'PYID'`,\n"
+                         "# and a heredoc replaces the pipe.\n"
+                         "gh release view y \\\n"
+                         "  # a real comment\n"
+                         "  || gh release create y\n")
     unterminated = write("unterminated.sh", "cat <<'EOF'\ngh release view x \\\n  # data\n")
 
     fails = 0
@@ -229,6 +260,7 @@ def self_test():
     expect("a violation after an indented heredoc in a run block", yaml_block, True)
     expect("a blank line after a backslash", blank, True)
     expect("a blank line elsewhere in the file", good_blank, False)
+    expect("a heredoc opener quoted inside a comment", comment_open, True)
     expect("an unterminated heredoc", unterminated, False, want_note=True)
     if fails:
         return 1
@@ -281,7 +313,14 @@ def main(argv):
         print(h)
     print(f"{read} files read, {total} line continuations checked, {len(hits)} of them ending in a comment "
           f"or a blank line")
-    return 1 if hits else 0
+    if hits:
+        # A RED HAS TO SAY WHY ON A LINE A PERSON CAN ACT ON. This exited 1 with its findings printed as bare
+        # paths and no line starting FAIL, so the full run's receipt showed a step that failed and named
+        # nothing - the class tools/ci/lint-red-says-why.py exists for, one level below the checks it polices.
+        print(f"FAIL: {len(hits)} line continuation(s) end in a comment or a blank line, so the command they "
+              f"continue ends early and the rest of it is lost - each one is named above")
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

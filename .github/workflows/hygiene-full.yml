@@ -123,6 +123,13 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      # WITHOUT THIS THE ONE INSTRUMENT WE CLASSIFY EVERYTHING ELSE BY COULD NOT LOOK. Measured 2026-12-30 on
+      # the full run: this job had no GH_TOKEN and no actions scope, so gate-vs-base could not read the last
+      # completed run and fell back to "the base is the previous commit" - the note it printed said exactly
+      # that, reduced to "(GH_TOKEN:)" once the machinery was stripped. A base that silently becomes the
+      # previous commit turns "this push introduced it" into a guess about one commit, which is the claim
+      # every other row of that run is read against. Read only: this job publishes nothing.
+      actions: read
     steps:
       - uses: actions/checkout@v4
       # PINNED, AND IT FAILS LOUDLY. Two suites in the sweep need Pillow -
@@ -142,6 +149,8 @@ jobs:
       - name: The runner's own four controls, before it is trusted to judge 178 scripts
         run: python3 tools/ci/selftest-suites.py --self-test
       - name: Every self-test the tree exposes, in numbers
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/gate-vs-base.py selftest-suites/selftest-suites.py python3 tools/ci/selftest-suites.py
 
   icon-gate-coverage:
