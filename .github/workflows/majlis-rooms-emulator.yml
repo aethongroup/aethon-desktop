@@ -1,4 +1,13 @@
 name: Majlis Rooms notification rows (emulator only)
+# THIS LANE HAS NEVER HAD ANYTHING TO BUILD EITHER, and it says so at its first step rather than looking like a
+# capability. Its source is the same release asset the release lane names - bundle_tag defaults to
+# `ci-handoff-majlis`, bundle_name to `majlis-emulator-src.tar-7ab7e8d7.gz` - and that tag answers 404 and has
+# never existed. Measured 2026-12-30: the org has 13 repositories and none carries an Android target for this
+# product; aethongroup/majlis-desktop is Electron only. So the three rows this file describes have never been
+# measured on a device, and nothing here has ever run.
+#
+# THE SAME DEFECT AS A CHECK WITH NO CALLER AND A ROW WITH NO MEASUREMENT: a lane that cannot build is worse than
+# no lane, because it makes the fleet look fuller than it is.
 # The three rows the notification contract names, measured on a device from source built in the run:
 #   1. the permission sheet at the moment the FIRST pending join request arrives, and not at launch;
 #   2. with it granted, a real system notification for the next request, with no sheet in the way;
@@ -50,6 +59,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
+      - name: This lane's source has never existed, so it refuses here rather than halfway
+        # Exit 3 is could-not-run, not a failure: nothing was built and no row was measured. Before the checkout,
+        # so a dispatch of this workflow is a sentence about a missing input and never a build that broke.
+        run: |
+          echo "COULD-NOT-RUN: this lane measures its rows on an APK built from the release asset \${{ inputs.bundle_name }} on tag \${{ inputs.bundle_tag }}, and neither exists - the tag answers 404 and no repository in the organisation carries an Android target for this product (aethongroup/majlis-desktop is Electron only). Nothing was built and no row was measured. See this file's header."
+          exit 3
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
