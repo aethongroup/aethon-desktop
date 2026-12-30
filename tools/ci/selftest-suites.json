@@ -666,6 +666,7 @@
     "tools/release/name-the-commit.sh",
     "tools/release/newest-published-tag.sh",
     "tools/release/next-above-tree.sh",
+    "tools/release/not-found-verdict.sh",
     "tools/release/notes-match.test.mjs",
     "tools/release/only-the-gate-publishes.sh",
     "tools/release/pack-source.mjs",
