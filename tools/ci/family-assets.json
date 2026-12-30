@@ -3,6 +3,7 @@
   "_rules": [
     "tags: the tag patterns that make up one family for a version {v}. A family is the union of every release matching any pattern, because LUCID and CORTEX ship one version across several releases (Linux in lucid-desktop-vV, mac in lucid-desktop-mac-vV, Windows in lucid-desktop-win-vV) while FERRY ships one tag.",
     "assets: per platform, the asset names that must exist somewhere in that union. {v} is replaced by the version; * matches anything.",
+    "A platform may instead be written {\"assets\":[...],\"waived\":{\"reason\":\"...\",\"date\":\"YYYY-MM-DD\"}}. The asset list stays, because a waiver suspends a requirement and does not delete it. The check then requires the REASON and the DATE rather than the asset, names the waiver in its output, and says when the asset turns up anyway that the waiver can come out. A waiver with no reason, no date, or no asset list is refused by name: an unrecorded waiver is a deletion wearing a decision's clothes.",
     "Only the newest family per product is judged. Older tags are history, and a check that reports every historical tag red is noise nobody reads."
   ],
   "families": [
@@ -31,7 +32,14 @@
       "tags": ["ferry-v{v}", "ferry-desktop-v{v}", "ferry-android-v{v}"],
       "assets": {
         "apk": ["*.apk"],
-        "mac": ["*.dmg"]
+        "mac": {
+          "assets": ["*.dmg"],
+          "waived": {
+            "reason": "macOS is a bonus, not part of the minimum. FERRY ships Windows, Android and Linux, and no FERRY release has ever carried a dmg - the desktop family ferry-v0.1.26 published the deb, the AppImage and the exe, and no mac asset. The mac leg of desktop-release.yml does work for the products that ship it (LUCID, PRISM, ORION, al-hayat-room all published dmgs this week), so this is a decision about FERRY, not a broken pipeline.",
+            "date": "2026-12-30",
+            "by": "the product owner"
+          }
+        }
       }
     }
   ]

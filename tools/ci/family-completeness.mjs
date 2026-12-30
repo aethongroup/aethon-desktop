@@ -92,6 +92,59 @@ const declaredMissing = (rel) => {
   return out;
 };
 
+/* A PLATFORM CAN BE WAIVED, ON THE RECORD, AND ONLY WITH A REASON AND A DATE.
+
+   The declaration used to have two settings for a platform: required, or not written down at all. So a product
+   that deliberately does not ship a platform had to choose between a gate that stayed red forever (FERRY's mac,
+   which no release has ever carried) and deleting the requirement, which hides the decision instead of recording
+   it. Neither is the fact. The fact is "we know this platform is missing, we decided not to build it, here is
+   why and here is when" - and a check that cannot say that pushes people to the deletion.
+
+   The shape keeps the requirement visible while suspending it:
+
+     "mac": { "assets": ["*.dmg"], "waived": { "reason": "...", "date": "2026-12-30" } }
+
+   A waiver with no reason, no date, or no asset list is refused by name - a waiver that can be written without
+   saying why is a deletion with extra steps, and one that drops the asset list deletes the requirement itself.
+   A waiver whose asset IS present is not a red: it is a waiver that can come out, and the line says so. */
+function platformsOf(fam) {
+  const out = [];
+  for (const [platform, spec] of Object.entries(fam.assets || {})) {
+    if (Array.isArray(spec)) { out.push({ platform, patterns: spec, waiver: null, shape: 'list' }); continue; }
+    if (spec && typeof spec === 'object' && Array.isArray(spec.assets) && spec.assets.length
+        && spec.waived && typeof spec.waived === 'object') {
+      out.push({
+        platform,
+        patterns: spec.assets,
+        waiver: {
+          reason: String(spec.waived.reason || '').trim(),
+          date: String(spec.waived.date || '').trim(),
+          by: spec.waived.by ? String(spec.waived.by) : ''
+        },
+        shape: 'waived'
+      });
+      continue;
+    }
+    out.push({ platform, patterns: null, waiver: null, shape: 'unreadable' });
+  }
+  return out;
+}
+
+/* Refused before anything is read, so a broken declaration is named even on a day the API is down: the sentence
+   a person needs is about their file, not about GitHub's availability. */
+function declarationFault(fam) {
+  const platforms = platformsOf(fam);
+  for (const p of platforms) {
+    if (p.shape === 'unreadable') {
+      return `${fam.product}: the declaration for ${p.platform} is neither a list of asset names nor {"assets":[...],"waived":{...}} - the platform cannot be judged, so this family is not a pass`;
+    }
+    if (!p.waiver) continue;
+    if (!p.waiver.reason) return `${fam.product}: ${p.platform} is waived with no reason. A waiver records a decision; one that does not say why is a deleted requirement wearing a waiver's shape`;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.waiver.date)) return `${fam.product}: ${p.platform} is waived with ${p.waiver.date ? `a date of "${p.waiver.date}"` : 'no date'} - a waiver carries the day the decision was made, as YYYY-MM-DD, or nobody can tell a decision from an oversight`;
+  }
+  return null;
+}
+
 /* One family, one verdict. */
 async function judge(ctx, fam) {
   /* Paged, because one page is not the repository. Measured 2026-12-16: this fleet published more than a hundred
@@ -112,6 +165,9 @@ async function judge(ctx, fam) {
      extend past that page, because a release created later is read earlier. The oldest releases are never
      needed to name the newest one, and paging to them was the wrong shape whatever the page limit was -
      raising the limit would only move the wall. */
+  const fault = declarationFault(fam);
+  if (fault) return { product: fam.product, verdict: 'red', line: fault };
+  const platforms = platformsOf(fam);
   const releases = [];
   let readAny = false;
   let pagesRead = 0;
@@ -181,22 +237,37 @@ async function judge(ctx, fam) {
   for (const rel of family) for (const platform of declaredMissing(rel)) if (!declaredBy.has(platform)) declaredBy.set(platform, rel.tag_name || '');
   const missing = [];
   const accounted = [];
-  for (const [platform, patterns] of Object.entries(fam.assets)) {
-    for (const pat of patterns) {
+  const waivedAbsent = [];
+  const waivedPresent = [];
+  for (const p of platforms) {
+    for (const pat of p.patterns) {
       const want = pat.replace('{v}', newest);
-      if ([...names].some((n) => nameMatches(want, n))) continue;
-      if (declaredBy.has(platform)) accounted.push({ platform, asset: want, tag: declaredBy.get(platform) });
-      else missing.push({ platform, asset: want });
+      const present = [...names].some((n) => nameMatches(want, n));
+      if (present) {
+        /* A waiver is not a reason to stop looking. If the file it waives is on the release, the waiver is
+           unnecessary and the line says so - that is how a decision made once stops outliving its reason. */
+        if (p.waiver) waivedPresent.push({ platform: p.platform, asset: want });
+        continue;
+      }
+      if (p.waiver) { waivedAbsent.push({ platform: p.platform, asset: want }); continue; }
+      if (declaredBy.has(p.platform)) accounted.push({ platform: p.platform, asset: want, tag: declaredBy.get(p.platform) });
+      else missing.push({ platform: p.platform, asset: want });
     }
   }
   const tags = family.map((f) => f.tag_name).sort().join(' + ');
   const said = accounted.length ? `; declared missing by the release itself: ${accounted.map((a) => `${a.platform} (${a.asset}, ${a.tag})`).join('; ')}` : '';
+  const waivedSaid = waivedAbsent.map((w) => {
+    const p = platforms.find((x) => x.platform === w.platform);
+    return `${w.platform} (${w.asset}) waived ${p.waiver.date}${p.waiver.by ? ` by ${p.waiver.by}` : ''}: ${p.waiver.reason}`;
+  }).join('; ');
+  const waived = waivedSaid ? `; waived by the declaration: ${waivedSaid}` : '';
+  const stale = waivedPresent.length ? `; the waiver on ${waivedPresent.map((w) => `${w.platform} (${w.asset})`).join('; ')} is unnecessary - the family carries it, so the waiver can come out` : '';
   if (missing.length) {
     const listed = missing.map((m) => `${m.platform}: ${m.asset}`).join('; ');
-    return { product: fam.product, verdict: 'red', line: `${fam.product} ${newest} is short its family - missing ${listed} (family: ${tags}; ${names.size} asset(s) present)${said}${draftNote}` };
+    return { product: fam.product, verdict: 'red', line: `${fam.product} ${newest} is short its family - missing ${listed} (family: ${tags}; ${names.size} asset(s) present)${said}${waived}${draftNote}` };
   }
-  const complete = accounted.length ? `is complete for what it declares - ${Object.keys(fam.assets).join(', ')} all present or declared missing across ${tags} (${names.size} asset(s) counted)` : `is complete: ${Object.keys(fam.assets).join(', ')} all present across ${tags} (${names.size} asset(s) counted)`;
-  return { product: fam.product, verdict: 'pass', line: `${fam.product} ${newest} ${complete}${said}${draftNote}` };
+  const complete = accounted.length || waivedAbsent.length ? `is complete for what it declares - ${Object.keys(fam.assets).join(', ')} all present, declared missing, or waived across ${tags} (${names.size} asset(s) counted)` : `is complete: ${Object.keys(fam.assets).join(', ')} all present across ${tags} (${names.size} asset(s) counted)`;
+  return { product: fam.product, verdict: 'pass', line: `${fam.product} ${newest} ${complete}${said}${waived}${stale}${draftNote}` };
 }
 
 /* ---------- self-test: every verdict, from planted facts, no network ---------- */
@@ -226,6 +297,29 @@ function selfTest() {
     /* The other end of the same rule: nothing is published at all. That is not a pass and not a red - it is
        nothing served yet, and the line has to say which draft is the reason. */
     { product: 'DRAFTRONLY', repo: 'draftonly/r', tags: ['l-v{v}'], assets: { linux: ['l-{v}.AppImage'] } },
+    /* FERRY's shape on 2026-12-30: the apk is there, mac is declared AND waived with a reason and a date. This
+       must be a pass, and the line must carry the waiver so the debt is visible in the output as well as in the
+       file. A gate that can only be made green by deleting the requirement teaches people to delete it. */
+    { product: 'WAIVED', repo: 'waived/r', tags: ['f-v{v}', 'f-android-v{v}'], assets: {
+      apk: ['*.apk'],
+      mac: { assets: ['*.dmg'], waived: { reason: 'macOS is a bonus, not part of the minimum: FERRY ships Windows, Android and Linux', date: '2026-12-30' } }
+    } },
+    /* The waiver with no reason, the waiver with no date, and the waiver that drops the asset list. All three are
+       refusals: the first two are an oversight wearing a decision's clothes, and the third is a deletion. */
+    { product: 'WAIVEDNOREASON', repo: 'waivednoreason/r', tags: ['f-v{v}', 'f-android-v{v}'], assets: {
+      apk: ['*.apk'], mac: { assets: ['*.dmg'], waived: { date: '2026-12-30' } }
+    } },
+    { product: 'WAIVEDNODATE', repo: 'waivednodate/r', tags: ['f-v{v}', 'f-android-v{v}'], assets: {
+      apk: ['*.apk'], mac: { assets: ['*.dmg'], waived: { reason: 'we do not build it' } }
+    } },
+    { product: 'WAIVERNOLIST', repo: 'waivernolist/r', tags: ['f-v{v}', 'f-android-v{v}'], assets: {
+      apk: ['*.apk'], mac: { waived: { reason: 'we do not build it', date: '2026-12-30' } }
+    } },
+    /* A waiver whose asset turns up is not a red and not a pass to be proud of: it is a waiver that can come out,
+       and the line has to say so or the next person never learns the platform started shipping. */
+    { product: 'WAIVEDBUTPRESENT', repo: 'waivedpresent/r', tags: ['f-v{v}', 'f-android-v{v}'], assets: {
+      apk: ['*.apk'], mac: { assets: ['*.dmg'], waived: { reason: 'not built yet', date: '2026-12-30' } }
+    } },
     /* The family sits on page 2, behind a full page of another product's releases. */
     { product: 'PAGED', repo: 'paged/r', tags: ['pg-v{v}'], assets: { linux: ['pg-{v}.AppImage'] } },
     /* LUCID's shape on 2026-12-24: more than forty full pages of releases, and the newest family on page 1.
@@ -250,6 +344,18 @@ function selfTest() {
           ] };
         }
         return { ok: true, status: 200, body: Array.from({ length: 100 }, (_, i) => ({ tag_name: 'old-v0.' + page + '.' + i, assets: [] })) };
+      }
+      if (url.includes('waived/r') || url.includes('waivednoreason/r') || url.includes('waivednodate/r') || url.includes('waivernolist/r')) {
+        return { ok: true, status: 200, body: [
+          { tag_name: 'f-v0.4.0', body: '', assets: [] },
+          { tag_name: 'f-android-v0.4.0', body: '', assets: [{ name: 'FERRY-0.4.0.apk' }] }
+        ] };
+      }
+      if (url.includes('waivedpresent/r')) {
+        return { ok: true, status: 200, body: [
+          { tag_name: 'f-v0.4.0', body: '', assets: [{ name: 'FERRY-0.4.0.dmg' }] },
+          { tag_name: 'f-android-v0.4.0', body: '', assets: [{ name: 'FERRY-0.4.0.apk' }] }
+        ] };
       }
       if (url.includes('paged/r')) {
         const page = Number((url.match(/[?&]page=(\d+)/) || [])[1] || 1);
@@ -314,7 +420,8 @@ function selfTest() {
   const want = {
     COMPLETE: 'pass', SPLIT: 'pass', SHORT: 'red', UNREADABLE: 'could-not-run', PAGED: 'pass',
     ANDROIDSPLIT: 'pass', ANDROIDGONE: 'red', DECLARED: 'pass', HALFBLOCK: 'red', DECLAREDBUTPRESENT: 'pass',
-    DRAFTNEWEST: 'pass', DRAFTRONLY: 'could-not-run', DEEP: 'pass'
+    DRAFTNEWEST: 'pass', DRAFTRONLY: 'could-not-run', DEEP: 'pass',
+    WAIVED: 'pass', WAIVEDNOREASON: 'red', WAIVEDNODATE: 'red', WAIVERNOLIST: 'red', WAIVEDBUTPRESENT: 'pass'
   };
   return { fams, ctx, want, deepPages };
 }
@@ -354,6 +461,21 @@ async function main() {
     const onlyLine = (await judge(ctx, fams.find((f) => f.product === 'DRAFTRONLY')));
     if (onlyLine.verdict === 'pass') { bad++; console.log('FAIL: a product with nothing published came back as a pass'); }
     if (!/exists only as a draft/.test(onlyLine.line)) { bad++; console.log('FAIL: a product with nothing published did not say which draft it has'); }
+    /* THE WAIVER, PROVED IN BOTH DIRECTIONS. It must make a deliberately-absent platform green, it must be
+       visible in the line rather than silent, and it must never be a way to write a decision that does not say
+       why or when. A waiver that hides the debt is worse than the red it replaced. */
+    const waivedLine = (await judge(ctx, fams.find((f) => f.product === 'WAIVED'))).line;
+    if (!/waived 2026-12-30/.test(waivedLine)) { bad++; console.log('FAIL: a waived platform was not named with its date'); }
+    if (!/macOS is a bonus/.test(waivedLine)) { bad++; console.log('FAIL: a waived platform did not carry its reason into the line'); }
+    if (/missing mac:/.test(waivedLine)) { bad++; console.log('FAIL: a waived platform was still reported as a plain gap'); }
+    const noReason = (await judge(ctx, fams.find((f) => f.product === 'WAIVEDNOREASON'))).line;
+    if (!/no reason/.test(noReason)) { bad++; console.log('FAIL: a waiver with no reason was not refused by name'); }
+    const noDate = (await judge(ctx, fams.find((f) => f.product === 'WAIVEDNODATE'))).line;
+    if (!/carries the day the decision was made/.test(noDate)) { bad++; console.log('FAIL: a waiver with no date was not refused by name'); }
+    const noList = (await judge(ctx, fams.find((f) => f.product === 'WAIVERNOLIST'))).line;
+    if (!/neither a list of asset names/.test(noList)) { bad++; console.log('FAIL: a waiver that dropped the asset list was not refused - that is a deleted requirement'); }
+    const staleWaiver = (await judge(ctx, fams.find((f) => f.product === 'WAIVEDBUTPRESENT'))).line;
+    if (!/waiver can come out/.test(staleWaiver)) { bad++; console.log('FAIL: a waiver whose asset is present did not say the waiver can come out'); }
     console.log(bad ? `FAIL: ${bad} planted case(s) did not come back as expected` : 'ok: every planted case came back as expected');
     process.exit(bad ? 1 : 0);
   }
