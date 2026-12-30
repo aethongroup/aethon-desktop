@@ -577,6 +577,7 @@
     "tools/release/cortex-gate-verdict.sh",
     "tools/release/cross-check-verdict.sh",
     "tools/release/cut-preflight.mjs",
+    "tools/release/cut-release.sh",
     "tools/release/cut-repackage.mjs",
     "tools/release/cut-retry-decision.py",
     "tools/release/cut-version.mjs",
