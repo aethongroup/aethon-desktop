@@ -88,25 +88,25 @@ jobs:
         #
         # So this compares the pointer COMMITTED ON MAIN with the pointer the host serves. It is the comparison
         # that can see a commit whose deploy never ran. Both comparisons stay: they catch different faults.
+        #
+        # The decision lives in tools/ci/pointer-vs-host.mjs, and its cases run first, because a comparison that
+        # has only ever been green has no red side - and the red side is the one that has to fire at three in the
+        # morning. Exit 3 is kept apart from exit 1 all the way out: unmeasured is not a mismatch.
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BASE: https://alhayat-room.aethongroup.workers.dev
         run: |
           set -uo pipefail
+          node tools/ci/pointer-vs-host.mjs --self-test || { echo "::error title=COULD-NOT-RUN::the comparison's own cases do not hold, so its verdict about this host means nothing"; exit 3; }
           want=$(curl -fsS -m 20 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
                   "https://api.github.com/repos/$REPO/contents/alhayat-room/app/apk.json?ref=main" | jq -r '.versionName // empty')
-          [ -n "$want" ] || { echo "FAIL: the pointer on main did not say which version it names, so nothing was compared"; exit 1; }
           served=$(curl -fsS -m 20 "$BASE/apk.json" | jq -r '.versionName // empty')
-          [ -n "$served" ] || { echo "FAIL: the pointer the host serves did not say which version it names, so nothing was compared"; exit 1; }
-          echo "main carries $want / the host serves $served"
-          if [ "$want" = "$served" ]; then echo "OK: the host serves the pointer main carries ($want)"; exit 0; fi
-          hi=$(printf '%s\n%s\n' "$want" "$served" | sort -V | tail -1)
-          if [ "$hi" = "$served" ]; then
-            echo "FAIL: the host serves a NEWER pointer ($served) than main carries ($want), so main was rewritten under a published pointer. No lane should do that."
-            exit 1
-          fi
-          echo "FAIL: main carries $want and the host still serves $served."
-          echo "  The pointer commit landed and the deploy that would have published it did not run: that is the shape"
-          echo "  of 1.5.337 and 1.5.339 tonight. A phone is not being offered the update the site says exists."
-          exit 1
+          echo "main carries '${want}' / the host serves '${served}'"
+          rc=0
+          node tools/ci/pointer-vs-host.mjs "$want" "$served" || rc=$?
+          case "$rc" in
+            0) echo "OK: the host serves the pointer main carries"; exit 0 ;;
+            1) echo "::error title=THE HOST IS NOT SERVING THE POINTER MAIN CARRIES::the lines above say which way round it is. A phone is being offered, or not offered, a build the site does not agree with."; exit 1 ;;
+            *) echo "::error title=COULD-NOT-RUN::the comparison could not read one of its two sides, so it decided nothing about the host. This is unmeasured, not a mismatch."; exit 3 ;;
+          esac
