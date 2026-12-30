@@ -22,6 +22,20 @@ out=$(bash "$here/apply-patch-exact.sh" --patch "$tmp/p1.patch" --root "$tmp/r" 
 after=$(git -C "$tmp/r" diff | wc -l)
 [ "$rc" = 2 ] && grep -q 'wrong landing' <<<"$out" || { echo "FAIL moved tree -> $rc: $out"; fail=1; }
 [ "$before" = "$after" ] || { echo "FAIL the refused patch was left in the tree"; fail=1; }
+# 2c. A PATCH THAT CREATES A FILE IS A CLAIM TOO, and `git diff` does not show an untracked file - the shape that
+#     refused a correct patch on 2026-12-30. It must be accepted, and the file must carry what the patch asked for.
+mk_repo
+cd "$tmp/r" && printf 'new one\nnew two\n' > made.txt && git add made.txt && git diff --cached -U3 | grep -v '^index ' > "$tmp/pnew.patch" && git rm -q --cached made.txt && rm made.txt && cd - >/dev/null
+out=$(bash "$here/apply-patch-exact.sh" --patch "$tmp/pnew.patch" --root "$tmp/r" 2>&1); rc=$?
+[ "$rc" = 0 ] && grep -q 'applied exactly' <<<"$out" || { echo "FAIL a patch that creates a file -> $rc: $out"; fail=1; }
+[ "$(cat "$tmp/r/made.txt" 2>/dev/null)" = "$(printf 'new one\nnew two')" ] || { echo "FAIL the created file does not carry what the patch asked for: $(cat "$tmp/r/made.txt" 2>/dev/null)"; fail=1; }
+# 2d. And the same patch against a tree that already carries a DIFFERENT file at that path is refused, with the tree
+#     left as it was: the content it would create is not the content that is there.
+mk_repo
+printf 'something else\n' > "$tmp/r/made.txt"
+out=$(bash "$here/apply-patch-exact.sh" --patch "$tmp/pnew.patch" --root "$tmp/r" 2>&1); rc=$?
+[ "$rc" = 1 ] && grep -q 'does not apply' <<<"$out" || { echo "FAIL a created file whose path is taken -> $rc: $out"; fail=1; }
+[ "$(cat "$tmp/r/made.txt")" = "something else" ] || { echo "FAIL a refused creation overwrote the file that was there"; fail=1; }
 # 3. a patch whose context is not there at all
 mk_repo
 cd "$tmp/r" && printf 'x\n' > g.txt && git add g.txt && git commit -qm g && sed -i 's/^x$/y/' g.txt && git diff -U0 > "$tmp/p3.patch" && git checkout -q -- g.txt && cd - >/dev/null
@@ -30,4 +44,4 @@ out=$(bash "$here/apply-patch-exact.sh" --patch "$tmp/p3.patch" --root "$tmp/r" 
 [ "$rc" = 1 ] && grep -q 'does not apply' <<<"$out" || { echo "FAIL no context -> $rc: $out"; fail=1; }
 [ "$(cat "$tmp/r/g.txt")" = z ] || { echo "FAIL a patch that did not apply changed the tree"; fail=1; }
 if [ "$fail" = 1 ]; then echo "self-test: FAILED"; exit 1; fi
-echo "self-test: all three states behaved - a patch that lands where it says passes, one that applies at a moved offset is refused and reverted, and one with no context changes nothing"
+echo "self-test: every state behaved - a patch that lands where it says passes; one that applies at a moved offset is refused and reverted; one that creates a file is accepted and the file carries what the patch asked for; a creation whose path is already taken is refused and leaves that file alone; and one with no context changes nothing"
