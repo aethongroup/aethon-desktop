@@ -45,28 +45,38 @@ fi
 # WHICH FILE. A product names its own when its set has an obvious foreground; otherwise the highest-density
 # launcher foreground is the one a comparison is most likely to read, and if there is none, the first PNG in
 # sorted order so two runs of the same tree pick the same file.
+# A LAUNCHER ICON, OR NOTHING. Some products hand this the res directory and some hand it the project, so the
+# search is by name under any mipmap directory, highest density first. Painting a random PNG in the tree would
+# be worse than not planting: the comparison reads the launcher icon, so a pixel in an asset it never opens
+# comes back equal and the run reports a proof it did not make.
 if [ -z "$FILE" ]; then
-  for cand in mipmap-xxxhdpi/ic_launcher_foreground.png mipmap-xxhdpi/ic_launcher_foreground.png mipmap-xxxhdpi/ic_launcher.png; do
-    [ -f "$TREE/$cand" ] && { FILE="$cand"; break; }
+  for name in ic_launcher_foreground.png ic_launcher.png; do
+    for d in xxxhdpi xxhdpi xhdpi hdpi mdpi; do
+      cand=$(cd "$TREE" && find . -type f -path "*mipmap-$d/$name" | sort | head -1)
+      [ -n "$cand" ] && { FILE="${cand#./}"; break 2; }
+    done
   done
 fi
-if [ -z "$FILE" ]; then
-  FILE=$(cd "$TREE" && find . -type f -name '*.png' | sed 's#^\./##' | sort | head -1)
-fi
 if [ -z "$FILE" ] || [ ! -f "$TREE/$FILE" ]; then
-  echo "COULD-NOT-RUN: $TREE carries no PNG to paint, so the gate's ability to refuse a difference was not proved" >&2
+  echo "COULD-NOT-RUN: $TREE carries no launcher icon PNG (ic_launcher_foreground.png or ic_launcher.png under a mipmap directory), so the gate's ability to refuse a difference was not proved" >&2
   exit 3
 fi
 
-RASTER=""
-command -v magick >/dev/null 2>&1 && RASTER="magick"
-[ -z "$RASTER" ] && command -v convert >/dev/null 2>&1 && RASTER="convert"
-[ -z "$RASTER" ] && { echo "COULD-NOT-RUN: neither magick nor convert is on PATH, so the pixel could not be painted and nothing is proved" >&2; exit 3; }
-
 F="$TREE/$FILE"
 before=$(sha256sum "$F" | cut -d' ' -f1)
-if ! "$RASTER" "$F" -fill "$COLOUR" -draw "point $POINT" "$F" 2>/tmp/icon-plant.err; then
-  echo "COULD-NOT-RUN: $RASTER could not paint $F: $(head -1 /tmp/icon-plant.err)" >&2
+# NO RASTERISER, NO DEPENDENCY. The first run of this on forge died with "neither magick nor convert is on PATH"
+# - forge's workflow never installs one, and adding an apt install to nine workflows to paint one pixel is a
+# dependency the proof does not need. icon-paint.py reads and writes the PNG with the standard library, and
+# refuses a shape it does not handle by name rather than painting in the wrong place.
+case "$COLOUR" in
+  \#ff00ff) RGB="255 0 255" ;;
+  \#*) HEX="${COLOUR#\#}"; RGB="$((16#${HEX:0:2})) $((16#${HEX:2:2})) $((16#${HEX:4:2}))" ;;
+  *) echo "COULD-NOT-RUN: --colour '$COLOUR' is not a #rrggbb value" >&2; exit 3 ;;
+esac
+X="${POINT%%,*}"; Y="${POINT##*,}"
+# shellcheck disable=SC2086
+if ! python3 "$(dirname "$0")/icon-paint.py" "$F" "$X" "$Y" $RGB 2>/tmp/icon-plant.err; then
+  echo "COULD-NOT-RUN: the pixel could not be painted in $F: $(head -1 /tmp/icon-plant.err)" >&2
   exit 3
 fi
 after=$(sha256sum "$F" | cut -d' ' -f1)

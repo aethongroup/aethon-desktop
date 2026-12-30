@@ -65,11 +65,11 @@ t "$([ "$c" = "3" ] && printf 0 || printf 1)" "a tree with no PNG is could-not-r
 c=$(code_of bash "$PLANT" --tree "$TMP/a" --plant --file mipmap-xxhdpi/absent.png)
 t "$([ "$c" = "3" ] && printf 0 || printf 1)" "a named file that the tree does not carry is could-not-run (3)"
 
-# 5. THE RASTERISER THAT DOES NOTHING. This is the failure the digest check exists for: a paint that exits 0 and
+# 5. THE PAINTER THAT DOES NOTHING. This is the failure the digest check exists for: a paint that exits 0 and
 #    writes nothing would otherwise be reported as PLANTED and the comparison would be handed an identical tree.
+#    The plant no longer needs ImageMagick - it paints with the standard library - so the fake is python3.
 mkdir -p "$TMP/fakebin"
-printf '#!/bin/sh\nexit 0\n' > "$TMP/fakebin/magick"; chmod +x "$TMP/fakebin/magick"
-cp "$TMP/fakebin/magick" "$TMP/fakebin/convert"
+printf '#!/bin/sh\nexit 0\n' > "$TMP/fakebin/python3"; chmod +x "$TMP/fakebin/python3"
 mk_tree "$TMP/d"
 out=$(PATH="$TMP/fakebin:$PATH" bash "$PLANT" --tree "$TMP/d" --plant 2>&1); c=$?
 t "$([ "$c" = "3" ] && printf 0 || printf 1)" "a rasteriser that changes no bytes is could-not-run (3), never a plant"
