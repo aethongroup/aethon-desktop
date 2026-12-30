@@ -666,6 +666,7 @@
     "tools/release/next-above-tree.sh",
     "tools/release/notes-match.test.mjs",
     "tools/release/only-the-gate-publishes.sh",
+    "tools/release/pack-source.mjs",
     "tools/release/package-product.py",
     "tools/release/page-denies-its-app.py",
     "tools/release/page-integrity.mjs",
