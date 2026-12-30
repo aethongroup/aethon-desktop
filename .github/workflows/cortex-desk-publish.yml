@@ -99,6 +99,23 @@ jobs:
           rc=0; node tools/ci/log-verdict.mjs --log "$t/pass.txt" --exit 0 > /dev/null 2>&1 || rc=$?
           [ "$rc" = "0" ] || { echo "FAIL: a pass read as exit $rc, wanted 0"; exit 1; }
           echo "PASS: a refusal is 1, a blind read is 3, an empty log is 3 and a pass is 0"
+      - name: A release carries its changelog and its complete zip
+        # The desktop ships its own version, so it is held to the same rule with its own tree and its own
+        # number: a desk version with no changelog entry and no complete zip does not get a tag.
+        id: artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/release/assert-release-artifacts.sh cortex/desk-src "$RUNNER_TEMP/cortex-desk-artifacts" --zip-prefix CORTEX-DESK
+
+      - name: The complete desktop source zip this release ships
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-desk-source-zip
+          path: ${{ runner.temp }}/cortex-desk-artifacts/*.zip
+          if-no-files-found: error
+
       - name: Publish the tag only when every required platform is on it
         id: gate
         shell: bash

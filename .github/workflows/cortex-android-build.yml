@@ -425,6 +425,23 @@ jobs:
           fi
           echo "the build will carry $WANT_VN/$WANT_VC, read from $PJ by $G - the tree is not rewritten"
 
+      - name: A release carries its changelog and its complete zip
+        # The rule is about a version shipping, not about one workflow: this path ships the same tree the site
+        # deploys, so it calls the same command the deploy calls, before anything is built or published.
+        id: artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/release/assert-release-artifacts.sh cortex/site-src "$RUNNER_TEMP/cortex-artifacts"
+
+      - name: The complete source zip this release ships
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-source-zip
+          path: ${{ runner.temp }}/cortex-artifacts/*.zip
+          if-no-files-found: error
+
       - name: Record this public build as in progress
         if: ${{ inputs.publish == 'true' && (inputs.edition == 'plain' || inputs.edition == 'full') }}
         shell: bash

@@ -1,4 +1,5 @@
 name: CORTEX site deploy
+run-name: ${{ (inputs.plant_no_changelog == '1' || inputs.plant_no_zip == '1') && '[PLANTED PROOF - the artifact gate must refuse, nothing publishes] ' || '' }}${{ github.workflow }} #${{ github.run_number }}
 # Dispatch-only, because CORTEX's site had no deploy path in this repository at all: its last two
 # releases were uploaded from a working tree on somebody's machine, and the 09:55 build came from
 # commit 91ad6057, which exists in no ref. The live site was therefore ahead of main, and the only
@@ -36,6 +37,20 @@ on:
     inputs:
       note:
         description: 'optional: what this deploy is for, recorded in the run log'
+        required: false
+        default: ''
+      plant_no_changelog:
+        # THE GATE MUST BE ABLE TO REFUSE. A release carries a CHANGELOG-v<version>.md and a complete zip, and
+        # the step below refuses to let the deploy run without them. This input moves the changelog aside so the
+        # check has to fail; the run is named [PLANTED] and the deploy step refuses as well, so a planted run
+        # cannot publish even if the check were removed.
+        description: 'Set to 1 to move this version''s changelog aside and require the artifact gate to refuse it.'
+        required: false
+        default: ''
+      plant_no_zip:
+        # The other half: no zip is packed, so release-artifacts.mjs must refuse the release for the missing
+        # artifact rather than for the missing changelog. One plant proves one half of the rule.
+        description: 'Set to 1 to skip packing the zip and require the artifact gate to refuse it.'
         required: false
         default: ''
         type: string
@@ -247,6 +262,33 @@ jobs:
             rm -f "$RUNNER_TEMP/before-manifest-files.json"
             echo "the site served no manifest before this deploy, so the read-back will compare every file the tree carries"
           fi
+      - name: "A release carries its changelog and its complete zip, and the zip is packed here${{ inputs.plant_no_changelog == '1' && ' (PLANTED: the changelog is moved aside and this step must fail)' || inputs.plant_no_zip == '1' && ' (PLANTED: no zip is packed and this step must fail)' || '' }}"
+        # THE CHECK HAD NO SEAT. release-artifacts.mjs refused 5.162.44 at 11:01Z for a changelog and a zip that
+        # did not exist, and the release had already published at 07:55Z - a check that runs after the publish is
+        # a post-mortem. The packer and the check run here, before the deploy, so a version with no changelog or
+        # no zip cannot reach the host. The same command is called by the Android cut and the desktop publish,
+        # because the rule is about a version shipping, not about one workflow.
+        id: artifacts
+        shell: bash
+        env:
+          PLANT: ${{ inputs.plant_no_changelog == '1' && 'no-changelog' || inputs.plant_no_zip == '1' && 'no-zip' || '' }}
+        run: |
+          set -euo pipefail
+          ART="$RUNNER_TEMP/cortex-artifacts"
+          if [ -n "$PLANT" ]; then
+            bash tools/release/assert-release-artifacts.sh cortex/site-src "$ART" --plant "$PLANT"
+          else
+            bash tools/release/assert-release-artifacts.sh cortex/site-src "$ART"
+          fi
+
+      - name: The complete source zip this release ships
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-source-zip
+          path: ${{ runner.temp }}/cortex-artifacts/*.zip
+          if-no-files-found: error
+
       - name: Deploy, and read the host back
         # The page's asset pins (app.css?v=<counter>-<hash>) are written by cortex/site-src/build.mjs, and a
         # CSS change without that build ships a page that pins the previous bytes - a returning visitor then
@@ -266,6 +308,12 @@ jobs:
           # said, which reads as a green run for a site nobody touched. Fail here, with the reason.
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
             echo "FAIL: CF_API_TOKEN is not readable in this run, so nothing was deployed and every step below would have graded the previous deployment as if it were this one."
+            exit 1
+          fi
+          # A planted run exists to prove the artifact gate refuses. If it ever reaches this step, the gate above
+          # was removed or bypassed, and publishing a deliberate plant would be the worst outcome of all.
+          if [ "${{ inputs.plant_no_changelog }}" = "1" ] || [ "${{ inputs.plant_no_zip }}" = "1" ]; then
+            echo "FAIL: this is a planted proof run - the artifact gate was supposed to refuse it. Nothing is published."
             exit 1
           fi
           # THE PIPELINE'S STATUS IS THE DEPLOY'S, NOT tee's. This step took the verdict from PIPESTATUS[0],
