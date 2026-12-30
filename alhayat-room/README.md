@@ -12,9 +12,13 @@ Not a product of DATUM and carries no DATUM name. The ministry line "مرخص م
 `app/version.json` carries the page stamp and the Android pointer in one place, and mixing them has cost a
 release. The rule, written down because its absence caused the incident on 2026-12-16:
 
-- **`version` is the page stamp.** It belongs to the web deploy. `build.sh` writes it into the page and the
-  service worker cache name (`alhayat-web-1.5.19`, `alhayat-1.5.19`), and the Android build derives its own
-  versionName and versionCode from that stamp and refuses any other answer.
+- **`version` is the number the APK and the pointer can prove**, and it moves only when that file moves.
+  **`webVersion` is the page stamp**, and it moves with the web payload. `app/version.json` carries both: the
+  bump tool owns `webVersion`, the APK cut owns `version`. `build.sh` writes the page's `alhayat-web-<x.y.z>`
+  marker from `webVersion` (falling back to `version`) and names the service worker cache with that number
+  plus the derived content id and a hash of the built payload; the page's `meta name="build"` carries the
+  content id, not the number. The Android build derives its own versionName and versionCode from that stamp
+  and refuses any other answer.
 - **`versionName`, `versionCode`, `apk`, `size` and `sha256` are the Android pointer.** They belong to the
   APK publish and may only ever name an asset that exists, with that asset's real size and digest.
 
@@ -27,6 +31,37 @@ with 10518 over 10518. "App not installed" after a 5.1 MB download, for every ph
 The order that is safe: page stamp forward, deploy, prove the pointer still offers the versionCode that is
 installed; build and walk the APK; publish it; then move the pointer fields in a commit that follows the
 publish, with size and sha256 read off the host rather than typed from a build log.
+
+## What decides "am I current", and the three different answers
+
+A deploy that changes the page without bumping the number is a real case here: on 2026-12-30 the room was
+deployed twice at 1.5.339 and the served content id moved between them. Three things on a device decide
+whether it is current, and they read three different keys:
+
+- **The service worker.** `build.sh` fills `sw.js`'s `const VERSION` with the number, the derived content id
+  and a sha256 over the built payload, so a deploy that changes a file without bumping the number still gives
+  the browser a reason to install a new worker (the "CONTENT-ADDRESSED, NOT JUST VERSIONED" block). This one
+  changes when the content changes, which is the property every one of them needs.
+- **The page's own update banner.** `app/app.js:3314` asks `verCmp(v.version, APP_VERSION) > 0`: the feed's
+  `version` against the page's `alhayat-web-<x.y.z>` stamp. Both are numbers a person cut, so a deploy that
+  moves the bytes under an unchanged number is announced to nobody - the person presses "check for updates"
+  and is told they are current while the worker swaps the shell behind them. **This is a defect, not a
+  question.** It is fixed in a change of its own, which must prove a moved build is announced: the banner
+  compares content ids - the feed's against the page's `meta name="build"` - and falls back to the number
+  only where one side carries no id, with the fallback said out loud in the code rather than made silently.
+- **The Android shell.** `Updater.java:387-389` compares the pointer's `versionCode` with the installed one
+  and answers "no offer" when it is not greater. A web deploy does not move it, correctly, because it is a
+  different artifact; an APK republished under the same versionCode would be invisible to it too.
+
+The rule this leaves: whatever a device compares to decide "am I current" must change when the content
+changes. The worker obeys it. The banner does not, until the change above lands.
+
+**The field meanings are settled here, because `build.sh` used to say two things at once.** Its line-72
+comment called `app/version.json` "the web payload's number" owned by the bump tool, while the comment above
+each `const v = ahDoc.webVersion || ahDoc.version` says `version` is what an APK can prove and only moves
+when that file does, with `webVersion` the page stamp. Both cannot be true. The second is the meaning:
+`version` belongs to the APK and the pointer, `webVersion` to the page. The banner's comparison sat on top of
+that ambiguity, which is how a comparison of two numbers came to stand in for a comparison of two builds.
 
 ## Layout
 
