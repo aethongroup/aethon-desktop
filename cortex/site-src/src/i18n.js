@@ -11,7 +11,9 @@ import { LANG_CODES } from './langlist.js';
 // translation of it; the old sentence maps to the new one in key-aliases.json and t()/tf() follow the
 // redirect. "Visual Studio" was Microsoft's product name sitting on our own editor: the feature is
 // Studio now, and any stale key still resolves. tools/guard-dictionaries.mjs proves the redirect.
-import KEY_ALIASES from './key-aliases.json';
+/* with { type: 'json' }: the attribute is what lets Node import this module at all, and Node is where the
+   tests that read t() and tn() run. The bundler inlines the object either way. */
+import KEY_ALIASES from './key-aliases.json' with { type: 'json' };
 const canonical = (k) => (Object.prototype.hasOwnProperty.call(KEY_ALIASES, k) ? KEY_ALIASES[k] : k);
 
 let dict = null;
@@ -45,6 +47,13 @@ export function isolateLatin(s) {
   if (!RTL_LANGS.includes(lang) || !s) return s;
   return wrapLtrRuns(s);
 }
+/* A COUNT AND ITS NOUN, IN ONE PLACE. Every sentence that printed "3 event(s)" carried the plural problem
+ * inside its own string: the "(s)" is a machine's way of refusing to choose, and it reads that way in all 98
+ * languages. tn() picks the form for the count and translates the form it picked, so the fix is the rule rather
+ * than six strings. A dictionary that has not got the chosen form falls back to English, which is what t() does
+ * for any missing key. */
+export function tn(n, one, many) { return t(Number(n) === 1 ? one : many); }
+
 export function t(s) {
   s = canonical(s);
   if (lang === 'en' || !dict) return s;

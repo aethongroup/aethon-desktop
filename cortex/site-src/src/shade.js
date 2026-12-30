@@ -61,7 +61,7 @@ function qsIcon(name) {
 if (typeof window !== 'undefined') {
   const missing = missingGlyphs();
   if (missing.length) {
-    const msg = 'shade.js: quick tile glyph(s) not drawn in ico: ' + missing.join(', ');
+    const msg = `shade.js: ${missing.length} quick tile ${missing.length === 1 ? 'glyph' : 'glyphs'} not drawn in ico: ` + missing.join(', ');
     if (!window.OmniNative) throw new Error(msg);
     console.error(msg);
   }

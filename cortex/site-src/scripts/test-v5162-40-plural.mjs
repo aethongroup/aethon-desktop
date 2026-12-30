@@ -64,21 +64,38 @@ ok('the trends statement agrees with its counts at one', () => {
   const text = view.statement || '';
   assert.ok(!/\b1 (decisions|weeks)\b/.test(text), text);
 });
-ok('no engine or surface writes "(s)" any more', () => {
+ok('no engine or surface writes "(s)" any more, and the desk bundle no longer does either', () => {
   const dir = new URL('../public/', import.meta.url).pathname;
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js'));
-  /* app.js is the desk application bundle, a different surface with its own release: its four "(s)" strings
-     are named here rather than silently allowed, so this list cannot grow without someone noticing. */
-  const known = ['app.js'];
+  /* hls.min.js is a vendored player: its bytes are not ours to rewrite, and its "(s)" is inside its own code. */
+  /* hls.min.js is a vendored player whose bytes are not ours to rewrite, and app.js is minified: a sweep over
+     its template literals matches code, not sentences, so it is held to the noun rule below instead. */
+  const vendored = ['hls.min.js', 'app.js'];
   const offenders = [];
   for (const f of files) {
-    if (known.includes(f)) continue;
+    if (vendored.includes(f)) continue;
     const src = fs.readFileSync(dir + f, 'utf8');
     for (const m of src.matchAll(/`[^`]*\(s\)[^`]*`/g)) offenders.push(f + ': ' + m[0].slice(0, 80));
   }
   assert.deepEqual(offenders, [], offenders.join('\n'));
-  const desk = (fs.readFileSync(dir + 'app.js', 'utf8').match(/`[^`]*\(s\)[^`]*`/g) || []).length;
-  assert.ok(desk > 0, 'the desk bundle is the named exception; if it is clean now, remove the exception');
+  /* THE DESK BUNDLE IS NO LONGER AN EXCEPTION. It was named here for six strings, and they are fixed: the count
+     and its noun now go through tn(), which picks the form for the count. A template-literal sweep over the
+     minified bundle finds variable names rather than sentences - that is how "57 (s)" was counted once when the
+     real number was six - so the bundle is held to the nouns instead. */
+  /* WHAT THIS SWEEP CANNOT SEE, written here so nobody reads a zero as a proof it does not make.
+     It matches a run of letters immediately followed by "(s)" in the bundle's text, so it does not catch:
+       - a count and a noun assembled at runtime from separate pieces, e.g. word + '(s)' or a template whose
+         '(s)' arrives from a variable - the parens are there, but no word sits in front of them to match;
+       - a label built from two dictionary keys, where the "(s)" lives in its own key and reaches the page by
+         t(a) + t(b): the keys are in public/i18n/*.json, and this test reads only public/*.js;
+       - a noun outside the list below ("row", "message", "vote"): a fixed list cannot grow itself.
+     The rule the release shipped is tn(), and the fixture that holds tn() is test-v5162-45-plural.mjs. This
+     one holds the sentences that were fixed by hand, and it holds them by name. */
+  const desk = fs.readFileSync(dir + 'app.js', 'utf8');
+  const nouns = [...desk.matchAll(/\b([a-z]{2,})\(s\)/g)]
+    .filter((m) => ['event', 'change', 'update', 'glyph', 'task', 'file', 'item', 'request', 'record', 'decision'].includes(m[1]))
+    .map((m) => m[0]);
+  assert.deepEqual(nouns, [], 'the desk bundle still prints a count and its noun as "(s)": ' + nouns.join(', '));
 });
 
-console.log(`v5.162.40 plural tests: ${checks} groups passed (the desk bundle still carries its own count strings: ${(fs.readFileSync(new URL('../public/app.js', import.meta.url).pathname, 'utf8').match(/`[^`]*\(s\)[^`]*`/g) || []).length} of them, reported not fixed)`);
+console.log(`v5.162.40 plural tests: ${checks} groups passed (no exception list: the desk bundle is held to the noun rule too)`);

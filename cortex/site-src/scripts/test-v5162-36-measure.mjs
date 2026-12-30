@@ -27,7 +27,10 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(8790, r));
 
-const NOW = Date.parse('2026-12-28T12:00:00Z');
+/* The page reads the real clock, so this fixture must too: pinned to 28 Dec, an approval whose expiresAt was
+   NOW + 1 day expired on the 29th and the panel correctly drew four rows where the test demanded five. The
+   relative offsets below are what the fixture is about; the anchor is today. */
+const NOW = Date.now();
 const DAY = 86400000;
 const uid = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const approvals = [
