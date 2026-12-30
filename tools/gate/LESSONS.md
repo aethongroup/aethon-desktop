@@ -449,3 +449,28 @@ driver is sound will meet the fourth on its own.
 The instrument rule from the same night, again: a refusal must carry what it saw. Each of these four
 was found by making the driver print more (URL, readyState, history, document sizes, exceptions,
 console) and then reading the print - not by reading the code.
+
+## Two gates can read one set of keys in opposite directions, and a deploy is where that is found
+
+2026-12-30, twice in one night, each time a change made to satisfy one gate and stopped by the next one
+that reads the same files:
+1. CORTEX's dead key was removed from the de, es and fa packs and from the English source. The i18n source
+   gate went green. pack-provenance refused, because the records beside those packs still described the
+   bytes the packs no longer held - run 52701801125, "3 de/es/fa records describe bytes their pack no
+   longer has".
+2. LUCID's missing key went the other way. "3D rendering is unavailable here." was added to
+   lucid-web/i18n-src.json, which is the source the i18n source gate holds packs to; that gate went green,
+   and i18n-key-parity - which asks the opposite question, whether every source key reached the packs -
+   refused it in 103 of 104 packs and stopped the LUCID deploy at "The gates a deploy runs first"
+   (run 52713079507).
+
+The two gates in the second case are not redundant and neither is wrong: one asks "does every key a pack
+carries exist in the source", the other asks "does every key the source carries exist in the packs". A key
+set changed in one direction satisfies one and fails the other, and the failure surfaces last in the deploy,
+which is the most expensive place to find it.
+
+The rule underneath: a commit that changes a key's set has to satisfy every gate that reads that set, in
+that same commit - source, packs, and the records that describe the packs. When two gates read the same set
+in opposite directions, the fix belongs in the commit that adds or removes the key, not in the deploy that
+discovers it hours later. Reading the gate list before editing the set is cheaper than reading three red
+runs after.
