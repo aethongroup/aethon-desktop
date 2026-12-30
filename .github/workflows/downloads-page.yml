@@ -5038,7 +5038,15 @@ jobs:
     # generation answered the marks it read and may clear up to the newest it saw; a run that did not upload
     # answered nothing and may only take back its own claim. deploy.outputs.uploaded is exactly that fact - it
     # is set at the upload, before any later step can fail, and it is the output the verdict already reads.
-    if: always() && (needs.deploy.outputs.uploaded == 'yes' || needs.mark.result == 'success' || needs.decide.result == 'skipped')
+    # A MARK IS A REQUEST, AND THE RUN THAT ANSWERED IT CLEARS IT - NOT THE RUN THAT WROTE IT. The clause
+    # `needs.mark.result == 'success'` used to sit here, and in a WRITER run the mark job is skipped by design,
+    # so the job that clears was skipped by the very run that answers the most marks; and a mark written by a
+    # dispatch that FAILED could never be cleared by anything, because its writer's mark job never succeeded.
+    # What decides is whether this run uploaded a generation: if it did, it answered the marks it read and may
+    # clear up to the newest it saw; if it did not, it answered nothing and may only take back its own claim
+    # (the `decide` skipped clause, which the step bounds with --only). tools/release/feed-clear-condition.py
+    # drives this exact line over the run shapes that exist, including a mark written by a failed dispatch.
+    if: always() && (needs.deploy.outputs.uploaded == 'yes' || needs.decide.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
