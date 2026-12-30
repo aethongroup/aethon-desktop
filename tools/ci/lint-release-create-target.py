@@ -32,6 +32,7 @@ BASELINE = os.path.join(HERE, 'release-create-target-baseline.json')
 
 def sites(paths):
     out = []
+    seen = {}
     for path in paths:
         lines = open(path, encoding='utf-8').read().split('\n')
         for i, line in enumerate(lines):
@@ -50,7 +51,17 @@ def sites(paths):
                 window += '\n' + lines[k]
             if '--target' in window:
                 continue
-            out.append('%s:%d' % (os.path.relpath(path, ROOT), i + 1))
+            # THE KEY IS THE COMMAND, NOT ITS LINE NUMBER. Measured 2026-12-30 on main fbb0bb3: three workflows
+            # gained a line above a create and the lint called the site both STALE (its old number) and NEW (its
+            # new number) - the same create, unchanged, reported twice and the gate red on a correct tree. A line
+            # number is a coordinate in a file that moves; the command is the site. Whitespace is collapsed so a
+            # re-indent is not a new site, and an ordinal keeps two identical creates in one file apart.
+            cmd = ' '.join(window.split())[:160]
+            key = '%s: %s' % (os.path.relpath(path, ROOT), cmd)
+            seen[key] = seen.get(key, 0) + 1
+            if seen[key] > 1:
+                key += ' #%d' % seen[key]
+            out.append(key)
     return out
 
 
@@ -100,13 +111,29 @@ def self_test():
     if len(got) != 1:
         print('self-test FAILED: expected exactly one finding, got %r' % got)
         fails += 1
-    elif not got[0].endswith(':5'):
-        print('self-test FAILED: the finding does not name the line: %r' % got)
+    elif 'gh release create v1' not in got[0]:
+        print('self-test FAILED: the finding does not name the command: %r' % got)
+        fails += 1
+    # A LINE INSERTED ABOVE A CREATE MUST NOT TURN ONE SITE INTO A STALE ONE AND A NEW ONE. That is what the
+    # line-number key did on main fbb0bb3, and it made the gate red on a tree that had changed nothing.
+    work2 = tempfile.mkdtemp()
+    moved = os.path.join(work2, 'bad.yml')
+    open(moved, 'w', encoding='utf-8').write(
+        'jobs:\n  a:\n    steps:\n      # a new comment line above\n      - run: |\n'
+        '          gh release create v1 out/* --repo x/y\n'
+        '          gh release create v2 out/* --repo x/y --target "$SHA"\n'
+        '          gh release create v3 out/* --repo x/y \\\n            --target "$SHA"\n'
+        '          # gh release create v4 out/*\n')
+    # The two fixtures live in different temp directories, so the file part differs by construction: the claim is
+    # about the COMMAND, which is what the key carries after the path.
+    if [k.split(': ', 1)[1] for k in sites([moved])] != [k.split(': ', 1)[1] for k in got]:
+        print('self-test FAILED: a create that moved down a line reads as another site: %r vs %r'
+              % (sites([moved]), got))
         fails += 1
     if fails:
         return 1
     print('SELF-TEST PASS: a create with no target is found, one with a target on the same line or the next '
-          'is not, and a commented-out create is ignored')
+          'is not, a commented-out create is ignored, and a create that moves down a line is the same site')
     return 0
 
 
