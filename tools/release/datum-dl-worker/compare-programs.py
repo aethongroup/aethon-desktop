@@ -124,14 +124,6 @@ def compare(repo_text, live_text):
     if ignored:
         lines.append('allowance: %d deployed-only bare identifier(s) from the bundle ignored: %r'
                      % (len(ignored), sorted(set(ignored))[:10]))
-    position = 0
-    out_of_order = []
-    for value in repo_literals:
-        try:
-            position = live_literals.index(value, position) + 1
-        except ValueError:
-            if value not in missing:
-                out_of_order.append(value)
     if not missing and not unexplained:
         lines.append('SAME PROGRAM: the deployed script carries the repo copy\'s string literals in the same order,'
                      ' and the only literals it adds are the bundle\'s own identifiers')
@@ -163,13 +155,17 @@ def compare(repo_text, live_text):
                      ' code and its literals, so this is not evidence that the host is stale. Compare a fresh build of this'
                      ' source with the live body by hash; run this tool only when those differ.')
         return 'NOT-COMPARABLE', lines
-    for value in missing[:12]:
-        lines.append('missing from the deployed script: %r' % (value,))
-    for value in unexplained[:12]:
-        lines.append('in the deployed script, never in the repo copy: %r' % (value,))
-    for value in out_of_order[:12]:
-        lines.append('present in both, but out of order in the deployed script: %r' % (value,))
-    lines.append('DIFFER: the deployed script carries something this source cannot produce')
+    # NOTHING PAST THE DIVERGENCE IS AN ABSENCE. Once the two streams stop lining up at character N, every literal after
+    # that point is compared against the wrong position: the repo's next string meets the deployed one from further on,
+    # and each is then reported as missing here and new there. Measured 2026-12-30: a single blank line inside one literal
+    # produced a page of "in the deployed script, never in the repo copy" lines for code that is in this tree at
+    # worker.js:2725-2728 - false absences, which is the same fault as a check that reports more than it measured. So the
+    # divergence is printed and the listing stops; what follows it is a shifted tail, not a set of findings.
+    lines.append('NOTHING AFTER THE DIVERGENCE IS COMPARABLE: the streams part at character %d, so every literal after it is'
+                 ' compared against the wrong position. No missing/added list is printed past this point, because those lines'
+                 ' would be the tail of a misalignment rather than absences.' % at)
+    lines.append('DIFFER: the deployed script does not carry this source\'s string literals unchanged - the two streams part'
+                 ' at character %d, and what differs is whatever sits at that character' % at)
     return 'DIFFER', lines
 
 
@@ -226,7 +222,14 @@ function route(product) { return "version/" + product; }
         ('the bundle re-quotes and folds adjacent literals', QUOTED, QUOTED_BUNDLED, 'SAME'),
         ('a fold does not hide one changed character', QUOTED, QUOTED_BUNDLED.replace('</h1><p class="sub">', '</h1><p class="sub"> '), 'DIFFER'),
         ('a source literal the bundle does not carry is not comparable, not a difference', QUOTED, QUOTED_BUNDLED.replace('</h1>', ''), 'NOT-COMPARABLE'),
+        # MEASURED 2026-12-30: one blank line inside one literal desynchronised the streams and the tool then printed a
+        # page of false absences for code the source has. The divergence is the finding; the tail is not.
+        ('one blank line inside a literal is one divergence, not a page of absences',
+         'const A = "one\n\ntwo"; const B = "three"; const C = "four"; const D = "five";',
+         'var A = "one\ntwo"; var B = "three"; var C = "four"; var D = "five";', 'DIFFER'),
     ]
+    LISTING = ('missing from the deployed script:', 'in the deployed script, never in the repo copy:',
+               'present in both, but out of order')
     bad = 0
     for name, repo_text, live_text, expected in cases:
         verdict, lines = compare(repo_text, live_text)
@@ -236,6 +239,11 @@ function route(product) { return "version/" + product; }
             bad += 1
             for line in lines:
                 print('       ' + line)
+        if verdict == 'DIFFER':
+            listed = [line for line in lines if line.startswith(LISTING)]
+            if listed:
+                bad += 1
+                print('FAIL %-62s a DIFFER still lists absences past the divergence: %r' % (name, listed[:3]))
     print('self-test: %d/%d' % (len(cases) - bad, len(cases)))
     return 1 if bad else 0
 
