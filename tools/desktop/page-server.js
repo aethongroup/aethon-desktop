@@ -89,17 +89,58 @@ function listen(pageDir, port) {
   });
 }
 
+/* THE PORT IS THE ORIGIN, AND THE ORIGIN IS WHERE A PERSON'S SIGN-IN LIVES.
+ *
+ * localStorage is keyed by origin, so a server that binds a fresh ephemeral port on every launch hands the page a new
+ * empty store every time: the student signs in, closes the app, opens it again and is back at the door. That is not a
+ * hypothetical - it is the complaint this product spent 2026-12-30 fixing on Android, and an ephemeral port here would
+ * put it back on the desktop and look like a new bug.
+ *
+ * So a named port (process.env.PORT, which the shell sets from the product's own config) is listened on exactly, and
+ * when it cannot be had the server says so and does not serve. A different port is not a fallback; it is a new empty
+ * account. The only retry is for the same number, because the previous instance of the app may still be closing.
+ *
+ * With no port named at all the server still runs, on an ephemeral port, and says what that costs - a standalone run
+ * (a test, a one-off) has no store to lose.
+ */
+const PORT_RETRIES = 10;
+const PORT_RETRY_MS = 500;
+
+function bindNamed(root, port, attemptsLeft) {
+  const srv = createServer(root);
+  srv.once('error', (e) => {
+    if (e && e.code === 'EADDRINUSE' && attemptsLeft > 0) {
+      setTimeout(() => bindNamed(root, port, attemptsLeft - 1), PORT_RETRY_MS);
+      return;
+    }
+    if (e && e.code === 'EADDRINUSE') {
+      console.error('page-server: port ' + port + ' is taken on this machine, and this server will not move to another one: ' +
+        'the page\'s storage belongs to the origin, so a different port is not a fallback, it is a new empty account. ' +
+        'Something else is holding ' + port + ' - close it and start this app again.');
+    } else {
+      console.error('page-server: could not listen on 127.0.0.1:' + port + ' - ' + (e && e.message));
+    }
+    if (require.main === module) process.exit(1);
+  });
+  srv.listen(port, '127.0.0.1', () => {
+    const a = srv.address();
+    console.log('page-server: serving ' + root + ' on http://127.0.0.1:' + a.port);
+  });
+  return srv;
+}
+
 /* LOADING THIS FILE STARTS IT, because that is the contract the shell's startEngine reads: require the entry, then
    poll the exported server's address(). PAGE_SERVER_AUTOSTART=0 lets a test require the module without listening. */
 let server = null;
 if (process.env.PAGE_SERVER_AUTOSTART !== '0') {
   try {
     const root = resolvePage();
-    server = createServer(root);
-    server.listen(Number(process.env.PORT || 0), '127.0.0.1', () => {
-      const a = server.address();
-      console.log('page-server: serving ' + root + ' on http://127.0.0.1:' + a.port);
-    });
+    const named = process.env.PORT ? Number(process.env.PORT) : 0;
+    if (!named) {
+      console.log('page-server: no port was named, so this origin is new on every launch and anything the page stored ' +
+        'under the last one is not reachable - a product that wants its storage to survive names a port');
+    }
+    server = bindNamed(root, named, named ? PORT_RETRIES : 0);
   } catch (e) {
     console.error('page-server: ' + e.message);
     if (require.main === module) process.exit(1);

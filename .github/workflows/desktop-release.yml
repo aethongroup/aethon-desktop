@@ -243,6 +243,13 @@ on:
       engine: { required: false, type: string, default: '' }
       engine_entry: { required: false, type: string, default: '' }
       engine_data_env: { required: false, type: string, default: '' }
+      # ONE SHARED SERVER, NOT ONE COPY PER PRODUCT. engine_file names a single file in this repository - the same
+      # file for every caller - and assemble ships it into resources/engine as itself. engine_port is the number it
+      # listens on, and it is not a detail: the port is the page's origin, and the page's storage belongs to its
+      # origin, so a port that changes between launches signs the person out. Empty for every product that names no
+      # engine, and then the assembler is called exactly as it was before either existed.
+      engine_file: { required: false, type: string, default: '' }
+      engine_port: { required: false, type: string, default: '' }
       publish: { required: false, type: string, default: 'false' }
       body_writer: { required: false, type: string, default: 'replace' }
       platforms: { required: false, type: string, default: 'all' }
@@ -299,6 +306,8 @@ env:
   ENGINE: ${{ inputs.engine }}
   ENGINE_ENTRY: ${{ inputs.engine_entry }}
   ENGINE_DATA_ENV: ${{ inputs.engine_data_env }}
+  ENGINE_FILE: ${{ inputs.engine_file }}
+  ENGINE_PORT: ${{ inputs.engine_port }}
   ALLOW_MISSING: ${{ inputs.allow_missing }}
   # Derived from carries_android, not a second input: GitHub allows 25 dispatch inputs and a second
   # Android input made 26, so every dispatch answered 422 (2026-12-28, from the desktop cut at 08:56).
@@ -666,11 +675,15 @@ jobs:
           # The engine flags, or nothing at all. A product with no engine gets the same command line it had
           # before this existed, which is what keeps this a shared-shell improvement and not a gamble.
           ENGINE_ARGS=""
-          if [ -n "${ENGINE:-}" ]; then
+          if [ -n "${ENGINE_FILE:-}" ]; then
+            ENGINE_ARGS="--engine-file $ENGINE_FILE"
+            echo "engine: the shared file $ENGINE_FILE${ENGINE_PORT:+, on port $ENGINE_PORT}"
+          elif [ -n "${ENGINE:-}" ]; then
             ENGINE_ARGS="--engine $ENGINE --engine-entry $ENGINE_ENTRY"
-            [ -n "${ENGINE_DATA_ENV:-}" ] && ENGINE_ARGS="$ENGINE_ARGS --engine-data-env $ENGINE_DATA_ENV"
             echo "engine: $ENGINE, entry $ENGINE_ENTRY${ENGINE_DATA_ENV:+, data $ENGINE_DATA_ENV}"
           fi
+          [ -n "$ENGINE_ARGS" ] && [ -n "${ENGINE_DATA_ENV:-}" ] && ENGINE_ARGS="$ENGINE_ARGS --engine-data-env $ENGINE_DATA_ENV"
+          [ -n "$ENGINE_ARGS" ] && [ -n "${ENGINE_PORT:-}" ] && ENGINE_ARGS="$ENGINE_ARGS --engine-port $ENGINE_PORT"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --homepage "$SITE" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS \
@@ -918,7 +931,7 @@ jobs:
         # each branch has been seen: 0 started, 1 did not, 3 nothing was observed. gate-exit.sh carries the 3 into
         # a green step with the sentence, because a bare exit 3 still fails the job and would make could-not-run
         # look exactly like a failure.
-        if: inputs.engine != ''
+        if: inputs.engine != '' || inputs.engine_file != ''
         shell: bash
         run: |
           set +e
@@ -1326,11 +1339,15 @@ jobs:
           # The engine flags, or nothing at all. A product with no engine gets the same command line it had
           # before this existed, which is what keeps this a shared-shell improvement and not a gamble.
           ENGINE_ARGS=""
-          if [ -n "${ENGINE:-}" ]; then
+          if [ -n "${ENGINE_FILE:-}" ]; then
+            ENGINE_ARGS="--engine-file $ENGINE_FILE"
+            echo "engine: the shared file $ENGINE_FILE${ENGINE_PORT:+, on port $ENGINE_PORT}"
+          elif [ -n "${ENGINE:-}" ]; then
             ENGINE_ARGS="--engine $ENGINE --engine-entry $ENGINE_ENTRY"
-            [ -n "${ENGINE_DATA_ENV:-}" ] && ENGINE_ARGS="$ENGINE_ARGS --engine-data-env $ENGINE_DATA_ENV"
             echo "engine: $ENGINE, entry $ENGINE_ENTRY${ENGINE_DATA_ENV:+, data $ENGINE_DATA_ENV}"
           fi
+          [ -n "$ENGINE_ARGS" ] && [ -n "${ENGINE_DATA_ENV:-}" ] && ENGINE_ARGS="$ENGINE_ARGS --engine-data-env $ENGINE_DATA_ENV"
+          [ -n "$ENGINE_ARGS" ] && [ -n "${ENGINE_PORT:-}" ] && ENGINE_ARGS="$ENGINE_ARGS --engine-port $ENGINE_PORT"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS \
@@ -1988,11 +2005,15 @@ jobs:
           # The engine flags, or nothing at all. A product with no engine gets the same command line it had
           # before this existed, which is what keeps this a shared-shell improvement and not a gamble.
           ENGINE_ARGS=""
-          if [ -n "${ENGINE:-}" ]; then
+          if [ -n "${ENGINE_FILE:-}" ]; then
+            ENGINE_ARGS="--engine-file $ENGINE_FILE"
+            echo "engine: the shared file $ENGINE_FILE${ENGINE_PORT:+, on port $ENGINE_PORT}"
+          elif [ -n "${ENGINE:-}" ]; then
             ENGINE_ARGS="--engine $ENGINE --engine-entry $ENGINE_ENTRY"
-            [ -n "${ENGINE_DATA_ENV:-}" ] && ENGINE_ARGS="$ENGINE_ARGS --engine-data-env $ENGINE_DATA_ENV"
             echo "engine: $ENGINE, entry $ENGINE_ENTRY${ENGINE_DATA_ENV:+, data $ENGINE_DATA_ENV}"
           fi
+          [ -n "$ENGINE_ARGS" ] && [ -n "${ENGINE_DATA_ENV:-}" ] && ENGINE_ARGS="$ENGINE_ARGS --engine-data-env $ENGINE_DATA_ENV"
+          [ -n "$ENGINE_ARGS" ] && [ -n "${ENGINE_PORT:-}" ] && ENGINE_ARGS="$ENGINE_ARGS --engine-port $ENGINE_PORT"
           node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app \
             --renderer work/renderer --product "$PRODUCT" --slug "$SLUG" --appid "$APP_ID" \
             --version "$VERSION" --site "${FETCHED_FROM:-$SITE}" --icon "$ICON" --background "$BACKGROUND" --serve-scheme "$SERVE_SCHEME" --credit "$CREDIT" --page-cache "$PAGE_CACHE" $ENGINE_ARGS \

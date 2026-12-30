@@ -63,6 +63,13 @@ import { pathToFileURL } from 'node:url';
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 const ENGINE_DIR = arg('engine', false) || '';
 const ENGINE_ENTRY = arg('engine-entry', false) || '';
+/* ONE SHARED SERVER, NOT ONE COPY PER PRODUCT. --engine ships a whole directory, which is right for FERRY's engine
+   and wrong for tools/desktop/page-server.js: that file is the same for every caller, and copying it into five
+   product trees is five copies that drift. --engine-file ships the one file into resources/engine, and
+   --engine-port names the number it listens on - the number that is the page's origin, and therefore the only reason
+   a person stays signed in between two launches. */
+const ENGINE_FILE = arg('engine-file', false) || '';
+const ENGINE_PORT = arg('engine-port', false) || '';
 // The first three refusals declare themselves by id, as step one of the contract that replaces counting spellings
 // in source text: declare() at the site, fired() in the case that fires it, and --refusals prints both lists so a
 // gate can compare ids instead of reading this file's prose. The other eleven follow the same way, one at a time,
@@ -72,6 +79,10 @@ declare('engine-without-entry', 'FAIL: --engine was given without --engine-entry
 declare('engine-entry-without-engine', 'FAIL: --engine-entry was given without --engine, so there is no engine to ship');
 declare('win-icon-not-ico', 'FAIL: --win-icon is not an .ico, so it would be an image wearing the wrong name in the installer resources');
 declare('engine-data-env-not-var-subdir', 'FAIL: --engine-data-env is not VAR=subdir');
+declare('engine-file-with-engine', 'FAIL: --engine-file and --engine were both given, so there are two engines to ship');
+declare('engine-file-missing', 'FAIL: no engine file at the path given');
+declare('engine-port-without-engine', 'FAIL: --engine-port was given with no engine, so nothing would listen on it');
+declare('engine-port-not-a-number', 'FAIL: --engine-port is not a port number');
 declare('required-flag-missing', 'FAIL: a required flag was not given, and the flag is named in the message');
 declare('version-not-semver', 'FAIL: --version is not x.y.z');
 declare('shell-requires-an-unshipped-module', 'FAIL: the shell requires a module the package does not carry, named');
@@ -88,6 +99,11 @@ declare('splash-template-lost-the-shell-background', 'FAIL: the template splash.
 declare('splash-still-carries-a-script', 'FAIL: the packaged splash.html does not carry the product background with no script');
 if (ENGINE_DIR && !ENGINE_ENTRY) { console.error('FAIL: --engine was given without --engine-entry, so the shell would not know what to start'); process.exit(1); }
 if (ENGINE_ENTRY && !ENGINE_DIR) { console.error('FAIL: --engine-entry was given without --engine, so there is no engine to ship'); process.exit(1); }
+if (ENGINE_FILE && ENGINE_DIR) { console.error('FAIL: --engine-file and --engine were both given, so there are two engines to ship and this package would carry one of them silently'); process.exit(1); }
+if (ENGINE_FILE && !existsSync(ENGINE_FILE)) { console.error('FAIL: no engine file at ' + ENGINE_FILE + ', so the package would name an engine it does not carry'); process.exit(1); }
+if (ENGINE_PORT && !ENGINE_DIR && !ENGINE_FILE) { console.error('FAIL: --engine-port was given with no engine, so nothing would listen on it'); process.exit(1); }
+if (ENGINE_PORT && !/^[0-9]+$/.test(String(ENGINE_PORT))) { console.error('FAIL: --engine-port is ' + JSON.stringify(ENGINE_PORT) + ', not a port number'); process.exit(1); }
+if (ENGINE_PORT && (Number(ENGINE_PORT) < 1024 || Number(ENGINE_PORT) > 65535)) { console.error('FAIL: --engine-port is ' + JSON.stringify(ENGINE_PORT) + ', not a port number between 1024 and 65535'); process.exit(1); }
 
 
 /* THE SAME RULE, FOR EVERY DESK PROGRAM, NOT ONLY THE SHELL.
@@ -302,6 +318,40 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
     fired('engine-entry-without-engine');
     expectFail('--engine-entry without --engine is refused', run(d, ['--engine-entry', 'engine.js']),
       'FAIL: --engine-entry was given without --engine');
+  }
+  {
+    const d = tree('engine-file-with-engine');
+    fired('engine-file-with-engine');
+    expectFail('--engine-file beside --engine is refused', run(d, ['--engine', join(d, 'renderer'), '--engine-entry', 'engine.js', '--engine-file', join(d, 'renderer', 'index.html')]),
+      'FAIL: --engine-file and --engine were both given');
+  }
+  {
+    const d = tree('engine-file-missing');
+    fired('engine-file-missing');
+    expectFail('an --engine-file that is not there is refused', run(d, ['--engine-file', join(d, 'nope', 'page-server.js')]),
+      'FAIL: no engine file at');
+  }
+  {
+    const d = tree('engine-port-without-engine');
+    fired('engine-port-without-engine');
+    expectFail('an --engine-port with no engine is refused', run(d, ['--engine-port', '8741']),
+      'FAIL: --engine-port was given with no engine');
+  }
+  {
+    const d = tree('engine-port-not-a-number');
+    fired('engine-port-not-a-number');
+    expectFail('an --engine-port that is not a number is refused', run(d, ['--engine', join(d, 'renderer'), '--engine-entry', 'engine.js', '--engine-port', 'eighty']),
+      'FAIL: --engine-port is');
+  }
+  {
+    const d = tree('engine-file-shipped');
+    writeFileSync(join(d, 'shared-server.js'), 'module.exports = { server: null };\n');
+    const r = run(d, ['--engine-file', join(d, 'shared-server.js'), '--engine-port', '8741']);
+    const cfg = (() => { try { return JSON.parse(readFileSync(join(d, 'out', 'app-config.json'), 'utf8')); } catch { return null; } })();
+    if (r.code !== 0) bad('a shared engine file is shipped as itself', 'it exited ' + r.code + ': ' + r.out.trim().split('\n')[0]);
+    else if (!existsSync(join(d, 'out', 'engine', 'shared-server.js'))) bad('a shared engine file is shipped as itself', 'there is no engine/shared-server.js in the package');
+    else if (!cfg || !cfg.engine || cfg.engine.entry !== 'shared-server.js' || cfg.engine.port !== 8741) bad('a shared engine file is shipped as itself', 'app-config.json names ' + JSON.stringify(cfg && cfg.engine));
+    else pass('a shared engine file is shipped as itself, with its port named in app-config.json');
   }
   {
     const d = tree('engine-data-env-shape');
@@ -980,12 +1030,23 @@ if (ACCENT) CONFIG.accent = ACCENT;
    product that does not, and then app-config.json is byte for byte what it was. */
 const PAGE_CACHE_SITE = arg('page-cache', false) || '';
 if (PAGE_CACHE_SITE) CONFIG.pageCache = { site: PAGE_CACHE_SITE, ttlHours: Number(arg('page-cache-ttl', false) || 6) };
-if (ENGINE_DIR) {
-  // The engine's own layout is kept: shipped at resources/engine with its page at resources/page, which is
-  // exactly where ferry-server.js resolves it (PAGE is ../../page from node/ferry-server.js).
-  cpSync(ENGINE_DIR, join(out, 'engine'), { recursive: true });
-  cpSync(renderer, join(out, 'page'), { recursive: true });
-  CONFIG.engine = { entry: ENGINE_ENTRY, dir: 'engine' };
+if (ENGINE_DIR || ENGINE_FILE) {
+  if (ENGINE_FILE) {
+    /* The shared file, shipped as itself. Its own page resolution is ../page from resources/engine, which is where
+       the page lands two lines down - the same layout FERRY's engine uses. */
+    mkdirSync(join(out, 'engine'), { recursive: true });
+    const base = ENGINE_FILE.split(/[\\/]/).pop();
+    copyFileSync(ENGINE_FILE, join(out, 'engine', base));
+    cpSync(renderer, join(out, 'page'), { recursive: true });
+    CONFIG.engine = { entry: base, dir: 'engine' };
+  } else {
+    // The engine's own layout is kept: shipped at resources/engine with its page at resources/page, which is
+    // exactly where ferry-server.js resolves it (PAGE is ../../page from node/ferry-server.js).
+    cpSync(ENGINE_DIR, join(out, 'engine'), { recursive: true });
+    cpSync(renderer, join(out, 'page'), { recursive: true });
+    CONFIG.engine = { entry: ENGINE_ENTRY, dir: 'engine' };
+  }
+  if (ENGINE_PORT) CONFIG.engine.port = Number(ENGINE_PORT);
   const dataEnv = arg('engine-data-env', false) || '';
   if (dataEnv) {
     const [k, v] = dataEnv.split('=');

@@ -1043,6 +1043,15 @@ if (!lock) {
       try { fs.mkdirSync(target, { recursive: true }); } catch (e) {}
       if (!process.env[ENGINE.dataEnv.name]) process.env[ENGINE.dataEnv.name] = target;
     }
+    /* THE PORT IS THE ORIGIN, AND THE ORIGIN IS WHERE THE PERSON'S SIGN-IN LIVES. An engine that names a port gets
+       exactly that number: localStorage is keyed by origin, so a fresh ephemeral port on every launch is a new empty
+       store, which on a page that keeps a session reads as "you are signed out again" - the complaint this product
+       spent 2026-12-30 fixing on Android. The engine itself refuses rather than moving to another number; the shell
+       only has to hand this one over. */
+    if (ENGINE.port && !process.env.PORT) {
+      process.env.PORT = String(ENGINE.port);
+      console.log('engine: the product names port ' + ENGINE.port + ', so the page keeps one origin between launches');
+    }
     if (!fs.existsSync(entry)) {
       console.error('engine: ' + entry + ' is not in the package, so no engine was started and the page has no origin');
       return 0;

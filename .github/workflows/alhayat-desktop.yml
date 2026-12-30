@@ -105,6 +105,18 @@ jobs:
       version: ${{ inputs.version }}
       icon: alhayat-mark/alhayat-mark-1024-clear.png
       fetcher: alhayat-desktop/fetch-alhayat-web.py
+      # THE PAGE'S OWN FILES, SERVED FROM ITS OWN ORIGIN. This product names no serve_scheme, so its page loads from
+      # file://, where Chromium refuses fetch() of a local file outright - the same defect the room fixed with
+      # app://bundle and nur has carried since. The shared server is one file for every caller, not a copy per
+      # product, and its page resolution is ../page from resources/engine, which is where the assembler puts it.
+      #
+      # THE PORT IS NAMED, AND THAT IS THE POINT. localStorage is keyed by origin, so an ephemeral port would hand the
+      # page a new empty store on every launch and sign the person out each time they open the app - measured on the
+      # Android shell the same day. 8742 is this product's number and nothing else on the machine should be using it;
+      # if it is taken the server refuses in words rather than moving, because a different port is not a fallback, it
+      # is a new empty account.
+      engine_file: tools/desktop/page-server.js
+      engine_port: '8742'
       background: '#0a0d12'
       publish: ${{ inputs.publish }}
       platforms: ${{ inputs.platforms }}

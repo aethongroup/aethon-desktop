@@ -1,0 +1,56 @@
+name: The shared page server
+
+# A TEST NOTHING RUNS IS A COMMENT. tools/desktop/page-server.test.mjs landed on 2026-12-30 with twelve cases green and
+# no workflow naming it, so nothing would have run it again - the same defect that let a red gate sit on a green tree
+# the day before. This is the workflow that runs it, and it runs for the two things the file cannot prove on its own:
+# that the assembler still ships the shared file with its port, and that the server still serves it.
+#
+# WHY A BROWSER IS INSTALLED HERE. The case worth the most in that file is not the serve case: it is two launches, one
+# origin, and a localStorage value still there on the second. That is the shape of the complaint - sign in, close the
+# app, open it again - and it can only be proved by a real browser with a real profile. puppeteer-core downloads no
+# browser, so this costs an install and the runner's own Chromium.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/desktop/page-server.js'
+      - 'tools/desktop/page-server.test.mjs'
+      - 'tools/desktop/assemble.mjs'
+      - 'tools/desktop/shell/main.js'
+      - '.github/workflows/page-server-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The browser the storage case needs
+        shell: bash
+        # COULD-NOT-RUN IS NOT A PASS. Without puppeteer the storage case would have no verdict, and a test that
+        # quietly skips its most important case is worse than one that fails: exit 3 fails the job and says which.
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-audit --no-fund puppeteer-core@26 > /tmp/npm-page-server.log 2>&1 || {
+            tail -20 /tmp/npm-page-server.log
+            echo "COULD-NOT-RUN: puppeteer-core could not be installed, so the stored-value case would never have opened a browser"
+            exit 3
+          }
+
+      - name: The server serves the page, keeps one origin across two launches, and refuses a taken port
+        run: node tools/desktop/page-server.test.mjs
+
+      - name: The assembler ships the shared file with its port, and refuses the four shapes it cannot ship
+        run: node tools/desktop/assemble.mjs --self-test
