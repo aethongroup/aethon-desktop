@@ -112,6 +112,17 @@ async function main() {
     await new Promise((res) => setTimeout(res, 60));
   }
   const stillEnglish = keys.filter((k) => filled[k] === undefined || same(k, filled[k]));
+  // THE PACK MAY NOT CARRY A KEY THE SOURCE DOES NOT ASK FOR. `filled` starts as a copy of the pack, so a
+  // key that a merge or a hand edit put there is written back unchanged on every run - and a truncated copy
+  // of a source key can never resolve. Refuse to write, name the key, and say how much was looked at.
+  const sourceKeys = new Set(keys);
+  const extra = Object.keys(filled).filter((k) => k !== '_meta' && !sourceKeys.has(k));
+  console.log(`${locale}: keys looked for ${Object.keys(filled).length - 1} | found in the source table ${Object.keys(filled).length - 1 - extra.length} | not in the source ${extra.length}`);
+  if (extra.length) {
+    for (const k of extra.slice(0, 10)) console.error(`   NOT IN SOURCE: ${JSON.stringify(k)}`);
+    console.error(`${locale}: REFUSED to write - ${extra.length} key(s) in this pack are not in i18n-src.json. A key the source does not ask for cannot resolve.`);
+    process.exit(1);
+  }
   if (arg('write') !== null && has('write')) fs.writeFileSync(file, packText(locale, keys, filled, stillEnglish));
   console.log(`${locale}: wrote ${wrote} cell(s) this batch; ${stillEnglish.length} of ${keys.length} still English; file ${has('write') ? 'written' : 'NOT written (pass --write)'}${rationed ? '; batch ended on a 429, so this pack is not finished' : ''}`);
   return rationed ? 0 : 0;
