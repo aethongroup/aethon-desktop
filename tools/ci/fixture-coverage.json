@@ -4079,6 +4079,23 @@
    "state": "cases",
    "unbacked_delegations": []
   },
+  "tools/release/not-found-verdict.sh": {
+   "backed": null,
+   "cases": 2,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 8,
+   "region": "de04492a03226ad7",
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": [
+    "printf '%s' \"$out\" | grep -q 'COULD-NOT-MEASURE: no --base' && echo \"ok 1 - no base is could-not-measure, exit 3\" || { e",
+    "printf '%s' \"$out\" | grep -q 'not a number of seconds' && echo \"ok 2 - a deadline that is not a number is could-not-meas",
+    "printf '%s' \"$out\" | grep -q 'not a number of seconds' && echo \"ok 3 - an interval that is not a number is could-not-mea",
+    "printf '%s' \"$out\" | grep -q 'unknown argument' && echo \"ok 4 - an unknown argument is refused as usage, exit 2\" || { ec"
+   ]
+  },
   "tools/release/nsis-macro-check.mjs": {
    "backed": null,
    "cases": 3,

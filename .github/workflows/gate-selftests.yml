@@ -32,6 +32,14 @@ jobs:
         run: bash tools/ci/test-compare-mirror.sh
       - name: The FORGE host verdict's ten cases, including the two could-not-measure ones
         run: bash tools/tests/forge-host-verdict-cases.sh
+      - name: The not-found verdict tells a moving site from a broken one, and says when it measured neither
+        # THE CASES DRIVE THE REAL SCRIPT against local hosts, because the case this exists for - a deploy
+        # caught mid-rollout, whose build id moves between the first read and the last - cannot be produced
+        # on demand against a real site. Five cases: pass, lag, same-id-and-still-wrong, unreadable
+        # build.json, and no base at all. The same-id case fails on the sentence as well as the exit code: a
+        # classifier that exits 1 while telling the reader to read again has told them to wait for something
+        # that is not coming.
+        run: bash tools/tests/not-found-verdict-cases.sh
       - name: A status read that comes from a pipeline is found, and a substitution used as an argument is not
         shell: bash
         # THE FIXTURE FIRST, then the tree. A clean run over 755 clean shell files proves nothing on its own - the point is that the
