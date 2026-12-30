@@ -52,15 +52,27 @@ jobs:
         # cut published and the pointer was written, which is the first moment a drift is a drift. The wait is
         # bounded and it says how long it waited; if the app is genuinely behind, the check below still reds and
         # the warning above says the verdict was taken after waiting rather than in the race.
+        # A WAIT WHOSE CONDITION IS SATISFIED BY THE STATE IT EXISTS TO LEAVE NEVER WAITS. Measured 2026-12-30 on
+        # run 52695884390: the condition was `version == versionName`, both sides already read 1.5.339 before the
+        # deploy landed, so the loop returned on its first pass, the job took 21 seconds, and the check then
+        # measured the document mid-upload and reported DRIFT on a deploy that had not finished. Equality of the
+        # two sides says the document is internally consistent - it does not say the push landed.
+        #
+        # So the wait is on the version THIS COMMIT carries, read from the tree the deploy publishes. The document
+        # is caught up when the page serves that version and the APK pointer names it. A push that does not move
+        # the version has nothing to wait for, and says so rather than sleeping for twenty minutes.
         run: |
           set -uo pipefail
           . tools/ci/could-not-run.sh
+          want=$(jq -r '.version // empty' alhayat-room/app/version.json 2>/dev/null || true)
+          [ -n "$want" ] || could_not_run "alhayat-room/app/version.json carries no version, so what this commit should make the site serve is unknown and the wait would be a guess"
+          echo "this commit carries version $want"
           v=""; w=""; unread=0
           for i in $(seq 1 40); do
             doc=$(curl -sS -m 20 https://alhayat-room.aethongroup.workers.dev/version.json || true)
             w=$(printf '%s' "$doc" | jq -r '.version // empty' 2>/dev/null || true)
             v=$(printf '%s' "$doc" | jq -r '.versionName // empty' 2>/dev/null || true)
-            echo "wait $i: page $w / app $v"
+            echo "wait $i: page $w / app $v (this commit: $want)"
             if [ -z "$w" ] && [ -z "$v" ]; then
               unread=$((unread + 1))
               # FIVE EMPTY READS IS AN OUTAGE, NOT A RACE. A deploy does not take the document away - the worker
@@ -73,13 +85,13 @@ jobs:
             else
               unread=0
             fi
-            if [ -n "$v" ] && [ -n "$w" ] && [ "$v" = "$w" ]; then
-              echo "the app has caught up: page and app are both $w"
+            if [ "$w" = "$want" ] && [ "$v" = "$want" ]; then
+              echo "the site has caught up with this commit: page and app are both $want"
               exit 0
             fi
             sleep 30
           done
-          echo "::warning title=The app has not caught up::after 20 minutes the site serves page $w and the APK it points at is $v. The check below judges that state, not the race."
+          echo "::warning title=The app has not caught up::after 20 minutes this commit carries $want, the site serves page $w and the APK it points at is $v. The check below judges that state, not the race."
           exit 0
       - name: Read the site's own document, and run the check on the artifact it names
         id: measure
