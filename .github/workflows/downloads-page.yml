@@ -2729,6 +2729,27 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # WHAT THE SITE SERVED A MOMENT BEFORE THIS UPLOAD, KEPT BECAUSE THE ROW READ-BACK BELOW IS SCOPED.
+      # Once this deploy replaces the document the alias answers, nothing in this job can ask what was
+      # there before it, and a scoped read-back that compared the deployed document against itself would
+      # find nothing moved and say so - a green over a comparison of a thing with itself.
+      #
+      # THIS STEP IS A CAPTURE, NOT A CHECK, AND IT DOES NOT DECIDE ANYTHING. If the document cannot be
+      # read it says so and passes, and the read-back after the deploy exits 3 on the missing file: the
+      # verdict belongs in one place, and a capture that reds would put it in two.
+      - name: The document the site serves before this upload is kept
+        run: |
+          set -uo pipefail
+          PREV="$RUNNER_TEMP/prev-versions.json"
+          rm -f "$PREV"
+          CODE=$(curl -A "$UA" -sS --max-time 25 -o "$PREV" -w '%{http_code}' "$SITE/versions.json?cb=$(date +%s)" || echo 000)
+          if [ "$CODE" != "200" ] || ! jq -e '.generated' "$PREV" >/dev/null 2>&1; then
+            rm -f "$PREV"
+            echo "COULD-NOT-RUN: the document the site served before this upload could not be read (HTTP ${CODE}), so which rows this generation moved cannot be measured. The row read-back after the deploy says that rather than passing."
+            exit 0
+          fi
+          echo "the site served generated $(jq -r .generated "$PREV") before this upload; kept at $PREV for the row read-back"
+
       - name: Deploy to the datum-dl Pages project
         id: publish
         env:
@@ -2915,6 +2936,86 @@ jobs:
           set -e
           tail -40 /tmp/served-downloads.log
           bash tools/release/gate-exit.sh "the deployment's file read-back" "$RC" /tmp/served-downloads.log
+
+      # THE READ-BACK THAT WOULD HAVE CAUGHT PRISM 1.0.159, AND NOTHING CALLED IT.
+      # tools/release/feed-bytes-verify.py has been on main since 2026-12-16: it fetches each row's door,
+      # compares length and sha256 against what the row states, names the row, the file it pointed at and
+      # both digests, and exits 1 on a disagreement. It was in no workflow and no script - every reference
+      # in the tree was a record - so on 2026-12-28, when the document was generated at 19:15:10Z and the
+      # three PRISM installers were replaced at 20:31-20:32Z, no step anywhere hashed a door. The document
+      # that generation wrote described bytes that were gone, and nothing asked.
+      #
+      # THE PRICE IS WHY IT WAS NEVER WIRED: a full pass hashes every installer the feed names, several
+      # hundred megabytes, on every generation, several times a night. So this step is SCOPED to the
+      # products whose rows moved in this generation - state, door, file, size or sha256, decided by
+      # tools/release/rows-that-moved.mjs against the document the site served before this upload - and it
+      # NAMES both lists, so a scoped read cannot be read as a full one. A row whose version, tag or note
+      # moved while its bytes did not is tools/release/row-bytes-agree.py's question, and it does not
+      # widen this one.
+      #
+      # WHAT A SCOPED READ DOES NOT PROVE: a door whose bytes are replaced between two generations is
+      # caught by the generation that follows, not by the one that preceded it. That is the shape of
+      # 1.0.159 - the replacement came 76 minutes after the generation - and it is why the scope is the
+      # moved rows and not a sample of them: the generation that first states a digest is the generation
+      # that hashes the door behind it.
+      - name: Every row this generation moved serves the bytes it names
+        timeout-minutes: 20
+        if: env.ALREADY_COVERED != '1' && env.DEPLOYED_AT != ''
+        shell: bash
+        run: |
+          set -uo pipefail
+          # Both self-tests run first, in the run that relies on them: a read-back whose own cases stopped
+          # behaving would otherwise pass by reading nothing.
+          RC=0
+          python3 tools/release/feed-bytes-verify.py --self-test > /tmp/feed-bytes-selftest.txt 2>&1 || RC=$?
+          tail -2 /tmp/feed-bytes-selftest.txt
+          [ "$RC" = "0" ] || { echo "FAIL: the read-back's own cases did not behave, so a pass below would mean nothing"; exit 1; }
+          RC=0
+          node tools/release/rows-that-moved.mjs --self-test > /tmp/rows-moved-selftest.txt 2>&1 || RC=$?
+          tail -1 /tmp/rows-moved-selftest.txt
+          [ "$RC" = "0" ] || { echo "FAIL: the scoping tool's own cases did not behave, so the scope below would be a guess"; exit 1; }
+
+          # WHICH DOORS TO READ, DECIDED FROM TWO DOCUMENTS AND NOT FROM A CLOCK.
+          RC=0
+          SCOPE=$(node tools/release/rows-that-moved.mjs --prev "$RUNNER_TEMP/prev-versions.json" --new "$DEPLOYED_AT/versions.json" --json 2>/tmp/rows-moved-err.txt) || RC=$?
+          if [ "$RC" != "0" ] || [ -z "$SCOPE" ]; then
+            echo "COULD-NOT-RUN: which products this generation moved could not be measured, so this step read no door and is not a pass. What the scoping said:"
+            sed 's/^/  /' /tmp/rows-moved-err.txt 2>/dev/null || true
+            exit 3
+          fi
+          PRODUCTS=$(printf '%s' "$SCOPE" | jq -r '.moved | join(",")')
+          SKIPPED=$(printf '%s' "$SCOPE" | jq -r '.unmoved | join(",")')
+          MOVED_ROWS=$(printf '%s' "$SCOPE" | jq -r '.moved_rows')
+          echo "this generation is $(printf '%s' "$SCOPE" | jq -r '.new_generated // "unstamped"'); the site served $(printf '%s' "$SCOPE" | jq -r '.prev_generated // "an unrecorded moment"')"
+          echo "hashed: ${PRODUCTS:-nothing} - ${MOVED_ROWS} row(s) whose state, door, file, size or sha256 moved in this generation"
+          echo "skipped: ${SKIPPED:-nothing} - unchanged products, whose doors this step did not read"
+          # A ROW THE READ-BACK CANNOT HASH IS NAMED HERE, because a row with no digest is exactly the row a
+          # reader assumes was checked. Nothing below is a verdict about those rows.
+          node -e '
+            const d = JSON.parse(require("node:fs").readFileSync("downloads/versions.json", "utf8"));
+            let n = 0;
+            for (const [p, body] of Object.entries(d.products || {})) {
+              for (const [os, row] of Object.entries((body && body.platforms) || {})) {
+                if (!row || row.state !== "build") continue;
+                if (row.door && row.size && row.sha256) continue;
+                n++;
+                const why = [!row.door && "door", !row.size && "size", !row.sha256 && "sha256"].filter(Boolean).join(", ");
+                console.log("  not hashed: " + p + "/" + os + " (" + (row.file || "no file named") + ") - the row carries no " + why + ", so there is nothing to compare");
+              }
+            }
+            console.log("rows the read-back cannot hash: " + n);
+          '
+          if [ -z "$PRODUCTS" ]; then
+            echo "NOTHING MOVED: no row in this generation changed the bytes its door must serve, so this step read no door and proves nothing about any byte. The generation that first stated each row's digest is where that row's door was read."
+            exit 0
+          fi
+          # A DOOR THAT DOES NOT ANSWER IS NOT ABSORBED INTO THE REST. The tool keeps the two apart itself: a
+          # disagreement exits 1 naming the row and both digests, an unreachable door is named COULD-NOT-MEASURE
+          # and exits 3, and gate-exit.sh turns 3 into a red step here rather than a pass.
+          RC=0
+          python3 tools/release/feed-bytes-verify.py --feed "$DEPLOYED_AT/versions.json" --products "$PRODUCTS" > /tmp/feed-bytes.txt 2>&1 || RC=$?
+          cat /tmp/feed-bytes.txt
+          bash tools/release/gate-exit.sh "the rows this generation moved, against the bytes their doors serve" "$RC" /tmp/feed-bytes.txt
 
       - name: The public host answers the feed, not an edge copy of it
         timeout-minutes: 10
