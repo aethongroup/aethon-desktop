@@ -43,11 +43,26 @@ jobs:
           set -euo pipefail
           v=$(curl -fsS --retry 3 https://aethon-eon.pages.dev/version.json)
           printf '%s' "$v" | bash tools/release/jqbody.sh . >/dev/null
-          build=$(echo "$v" | jq -r '.build // .fingerprint // ""')
-          test -n "$build" || { echo "COULD-NOT-RUN: the host version.json names no build: $v"; exit 3; }
+          # A FALLBACK TO A DIFFERENT KIND OF IDENTIFIER IS NOT A COMPARISON. This read `.build // .fingerprint`, so a
+          # host document carrying no build compared a fingerprint against the manifest's `.source.build` and reported
+          # in-step=false - a drift verdict about two identifiers that were never the same kind. False is a verdict;
+          # a missing field is an absence, and the two must not look the same. The field is named once, and its
+          # absence is COULD-NOT-RUN with its own sentence, the way the rest of this fleet answers an unread side.
+          build=$(echo "$v" | jq -r '.build // ""')
+          if [ -z "$build" ]; then
+            echo "::error title=COULD-NOT-RUN::the host version.json names no build, so what aethon-eon.pages.dev serves was not measured"
+            echo "COULD-NOT-RUN: the host version.json names no build (it carries: $(echo "$v" | jq -r 'keys | join(",")')). .fingerprint is a different identifier, so this step will not compare one against the other and nothing was decided about the mirror."
+            exit 3
+          fi
           echo "live build $build"
           echo "build=$build" >> "$GITHUB_OUTPUT"
+          # AND THE LOCAL SIDE IS THE SAME RULE: a manifest with no build is an absence, not a mismatch.
           pinned=$(jq -r '.source.build // ""' eon-web-manifest.json)
+          if [ -z "$pinned" ]; then
+            echo "::error title=COULD-NOT-RUN::eon-web-manifest.json names no source.build, so whether the mirror follows the host was not measured"
+            echo "COULD-NOT-RUN: eon-web-manifest.json carries no source.build, so there is nothing to compare the host's build against and nothing was decided about the mirror."
+            exit 3
+          fi
           echo "manifest build $pinned"
           if [ "$pinned" = "$build" ]; then echo "in-step=true" >> "$GITHUB_OUTPUT"; else echo "in-step=false" >> "$GITHUB_OUTPUT"; fi
 
