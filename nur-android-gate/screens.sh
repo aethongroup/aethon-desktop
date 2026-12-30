@@ -76,18 +76,41 @@ PY
   } > "ev/$1.txt" 2>&1
 }
 
-node_count() {  # <xml path> -> how many nodes carry a label a person could read
+node_count() {  # <xml path> -> labelled nodes that are actually drawn on the screen
   python3 - "$1" <<'PY'
-import sys, xml.etree.ElementTree as ET
+import sys, re, xml.etree.ElementTree as ET
+# A LABEL IS NOT A DRAWING. This counted every node carrying text or content-desc, wherever it was, and a dump
+# is full of nodes with bounds [0,0][0,0]: the app's off-screen sidebar, settings items, closed sheets. On
+# 2026-12-30 LUCID's own sign-in dump carried 53 nodes of which 18 were drawn nowhere, and a count that does
+# not ask where a node is can call a screen that shows nothing "drawn". The shape copied here is
+# tools/release/cortex-open-proof.sh's: read the box, and require it to have a size. A node counts when it has
+# a label AND a box at least 24 px tall, the same threshold that gate uses for "a person can see this".
 try:
     root = ET.parse(sys.argv[1]).getroot()
 except Exception:
     print(0); raise SystemExit(0)
 n = 0
 for e in root.iter('node'):
-    if (e.get('text') or '').strip() or (e.get('content-desc') or '').strip():
+    if not ((e.get('text') or '').strip() or (e.get('content-desc') or '').strip()):
+        continue
+    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', e.get('bounds') or '')
+    if not m:
+        continue
+    x1, y1, x2, y2 = (int(v) for v in m.groups())
+    if (y2 - y1) >= 24 and (x2 - x1) >= 1:
         n += 1
 print(n)
+PY
+}
+node_count_all() {  # <xml path> -> every labelled node, drawn or not: the other half of the sentence
+  python3 - "$1" <<'PY'
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    print(0); raise SystemExit(0)
+print(sum(1 for e in root.iter('node')
+          if (e.get('text') or '').strip() or (e.get('content-desc') or '').strip()))
 PY
 }
 # One dump is a photograph of a page that may still be drawing, and a WebView draws later than the window
@@ -101,7 +124,7 @@ wait_drawn() {  # <name> [looks] -> 0 the page drew, 1 it never did; prints ever
   while [ "$i" -le "$looks" ]; do
     window_dump "$name"
     n=$(node_count "ev/$name.xml")
-    echo "    look $i of $looks: $n labelled node(s) on the glass"
+    echo "    look $i of $looks: $n labelled node(s) drawn on the glass, $(node_count_all "ev/$name.xml") labelled in the dump"
     [ "$n" -ge 3 ] && return 0
     sleep 3; i=$((i+1))
   done
@@ -237,9 +260,9 @@ if ! adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -q "$P
   sleep 8
 fi
 if wait_drawn 00-launch 6; then
-  echo "  the page drew: $(node_count ev/00-launch.xml) labelled node(s)"
+  echo "  the page drew: $(node_count ev/00-launch.xml) labelled node(s) drawn on the glass, $(node_count_all ev/00-launch.xml) labelled in the dump"
 else
-  echo "  the page never drew: six looks over eighteen seconds and the screen still carried nothing labelled"
+  echo "  the page never drew: six looks over eighteen seconds and the screen still carried fewer than three labelled nodes with a box on it ($(node_count ev/00-launch.xml) drawn, $(node_count_all ev/00-launch.xml) labelled in the last dump)"
   echo "  what the window said: $(head -1 ev/00-launch.txt 2>/dev/null | sed 's/^ *//')"
 fi
 echo "  focus: $(head -1 ev/00-launch.txt | sed 's/^ *//')"

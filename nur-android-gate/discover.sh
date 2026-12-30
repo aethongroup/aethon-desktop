@@ -59,7 +59,18 @@ PY
 import sys, xml.etree.ElementTree as ET
 try: root = ET.parse(sys.argv[1]).getroot()
 except Exception: print(0); raise SystemExit(0)
-print(sum(1 for e in root.iter('node') if (e.get('text') or '').strip() or (e.get('content-desc') or '').strip()))
+import re
+n = 0
+for e in root.iter('node'):
+    if not ((e.get('text') or '').strip() or (e.get('content-desc') or '').strip()):
+        continue
+    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', e.get('bounds') or '')
+    if not m:
+        continue
+    x1, y1, x2, y2 = (int(v) for v in m.groups())
+    if (y2 - y1) >= 24 and (x2 - x1) >= 1:
+        n += 1
+print(n)
 PY
 )
   ar=$(python3 - "$OUT/$1.txt" <<'PY'
@@ -68,7 +79,7 @@ t = open(sys.argv[1], encoding='utf-8', errors='replace').read()
 print(sum(1 for c in t if '\u0600' <= c <= '\u06ff'))
 PY
 )
-  echo "  $1: $n labelled node(s), $ar Arabic character(s) in them"
+  echo "  $1: $n labelled node(s) drawn on the glass, $ar Arabic character(s) in them"
 }
 
 wait_drawn(){ # wait_drawn <tag> <pkg> [looks]
