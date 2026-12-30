@@ -1095,6 +1095,15 @@ jobs:
           if [ "$rc" -ne 0 ] || [ -z "$head" ]; then
             echo "git said (exit $rc):"
             sed -e 's/[A-Za-z0-9_-]\{20,\}/***/g' /tmp/lsremote.err | tail -5 | sed 's/^/  /'
+            # THE REASON GETS A SENTENCE OF ITS OWN WHEN IT IS ONE THIS FLEET HAS ALREADY MET. Measured 2026-12-30:
+            # this read died four deploys in a row with `remote: Duplicate header: "Authorization"` - the checkout had
+            # persisted a credential and git-auth.sh added a second header - and the step printed the raw lines and
+            # then its generic could-not-run, so the reason was in the log and nobody read it. A duplicate header is
+            # named as such here, with the file that causes it, because the next reader should not have to know.
+            if grep -q 'Duplicate header' /tmp/lsremote.err 2>/dev/null; then
+              echo "::error title=two Authorization headers::the read of main's head sent two Authorization headers - this clone already carried a credential and tools/release/git-auth.sh added a second one - so GitHub answered 400 and the question was never asked. That is the credential's shape, not the deploy's."
+              echo "COULD-NOT-RUN: the read of main's head was refused with \"Duplicate header: Authorization\" (HTTP 400), so the clone carried a credential and the request added a second. git-auth.sh now removes the clone's own value before adding its own; if this line appears again, that removal is what to look at."
+            fi
             echo "::error title=main's head not read::the deploy landed and proved itself; only the question 'is main ahead of this deploy' was not answered, so no trailing run was asked for"
             echo "COULD-NOT-RUN: main's head was not read, so whether a newer commit is waiting was not measured and no trailing run was asked for. This deploy deployed and proved itself - this is not a failure of the deploy, and the step stops because the question it exists to answer was not answered: a green here would read as "main is not ahead of this deploy", which is exactly what nobody measured."
             exit 3
