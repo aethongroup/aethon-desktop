@@ -102,13 +102,34 @@ let rfHits = 0, rfOut = '', rfCode = null;
   const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'routefix-'));
   fs.writeFileSync(path.join(dir2, 'sn.json'), JSON.stringify({ 'Hello there': 'Hello there', 'Second key': 'Second key', 'Third key': 'Third key' }, null, 1));
   const ledger2 = path.join(dir2, 'spend.jsonl');
-  const child2 = spawn('node', ['tools/release/i18n_route_fill.mjs', 'prism', dir2, 'json', '2', '--route', 'instruct', '--locales', 'sn', '--provenance', path.join(dir2, 'record.json'), '--no-prove', '--no-spend-check', '--endpoint', 'http://127.0.0.1:' + port2], { cwd: process.cwd(), env: { ...process.env, AI_SPEND_LEDGER: ledger2 } });
+  const child2 = spawn('node', ['tools/release/i18n_route_fill.mjs', 'prism', dir2, 'json', '2', '--route', 'instruct', '--locales', 'sn', '--provenance', path.join(dir2, 'record.json'), '--no-prove', '--no-spend-check', '--endpoint', 'http://127.0.0.1:' + port2], { cwd: process.cwd(), env: { ...process.env, AI_SPEND_LEDGER: ledger2, RATION_DAY_NEURONS: '0', AI_RATION_LEDGER: path.join(dir2, 'ration.jsonl') } });
   child2.stdout.on('data', (d) => { rfOut += d; });
   child2.stderr.on('data', (d) => { rfOut += d; });
   rfCode = await new Promise((r) => { const t = setTimeout(() => { child2.kill(); r('timeout'); }, 60000); child2.on('exit', (c) => { clearTimeout(t); r(c); }); });
   srv2.close();
   rfOut += fs.existsSync(ledger2) ? '\n' + fs.readFileSync(ledger2, 'utf8') : '';
 }
+/* AND THE RATION IS ASKED BEFORE THE DOOR, WHICH IS THE HALF THAT WAS MISSING. Until 2026-12-30 this fill spent
+ * without consulting the one owner of the account's day: it ran on 30 Dec and was refused with 429 account_quota
+ * at 00:41Z while tools/release/ration.mjs - built for exactly that, and asked by i18n-daily-fill.mjs - was never
+ * consulted. So a day already spent must stop this fill BEFORE a single string is sent: zero requests, the
+ * REFUSED-BEFORE-SPEND line, and exit 3 (nothing was sent, so it is not a verdict on the strings).
+ * The spend is stubbed at the ration owner's own seam, so this costs no neuron and reads no account. */
+let rfSpentHits = 0, rfSpentOut = '', rfSpentCode = null;
+{
+  const srv3 = http.createServer((req, res) => { rfSpentHits += 1; res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ results: [{ out: 'x' }] })); });
+  await new Promise((r) => srv3.listen(0, '127.0.0.1', r));
+  const port3 = srv3.address().port;
+  const dir3 = fs.mkdtempSync(path.join(os.tmpdir(), 'rationfix-'));
+  fs.writeFileSync(path.join(dir3, 'sn.json'), JSON.stringify({ 'Hello there': 'Hello there', 'Second key': 'Second key' }, null, 1));
+  const child3 = spawn('node', ['tools/release/i18n_route_fill.mjs', 'prism', dir3, 'json', '2', '--route', 'instruct', '--locales', 'sn', '--provenance', path.join(dir3, 'record.json'), '--no-prove', '--no-spend-check', '--endpoint', 'http://127.0.0.1:' + port3], { cwd: process.cwd(), env: { ...process.env, AI_SPEND_LEDGER: path.join(dir3, 'spend.jsonl'), RATION_DAY_NEURONS: '999999999', AI_RATION_LEDGER: path.join(dir3, 'ration.jsonl') } });
+  child3.stdout.on('data', (d) => { rfSpentOut += d; });
+  child3.stderr.on('data', (d) => { rfSpentOut += d; });
+  rfSpentCode = await new Promise((r) => { const t = setTimeout(() => { child3.kill(); r('timeout'); }, 60000); child3.on('exit', (c) => { clearTimeout(t); r(c); }); });
+  srv3.close();
+}
+console.log('route fill on a spent day: requests', rfSpentHits, 'exit:', rfSpentCode);
+
 console.log('route fill requests:', rfHits, 'exit:', rfCode);
 console.log('route fill STOPPED line:', /STOPPED after one attempt/.test(rfOut));
 
@@ -124,7 +145,11 @@ if (rfCode === 'timeout') bad.push('the scheduled fill did not exit within 60s, 
 if (rfHits !== 1) bad.push(`the scheduled fill asked the door ${rfHits} time(s); a refusal must stop it after one`);
 if (!/STOPPED after one attempt/.test(rfOut)) bad.push('the scheduled fill printed no STOPPED line, so the refusal did not stop it');
 if (rfCode === 0) bad.push('the scheduled fill exited 0 after a refusal; a stopped run is not a quiet night');
+if (rfSpentCode === 'timeout') bad.push('the fill on a spent day did not exit within 60s, so the ration gate was not measured');
+if (rfSpentHits !== 0) bad.push(`the fill on a spent day sent ${rfSpentHits} request(s) to the door; the ration is asked before the money`);
+if (!/REFUSED-BEFORE-SPEND ration:/.test(rfSpentOut)) bad.push('the fill on a spent day printed no REFUSED-BEFORE-SPEND ration line, so the gate did not fire');
+if (rfSpentCode !== 3) bad.push(`the fill on a spent day exited ${rfSpentCode}; nothing was sent, so it is 3 (could not run), not a pass and not a red`);
 if (/"ok":true/.test(rfOut)) bad.push('a stub call was booked to the spend ledger as a real one');
 for (const b of bad) console.log('FAIL: ' + b);
-console.log(bad.length ? `FAIL: ${bad.length} of 8 assertion(s) broke` : 'PASS: one request and a STOPPED line from both fills, a clean exit from the retrying one, a non-zero exit from the stopped one, and no stub spend booked');
+console.log(bad.length ? `FAIL: ${bad.length} assertion(s) broke` : 'PASS: one request and a STOPPED line from both fills, a clean exit from the retrying one, a non-zero exit from the stopped one, no stub spend booked, and a spent day stopped before the door with zero requests and exit 3');
 process.exit(bad.length ? 1 : 0);

@@ -311,6 +311,14 @@ jobs:
 
       - name: Fill
         # The script writes the packs it fills into the checkout; nothing is committed from here.
+        env:
+          # THE ACCOUNT'S OWN RECORD, SO THE FILL CAN ASK THE RATION BEFORE IT SPENDS. tools/release/ration.mjs
+          # reads aiInferenceAdaptiveGroups with this token; without it the ration exits 4 ("could not read the
+          # account") and the fill stops before sending anything. Measured 2026-12-30: this token resolves for any
+          # workflow in this repository - ai-day-total.yml sets it with no environment: and its run 52514494838
+          # printed the account's day - and this job never had it, which is why this fill, alone among the fills,
+          # spent without ever asking the one owner of the account's day.
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
           set -uo pipefail
           args=( "$PRODUCT" "$FILL_DIR" "$KIND" "$BUDGET" --route "$ROUTE" )

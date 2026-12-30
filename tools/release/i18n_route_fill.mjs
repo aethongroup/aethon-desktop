@@ -2,7 +2,7 @@ import fs from 'fs'; import vm from 'vm';
 import { bundlePath, writeBundleCell } from './i18n-bundle.mjs';
 import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
-import { spawnSync } from 'child_process';
+import { spawnSync, execFileSync } from 'child_process';
 import { check as fragmentCheck, shape as shapeCheck } from './i18n_fragment_lint.mjs';
 import { resolveRoute } from './i18n_route.mjs';
 import { verdict as proofVerdict, senseWords } from './i18n_roundtrip_prover.mjs';
@@ -742,6 +742,30 @@ let askedTotal = 0;   /* batches actually sent: an empty backlog and a silent ro
  * until-times of 12:38, 13:05 and 13:31), so a retry does not wait the window out - it restarts it, for every
  * other lane sharing the account. A refusal therefore stops the run, names the locales that were not asked, and
  * exits non-zero, because the night was refused rather than empty. */
+/* ---- the account's ration, asked before every batch ----
+   tools/release/ration.mjs is the one owner of the account's day: it reads the account's own record, holds each
+   product's portion, and remembers a refusal. i18n-daily-fill.mjs has asked it since it was written. THIS fill
+   never did, and this is the fill that runs every night: measured 2026-12-30, the route fill spent and was
+   refused with 429 account_quota at 00:41Z while the gate that exists for exactly that was never consulted.
+   The ask is per batch, not once per run, because the defect this file names two hundred lines below is that the
+   money is spent inside the iteration that was refused: a grant taken at the start says nothing about batch nine.
+   A refusal here is REFUSED-BEFORE-SPEND and exit 3 - nothing was sent, so the run is neither a verdict on the
+   strings nor a red against the tree. AI_RATION_LEDGER moves the ledger so a test cannot write into the tree's. */
+const RATION = fileURLToPath(new URL('./ration.mjs', import.meta.url));
+const rationArgs = (...a) => [RATION, '--product', 'aethon-desktop/' + name, ...a, ...(process.env.AI_RATION_LEDGER ? ['--ledger', process.env.AI_RATION_LEDGER] : [])];
+function askRation(cells) {
+  try {
+    return JSON.parse(execFileSync(process.execPath, rationArgs('--cells', String(cells), '--route', route), { encoding: 'utf8' }));
+  } catch (e) {
+    const body = String(e.stdout || '');
+    try { return JSON.parse(body); } catch (err) {
+      return { verdict: 'refuse', grant_cells: 0, why: 'the ration owner could not be read, and an unread day is not a grant: ' + String(e.stderr || e.message).slice(0, 200) };
+    }
+  }
+}
+function recordRationRefusal(why) {
+  try { execFileSync(process.execPath, rationArgs('--refused', String(why).slice(0, 300)), { encoding: 'utf8' }); } catch (e) { /* the ledger is not the fill's to break */ }
+}
 let poolRefusal = null; const notAsked = [];
 /* LOCALES THE RATE LIMITER TOOK OUT OF THIS RUN, named so the next dispatch does not read their unchanged packs
    as "nothing to do here". A 429 is not a pool window: it clears on its own schedule, and one language hitting it
@@ -901,6 +925,17 @@ for (const code of targets) {
     }
     if (!askable.length) continue;
     const batch = askable.map((a) => a.src);
+    /* ASKED BEFORE THE MONEY, EVERY BATCH. A refusal stops the run here, before a single string is sent. */
+    const ration = askRation(batch.length);
+    if (ration.verdict !== 'grant' || !(Number(ration.grant_cells) > 0)) {
+      console.error('REFUSED-BEFORE-SPEND ration: ' + (ration.why || 'the ration owner granted no cells for this batch') + ' (nothing was sent; nothing was spent)');
+      process.exit(3);
+    }
+    if (Number(ration.grant_cells) < batch.length) {
+      console.log(`${code}: the ration granted ${ration.grant_cells} of ${batch.length} cell(s) for this batch; the rest waits for the next grant`);
+      batch.length = Number(ration.grant_cells);
+      askable.length = Number(ration.grant_cells);
+    }
     const endpoint = route === 'translate' ? '/translate' : '/translate-instruct';
     /* LUCID names its packs with a region (he-IL, gu-IN, mr-IN) and the route has no such target, so it
        answered nothing and the run printed filled 0 three times. The route target is the bare code; the
@@ -1002,6 +1037,10 @@ for (const code of targets) {
     }
     if (pool) {
       poolRefusal = pool;
+      /* THE DOOR'S REFUSAL IS RECORDED WHERE EVERY OTHER FILL CAN SEE IT. A refusal that only this process
+         remembers is how two fills discovered each other through a 4006 at four in the morning; the ration owner
+         holds a cool-off for the whole account, and it can only hold one it was told about. */
+      if (!STUB) recordRationRefusal(pool);
       /* The batch was never asked, so every cell in it is recorded as refused with this code: the next run
          re-asks the ones whose code clears on its own and leaves the rest until the day turns. */
       if (prov) {
