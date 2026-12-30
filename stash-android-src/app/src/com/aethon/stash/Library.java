@@ -41,12 +41,20 @@ public final class Library {
         return pub.exists() && pub.canWrite();
     }
 
+    /**
+     * Whether a name belongs in the library. One rule, used by the folder listing and by the index, because two
+     * copies of this test is how a file ends up in one list and not the other.
+     */
+    public static boolean visible(String name) {
+        if (name == null || name.length() == 0 || name.startsWith(".")) return false;
+        return !(name.endsWith(".part") || name.endsWith(".ytdl") || name.endsWith(".temp"));
+    }
+
     public static List<File> files(File dir, int sort, boolean desc) {
         List<File> out = new ArrayList<File>();
         File[] fs = dir == null ? null : dir.listFiles();
         if (fs != null) for (int i = 0; i < fs.length; i++) {
-            String nm = fs[i].getName();
-            if (nm.startsWith(".") || nm.endsWith(".part") || nm.endsWith(".ytdl") || nm.endsWith(".temp")) continue;
+            if (!visible(fs[i].getName())) continue;
             out.add(fs[i]);
         }
         final int s = sort;

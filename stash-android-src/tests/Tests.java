@@ -150,6 +150,7 @@ public class Tests {
         pluralTests();
         refusalTests();
         updaterTests();
+        libraryTests();
         // 1. file names
         // The two failures that are about the site, not the app: the person must read a sentence in their
         // own language rather than the engine's English, and the sentences live in the locale files.
@@ -1190,5 +1191,196 @@ public class Tests {
         System.out.println("\nRESULT pass=" + pass + " fail=" + fail);
         if (fail > 0) System.exit(1);
     }
+    /* Phase 5: the library. Everything here runs on a plain JVM against real files in a temporary folder,
+       because the parts that decide what a file is, what the person asked for, what a rescan may reuse and
+       what a duplicate is are all plain logic. The Android half (the metadata reader, the screen) is not
+       tested here and the phase document says so. */
+    static MediaItem mi(String name, int kind, long size, long modified) {
+        MediaItem m = new MediaItem();
+        m.name = name; m.path = "/lib/" + name; m.kind = kind; m.size = size; m.modified = modified; m.addedAt = 1000;
+        return m;
+    }
+    static java.io.File tmpdir(String tag) throws Exception {
+        java.io.File d = new java.io.File(System.getProperty("java.io.tmpdir"), "stashlib-" + tag + "-" + System.nanoTime());
+        d.mkdirs();
+        return d;
+    }
+    static java.io.File put(java.io.File dir, String name, int bytes) throws Exception {
+        java.io.File f = new java.io.File(dir, name);
+        java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+        o.write(new byte[bytes]);
+        o.close();
+        f.setLastModified(1700000000000L);
+        return f;
+    }
+
+    static void libraryTests() throws Exception {
+        // ---- what a file is
+        ok("kind-mp4", MediaKind.of("clip.mp4", null) == MediaKind.VIDEO, "not a video");
+        ok("kind-uppercase-extension", MediaKind.of("CLIP.MKV", null) == MediaKind.VIDEO, "case mattered");
+        ok("kind-mp3", MediaKind.of("song.mp3", null) == MediaKind.AUDIO, "not audio");
+        ok("kind-jpg", MediaKind.of("photo.jpg", null) == MediaKind.IMAGE, "not an image");
+        ok("kind-pdf", MediaKind.of("doc.pdf", null) == MediaKind.DOCUMENT, "not a document");
+        ok("kind-subtitle-is-a-document", MediaKind.of("film.srt", null) == MediaKind.DOCUMENT, "a subtitle was something else");
+        ok("kind-unknown", MediaKind.of("thing.xyz", null) == MediaKind.OTHER, "an unknown extension was given a kind");
+        ok("kind-mime-wins-when-specific", MediaKind.of("file.bin", "video/mp4") == MediaKind.VIDEO, "a specific mime was ignored");
+        ok("kind-generic-mime-falls-back", MediaKind.of("file.mp4", "application/octet-stream") == MediaKind.VIDEO,
+                "a generic mime overrode the extension");
+        ok("kind-text-mime-is-a-document", MediaKind.of("notes.bin", "text/plain") == MediaKind.DOCUMENT, "text/plain was not a document");
+        ok("kind-no-extension", MediaKind.of("README", null) == MediaKind.OTHER, "a nameless extension was given a kind");
+        eq("ext-lowercased", MediaKind.ext("A.MP4"), "mp4");
+        eq("ext-none", MediaKind.ext("README"), "");
+        eq("ext-hidden-file-has-none", MediaKind.ext(".mp4"), "");
+        eq("kind-key-round-trip", MediaKind.key(MediaKind.parse("audio")), "audio");
+
+        // ---- what belongs in the library
+        ok("visible-plain", Library.visible("clip.mp4"), "a real file was hidden");
+        ok("visible-hidden-refused", !Library.visible(".clip.mp4"), "a dot file was listed");
+        ok("visible-part-refused", !Library.visible("clip.mp4.part"), "a half-written file was listed");
+        ok("visible-ytdl-refused", !Library.visible("clip.mp4.ytdl"), "an engine sidecar was listed");
+        ok("visible-temp-refused", !Library.visible("clip.temp"), "a temp file was listed");
+        ok("visible-empty-refused", !Library.visible(""), "an empty name was listed");
+
+        // ---- the search, in the letters people actually type
+        eq("norm-ta-marbuta", MediaQuery.norm("الحفلة"), MediaQuery.norm("الحفله"));
+        eq("norm-alef-hamza", MediaQuery.norm("أحمد"), MediaQuery.norm("احمد"));
+        eq("norm-alef-maqsura", MediaQuery.norm("مصطفى"), MediaQuery.norm("مصطفي"));
+        eq("norm-diacritics", MediaQuery.norm("كَتَبَ"), MediaQuery.norm("كتب"));
+        eq("norm-tatweel", MediaQuery.norm("مـــلف"), MediaQuery.norm("ملف"));
+
+        MediaItem arabic = mi("أحمد في الحفلة.mp4", MediaKind.VIDEO, 100, 500);
+        MediaQuery q = new MediaQuery();
+        q.text = "احمد";
+        ok("search-arabic-without-hamza", q.matches(arabic), "a typed-without-hamza query missed the file");
+        q.text = "الحفله";
+        ok("search-arabic-with-ha", q.matches(arabic), "ta marbuta and ha were treated as different letters");
+        q.text = "صورة";
+        ok("search-says-no", !q.matches(arabic), "a word that is not in the name matched");
+        q.text = "احمد صورة";
+        ok("search-all-words-required", !q.matches(arabic), "one missing word still matched");
+        q.text = "احمد حفله";
+        ok("search-two-words", q.matches(arabic), "two present words did not match");
+        q.text = "";
+        ok("search-empty-matches-all", q.matches(arabic), "an empty query filtered something out");
+        q.text = "VIDEO";
+        ok("search-is-case-insensitive", q.matches(mi("video.mp4", MediaKind.VIDEO, 1, 1)), "case mattered in the search");
+
+        // ---- the filters
+        MediaItem vid = mi("a.mp4", MediaKind.VIDEO, 1000, 5000);
+        MediaItem aud = mi("b.mp3", MediaKind.AUDIO, 10, 6000);
+        MediaItem fav = mi("c.mp4", MediaKind.VIDEO, 500, 7000);
+        fav.favorite = true;
+        q = new MediaQuery(); q.kinds(MediaKind.VIDEO);
+        ok("filter-kind", q.matches(vid) && !q.matches(aud), "the kind filter let the wrong kind through");
+        q = new MediaQuery(); q.favoritesOnly = true;
+        ok("filter-favourites", q.matches(fav) && !q.matches(vid), "the favourites filter was wrong");
+        q = new MediaQuery(); q.minSize = 500; q.maxSize = 2000;
+        ok("filter-size-window", q.matches(vid) && !q.matches(aud), "the size window was wrong");
+        q = new MediaQuery(); q.since = 5500;
+        ok("filter-since", !q.matches(vid) && q.matches(aud), "the date window was wrong");
+        q = new MediaQuery(); q.kinds();
+        ok("filter-no-kinds-means-all", q.matches(vid) && q.matches(aud), "an empty kind list filtered everything out");
+
+        // ---- the order
+        java.util.List<MediaItem> three = new java.util.ArrayList<MediaItem>();
+        three.add(vid); three.add(aud); three.add(fav);
+        q = new MediaQuery(); q.sort = MediaQuery.SORT_SIZE; q.desc = true;
+        java.util.List<MediaItem> bySize = q.apply(three);
+        eq("sort-size-desc-first", bySize.get(0).name, "a.mp4");
+        eq("sort-size-desc-last", bySize.get(2).name, "b.mp3");
+        q = new MediaQuery(); q.sort = MediaQuery.SORT_NAME; q.desc = false;
+        eq("sort-name-asc", q.apply(three).get(0).name, "a.mp4");
+        java.util.List<MediaItem> tie = new java.util.ArrayList<MediaItem>();
+        MediaItem t1 = mi("same.mp4", MediaKind.VIDEO, 10, 1); t1.path = "/lib/b/same.mp4";
+        MediaItem t2 = mi("same.mp4", MediaKind.VIDEO, 10, 1); t2.path = "/lib/a/same.mp4";
+        tie.add(t1); tie.add(t2);
+        q = new MediaQuery(); q.sort = MediaQuery.SORT_SIZE; q.desc = true;
+        eq("sort-ties-are-deterministic", q.apply(tie).get(0).path, "/lib/a/same.mp4");
+        ok("sort-does-not-mutate-input", three.get(0) == vid && three.size() == 3, "the input list was reordered");
+
+        // ---- the scan, and what a second scan is allowed to reuse
+        java.io.File dir = tmpdir("scan");
+        put(dir, "one.mp4", 100);
+        put(dir, "two.mp3", 50);
+        put(dir, "three.pdf", 10);
+        put(dir, ".hidden.mp4", 99);
+        put(dir, "half.mp4.part", 99);
+        final int[] probed = new int[1];
+        LibraryIndex.Probe probe = new LibraryIndex.Probe() {
+            public void fill(MediaItem it, java.io.File f) { probed[0]++; it.durationMs = 1234; }
+        };
+        LibraryIndex.Scan s1 = LibraryIndex.scan(dir, new java.util.ArrayList<MediaItem>(), probe, 9000);
+        ok("scan-counts-real-files", s1.items.size() == 3 && s1.scanned == 3, "items=" + s1.items.size() + " scanned=" + s1.scanned);
+        ok("scan-skips-hidden-and-partial", s1.skipped >= 2, "skipped=" + s1.skipped);
+        ok("scan-probes-only-new-files", probed[0] == 3, "probe ran " + probed[0] + " times");
+        ok("scan-fills-metadata", s1.items.get(0).durationMs == 1234, "the probe's answer was not kept");
+
+        s1.items.get(0).favorite = true;
+        LibraryIndex.Scan s2 = LibraryIndex.scan(dir, s1.items, probe, 9100);
+        ok("rescan-reads-nothing-again", s2.scanned == 0 && s2.reused == 3, "scanned=" + s2.scanned + " reused=" + s2.reused);
+        ok("rescan-probes-nothing", probed[0] == 3, "the probe ran again on unchanged files: " + probed[0]);
+        boolean keptFav = false;
+        for (int i = 0; i < s2.items.size(); i++) if (s2.items.get(i).favorite) keptFav = true;
+        ok("rescan-keeps-what-the-person-set", keptFav, "a favourite was lost by a rescan");
+
+        put(dir, "four.webm", 70);
+        LibraryIndex.Scan s3 = LibraryIndex.scan(dir, s2.items, probe, 9200);
+        ok("rescan-sees-one-new-file", s3.scanned == 1 && s3.reused == 3, "scanned=" + s3.scanned + " reused=" + s3.reused);
+
+        new java.io.File(dir, "two.mp3").delete();
+        LibraryIndex.Scan s4 = LibraryIndex.scan(dir, s3.items, probe, 9300);
+        ok("rescan-drops-a-deleted-file", s4.dropped == 1 && s4.items.size() == 3, "dropped=" + s4.dropped + " items=" + s4.items.size());
+        boolean stillThere = false;
+        for (int i = 0; i < s4.items.size(); i++) if (s4.items.get(i).name.equals("two.mp3")) stillThere = true;
+        ok("rescan-does-not-keep-a-ghost-row", !stillThere, "a deleted file still had a row");
+        ok("scan-of-a-missing-folder-is-empty", LibraryIndex.scan(new java.io.File(dir, "nope"), s4.items, probe, 9400).items.size() == 0,
+                "a folder that does not exist produced rows");
+
+        // ---- what a row keeps across a restart
+        MediaItem saved = mi("keep.mp4", MediaKind.VIDEO, 42, 7);
+        saved.favorite = true; saved.durationMs = 60000; saved.width = 1920; saved.height = 1080;
+        MediaItem back = MediaItem.fromJson(saved.toJson());
+        ok("row-round-trip", back != null && back.favorite && back.durationMs == 60000 && back.width == 1920
+                && back.path.equals(saved.path) && back.kind == MediaKind.VIDEO, "a saved row came back different");
+        ok("row-without-a-path-is-refused", MediaItem.fromJson(new org.json.JSONObject()) == null, "a row with no path was kept");
+
+        // ---- duplicates
+        MediaItem d1 = mi("film.mp4", MediaKind.VIDEO, 100, 1); d1.path = "/lib/a/film.mp4";
+        MediaItem d2 = mi("film (1).mp4", MediaKind.VIDEO, 100, 2); d2.path = "/lib/a/film (1).mp4";
+        MediaItem d3 = mi("other.mp4", MediaKind.VIDEO, 100, 3); d3.path = "/lib/a/other.mp4";
+        java.util.List<MediaItem> dupes = new java.util.ArrayList<MediaItem>();
+        dupes.add(d1); dupes.add(d2); dupes.add(d3);
+        Duplicate.Hash sameBytes = new Duplicate.Hash() {
+            public String of(String path) { return path.contains("other") ? "bbb" : "aaa"; }
+        };
+        java.util.List<Duplicate.Group> groups = Duplicate.find(dupes, sameBytes, 10);
+        ok("duplicates-group-by-bytes", groups.size() == 1 && groups.get(0).items.size() == 2, "groups=" + groups.size());
+        ok("duplicate-group-is-confirmed-when-hashed", groups.size() == 1 && groups.get(0).confirmed, "a hashed group was not confirmed");
+        ok("duplicate-waste", groups.size() == 1 && groups.get(0).wastedBytes() == 100, "wasted=" + (groups.size() == 1 ? groups.get(0).wastedBytes() : -1));
+        d1.favorite = true;
+        ok("duplicate-keeps-the-favourite", groups.get(0).keep().favorite, "the group would have deleted the favourite");
+
+        java.util.List<Duplicate.Group> noHash = Duplicate.find(dupes, new Duplicate.Hash() {
+            public String of(String path) { return null; }
+        }, 10);
+        boolean anyConfirmed = false;
+        for (int i = 0; i < noHash.size(); i++) if (noHash.get(i).confirmed) anyConfirmed = true;
+        ok("unhashed-groups-are-not-confirmed", !anyConfirmed, "a name-and-size guess was called confirmed");
+
+        final int[] hashed = new int[1];
+        Duplicate.find(dupes, new Duplicate.Hash() {
+            public String of(String path) { hashed[0]++; return "zzz"; }
+        }, 1);
+        ok("hash-budget-is-honoured", hashed[0] == 1, "hashed " + hashed[0] + " files with a budget of 1");
+
+        // ---- storage
+        LibraryStats st = LibraryStats.of(three);
+        ok("stats-total", st.totalCount == 3 && st.totalBytes == 1510, "count=" + st.totalCount + " bytes=" + st.totalBytes);
+        ok("stats-per-kind", st.bytes[MediaKind.VIDEO] == 1500 && st.count[MediaKind.VIDEO] == 2, "the video bucket was wrong");
+        ok("stats-largest", LibraryStats.largest(three, 2).size() == 2 && LibraryStats.largest(three, 2).get(0).name.equals("a.mp4"),
+                "largest did not come back largest first");
+        ok("stats-reclaimable", st.reclaimable(groups) == 100, "reclaimable was not the duplicate waste");
+    }
+
     static String repeat(String s, int n) { StringBuilder b = new StringBuilder(); for (int i = 0; i < n; i++) b.append(s); return b.toString(); }
 }
