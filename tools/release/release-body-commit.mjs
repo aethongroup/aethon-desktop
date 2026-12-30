@@ -45,7 +45,7 @@
  * Exit: 0 every release after the rule names its own commit; 1 one does not, or names another, by name;
  *       3 the releases or the tags could not be read.
  */
-import { readFileSync, appendFileSync } from 'node:fs';
+import { readFileSync, appendFileSync, writeFileSync } from 'node:fs';
 
 export const RULE_FROM = '2026-12-22T17:30:00Z';
 
@@ -136,7 +136,19 @@ export function repoInBody(body) {
        nothing: the fixture for that stays, because it is what stops this widening from swallowing the first shape. */
     || new RegExp('\\bfrom\\s+(' + OWNER_REPO + ')\\s+commit\\b').exec(t)
     || new RegExp('\\bfrom\\s+(' + OWNER_REPO + ')\\s+[0-9a-f]{7,40}\\b').exec(t);
-  return m ? m[1] : null;
+  if (!m) return null;
+  /* A PATH IS NOT A REPOSITORY. Measured 2026-12-30 on lucid-android-v1.9.95: its body says the build is
+     "kept here as evidence for the release-identity rule in tools/release/gate-lessons.md", the reader took
+     "tools/release" as an owner/repo, asked whether that repository has the commit, and failed the release with
+     "that repository does not have it" - an accusation about a repository that does not exist, aimed at a body
+     that was right. An owner/repo token in these bodies is followed by a space, a full stop or the end of the
+     line; a token followed by another slash is the first two segments of a path. */
+  if (m.index !== undefined) {
+    const after = t.slice(m.index + m[0].length);
+    if (after.startsWith('/')) return null;
+  }
+  if (String(m[1]).split('/')[1].includes('.')) return null;
+  return m[1];
 }
 
 /* THE SHAPE THE READER CANNOT PARSE, WHICH IS NOT THE SAME AS A BODY THAT NAMES NOTHING. This is the rule for the
@@ -146,8 +158,16 @@ export function repoInBody(body) {
    different facts, and only one of them is the body's fault. */
 export function repoLikeToken(body) {
   const OWNER_REPO = '[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*\\/[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*';
-  const m = new RegExp('\\b(' + OWNER_REPO + ')\\b').exec(String(body || ''));
-  return m ? m[1] : null;
+  const t = String(body || '');
+  const m = new RegExp('\\b(' + OWNER_REPO + ')\\b').exec(t);
+  if (!m) return null;
+  /* A FILE PATH IS NOT A REPOSITORY EITHER. Measured 2026-12-30 on setup-kit-v14: its body names host/SetupForm.cs
+     and host/Program.cs, and "host/SetupForm.cs" was read as a repository this reader cannot place - which turned
+     a recorded absent commit into could-not-look. A repository token is followed by a space, a full stop or the
+     end of the line, and its second segment is not a filename. */
+  if (t.slice(m.index + m[0].length).startsWith('/')) return null;
+  if (m[1].split('/')[1].includes('.')) return null;
+  return m[1];
 }
 
 /* A FAMILY IS THE TAG'S OWN PREFIX: forge-desktop-v1.0.59 is forge-desktop, prism-web-v1a3b2d5 is prism-web.
@@ -171,6 +191,56 @@ export function deriveRuleFromByFamily(releases) {
     if (!out.has(f) || d < out.get(f)) out.set(f, d);
   }
   return out;
+}
+
+/* THE RECORD IS A FUNCTION OF THE TAGS THAT EXIST, NOT OF READINGS THAT HAPPENED.
+   Measured 2026-12-30 at 15:28Z: 2262 tags, 2164 releases, and the recorded set carried 1478 debt lines and 267
+   seen lines - 1745 lines seeded from reads that had each stopped somewhere different. The run then printed
+   "1482 historical bodies name no commit against 1478 recorded": four over, so the denominator moved with the
+   numerator, and 77 pre-rule tags were reported as a "recording gap", a third state that is neither debt nor a
+   body to repair. All three are the same fault: the record was a log of what somebody had managed to read, not a
+   statement about the tags that are there.
+
+   So the record is derived. Every tag in the tag list is one line: "seen" when its release body names a commit,
+   "debt" when it does not - and a tag with no release at all is debt too, because a tag that carries no body has
+   no body naming its commit, and "no release" cannot be a third state either. There is nothing else: no gap, no
+   unrecorded set, no category that exists only because a read was short.
+
+   N and M are both derived from that: M is the number of tags, N is the number of them that name no commit. The
+   recorded file is the ceiling N may not exceed, so a tag that appears with a body naming nothing raises N above
+   it and fails, and a line only comes out when the body behind it names a commit. A partial read cannot hide a
+   defect in this shape: a tag the read did not reach reads as debt, which can only push N up into the red. */
+export function deriveRecord(releases, tags) {
+  const byTag = new Map();
+  for (const r of releases) {
+    if (r.draft === true) continue;
+    if (!r.tag_name) continue;
+    if (!byTag.has(r.tag_name)) byTag.set(r.tag_name, r);
+  }
+  const debt = new Set(), seen = new Set(), noRelease = new Set(), emptyBody = new Set();
+  for (const tag of tags.keys()) {
+    const r = byTag.get(tag);
+    if (!r) { debt.add(tag); noRelease.add(tag); continue; }
+    if (commitInBody(r.body || '')) seen.add(tag);
+    else { debt.add(tag); if (!String(r.body || '').trim()) emptyBody.add(tag); }
+  }
+  return { debt, seen, noRelease, emptyBody, byTag };
+}
+
+/* The record, written from the derivation. One line per tag, sorted, so two runs over the same archive produce
+   the same file byte for byte and a diff is a real change rather than a reshuffle. */
+export function renderRecord(derived, tags, note) {
+  const out = ['# The tags this repository has, one line each, and whether its release body names its commit.',
+               '#',
+               '# WRITTEN BY tools/release/release-body-commit.mjs --rebuild-record, NEVER BY HAND. It is a function',
+               '# of the tag list and the release bodies: "seen" is a tag whose body names a commit, "debt" is a tag',
+               '# whose body names none or which has no release at all. There is no third state - a tag that a read',
+               '# did not reach is debt, which is the only safe direction for a number that may not grow.',
+               '#'];
+  if (note) out.push(...note.split('\n').map((l) => '# ' + l), '#');
+  const sorted = [...tags.keys()].sort();
+  for (const tag of sorted) out.push(`${derived.seen.has(tag) ? 'seen' : 'debt'} ${tag}`);
+  return out.join('\n') + '\n';
 }
 
 /* The ancestry evidence: one line per release, "<tag> <named commit> <tag commit> YES|NO|ABSENT". It is produced
@@ -360,47 +430,30 @@ export function readFailCounts(text) {
   return out;
 }
 
-/* What the run says about the debt, and whether it grew. Split out so its cases can be proved without the
-   network: the numbers are the whole point of it. */
-export function judgeHistory(rows, history) {
-  const legacyNoCommit = rows.filter((r) => r.verdict === 'LEGACY' && !r.named).map((r) => r.tag);
-  /* Joined: a legacy tag whose body names no commit and that the recorded set has never heard of - a tag created
-     after the set was recorded, or one whose line somebody deleted. */
-  const joined = legacyNoCommit.filter((t) => !history.debt.has(t) && !history.seen.has(t));
-  /* Regressed: a tag that was present at the recording WITH a commit, and whose body no longer names one. It was
-     not debt then and it is not a new tag now, and it must not be able to slip in through the seen half. */
-  const regressed = legacyNoCommit.filter((t) => history.seen.has(t));
-  /* Read: the tags this run actually had a release for. A recorded tag that is absent from the supplied
-     releases was NOT MEASURED, and the difference matters more than it looks: measured 2026-12-27, a run given
-     the newest thirty releases reported 1,433 AMENDED lines - every recorded tag that was simply not in its
-     input - and not one of them had been judged. A shrink claim built on that would have deleted 1,433 lines of
-     baseline on the strength of thirty reads. */
-  const read = new Set(rows.map((r) => r.tag));
-  /* Amended: recorded debt that WAS read and whose body now names a commit. Removing its line is how the shrink
-     is recorded, and it can only be claimed for a tag this run looked at.
-     AND THE CODE USED TO ASSERT A CONDITION IT NEVER TESTED. It said "whose body now names a commit" and then
-     took every read tag that was not a LEGACY row naming nothing - which includes a recorded body that still
-     names no commit and has simply moved to FAIL, because its family's cut-off moved earlier when the extractor
-     was corrected. Measured 2026-12-28: 73 lines were printed as "now names a commit, remove its line", every one
-     of them a body that still names no commit and is already red on its own FAIL line, while the count had fallen
-     by only 2. Following that instruction 73 times would have deleted 73 lines of recorded history and changed no
-     colour. So the two are told apart by the row's own verdict, and only the first is an amendment. */
-  const rowByTag = new Map(rows.map((r) => [r.tag, r]));
-  const amended = [];
-  const movedToFail = [];
-  for (const t of history.debt) {
-    if (!read.has(t) || legacyNoCommit.includes(t)) continue;
-    const row = rowByTag.get(t);
-    if (row && row.verdict === 'FAIL') movedToFail.push(t);
-    else amended.push(t);
-  }
-  /* Not read: recorded debt the supplied releases did not carry at all. Not amended, not a shrink, not a pass -
-     the state the tool had no word for, which is why a partial read could look like progress. */
-  const notRead = [...history.debt].filter((t) => !read.has(t));
+/* What the run says about the record, and whether the debt grew.
+   Both sides are sets of tags, so every difference between them has a name: a tag that joined the debt, a tag
+   recorded with a commit whose body lost it, a line whose body now names a commit, and a line for a tag that no
+   longer exists. The count is the size of the derived set, which is what "N of M" reports. */
+export function judgeRecord(derived, history, tags) {
+  const debtNow = derived.debt;
+  const recorded = new Set(history.debt);
+  const seenAtSeed = new Set(history.seen);
+  /* Joined: a tag whose body names no commit that the record has never heard of. A tag created after the record
+     was written, or a line somebody deleted to make the number fall. */
+  const joined = [...debtNow].filter((t) => !recorded.has(t) && !seenAtSeed.has(t));
+  /* Regressed: a tag recorded WITH a commit whose body no longer names one. It was not debt then and it is not a
+     new tag now, and it must not be able to slip in through the seen half. */
+  const regressed = [...debtNow].filter((t) => seenAtSeed.has(t));
+  /* Amended: recorded debt whose body now names a commit. Removing its line is how the shrink is recorded, and it
+     can only be claimed for a tag that still exists - a tag that was deleted is a different sentence. */
+  const amended = [...recorded].filter((t) => !debtNow.has(t) && tags.has(t));
+  /* Stale: a line for a tag the repository no longer has. Named, never silently dropped: a line that stays for a
+     deleted tag keeps the ceiling higher than the archive and hides the next real growth. */
+  const stale = [...recorded, ...seenAtSeed].filter((t) => !tags.has(t));
   return {
-    count: legacyNoCommit.length, recorded: history.debt.size, seen: history.seen.size,
-    joined, regressed, amended, movedToFail, notRead, shrinkReportable: notRead.length === 0,
-    grew: legacyNoCommit.length > history.debt.size
+    count: debtNow.size, recorded: recorded.size, seen: seenAtSeed.size, tags: tags.size,
+    joined, regressed, amended, stale,
+    grew: debtNow.size > recorded.size,
   };
 }
 
@@ -447,13 +500,23 @@ export function judgeDebt(rows, baseline, exceptions) {
     .map((r) => ({ tag: r.tag, why: r.why, published: r.published || '' }))
     .sort((a, b) => (a.published < b.published ? -1 : 1));
   const count = fails.length;
-  const read = rows.length;
+  /* PUBLISHED RELEASES, BECAUSE A DRAFT IS NOT PART OF THE ARCHIVE. A draft has no tag and its body is not written
+     until it publishes, and the draft janitor deletes the superseded ones, so counting drafts made the archive
+     look smaller every time one was cleaned up. */
+  const read = rows.filter((r) => r.verdict !== 'DRAFT').length;
   const rowByTag = new Map(rows.map((r) => [r.tag, r]));
   return {
     fails, count, read,
     baselineCount: baseline.count, baselineRead: baseline.releasesRead, recordedAt: baseline.recordedAt,
     /* A SLICE CANNOT PROVE AN ARCHIVE DID NOT GROW. The same defect that once produced 1,433 AMENDED lines from a
-       thirty-release read lives here: fewer releases read than the baseline covered means the count is a floor. */
+       thirty-release read lives here: fewer releases read than the baseline covered means the count is a floor.
+       AND THE NUMBER THIS COMPARES IS PUBLISHED RELEASES, NOT THE LIST LENGTH. Measured 2026-12-30: the baseline
+       was recorded from a read of 2203 releases and the next full read was 2164, which read as COULD-NOT-RUN
+       "a read that could not see them" for a day. It was drafts. The runs' own summaries show the list at 2237
+       with 102 drafts at 07:02Z and 2164 with 20 drafts at 15:28Z, while published releases went 2135 to 2144:
+       seventy-three draft releases were deleted and nine were published, and no published release disappeared.
+       A draft is not judged and carries no tag, so its coming and going must not be able to make the archive look
+       smaller than it is. So the baseline records the published count and this compares against that. */
     partial: read < baseline.releasesRead,
     growth: Math.max(0, count - baseline.count),
     /* THE DIRECTION NOBODY WATCHES. Growth reds; a count BELOW the baseline used to print "(N fewer)" and pass,
@@ -530,6 +593,9 @@ function selftest() {
   want(repoInBody('published from commit ' + C + '.') === null, 'a body that names no repository is told apart from one that does');
   want(repoInBody('packed from aethongroup/forge at ' + C + '.') === 'aethongroup/forge', 'a body that says "from <owner>/<repo> at <sha>" names its repository too');
   want(repoInBody('LUCID for Windows 1.10.161, built at commit ' + C + ' on a GitHub runner') === null, 'prose that says "built at commit" names no repository, so the second shape cannot swallow it');
+  want(repoInBody('kept as evidence for the rule in tools/release/gate-lessons.md') === null, 'a path is not a repository - "in tools/release/gate-lessons.md" names no repository, so no release is failed over it');
+  want(repoLikeToken('names host/SetupForm.cs and host/Program.cs') === null, 'a file path is not a repository, so a recorded absent commit does not become could-not-look');
+  want(repoLikeToken('in aethongroup/eon') === 'aethongroup/eon', 'and a real owner/repo is still read as one');
   want(repoInBody('FORGE web tree, build forge-vf17b3cd (page from aethongroup/forge ' + C + ')') === 'aethongroup/forge', 'a body that says "from <owner>/<repo> <sha>" names its repository - the third shape, measured on forge-web-vf17b3cd');
   want(repoInBody('from aethongroup/eon commit b36f1a0') === 'aethongroup/eon', 'a body that says "from <owner>/<repo> commit <sha>" names its repository - the fourth shape, measured on eon-web-v1.12.11');
   want(repoInBody('EON desktop 1.12.23, built from the shell e0c941ba that the site was serving; built by linux ' + C) === null, 'a body naming a commit and a shell build but no repository still names none');
@@ -599,17 +665,36 @@ function selftest() {
   const H2 = readHistory('# a comment\ndebt v1\nfailcount 2026-12-26T11:30:43Z 557 of 2113\n');
   want(H2.debt.size === 1 && H2.debt.has('v1') && !H2.debt.has('failcount'), 'a failcount line is not read as a tag in the debt set');
 
-  /* A RECORDED DEBT TAG THAT STILL NAMES NO COMMIT IS NOT AN AMENDMENT. Measured 2026-12-28: 73 recorded lines were
-     printed as "now names a commit, remove its line" while every one of them was a body naming no commit that had
-     only moved from LEGACY to FAIL as its family's cut-off moved earlier, and the count had fallen by 2. */
-  const H3 = readHistory('debt a-v1\ndebt b-v1\n');
-  const rowsH3 = [
-    { tag: 'a-v1', verdict: 'FAIL', named: null, published: '2026-12-20T00:00:00Z' },
-    { tag: 'b-v1', verdict: 'PASS', named: C, published: '2026-12-20T00:00:00Z' },
-  ];
-  const h3 = judgeHistory(rowsH3, H3);
-  want(h3.amended.length === 1 && h3.amended[0] === 'b-v1', 'a recorded body that now names a commit is an amendment');
-  want(h3.movedToFail.length === 1 && h3.movedToFail[0] === 'a-v1', 'a recorded body that still names no commit and has moved to FAIL is not');
+  /* THE RECORD IS A SET OF TAGS, SO EVERY DIFFERENCE BETWEEN IT AND THE TAGS THAT EXIST HAS A NAME.
+     These cases are the four edges of that: a tag that joined the debt, a tag recorded with a commit whose body
+     lost it, a line whose body now names a commit, and a line for a tag the repository no longer has. The counts
+     are the sizes of the derived sets, which is what makes "N of M" derived on both sides. */
+  const H3 = readHistory('debt a-v1\ndebt b-v1\nseen c-v1\n');
+  const T3 = new Map([['a-v1', C], ['b-v1', D], ['c-v1', C], ['d-v1', D]]);
+  const mkRec = (debtTags, seenTags) => ({ debt: new Set(debtTags), seen: new Set(seenTags), noRelease: new Set(), emptyBody: new Set() });
+  const h3 = judgeRecord(mkRec(['a-v1', 'b-v1', 'c-v1', 'd-v1'], []), H3, T3);
+  want(h3.count === 4 && h3.recorded === 2 && h3.grew && h3.joined.length === 1 && h3.joined[0] === 'd-v1', 'a tag whose body names no commit and that the record has never heard of joined the debt, and the count grew by it');
+  want(h3.regressed.length === 1 && h3.regressed[0] === 'c-v1' && !h3.joined.includes('c-v1'), 'and a tag recorded WITH a commit whose body lost it is named as a regression, not as a tag that joined the debt');
+  const h4 = judgeRecord(mkRec(['a-v1'], []), H3, T3);
+  want(h4.count === 1 && h4.recorded === 2 && !h4.grew && h4.amended.length === 1 && h4.amended[0] === 'b-v1', 'a recorded debt line whose body now names a commit is an amendment, and removing it is the shrink');
+  const h5 = judgeRecord(mkRec(['a-v1', 'gone-v1'], []), readHistory('debt a-v1\ndebt gone-v1\n'), T3);
+  want(h5.stale.length === 1 && h5.stale[0] === 'gone-v1' && h5.count === 2, 'a line for a tag the repository no longer has is named stale, and is not counted as amended');
+  const h6 = judgeRecord(mkRec(['a-v1'], []), H3, T3);
+  want(!h6.stale.length, 'a tag that still exists is never reported stale');
+  /* THE DERIVATION ITSELF: every tag lands in exactly one of the two halves, and a tag with no release is debt. */
+  const D1 = deriveRecord([
+    { tag_name: 'x-v1', body: 'Built from ' + C + ', audited before publication: nothing.' },
+    { tag_name: 'y-v1', body: 'version 1.0.155 and build vcfbb1ee' },
+    { tag_name: 'z-v1', body: 'a body with no id at all' },
+    { tag_name: 'draft-v1', draft: true, body: '' },
+  ], new Map([['x-v1', C], ['y-v1', D], ['z-v1', C], ['w-v1', D]]));
+  want(D1.seen.size === 1 && D1.seen.has('x-v1'), 'the derivation reads a body that names a commit as seen');
+  want(D1.debt.size === 3 && D1.debt.has('y-v1') && D1.debt.has('z-v1') && D1.debt.has('w-v1'), 'and a body naming no commit, an empty body and a tag with no release all land in debt - there is no third half');
+  want(D1.noRelease.size === 1 && D1.noRelease.has('w-v1'), 'the tags with no release at all are counted apart, so the number can be read');
+  want(!D1.debt.has('draft-v1') && !D1.seen.has('draft-v1'), 'a draft is in neither half, because a draft has no tag to be in the tag list');
+  const rendered = renderRecord(D1, new Map([['x-v1', C], ['y-v1', D], ['z-v1', C], ['w-v1', D]]), 'a note');
+  want(/^seen x-v1$/m.test(rendered) && /^debt w-v1$/m.test(rendered) && /^# a note$/m.test(rendered), 'the record renders one line per tag, and the note it is given');
+  want(rendered.trim().split('\n').filter((l) => !l.startsWith('#')).length === 4, 'the rendered record has exactly one line per tag and nothing else');
   const fc = readFailCounts('failcount 2026-12-26T11:30:43Z 557 of 2113\nfailcount 2026-12-26T09:00:00Z 555 of 2100\n');
   want(fc.length === 2 && fc[0].count === 557 && fc[0].of === 2113 && fc[1].count === 555, 'the count series is read in order with both numbers');
   want(readFailCounts('debt v1\nseen v2\n').length === 0, 'a file with no count lines reads as no series rather than as a zero');
@@ -620,27 +705,8 @@ function selftest() {
   }
   const BARE = readHistory('# old file shape\nv1\nv2\n');
   want(BARE.debt.size === 2 && BARE.seen.size === 0, 'a bare tag line in an older file reads as debt, not as a tag nobody ever saw');
-  let j = judgeHistory([{ verdict: 'LEGACY', tag: 'v1', named: null }, { verdict: 'LEGACY', tag: 'v2', named: null }], H);
-  want(j.count === 2 && j.recorded === 2 && !j.grew && j.joined.length === 0, 'the debt at its recorded size is not a failure');
-  j = judgeHistory([{ verdict: 'LEGACY', tag: 'v1', named: null }, { verdict: 'LEGACY', tag: 'v2', named: null }, { verdict: 'LEGACY', tag: 'v6', named: null }], H);
-  want(j.grew && j.joined.includes('v6'), 'a tag that is not in the recorded set has joined the debt, and the run says which');
-  j = judgeHistory([{ verdict: 'LEGACY', tag: 'v1', named: null }, { verdict: 'PASS', tag: 'v2', named: 'abcdef1' }], H);
-  want(!j.grew && j.amended.includes('v2') && !j.notRead.length && j.shrinkReportable, 'a recorded tag that was read and now names a commit is amended, and that is the line to remove');
-  /* THE CASE THAT WAS MISSING, and the reason the tool could report 1,433 shrinks on a thirty-release read:
-     a recorded tag the run was not given is NOT amended. It was not measured at all. */
-  j = judgeHistory([{ verdict: 'LEGACY', tag: 'v1', named: null }], H);
-  want(!j.amended.includes('v2') && j.notRead.includes('v2') && !j.shrinkReportable, 'a recorded tag absent from the supplied releases is not read, is not amended, and stops the run claiming a shrink');
-  j = judgeHistory([{ verdict: 'FAIL', tag: 'v9', named: null }, { verdict: 'LEGACY', tag: 'v1', named: null }], H);
-  want(j.count === 1, 'a post-rule release is not counted as historical debt - it is a failure of its own');
-
-  /* The seed's two edges, the pair the parent asked to see by name. */
-  j = judgeHistory([{ verdict: 'LEGACY', tag: 'v1', named: null }, { verdict: 'LEGACY', tag: 'v2', named: null }, { verdict: 'LEGACY', tag: 'v3', named: null }], H);
-  want(j.regressed.includes('v3') && j.regressed.length === 1, 'a tag that existed at the seed with a commit, and whose body now names none, is a regression and fails');
-  want(!j.joined.includes('v3'), 'a regression is not also reported as a tag that joined the debt - it is a different sentence about the same tag');
-  j = judgeHistory([{ verdict: 'LEGACY', tag: 'v1', named: null }, { verdict: 'LEGACY', tag: 'v2', named: null }, { verdict: 'LEGACY', tag: 'v4', named: null }], H);
-  want(j.joined.includes('v4') && !j.regressed.length, 'a tag created after the seed with no commit in its body fails on its first appearance');
   /* And a draft is counted, named, and never a failure of any kind. */
-  const dr = judge([rel('v5', 'no commit named', now)][0] ? [{ tag_name: 'v5', body: 'no commit named', draft: true }] : [], tags);
+  const dr = judge([{ tag_name: 'v5', body: 'no commit named', draft: true }], tags);
   want(dr[0].verdict === 'DRAFT', 'a draft is not judged, whatever its body says');
 
   /* The standing debt: a count with a date, and growth is the red. */
@@ -770,6 +836,23 @@ if (ancestryPath) {
   }
 }
 const rows = judge(releases, tags, ruleFrom, new Date().toISOString(), ancestry);
+/* THE RECORD, DERIVED FROM THE TAGS THAT EXIST. This is the only place the debt count comes from; the recorded
+   file is a ceiling to compare it with, never the source of the number. */
+const derived = deriveRecord(releases, tags);
+/* --rebuild-record writes the record from that derivation and stops. It is a separate mode because it changes a
+   file that 1478 debt lines were hand-seeded into: a rebuild is a deliberate act with its own commit, and the
+   run that follows it is what proves the rebuild was complete. */
+if (argv.includes('--rebuild-record')) {
+  const note = arg('note') || '';
+  const body = renderRecord(derived, tags, note);
+  try { writeFileSync(historyPath, body); } catch (e) {
+    console.log(`COULD-NOT-RUN: the record could not be written (${historyPath}: ${e.message})`); process.exit(3);
+  }
+  console.log(`rebuild: wrote ${tags.size} line(s) to ${historyPath} - ${derived.seen.size} seen, ${derived.debt.size} debt`);
+  console.log(`rebuild: of the debt, ${derived.noRelease.size} tag(s) have no release at all and ${derived.emptyBody.size} have a release with an empty body`);
+  console.log(`rebuild: N of M is ${derived.debt.size} of ${tags.size}`);
+  process.exit(0);
+}
 /* THE RECORDED ABSENT SET. A body naming a commit main's 2026-12-24 rewrite deleted has nothing to repair, so it
    is recorded with its reason and may only shrink. A missing file makes the check STRICTER, never greener: every
    such row is then a FAIL that names what to fix. */
@@ -779,10 +862,15 @@ let absentReadable = true;
 try { absent = readAbsent(readFileSync(absentPath, 'utf8')); } catch (e) { absentReadable = false; }
 const recordedAbsent = applyRecordedAbsent(rows, absent);
 const recordedUnreachable = applyRecordedUnreachable(rows, exceptions);
-const debt = judgeHistory(rows, history);
+const debt = judgeRecord(derived, history, tags);
 const count = (v) => rows.filter((x) => x.verdict === v).length;
 const bad = rows.filter((x) => x.verdict === 'FAIL' || x.verdict === 'UNRESOLVED' || x.verdict === 'NAMED_UNREACHABLE' || x.verdict === 'NAMED_ABSENT' || x.verdict === 'NAMED_FOREIGN_ABSENT' || x.verdict === 'NAMED_UNPLACED');
-const reach = count('NAMED_UNREACHABLE') + count('NAMED_UNREACHABLE_RECORDED') + count('NAMED_ABSENT') + count('NAMED_FOREIGN_ABSENT') + count('NAMED_UNPLACED');
+/* A RECORDED UNREACHABLE BODY IS DEBT, AND THE EXIT CODE USED TO COUNT IT AS A FAILURE. The row is converted to
+   NAMED_UNREACHABLE_RECORDED by applyRecordedUnreachable and the ancestry line calls it "recorded (debt)", but
+   reach still included it, so every run stayed red on rows that are recorded with their reason and cannot be
+   repaired by editing a body. Measured 2026-12-30: three such rows have been recorded since 2026-12-28, which is
+   why every run since then failed whatever else it found. The unrecorded ones stay in reach, and they stay red. */
+const reach = count('NAMED_UNREACHABLE') + count('NAMED_ABSENT') + count('NAMED_FOREIGN_ABSENT') + count('NAMED_UNPLACED');
 const drafts = rows.filter((x) => x.verdict === 'DRAFT');
 const other = rows.filter((x) => x.verdict === 'NAMED_OTHER');
 if (argv.includes('--json')) console.log(JSON.stringify({ rows, counts: { pass: count('PASS'), fail: count('FAIL'), named_other: count('NAMED_OTHER'), unresolved: count('UNRESOLVED'), draft: count('DRAFT'), legacy: count('LEGACY') } }, null, 2));
@@ -813,7 +901,12 @@ else {
     const list = [...fam.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     console.log(`reds by family: ${list.length ? list.map(([f, n]) => `${f} ${n}`).join(', ') : 'none'}`);
   }
-  console.log(`historical bodies naming no commit: ${debt.count} of ${debt.recorded} recorded (${debt.seen} more recorded with a commit)`);
+  /* N OF M, BOTH DERIVED. M is the tags this repository has; N is how many of them carry no commit in their
+     release body, counting the tags with no release at all - a tag with no body has no body naming its commit,
+     and that is the only other thing a tag can be. The recorded set is printed beside it as the ceiling, because
+     a number that only shrinks is only a ratchet if the number it may not exceed is on the same line. */
+  console.log(`historical bodies naming no commit: ${debt.count} of ${debt.tags} tags (${debt.seen} name a commit; of the ${debt.count}, ${derived.noRelease.size} have no release at all and ${derived.emptyBody.size} have an empty body)`);
+  console.log(`recorded debt set: ${debt.recorded} line(s) in ${historyPath.split('/').pop()}, recorded with a commit ${debt.seen}`);
   /* THE COUNT BESIDE THE LAST COUNT, so a stale baseline is visible in the output rather than in somebody's memory.
      Measured 2026-12-26: a baseline of 555 was being cited after the number had become 557, and the only way to
      notice was for a reader to re-derive it - which is exactly what a recorded series is for. Nothing here fails
@@ -837,8 +930,9 @@ else {
          tag in the history file, written once - so it moves only when a tag is added, which is the event this
          rule exists to catch. The release list was M before, and it grows for reasons that have nothing to do
          with a body naming no commit. */
-      const tags = new Set([...readHistory(readFileSync(historyPath, 'utf8')).debt, ...readHistory(readFileSync(historyPath, 'utf8')).seen]);
-      const line = `failcount ${nowIso} ${now} of ${tags.size}`;
+      /* M IS THE TAG SET, DERIVED, NOT A FILE'S LINE COUNT. The record is a function of the tags that exist, so
+         the denominator is the tag list itself: it moves when a tag is added and never because a reading happened. */
+      const line = `failcount ${nowIso} ${debt.count} of ${debt.tags}`;
       const sameMinute = last && last.count === now && String(last.at || '').slice(0, 16) === nowIso.slice(0, 16);
       if (sameMinute) console.log(`record: this reading is already the last line of ${seriesPath} (${last.count} at ${last.at}); nothing appended`);
       else {
@@ -886,17 +980,14 @@ else {
      has never heard of - and failing on each of them turned a stale recording into a red that named no body
      anybody could fix. They are counted and named here, and the guard that still bites is the count: the debt
      may not grow, and a tag recorded WITH a commit whose body loses it is still a FAIL below. */
-  if (debt.joined.length) console.log(`not in the recorded historical set: ${debt.joined.length} pre-rule tag(s), a recording gap rather than a body to repair (first: ${debt.joined.slice(0, 5).join(', ')}${debt.joined.length > 5 ? ', ...' : ''})`);
+  /* A TAG THE RECORD HAS NEVER HEARD OF IS NOT A RECORDING GAP ANY MORE. It is a tag that joined the debt: either
+     one created after the record was written whose body names no commit, or a line somebody deleted to make the
+     number fall. Both are the same fault and both are named. Measured 2026-12-30: 77 pre-rule tags were printed
+     as "a recording gap rather than a body to repair", a third state that no run could ever close. */
+  for (const t of debt.joined) console.log(`FAIL: ${t}: this tag's body names no commit and the record has no line for it - it joined the debt after the record was written, or its line was removed without the body being repaired`);
   for (const t of debt.regressed) console.log(`FAIL: ${t}: was recorded with a commit in its body and its body no longer names one - a body that loses its commit is a new debt, not an old one`);
-  /* A SHRINK IS ONLY REPORTED WHEN EVERY RECORDED TAG WAS READ. A partial read cannot tell an amended body from
-     one it never fetched, and the two produce the same sentence in the old code. So the not-read count is named
-     first and the AMENDED lines are withheld while it is not zero: no shrink is claimed from a slice. */
-  if (debt.notRead.length) {
-    console.log(`NOT READ: ${debt.notRead.length} recorded tag(s) are not in the releases this run was given, so whether their bodies name a commit is unknown - no AMENDED line is reported and no shrink is claimed from a partial read (first: ${debt.notRead.slice(0, 5).join(', ')}${debt.notRead.length > 5 ? ', ...' : ''})`);
-  } else {
-    for (const t of debt.amended) console.log(`AMENDED: ${t}: now names a commit, so remove its line from ${historyPath.split('/').pop()} and the debt shrinks`);
-    for (const t of debt.movedToFail) console.log(`STILL NAMES NO COMMIT, NOW JUDGED AFTER ITS FAMILY'S CUT-OFF: ${t}: it is red on its own FAIL line above and its debt line is kept - removing it would shrink the recorded set without changing the colour. The line goes when the body names a commit.`);
-  }
+  for (const t of debt.amended) console.log(`AMENDED: ${t}: now names a commit, so remove its line from ${historyPath.split('/').pop()} and the debt shrinks`);
+  for (const t of debt.stale) console.log(`STALE LINE: ${t}: the record has a line for this tag and the repository no longer has the tag - remove the line, or the ceiling stays higher than the archive and hides the next real growth`);
   if (debt.grew) console.log(`FAIL: the debt grew: ${debt.count} historical bodies name no commit against ${debt.recorded} recorded`);
   if (drafts.length) console.log(`drafts not judged: ${drafts.length} (${drafts.map((d) => d.tag).join(', ')}) - a draft has no tag and its body is not written until it publishes`);
 }
@@ -923,5 +1014,5 @@ if (measured === 0) {
     console.log(`COULD-NOT-RUN: ${count('NAMED_UNMEASURED')} release(s) name a commit other than their tag's and no ancestry evidence was supplied, so whether the tag can reach that commit was not measured - a check that could not look must not share a colour with one that looked and agreed. Run this reader with --emit-ancestry, answer it with tools/release/ancestry-of-named-commits.sh, and pass the result back with --ancestry`);
     process.exit(3);
   }
-  process.exit(unresolved || reach || debt.grew || debt.regressed.length || dd.growth || dd.unexplainedShrink || dd.staleException || dd.exceptionNoReason ? 1 : 0);
+  process.exit(unresolved || reach || debt.grew || debt.joined.length || debt.regressed.length || dd.growth || dd.unexplainedShrink || dd.staleException || dd.exceptionNoReason ? 1 : 0);
 }
