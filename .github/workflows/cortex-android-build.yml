@@ -862,7 +862,9 @@ jobs:
         # Off unless asked: a build run by hand leaves an artifact and changes nothing public. The drift
         # job asks for it, so a package that matches the live site becomes a release instead of an artifact
         # nobody downloads. A release is only ever made here, from an APK whose gates above passed.
-        if: ${{ inputs.publish == 'true' }}
+        # A PROOF RUN CANNOT PUBLISH: the plant flag and the publish flag are separate inputs and both have to say
+        # this run publishes nothing before the plant is trusted to have proved anything.
+        if: ${{ inputs.publish == 'true' && inputs.plant_icon_difference != '1' }}
         env:
           # Added 2026-12-14: this step published with secrets.GITHUB_TOKEN and POST /releases answered
           # 403 "Resource not accessible by integration" (run 49233183937), with this workflow's own
@@ -908,7 +910,13 @@ jobs:
           else
             TAG="cortex-android-v$VERSION"
           fi
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          # A PROOF RUN AT THE TREE'S OWN VERSION IS NOT A DUPLICATE RELEASE. A planted run publishes nothing and is
+          # dispatched at the version the tree carries, so this row would stop it before an APK existed and the
+          # plant would never be compared against anything. TWO INDEPENDENT INPUTS have to say the run publishes
+          # nothing before the rule steps aside, and the line names both.
+          if [ "${PLANT:-}" = "1" ] && [ "${PUBLISH_IN:-}" != "true" ]; then
+            echo "PLANTED RUN, NOT A PUBLISH RUN: plant_icon_difference=1 and publish=false, so this run publishes nothing and is dispatched at the tree's own version. The already-exists rule is not applied to it."
+          elif gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "FAIL: $TAG already exists, so this build would not be the newest package"; exit 1
           fi
           STAMP=$(unzip -p "$APK" assets/index.html | sed -nE 's/.*<meta name="build" content="([^"]*)".*/\1/p' | head -1)
