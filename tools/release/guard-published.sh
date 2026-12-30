@@ -126,6 +126,34 @@ PYS
     *) echo "FAIL the retry case never got past the download: $out"; failed=$((failed+1));;
   esac
   rm -rf "$STDIR"
+  # THE OTHER HALF OF THE RETRY: A 404 THAT NEVER CLEARS MUST EXIT 1. The verdict functions above are tested
+  # one by one, but nothing ran the script against a host that stays missing - so `exit 1` in that branch was
+  # unread, and changing it to `exit 0` left this self-test green. Measured 2026-12-30: the guard printed
+  # FAIL and exited 0, which is a workflow step that goes green on a missing asset.
+  STPORT2=$(( 40000 + RANDOM % 20000 ))
+  STDIR2=$(mktemp -d)
+  python3 - "$STPORT2" <<'PY2' >/dev/null 2>&1 &
+import http.server, socketserver, sys, functools
+port = int(sys.argv[1])
+class H(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self): self.send_error(404)
+    def log_message(self, *a): pass
+socketserver.TCPServer.allow_reuse_address = True
+with socketserver.TCPServer(('127.0.0.1', port), functools.partial(H, directory='/tmp')) as srv:
+    srv.serve_forever()
+PY2
+  STPID2=$!
+  sleep 1
+  if out=$(PUBLISHED_READ_ATTEMPTS=2 PUBLISHED_READ_DELAY=1 W="$STDIR2/w" bash "$0" "http://127.0.0.1:$STPORT2/never.deb" selftest-never-asset 2>&1); then rc=0; else rc=$?; fi
+  kill "$STPID2" 2>/dev/null || true
+  rm -rf "$STDIR2"
+  if [ "$rc" != 1 ]; then
+    echo "FAIL a 404 that never clears exited $rc, not 1: a missing asset that answers green is the whole defect this guard exists to stop"; failed=$((failed+1))
+  elif ! printf '%s' "$out" | grep -q 'not published where the record says'; then
+    echo "FAIL a 404 that never clears exited 1 but never said the asset is not published: $out"; failed=$((failed+1))
+  else
+    echo "  ok a 404 that never clears exits 1 and says the asset is not published"
+  fi
   if [ "$failed" -gt 0 ]; then echo "self-test FAILED: $failed case(s)"; exit 1; fi
   echo "self-test: every verdict fired - 200 is a download and a surviving 3xx is not, 429/503/000 could-not-run, 404 red, identical and different bytes, a registry 429 versus a real extractor failure, the four unpack shapes, and a 404 that clears on a later read is read again instead of called a red"
   exit 0
