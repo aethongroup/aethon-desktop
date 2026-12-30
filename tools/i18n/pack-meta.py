@@ -23,7 +23,7 @@ the text of the file, so a .js pack whose _meta is assembled at runtime reads as
 
 EXIT. 0 every pack in the named products answers; 1 a pack does not (--strict only); 3 no packs were read.
 """
-import argparse, glob, json, os, re, sys
+import argparse, glob, json, os, re, sys, time
 
 PRODUCTS = {
     'FORGE': 'forge-desk-src/app/i18n',
@@ -36,6 +36,7 @@ PRODUCTS = {
     'IDENT': 'ident-web/i18n',
     'SENTRIX': 'sentrix-desk-src/public/i18n',
     'ORBIT': 'orion-web/lang',
+    'FERRY': 'ferry/page/i18n',
 }
 
 # Two vocabularies answer the same question. A pack is recorded if it says who wrote it in either.
@@ -199,6 +200,61 @@ def read_meta(path):
         return {'__unparseable': True}
 
 
+
+READER_FIELDS = ('reviewed_by', 'reader', 'read_by')
+
+
+def reading_of(meta):
+    """Who READ the pack, as the pack's own record says. Three states, and the third is not a fault.
+
+    read     the pack says a person read it and names them.
+    unnamed  the pack says a person read it and names nobody - a claim with no reader behind it.
+    unread   anything else, including a pack with no _meta at all. A pack that says nothing about being
+             read is machine text nobody has read; it is not "probably fine", and it is not dropped from
+             the denominator either. The denominator is every pack that exists.
+    """
+    if not isinstance(meta, dict) or meta.get('__unparseable'):
+        return 'unread', None
+    says_read = meta.get('reviewed') is True or str(meta.get('reviewed', '')).lower() in ('yes', 'true')
+    if not says_read:
+        return 'unread', None
+    for field in READER_FIELDS:
+        who = meta.get(field)
+        if isinstance(who, str) and who.strip():
+            return 'read', who.strip()
+    return 'unnamed', None
+
+
+UNKNOWN_ENGINE = 'unknown-engine'
+
+
+def says_machine(meta):
+    """Does the pack claim a machine wrote it, in either vocabulary?"""
+    if not isinstance(meta, dict):
+        return False
+    machine = meta.get('machine')
+    if machine is True or (isinstance(machine, str) and machine.strip()):
+        return True
+    return str(meta.get('source', '')).lower() == 'machine'
+
+
+def engine_of(meta):
+    """The engine that wrote this pack, as the pack's own record names it, or None.
+
+    A pack that says it is machine output and names no engine is not a valid record any more. The honest
+    value for "machine, engine unknown" is the literal string unknown-engine written in the pack itself -
+    not a missing field, and not a fallback to true, because true names nobody.
+    """
+    if not says_machine(meta):
+        return None
+    eng = meta.get('engine')
+    if isinstance(eng, str) and eng.strip():
+        return eng.strip()
+    machine = meta.get('machine')
+    if isinstance(machine, str) and machine.strip():
+        return machine.strip()
+    return None
+
 def survey(root, only=None):
     rows = []
     for name, rel in PRODUCTS.items():
@@ -216,11 +272,22 @@ def survey(root, only=None):
         shapes = {}
         hand = 0
         engines = {}
+        readings = {'read': 0, 'unnamed': 0, 'unread': 0}
+        readers = {}
+        unnamed_reader, unnamed_engine = [], []
         for f in packs:
             meta = read_meta(f)
+            state, who = reading_of(meta)
+            readings[state] = readings.get(state, 0) + 1
+            if who:
+                readers[who] = readers.get(who, 0) + 1
+            if state == 'unnamed':
+                unnamed_reader.append('%s|%s' % (name, os.path.basename(f)))
             if not isinstance(meta, dict) or meta.get('__unparseable'):
                 continue
             shape = shape_of(meta)
+            if says_machine(meta) and engine_of(meta) is None:
+                unnamed_engine.append('%s|%s' % (name, os.path.basename(f)))
             if shape:
                 recorded += 1
                 shapes[shape] = shapes.get(shape, 0) + 1
@@ -235,9 +302,24 @@ def survey(root, only=None):
             where[w] = where.get(w, 0) + 1
         rows.append({'product': name, 'dir': rel, 'packs': len(packs), 'recorded': recorded,
                      'missing': len(packs) - recorded, 'shapes': shapes, 'engines': engines,
-                     'packs_with_hand_cells': hand, 'where': where})
+                     'packs_with_hand_cells': hand, 'where': where,
+                     'readings': readings, 'readers': readers,
+                     'unnamed_reader': unnamed_reader, 'unnamed_engine': unnamed_engine})
     return rows
 
+
+FIXTURE_ENGINE = {
+    'c/de.json': json.dumps({'Hello': 'Hallo', '_meta': {'machine': True, 'engine': 'gt'}}),
+    'c/fr.json': json.dumps({'Hello': 'Bonjour', '_meta': {'machine': True}}),
+    'c/it.json': json.dumps({'Hello': 'Ciao', '_meta': {'machine': 'unknown-engine'}}),
+}
+
+FIXTURE_READINGS = {
+    'b/de.json': json.dumps({'Hello': 'Hallo', '_meta': {'machine': 'gemini-x', 'reviewed': True, 'reviewed_by': 'Nadia'}}),
+    'b/fr.json': json.dumps({'Hello': 'Bonjour', '_meta': {'machine': 'gemini-x', 'reviewed': True}}),
+    'b/it.json': json.dumps({'Hello': 'Ciao', '_meta': {'machine': 'gemini-x', 'reviewed': False}}),
+    'b/pt.json': json.dumps({'Hello': 'Ola'}),
+}
 
 FIXTURE = {
     'a/de.json': json.dumps({'Hello': 'Hallo', '_meta': {'machine': 'gemini-x', 'date': '2026-12-06', 'hand': []}}),
@@ -245,6 +327,43 @@ FIXTURE = {
     'a/it.js': 'window.T["it"]={"_meta":{"source":"machine","engine":"gt","reviewed":false},"Hello":"Ciao"};',
     'a/pt.js': 'window.T["pt"]={"Hello":"Olá"};',
 }
+
+
+
+def count_report(rows):
+    """The number, and the rows behind it. Every row prints its number, zero included: a row that appears
+    only when something is wrong cannot tell a reader that the check ran, and after the fills zero is
+    exactly what these rows should say every day.
+    """
+    packs = sum(r['packs'] for r in rows)
+    read = sum(r.get('readings', {}).get('read', 0) for r in rows)
+    unnamed = sum(r.get('readings', {}).get('unnamed', 0) for r in rows)
+    unread = sum(r.get('readings', {}).get('unread', 0) for r in rows)
+    print('%d languages, %d read by a person, %d machine text nobody has read' % (packs, read, unread))
+    print('claim a reader and name nobody: %d' % unnamed)
+    print()
+    print('%-12s %6s %6s %8s %7s' % ('product', 'packs', 'read', 'unnamed', 'unread'))
+    for r in rows:
+        if not r['packs']:
+            continue
+        rd = r.get('readings', {})
+        print('%-12s %6d %6d %8d %7d' % (r['product'], r['packs'], rd.get('read', 0),
+                                         rd.get('unnamed', 0), rd.get('unread', 0)))
+    readers = {}
+    for r in rows:
+        for who, n in r.get('readers', {}).items():
+            readers[who] = readers.get(who, 0) + n
+    print()
+    print('readers named: ' + (', '.join('%s %d' % (k, v) for k, v in sorted(readers.items())) if readers else '0'))
+    return 0
+
+def load_claims(path):
+    if not os.path.exists(path):
+        return None
+    try:
+        return json.load(open(path, encoding='utf-8'))
+    except Exception:
+        return None
 
 
 def main():
@@ -256,6 +375,13 @@ def main():
     ap.add_argument('--strict', action='store_true')
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--fixtures', action='store_true')
+    ap.add_argument('--claims', default='tools/i18n/pack-claims-baseline.json',
+                    help='packs allowed to make a claim with nobody behind it; may only shrink')
+    ap.add_argument('--claims-expiry', default='2027-01-31')
+    ap.add_argument('--record-claims', action='store_true',
+                    help='write the claims baseline from the tree as it stands (run once, in the commit that adopts it)')
+    ap.add_argument('--count', action='store_true',
+                    help='print who read the packs: languages, read by a person, machine text nobody has read')
     ap.add_argument('--baseline', default='tools/i18n/pack-meta-baseline.json',
                     help='packs that predate the rule and are allowed to be unrecorded')
     ap.add_argument('--record-baseline', action='store_true',
@@ -278,7 +404,36 @@ def main():
               and r['engines'] == {'gemini-x': 1, 'gt': 1})
         print('fixture: %s (packs %d, recorded %d, missing %d, shapes %s, engines %s)' % (
             'ok' if ok else 'FAILED', r['packs'], r['recorded'], r['missing'], r['shapes'], r['engines']))
-        return 0 if ok else 1
+        # The reading fixture: one read, one unnamed, and two unread - one that says reviewed false and one
+        # with no _meta at all. A pack with no record is counted as machine text nobody has read, never as
+        # human, and it stays in the denominator.
+        for rel, body in FIXTURE_READINGS.items():
+            os.makedirs(os.path.join(root, os.path.dirname(rel)), exist_ok=True)
+            open(os.path.join(root, rel), 'w', encoding='utf-8').write(body)
+        PRODUCTS['FIXTURE2'] = 'b'
+        rows2 = survey(root, only='fixture2')
+        del PRODUCTS['FIXTURE2']
+        r2 = rows2[0]
+        ok2 = (r2['packs'] == 4 and r2['readings'] == {'read': 1, 'unnamed': 1, 'unread': 2}
+               and r2['readers'] == {'Nadia': 1})
+        print('reading fixture: %s (packs %d, %s, readers %s)' % (
+            'ok' if ok2 else 'FAILED', r2['packs'], r2['readings'], r2['readers']))
+        # The engine fixture, both ways: machine true WITH an engine is a valid record, machine true WITHOUT
+        # one is a claim with nobody behind it, and the literal unknown-engine is a value rather than a gap.
+        for rel, body in FIXTURE_ENGINE.items():
+            os.makedirs(os.path.join(root, os.path.dirname(rel)), exist_ok=True)
+            open(os.path.join(root, rel), 'w', encoding='utf-8').write(body)
+        PRODUCTS['FIXTURE3'] = 'c'
+        rows3 = survey(root, only='fixture3')
+        del PRODUCTS['FIXTURE3']
+        r3 = rows3[0]
+        ok3 = (r3['unnamed_engine'] == ['FIXTURE3|fr.json']
+               and engine_of({'machine': True, 'engine': 'gt'}) == 'gt'
+               and engine_of({'machine': 'unknown-engine'}) == 'unknown-engine'
+               and engine_of({'machine': True}) is None
+               and engine_of({'machine': False}) is None)
+        print('engine fixture: %s (unnamed engine %s)' % ('ok' if ok3 else 'FAILED', r3['unnamed_engine']))
+        return 0 if (ok and ok2 and ok3) else 1
 
     if a.dir:
         rel = os.path.relpath(os.path.abspath(a.dir), os.path.abspath(a.root)).replace('\\', '/')
@@ -297,6 +452,52 @@ def main():
         print('read 0 packs across %d product directory/directories under %s, so nothing is answered (exit 3)'
               % (len(rows), a.root))
         return 3
+    if a.count:
+        return count_report(rows)
+    claims = load_claims(a.claims)
+    if a.record_claims:
+        doc = {'why': 'Packs that make a claim with nobody behind it, recorded on the day the rule landed. This '
+                      'list may only shrink: a pack that stops making the claim is removed in the same commit, '
+                      'and a pack that starts making one fails the gate rather than joining the list.',
+               'recorded_on': time.strftime('%Y-%m-%d'),
+               'expires': a.claims_expiry,
+               'unnamed_reader': sorted(p for r in rows for p in r.get('unnamed_reader', [])),
+               'unnamed_engine': sorted(p for r in rows for p in r.get('unnamed_engine', []))}
+        with open(a.claims, 'w', encoding='utf-8') as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+            f.write('\n')
+        print('wrote %s: %d unnamed reader(s), %d unnamed engine(s), expires %s'
+              % (a.claims, len(doc['unnamed_reader']), len(doc['unnamed_engine']), a.claims_expiry))
+        return 0
+    claim_bad = 0
+    for field, label, sentence in (
+            ('unnamed_reader', 'UNNAMED READER',
+             'pack(s) claim a person read them and name nobody'),
+            ('unnamed_engine', 'UNNAMED ENGINE',
+             'pack(s) say a machine wrote them and name no engine - write unknown-engine in the pack if that '
+             'is the truth, because a missing field is not a value')):
+        found = sorted(p for r in rows for p in r.get(field, []))
+        recorded = set(claims.get(field, [])) if claims else set()
+        print('%s: %d %s' % (label, len(found), sentence))
+        if found:
+            for p in found[:20]:
+                print('   ' + p + ('' if p in recorded else '   NEW'))
+            if len(found) > 20:
+                print('   ... and %d more' % (len(found) - 20))
+        new = [p for p in found if p not in recorded]
+        gone = sorted(recorded - set(found))
+        if new:
+            claim_bad += len(new)
+            print('   %d of these are not in %s: a new claim with nobody behind it fails the gate.' % (len(new), a.claims))
+        if gone:
+            print('   %d recorded claim(s) no longer made - remove them from %s in this same commit, so the list '
+                  'only shrinks:' % (len(gone), a.claims))
+            for p in gone[:10]:
+                print('      ' + p)
+        if claims and claims.get('expires'):
+            print('   recorded list expires %s' % claims['expires'])
+    if claim_bad and a.strict:
+        return 1
     # The rule is forward-only: a pack that already exists and says nothing about its origin stays that way
     # until someone fills it, and every NEW pack has to answer. A baseline of the ones that predate the rule
     # is the only way to say that without either excusing them forever or turning the fleet red in one day.
