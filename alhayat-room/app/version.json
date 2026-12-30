@@ -1,10 +1,10 @@
 {
-  "version": "1.5.342",
-  "webVersion": "1.5.342",
+  "version": "1.5.343",
+  "webVersion": "1.5.343",
   "date": "2026-12-30",
   "notes": {
-    "ar": "شاشة البداية بقت تعرض علامة الحياة على كامل الشاشة، والاسم «الحياة» تحتها بحجم يكبر معها، وبعد 1.6 ثانية الصفحة تسيب الشاشة وتدخل البرنامج - مش 2.5 زي قبل كده. ولما تسجّل خروج، النسخة اللي على الجهاز تتمسح كمان.",
-    "en": "The opening now shows the life mark across the whole screen with «الحياة» beneath it, both scaled to the display, and it steps aside after 1.6 seconds instead of 2.5 so the app is what you see next. The back button, the share and voice options and the three account buttons are all one Lift family now, and signing out clears the copy the phone kept."
+    "ar": "تغيير الألوان رجع بطيء زي ما طلبت: لون كل 9 ثواني بدل 4.5، واللون بيوصل بالتدريج ويمشي بالتدريج. الألوان نفسها اللي اخترتها ما اتغيرتش.",
+    "en": "The colour change is slow again, as you asked: nine seconds a colour instead of 4.5, each one arriving and leaving gradually. The colour sets themselves are unchanged."
   },
   "id_def": 4
 }

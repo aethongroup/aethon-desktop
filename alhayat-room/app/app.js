@@ -384,10 +384,12 @@ const GROUND = 215, GROUND_PULL = 0.12;   // the ground barely follows the accen
    number; with sixteen a fixed pass would walk the new sets in three seconds each, which is the flicker he
    ruled out ("يتغير بالتدريج، لون لون"). So the pass is derived from the dwell: the rate is unchanged, the
    pass is longer, and a colour still arrives gradually and leaves gradually. */
-/* TEN SECONDS HAS TO SHOW IT MOVING. It was 9000ms a colour, so a person looking for ten seconds saw one colour
-   and no change - he has said this twice. 4500ms a colour over twelve colours is a 54-second loop: a colour every
-   4.5 seconds, which is long enough to read the app in it and short enough that ten seconds shows two changes. */
-const DWELL_MS = 4500;
+/* NINE SECONDS A COLOUR, BECAUSE THAT IS WHAT HE ASKED FOR AND WE HAD MOVED IT THE OTHER WAY. 4599277d1 on
+   23 December took this from 9000 to 4500 to make ten seconds show a change; on 30 December he said the colour
+   change is too fast and should be very slow again, so the pace goes back and the palette fix that commit also
+   made stays. The stored `seg: 30000` in state.colour is not read anywhere - it is a leftover of the first
+   draft and the pace has only ever been this constant. */
+const DWELL_MS = 9000;
 const PASS_MS = DWELL_MS * (PALETTE.length - 1);
 const N_STEPS = PALETTE.length - 1;
 /* speed eases to a stop at each end and is fastest in the middle, so the turn is never a jerk */
