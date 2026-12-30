@@ -181,6 +181,13 @@ jobs:
         # AND A FAILING RUN NEVER BLESSES ITS OWN DEBT: the script exits on growth before it writes anything.
         run: |
           set -uo pipefail
+          # THE GROWTH PATH CANNOT BE WAITED FOR, SO IT IS DRIVEN. The red this gate exists for - a surface that
+          # could not be read and is not in the record - is the path a real run almost never takes, and the run
+          # that was meant to prove it never reached the comparison at all: an earlier step in this workflow was
+          # red for another repository's real drift (datum-tv served bytes this repository does not commit).
+          # tools/ci/surface-unreadable.test.sh drives all four paths with a fixture table and a fixture record,
+          # here, on every run, so the red is exercised whether or not the fleet happens to oblige.
+          bash tools/ci/surface-unreadable.test.sh
           node tools/ci/surface-unreadable.mjs --self-test
           # A SKIPPED CHECK IS NOT AN EMPTY SET. Measured on run 52624527388: the served-vs-committed gate above
           # found a real drift (datum-tv serves bytes this repository does not commit), the check step was
