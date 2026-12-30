@@ -307,7 +307,15 @@ jobs:
         # stopped a 3,377-cell fill and twelve locales were never asked. The fix - retry once, then skip that locale
         # and carry on, with the run exiting 0 so the packs it did fill are committed - is graded here, against a
         # stub, before the real door is asked for anything. It costs about twenty seconds and no neurons.
-        run: node tools/release/i18n-rate-skip.test.mjs
+        # THE PROOF'S OWN WORDS ARE KEPT WHERE THE CAUSE STEP CAN READ THEM. Without this, a failure here
+        # leaves the cause step with nothing to grep, and it writes the only true thing it can - "this run
+        # failed and no step named a cause" - which is what run 52744859082 recorded for a proof that had
+        # failed with eight named assertions. A named failure must not arrive as an unnamed one: the fill
+        # guard reads that record, and it refused the next dispatch for a reason nobody could act on.
+        run: |
+          set -uo pipefail
+          node tools/release/i18n-rate-skip.test.mjs 2>&1 | tee /tmp/proof.log
+          exit ${PIPESTATUS[0]}
 
       - name: Fill
         # The script writes the packs it fills into the checkout; nothing is committed from here.
@@ -697,7 +705,7 @@ jobs:
               [ -n "$LINE" ] && break
             done
             if [ -z "$LINE" ]; then
-              LINE=$(grep -hE '^(REFUSED-BEFORE-SPEND|FAIL|COULD-NOT-RUN|REFUSED RECORD)' /tmp/preflight.log /tmp/fill.log 2>/dev/null | head -1 || true)
+              LINE=$(grep -hE '^(REFUSED-BEFORE-SPEND|FAIL|COULD-NOT-RUN|REFUSED RECORD)' /tmp/preflight.log /tmp/fill.log /tmp/proof.log 2>/dev/null | head -1 || true)
             fi
             if [ -z "$LINE" ]; then
               # THE LINE THAT MUST NEVER BE EMPTY. Twenty-two runs failed and none of them named a cause; a step
@@ -711,6 +719,7 @@ jobs:
               *"wrote 0 cell"*) CODE="fill:wrote-nothing" ;;
               *"restamp/invariant"*) CODE="fill:restamp" ;;
               *"pack did not read back"*) CODE="fill:write-back" ;;
+              *"assertion(s) broke"*|*"COULD-NOT-RUN: the fill did not exit"*) CODE="proof:rate-skip" ;;
               *"COULD-NOT-RUN"*) CODE="fill:could-not-run" ;;
               *) CODE="fill:unnamed" ;;
             esac
@@ -724,6 +733,13 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             node -e 'import("./tools/release/ai-spend.mjs").then((m)=>{const [code,line]=process.argv.slice(1);const r=m.spend({product:String(process.env.PRODUCT||"?").toLowerCase(),route:"i18n-fill-run",model:"none",inTokens:0,outTokens:0,ok:false,status:"failed",code,note:line});console.log("booked: "+JSON.stringify(r));})' "$CODE" "$LINE"
           else
+            # A GOOD RUN THAT RECORDS NOTHING IS THE SAME DEFECT AS A BAD ONE THAT NAMES NOTHING. Every
+            # successful entry on this branch is {"ok":true,"code":"","line":""}, so the only place the
+            # PARTIAL line and the cell counts survive - the log - is the one nobody can read back: job
+            # logs are refused over REST and artifacts need a token. So the fill's own summary line goes
+            # into the entry, and the cells block below it already carries what was asked and what landed.
+            LINE=$(grep -hE '^PARTIAL:' /tmp/fill.log 2>/dev/null | head -1 || true)
+            [ -n "$LINE" ] || LINE="filled, and the fill printed no PARTIAL line - the per-locale counts are in the cells block and the artifact"
             echo "this run left no cause to record: it succeeded"
           fi
           OK=$([ "${JOB_STATUS}" = "success" ] && echo 1 || echo 0)
