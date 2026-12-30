@@ -35,7 +35,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from shell_regions import classify, command_positions, quoted_regions_after  # noqa: E402 - the shared answer
+from shell_regions import classify, command_positions, quoted_regions_after, shell_word  # noqa: E402
 
 TOOLS = ('awk',)
 
@@ -66,22 +66,30 @@ def programs(text):
     other quoted arguments produces more false findings than the check is worth.
     """
     classified = classify(text)
+    starts = [0]
+    for i, ch in enumerate(text):
+        if ch == '\n':
+            starts.append(i + 1)
     for line_no, col, word in command_positions(classified):
         if word not in ('awk', 'sed', 'perl'):
             continue
-        for program, open_col, ends_on in quoted_regions_after(classified, line_no, col):
-            if ends_on is None:
-                continue
-            # AN OPTION'S ARGUMENT IS NOT THE PROGRAM. `awk -F'[(,)]' -v label="$2" 'BEGIN{...}'` hands awk two
-            # single-quoted strings, and only the last is a program; taking the first handed awk the field
-            # separator and produced four findings about files that are fine. Measured on this tree 2026-12-30:
-            # the first-argument extractor turned four real awk programs into four false "does not parse"s.
+        base = starts[line_no - 1]
+        # THE PROGRAM'S QUOTE IS FOUND BY THE TOKENIZER, NOT BY SEARCHING FOR THE NEXT APOSTROPHE. A raw search
+        # finds an apostrophe inside a double-quoted sentence on the same line, or a quote several lines below a
+        # call that has no quoted program at all (`awk -f file`), and then reads an unrelated string as the
+        # program: measured 2026-12-30, that produced 30 findings about programs that were fine.
+        candidates = quoted_regions_after(classified, line_no, col)
+        for program, open_col, _ends_on in candidates:
             before = classified_line_text(classified, line_no)[:open_col].rstrip()
             if word == 'awk' and (before.endswith('-F') or re.search(r'-v\s+[A-Za-z_][A-Za-z0-9_]*=$', before)):
                 continue
-            if '\n' not in program.strip():
-                continue
-            yield line_no, word, program
+            word_text, closed, _end = shell_word(text, base + open_col)
+            if not word_text or not closed:
+                break
+            if '\n' not in word_text.strip():
+                break
+            yield line_no, word, word_text
+            break
 
 
 def parses(tool, program):

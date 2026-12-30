@@ -29,7 +29,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from shell_regions import HEREDOC, classify  # noqa: E402 - the shared answer to "which regions is this line"
+from shell_regions import HEREDOC, SINGLE, classify  # noqa: E402 - the shared answer to "which regions is this line"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -117,24 +117,27 @@ def _heredoc_mask(lines):
 def _inner_shell_mask(lines):
     """Lines inside a `bash -c '...'` body, which that inner shell runs and its flags decide.
 
-    The step's own shell is `bash -e`, but a body handed to `bash -c` runs under the flags written on
-    that line, and alhayat-room-desktop-open.yml passes `set -uo pipefail` with no -e there. Reading the
-    inner script as errexit would report a capture that is not skipped.
+    The step's own shell is `bash -e`, but a body handed to `bash -c` runs under the flags written on that line,
+    and alhayat-room-desktop-open.yml passes `set -uo pipefail` with no -e there. Reading the inner script as
+    errexit would report a capture that is not skipped.
+
+    ASKED OF THE TOKENIZER, NOT OF A QUOTE COUNT. The first version toggled on an odd number of apostrophes in a
+    line, which is the same parity guess that read an awk program's own exit as a shell exit: it is wrong for a
+    body whose text carries an apostrophe inside a double-quoted string, and it cannot tell an opener inside a
+    comment from a call.
     """
-    out, open_at = set(), None
-    for n, line in enumerate(lines, 1):
-        if open_at is None:
-            m = re.search(r"\b(?:ba)?sh\s+-c\s+'", line)
-            if m:
-                # count quotes after the opener on this line
-                rest = line[m.end():]
-                if rest.count("'") % 2 == 0 and rest.count("'") > 0:
-                    continue  # opened and closed on the same line
-                open_at = n
+    classified = classify('\n'.join(lines))
+    out, inside = set(), False
+    for line in classified:
+        shell = ''.join(line.text[r.start:r.end] for r in line.regions if r.kind == 'command')
+        if not inside:
+            # The opening quote is its own region, so it is not in `shell`: the call ends the command text.
+            if line.open_quote == SINGLE and re.search(r"\b(?:ba)?sh\s+-c\s*$", shell):
+                inside = True
             continue
-        out.add(n)
-        if line.count("'") % 2 == 1:
-            open_at = None
+        out.add(line.number)
+        if line.open_quote != SINGLE:
+            inside = False
     return out
 
 
@@ -507,6 +510,19 @@ def self_test():
           print("the heredoc body is data, and the || above it is the fix")
           PY
           rc=$?
+""", 0)
+    # AN APOSTROPHE INSIDE AN INNER SHELL BODY'S TEXT USED TO UNMASK THE REST OF THAT BODY. The old mask toggled
+    # on an odd number of apostrophes per line, so `echo "the app's log"` inside a bash -c body ended the mask and
+    # the capture below it was reported - against a body whose flags the step does not decide.
+    case('an apostrophe in an inner shell body does not unmask the capture below it', head + """      - name: inner shell
+        run: |
+          set -e
+          bash -c '
+            echo "the app'"'"'s log, last 40 lines"
+            python3 tools/desktop/open-proof.py --out shots
+            RC=$?
+            exit $RC
+          '
 """, 0)
     case('a capture is allowed where the block cleared errexit', head + """      - name: ask
         run: |

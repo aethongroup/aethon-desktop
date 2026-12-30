@@ -29,6 +29,11 @@ Usage:
 import argparse
 import json
 import os
+
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
+from shell_regions import COMMENT, DOUBLE, HEREDOC, SINGLE, classify, region_at  # noqa: E402
 import re
 import subprocess
 import sys
@@ -246,22 +251,29 @@ def read_program(text, pos):
 def scan(text, path):
     """Every jq invocation in one file's text, as dicts: line, program, expansions, verdict."""
     sites = []
+    classified = classify(text)
     heredocs = heredoc_regions(text)
     assignments = literal_assignments(text)
     for m in re.finditer(r'(?<![\w./-])(--jq|jq)(?![\w./-])', text):
         token = m.group(1)
         line_no = text.count('\n', 0, m.start()) + 1
         line_start = text.rfind('\n', 0, m.start()) + 1
+        line_text = text[line_start:text.find('\n', line_start) if text.find('\n', line_start) >= 0 else len(text)]
         prefix = text[line_start:m.start()]
-        # a comment, or a `jq` inside backticks, is prose about jq and not a call
-        if prefix.lstrip().startswith('#'):
-            continue
-        if prefix.count('`') % 2 == 1:
-            continue
+        # A CALL IS A WORD IN COMMAND TEXT. The three tests this replaces - "the prefix starts with #", "an odd
+        # number of backticks before it", "an odd number of quotes before it" - are the same parity guess that
+        # read an awk program's own exit as a shell exit, in a fourth place. Inside a heredoc body the call still
+        # counts, because the heredoc rules below are about what the shell fills in, so HEREDOC is allowed here
+        # and COMMENT, SINGLE and DOUBLE are not.
         in_any_heredoc = any(a <= m.start() < b for a, b, _ in heredocs)
-        # Inside a heredoc body quotes are ordinary characters, so the parity test only means something on a
-        # real command line.
-        if not in_any_heredoc and (prefix.count("'") % 2 == 1 or prefix.count('"') % 2 == 1):
+        kind = region_at(classified, line_no, m.start() - line_start)
+        if kind in (COMMENT, SINGLE, DOUBLE):
+            continue
+        # INSIDE A HEREDOC BODY, A COMMENT LINE IS STILL PROSE. `cat > "$stub/gh" <<'STUB'` writes a script whose
+        # own comments mention `--jq '...'`; those were skipped before only by accident, because the backticks
+        # around them happened to be odd. The body is not dropped wholesale - a generated script is real code and
+        # its jq calls are real - only its comment lines are.
+        if kind == HEREDOC and line_text.lstrip().startswith('#'):
             continue
         pos = m.end()
         if text[pos:pos + 3].lstrip().startswith(')'):
@@ -341,6 +353,12 @@ def self_test():
          'jq -r . <<\'EOF\n{"a":1}\nEOF\n', 'CONSTANT', None),
         ('jq inside a quoted message is not a call',
          'echo "run jq -r on it later"\n', None, None),
+        # THE CASE THAT CAUGHT THE OLD READER. A call inside a command substitution inside a double-quoted string:
+        # the old test counted one quote before the match, called it "inside a quoted string", and skipped a real
+        # call. Measured 2026-12-30: two real calls were invisible this way (tools/release/dispatch.sh:102,
+        # tools/release/publish-gate.sh:264). The old reader finds 0 calls in this text; this one finds 1.
+        ('a call inside a substitution inside double quotes is still a call',
+         'out="$(jq -r .id < run.json)"\necho "$out"\n', 'CONSTANT', None),
         ('jq named in a comment is prose, not a call',
          '# 0 nothing to fix, 1 a bare `jq -r` in a build script, 3 nothing could be checked.\n', None, None),
         ('a constant program inside an expanding heredoc (nur-android.yml:306)',

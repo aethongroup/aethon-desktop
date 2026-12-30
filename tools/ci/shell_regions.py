@@ -98,6 +98,9 @@ def classify(text):
             regions.append(Region(state, 0, close + 1))
             _pos, unknown, state = _scan(raw, close + 1, regions)
             line = Line(number, raw, regions, unknown)
+            # A line that closes a carried quote and opens another one ends inside the new one; without this the
+            # caller sees open_quote None and treats the rest of the file as command text.
+            line.open_quote = state
             heredoc = _heredoc_from(line)
             out.append(line)
             continue
@@ -267,6 +270,59 @@ def quoted_program(lines, number, col, kind=SINGLE):
     if not got or got[0][2] is None:
         return None
     return got[0][0], got[0][2]
+
+
+def region_at(lines, number, col):
+    """The kind of region the byte at column `col` of line `number` belongs to, or None.
+
+    The caller that asks this is a lint holding a match offset from a regex over the raw text: it needs to know
+    whether the word it found is command text, and the alternative is counting quotes before the match.
+    """
+    for line in lines:
+        if line.number == number:
+            return line.in_region(col)
+    return None
+
+
+def shell_word(text, offset, quote="'"):
+    """The word the shell hands a tool: the quoted and unquoted pieces joined, ending at the first unquoted space.
+
+    Returns (word, closed, end) where closed is False when the text ends inside the quote and end is the offset
+    just past the word.
+
+    WHY A WORD AND NOT A QUOTED REGION. The shell concatenates `'a'"b"'c'` into one word, and this tree writes
+    exactly that to put an apostrophe inside a program: `'... the app'"'"'s log ...'`. A reader that stops at the
+    first closing quote reports every such program as a fragment - measured 2026-12-30: 689 false findings on this
+    tree in one attempt. A reader that carries whole lines forward instead hides the defect the quoted-program lint
+    exists to find, because a bare apostrophe ends the word early and the tool receives a fragment. Joining the
+    pieces the shell joins, and stopping where the shell stops, is the only reading that gets both.
+    """
+    i = text.find(quote, offset)
+    if i < 0:
+        return None, True, offset
+    buf = []
+    while i < len(text):
+        ch = text[i]
+        if ch == quote:
+            j = text.find(quote, i + 1)
+            if j < 0:
+                buf.append(text[i + 1:])
+                return ''.join(buf), False, len(text)
+            buf.append(text[i + 1:j])
+            i = j + 1
+            continue
+        if ch in ' \t\n();|&<>`':
+            break       # the word ends where the shell's own punctuation begins
+        if ch == '"':
+            j = i + 1
+            while j < len(text) and text[j] != '"':
+                j += 2 if text[j] == '\\' else 1
+            buf.append(text[i + 1:j])
+            i = j + 1
+            continue
+        buf.append(ch)
+        i += 1
+    return ''.join(buf), True, i
 
 
 def command_positions(lines):
