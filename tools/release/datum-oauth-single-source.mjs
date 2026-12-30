@@ -64,7 +64,13 @@ const SURFACES = [
   { name: 'lucid-android', dir: 'lucid-android-src/www', origin: 'https://lucid-aethon.pages.dev', callback: { via: 'file', file: 'auth/index.html' }, page: 'own' },
   /* Held to the handler rules and not to the callback rules: this tree ships the desk app, and its
      sign-in page is built in aethongroup/forge, so there is no callback file here to measure. */
-  { name: 'forge-desk', dir: 'forge-desk-src/app',   origin: 'https://aethonforge.pages.dev',  kind: 'source' }
+  { name: 'forge-desk', dir: 'forge-desk-src/app',   origin: 'https://aethonforge.pages.dev',  kind: 'source' },
+  /* REDLINE carries the shared account control and is deployed from this tree, and it was outside every
+     registered surface until 2026-12-31 - so R7 named it and the one-handler check went red on main. It has no
+     auth page of its own: the control is the sheet, and a sign-in from the pill does not come back to a route in
+     this tree, so there is no callback to declare and none is invented here. Registering the directory is what
+     the rule asks for; a callback this tree cannot show would be a claim, not a registration. */
+  { name: 'redline',    dir: 'redline-site',          origin: 'https://redline-monitor.pages.dev' }
   /* FORGE's desk tree holds no auth page and never has in this checkout: https://aethonforge.pages.dev/auth
      is served from aethongroup/forge public/auth.html, registered below as forge-site. Naming a directory
      here that does not hold the page made R4 blame a file for a URL that answers 200 text/html, on every
