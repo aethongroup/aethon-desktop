@@ -71,6 +71,11 @@ jobs:
           gh release download "$PAYLOAD_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'prism-payload-manifest.json' --dir dl
           NAME=$(jq -r '.assets.desktop.name // .assets.source.name // .assets.android.name // empty' dl/prism-payload-manifest.json)
           test -n "$NAME" || { echo "FAIL: the manifest names no source tarball"; exit 1; }
+          # THE NAME THE MANIFEST GAVE IS THE NAME THE UNPACK USES. It is carried out of this step so the next
+          # one cannot reach for a pattern of its own: on run 52735386807 the download succeeded and the unpack
+          # still ran `tar xzf dl/prism-desktop-*.tar.gz`, a name from an older payload shape, so the glob
+          # matched nothing and tar reported a literal pattern - a message that names neither cause nor fix.
+          echo "PAYLOAD_TARBALL=$NAME" >> "$GITHUB_ENV"
           echo "payload source tarball: $NAME"
           gh release download "$PAYLOAD_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$NAME" --dir dl
           ls -l dl
@@ -101,7 +106,11 @@ jobs:
       - name: Build the dmg for x64 and arm64
         run: |
           set -euo pipefail
-          tar xzf dl/prism-desktop-*.tar.gz -C work
+          # Unpack the tarball the fetch step named and proved, and refuse by name when it is not there. A glob
+          # reaching tar is how the 1.0.159 mac cut failed in nineteen seconds with nothing to read.
+          test -n "${PAYLOAD_TARBALL:-}" || { echo "FAIL: the fetch step named no source tarball, so there is nothing to unpack (payload $PAYLOAD_TAG)"; exit 1; }
+          test -f "dl/$PAYLOAD_TARBALL" || { echo "FAIL: this payload carries no file named $PAYLOAD_TARBALL, so the mac leg cannot unpack it (payload $PAYLOAD_TAG)"; exit 1; }
+          tar xzf "dl/$PAYLOAD_TARBALL" -C work
           # The payload carries a crawled shell and the code as it stood when the payload was made. The
           # code is the repo's, so take it from the checkout at the commit this build runs on: a payload
           # that predates a main.js change would otherwise ship that older main.js, and the readback
