@@ -2281,7 +2281,7 @@ jobs:
           fetch-depth: 1
       - name: No literal Worker host, every shim reader uses the variable, every user of it guards it
         run: |
-          bash tools/ci/gate-step.sh 'No literal Worker host, every shim reader uses the variable, every user of it guards it' python3 tools/ci/gate-vs-base.py worker-host/no-literal-worker-host.mjs . node .github/scripts/no-literal-worker-host.mjs .
+          bash tools/ci/gate-step.sh 'No literal Worker host, every shim reader uses the variable, every user of it guards it' python3 tools/ci/gate-vs-base.py worker-host/no-literal-worker-host.mjs node .github/scripts/no-literal-worker-host.mjs .
 
   job-permissions:
     name: A job that only looks cannot change things

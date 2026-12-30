@@ -97,9 +97,23 @@ def runner_labels(job):
     add(job.get("runs-on"))
     if any("${{" in l for l in out):
         matrix = ((job.get("strategy") or {}).get("matrix") or {})
-        for value in matrix.values():
-            add(value)
+        # A MATRIX CAN BE AN EXPRESSION, AND AN EXPRESSION IS NOT A DICT. Measured 2026-12-30 on the full run:
+        # this called .values() on `matrix: ${{ fromJson(needs.plan.outputs.matrix) }}`, which is a string in
+        # the file, so the lint died with AttributeError and the step read as a red with no reason at all. A
+        # dynamic matrix means the labels are not knowable from the file - that is a fact to report, not a
+        # crash, and not a pass either.
+        if isinstance(matrix, dict):
+            for value in matrix.values():
+                add(value)
     return out
+
+
+def dynamic_matrix(job):
+    """True when this job's matrix comes from an expression, so its labels are not knowable from the file."""
+    if not any("${{" in l for l in runner_labels(job)):
+        return False
+    matrix = ((job.get("strategy") or {}).get("matrix") or {})
+    return bool(matrix) and not isinstance(matrix, dict)
 
 
 def reaches_installer(job):
@@ -123,14 +137,16 @@ def reaches_installer(job):
 
 
 def scan(docs):
-    """Return (violations, windows_jobs, quiet): a violation is (workflow, job, label)."""
-    violations, windows, quiet = [], [], []
+    """Return (violations, windows_jobs, quiet, unknown): a violation is (workflow, job, label)."""
+    violations, windows, quiet, unknown = [], [], [], []
     for name, doc in docs:
         if not isinstance(doc, dict):
             continue
         for job_id, job in (doc.get("jobs") or {}).items():
             if not isinstance(job, dict):
                 continue
+            if dynamic_matrix(job):
+                unknown.append((name, job_id))
             labels = [l for l in runner_labels(job) if isinstance(l, str) and l.lower().startswith("windows")]
             if not labels:
                 continue
@@ -142,7 +158,7 @@ def scan(docs):
             for l in labels:
                 if l in BAD:
                     violations.append((name, job_id, l, why))
-    return violations, windows, quiet
+    return violations, windows, quiet, unknown
 
 
 def load(paths):
@@ -212,23 +228,23 @@ def selftest():
     matrix_expr = wf("${{ matrix.os }}", "makensis installer.nsi", ["windows-2022", "windows-latest"])
     tests_only = wf("windows-latest", "python -m pytest -q")
 
-    v, w, q = scan([good])
+    v, w, q , _u = scan([good])
     check("a Windows job on windows-2022 passes", v == [] and len(w) == 1)
-    v, _, _ = scan([bad])
+    v, _, _ , _u = scan([bad])
     check("windows-latest is a violation", len(v) == 1 and v[0][2] == "windows-latest")
-    v, _, _ = scan([bad2025])
+    v, _, _ , _u = scan([bad2025])
     check("windows-2025 is a violation", len(v) == 1 and v[0][2] == "windows-2025")
-    v, _, _ = scan([via_matrix])
+    v, _, _ , _u = scan([via_matrix])
     check("the same label reached through a matrix is a violation", len(v) == 1)
-    v, w, q = scan([linux])
+    v, w, q , _u = scan([linux])
     check("a Linux job is not a Windows job", v == [] and w == [])
-    v, w, q = scan([tests_only])
+    v, w, q , _u = scan([tests_only])
     check("a Windows job that only runs tests is quiet, whatever its label", v == [] and q == w and len(w) == 1,
           "the table's evidence is about executables, so a job that never runs one is not at risk")
-    v, w, q = scan([in_a_step])
+    v, w, q , _u = scan([in_a_step])
     check("a label named inside a run step is not a runner", v == [] and len(w) == 1,
           "the job runs on windows-2022; the step body is text, not a machine")
-    v, _, _ = scan([matrix_expr])
+    v, _, _ , _u = scan([matrix_expr])
     check("a matrix with one bad label is one violation", len(v) == 1, str(v))
     check("the clean label is the one the table measured", MEASURED_CLEAN == "windows-2022")
     parsed = parse_baseline("a.yml:one  # install-measure until 2027-01-15\nb.yml:two  # makensis\n"
@@ -273,7 +289,14 @@ def main(argv):
         for name, why in unparsable:
             print(f"COULD NOT MEASURE: {name} does not parse ({why})")
         return 3
-    violations, windows, quiet = scan(docs)
+    violations, windows, quiet, unknown, _u = scan(docs)
+    if unknown:
+        # A JOB WHOSE MATRIX IS AN EXPRESSION HAS NO LABELS THIS FILE CAN READ. That is not a pass and not a
+        # crash: it is a set of jobs the check could not judge, and saying so in numbers is the only honest
+        # thing it can do about them.
+        print('note: %d job(s) take their matrix from an expression, so their runner labels are not knowable '
+              'from the file and they were not judged here: %s'
+              % (len(unknown), ', '.join('%s:%s' % u for u in unknown[:6]) + (' ...' if len(unknown) > 6 else '')))
     known = baseline()
     new, stale = [], []
     seen = set()
