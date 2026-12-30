@@ -245,6 +245,28 @@ jobs:
           test -s alhayat-room-android-src/app/src/main/assets/content.json || { echo "FAIL: no content.json was generated, so the APK would have no lessons"; exit 1; }
           test -s alhayat-room-android-src/app/src/main/assets/i18n.json || { echo "FAIL: no i18n.json was generated, so the APK would have no strings"; exit 1; }
 
+      - name: The page keeps the sign-in, and the shell has the two methods it calls
+        if: ${{ inputs.feed_only != true }}
+        # A TEST NOTHING RUNS IS A COMMENT. This one drives the page this APK carries in a real Chromium and fails on
+        # the APK as it stood before 80e31085: the page mirrored four keys into AlHayatNative.keep() and the Bridge
+        # class implemented neither keep nor kept, so the page's guard inside a try/catch swallowed every call and a
+        # student was asked to sign in again at the next launch - his words are quoted above the page's half. It runs
+        # before a byte is built, because the pair it checks (the page and the shell) is what this APK ships.
+        #
+        # The exit codes are the distinction this repository uses everywhere: 1 is a defect in the page or the shell,
+        # 3 is COULD-NOT-RUN (no puppeteer, no browser) and it fails the job too, because an unmeasured sign-in is not
+        # a working one. The Chromium is the runner's own; puppeteer-core downloads no browser, so this costs an
+        # install and a few seconds rather than a browser download.
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-audit --no-fund puppeteer-core@26 > /tmp/npm-kept.log 2>&1 || {
+            tail -20 /tmp/npm-kept.log
+            echo "COULD-NOT-RUN: puppeteer-core could not be installed, so the kept-bridge test did not run and this APK's sign-in persistence is unmeasured"
+            exit 3
+          }
+          node alhayat-room/check/kept-bridge.test.mjs
+
       - name: The room web build this package bundles, in the id space the site publishes
         id: webbuild
         if: ${{ inputs.feed_only != true }}
