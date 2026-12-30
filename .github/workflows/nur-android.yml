@@ -657,7 +657,10 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job, and so does a cut that could not measure)
+      # THE TITLE IS WHAT A SCANNER SEES. A planted run's red was read as a genuine defect cascade by another lane
+      # within twenty minutes, because the sentence said PLANTED and the step name did not. The name carries the
+      # state now, so the run page says what the run is before anyone opens it.
+      - name: "The launcher icon inside the built APK is the product's mark ${{ inputs.plant_icon_difference == '1' && '(PLANTED PROOF RUN - a difference is expected, and this step is meant to fail)' || '(a difference fails this job, and so does a cut that could not measure)' }}"
         # A GATE, AND ITS NAME SAYS WHAT IT GATES. This step fails the job when the icon inside the
         # built APK is not the product's mark. It does not fail the job when it could not measure: the
         # tool exits 0 equal, 1 different, 3 could-not-run, and only 1 is a defect in the product.
@@ -1405,7 +1408,9 @@ jobs:
       # than failing a second time for the same reason.
       - name: There is evidence to carry, or this says why not
         id: evidence
-        if: always()
+        # A PLANTED RUN HAS NOTHING TO CARRY AND MUST NOT ADD TWO MORE REDS. The build stops at the icon gate by
+        # design, so there is no evidence directory; failing this step for that reads as a second defect.
+        if: always() && inputs.plant_icon_difference != '1'
         run: |
           set -uo pipefail
           n=$(find ev -type f 2>/dev/null | wc -l | tr -d ' ')
@@ -1433,7 +1438,7 @@ jobs:
       # from pictures that are not there. So the artifact is read back from the API afterwards and
       # the run fails if it is absent or empty.
       - name: Prove the evidence was really saved
-        if: always()
+        if: always() && inputs.plant_icon_difference != '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
