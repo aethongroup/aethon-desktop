@@ -3656,4 +3656,10 @@ html[data-theme][data-btns="5"] [class].picbtns [class].btn-sm:active{transform:
    The ground stays var(--bg), the app's own colour in both modes, so there is no white flash before it. */
 .splash .splash-mark{width:78vmin;height:78vmin;max-width:min(78vmin,640px);max-height:min(78vmin,640px);margin:0 auto}
 .splash .splash-mark .cmark{height:100%;width:auto;max-width:100%;object-fit:contain}
-.splash .wm{display:none}
+/* «الحياة» STAYS UNDER THE MARK. His pick on 17 December was the logo WITHOUT THE RING - no circular text ring
+   around it - not the logo without its name; the name has been under the mark ever since. Hiding it here was
+   reading a loose sentence as an instruction, and a look he already chose does not get removed because a fix
+   made it inconvenient. The name scales with the mark instead of sitting at its old 30px, so the two read as
+   one composition at any screen size. */
+.splash .wm{display:block}
+.splash .wm h1{font-size:clamp(30px,8.5vmin,68px);line-height:1.1}
