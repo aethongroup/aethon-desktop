@@ -109,7 +109,6 @@
  ".github/workflows/redline-android-lang.yml: if ! GH_TOKEN=\"$PICK\" gh release create \"$TAG\" -R \"$EVIDENCE_REPO\" \\ --title \"REDLINE language frames, run $GITHUB_RUN_ID\" \\ --notes \"Frames from the REDLINE la",
  ".github/workflows/redline-android-release.yml: gh release create \"$TAG\" -R \"$DOWNLOADS_REPO\" --draft --title \"REDLINE $TAG\" --notes \"$NOTES\" \"/tmp/$NAME\" \"/tmp/$NAME.sha256\"",
  ".github/workflows/redline-desktop-release.yml: gh release create \"$TAG\" -R aethongroup/redline-downloads --draft --title \"REDLINE $TAG\" --notes-file notes.md redline/out/*",
- ".github/workflows/release-payload.yml: gh release create \"$PAYLOAD_TAG\" --repo \"${{ github.repository }}\" \\ --title \"$PRODUCT payload $PAYLOAD_TAG\" \\ --notes-file notes.txt \\ *.tar.gz *.zip \"$MANIFES",
  ".github/workflows/release.yml: gh release create v1.8.0 out/* --repo ${{ github.repository }} --title \"Desktop apps v1.8.0\" --notes \"Real installers: Windows Setup .exe, macOS .dmg (Apple Sil",
  ".github/workflows/release10.yml: gh release create v1.8.1 out/* --repo ${{ github.repository }} --title \"Desktop apps v1.8.1\" --notes \"Real installers: Windows Setup .exe, macOS .dmg (Apple Sil",
  ".github/workflows/release11.yml: gh release create v1.8.2 out/* --repo ${{ github.repository }} --title \"Desktop apps v1.8.2\" --notes \"Real installers: Windows Setup .exe, macOS .dmg (Apple Sil",

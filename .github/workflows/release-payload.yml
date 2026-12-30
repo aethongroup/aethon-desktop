@@ -873,7 +873,16 @@ jobs:
             4) : ;;
             *) echo "COULD-NOT-RUN: the release lookup for $PAYLOAD_TAG answered $rc, so whether it exists is unknown. Nothing was created."; exit 1 ;;
           esac
+          # A CREATE THAT NAMES NO COMMIT GETS WHATEVER main IS AT THAT SECOND, and then the provenance check
+          # below cannot recognise the object as its own. Measured 2026-12-30 on run 52772289844 (lucid 1.10.186):
+          # the run was dispatched for c96423daf, the ORION android commit 668f2c6cf56 landed 43 seconds into the
+          # pack, and the create cut the tag from that second's main - so the published payload tag pointed at a
+          # commit with nothing to do with the payload, and the check refused the run's own object AFTER the
+          # release was already published, painting a red run on a release that succeeded. The commit this run
+          # publishes is its own sha: the tree the version being released lives in, which the pack step names as
+          # TREE_COMMIT and the bump below commits to.
           gh release create "$PAYLOAD_TAG" --repo "${{ github.repository }}" \
+            --target "$GITHUB_SHA" \
             --title "$PRODUCT payload $PAYLOAD_TAG" \
             --notes-file notes.txt \
             *.tar.gz *.zip "$MANIFEST" payload.json payload.stamp.txt *.sha256
