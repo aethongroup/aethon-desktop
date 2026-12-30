@@ -711,7 +711,11 @@
     const d = await api("/send", { token: token(), name: myName(), group: S.open, text: text, kind: kind, fmt: fmt });
     S.busy = false;
     if (d && d.ok) { S.kind = "msg"; }
-    else { S.err = d && d.error ? d.error : "send_failed"; inp.value = text; }
+    /* THE ROOM WRITES THE SENTENCE, SO THE ROOM'S SENTENCE IS WHAT HE READS. A refusal comes back as
+       { ok:false, error, say } where `error` is a code for a program and `say` is the line written for the person -
+       "This is a test account, so it may not post in a class room", or the one that asks the office to add his name.
+       This showed the code and kept the words, which is the same as showing nothing. */
+    else { const why = d && (d.say || d.error); S.err = why || "send_failed"; inp.value = text; }
     paint();
   }
   /* A GROUP LINK, NOT ANY URL. WhatsApp group invites are chat.whatsapp.com/<code>, Telegram ones are t.me/<name>

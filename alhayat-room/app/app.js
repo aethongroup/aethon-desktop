@@ -2828,10 +2828,23 @@ async function sendMsg() {
   const text = inp.value.trim();
   inp.value = "";
   try {
-    await fetch(ROOM + "/send", {
+    /* A REFUSED MESSAGE IS NOT A SENT MESSAGE, AND THE STUDENT HAS TO BE TOLD. Measured 2026-12-30: this call
+       ignored the answer entirely, so a write the room refused - not enrolled, a test account, a class that has
+       ended - looked exactly like a write that worked, and the words simply vanished. The room answers a refusal
+       as HTTP 403 with { ok:false, error, say } where `say` is the sentence written for the person, and it sends
+       nothing on the socket for it: the socket carries hello, presence, chat, relay, signal and pong, and no
+       refusal event exists to listen for. So the refusal is read here, from the answer, and shown where he is
+       looking. An answer that carries neither sentence leaves the old behaviour rather than inventing words. */
+    const r = await fetch(ROOM + "/send", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ name: MY_NAME(), device: DEVICE, text, token: LS.get("ah.token", null) })
     });
+    if (r && r.ok === false) {
+      let d = null;
+      try { d = await r.json(); } catch (e) { d = null; }
+      const why = d && (d.say || d.error);
+      if (why) toast(String(why));
+    }
   } catch { toast(t("room_offline")); }
 }
 
