@@ -76,6 +76,11 @@ jobs:
           RF_STRICT_COMPARE: '1'
           RF_SIDECAR_READS: '1'
           ROUTE_FRESHNESS_BASELINE: ${{ github.workspace }}/tools/release/dup-baseline.json
+          # THE TABLE HAS A HOME HERE. Its default is /downloads/route-duplicates-full.md, which is where a local
+          # run keeps it and which does not exist on a runner: the first real run of this workflow read both
+          # lists (2134 and 35 releases), printed every verdict, and then died with FileNotFoundError writing
+          # the table (run 52688102142). downloads-page.yml already sets this; the new caller did not.
+          ROUTE_FRESHNESS_TABLE: /tmp/route-duplicates-full.md
         run: |
           set -uo pipefail
           python3 tools/release/route-freshness.py 2>&1 | tee /tmp/cross-check.txt

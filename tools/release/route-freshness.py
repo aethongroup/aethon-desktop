@@ -544,8 +544,18 @@ def write_full_table(found, served, path):
             lines.append(f"| {g['tag']} | {g['published']} | {g.get('size')} | {dig or '-'} | {mark} |")
         lines.append("")
     lines.append(f"Total: {len(found)} names, {sum(len(g) for _, g in found)} published assets.")
-    with open(path, "w") as fh:
-        fh.write("\n".join(lines) + "\n")
+    try:
+        with open(path, "w") as fh:
+            fh.write("\n".join(lines) + "\n")
+    except OSError as e:
+        # A PATH THAT CANNOT BE WRITTEN IS COULD-NOT-RUN, NOT A TRACEBACK. The default lives at
+        # /downloads/route-duplicates-full.md, which is a local run's home and does not exist on a runner: the
+        # first run of route-cross-check read both lists, printed every verdict, and ended in FileNotFoundError
+        # (52688102142), which reads like a bug in the check rather than a path it was never given.
+        print("COULD-NOT-RUN: the full duplicate table could not be written to %s (%s), so the counts above were "
+              "measured but the table was not kept. Set ROUTE_FRESHNESS_TABLE to a directory this run can write."
+              % (path, e))
+        raise SystemExit(3)
     return path
 
 
