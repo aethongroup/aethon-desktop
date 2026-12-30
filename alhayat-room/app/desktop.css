@@ -176,3 +176,7 @@
    A payload push, sent on purpose to start a deploy. B (a check-only push) and C (another payload push) follow
    seconds later. What must be true afterwards: A's deploy completes rather than being replaced, B's deploy job is
    skipped and B does not touch the lane at all, and C's deploy queues behind A. Read the runs, not this note. */
+
+
+/* ============ THE LANE'S PROOF, C OF 3 ============
+   The second payload push of the trio. It queues behind A rather than replacing it, and both deploys finish. */
