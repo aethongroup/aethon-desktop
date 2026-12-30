@@ -50,3 +50,22 @@ if ! run /tmp/gc-restored.txt; then
 fi
 
 echo "PASS: a clean tree is accepted, a hand-edited generated page is refused by name, and restoring it is accepted again"
+
+# A FILTER MUST NOT MAKE A CHECK IMPOSSIBLE TO PASS. `--only 'desk console page'` used to filter out the
+# console-bundle step that writes the temp bundle, so the page check compared against a file that was never
+# made and reported COULD-NOT-MEASURE on a clean tree. Measured 2026-12-31: the full run was green and the
+# same check under --only could not measure. This case fails if that comes back, in either direction.
+( cd "$TMP" && node tools/release/generated-copies.mjs --only 'desk console page' >/tmp/gc-only.txt 2>&1 )
+if grep -q 'COULD-NOT-MEASURE' /tmp/gc-only.txt; then
+  echo "FAIL: --only on a page check could not measure - the bundle step it depends on was filtered out"
+  tail -3 /tmp/gc-only.txt; exit 1
+fi
+if grep -q '^FAIL' /tmp/gc-only.txt; then
+  echo "FAIL: --only on the desk console page refused a clean tree"
+  tail -3 /tmp/gc-only.txt; exit 1
+fi
+if ! grep -q 'ok    desk console page' /tmp/gc-only.txt; then
+  echo "FAIL: --only on the desk console page did not run the check at all"
+  tail -3 /tmp/gc-only.txt; exit 1
+fi
+echo "PASS: --only on a page check measures the copy instead of reporting that it could not"

@@ -76,6 +76,7 @@ const CHECKS = [
   },
   {
     name: 'desk console page',
+    needsBundle: true,
     run: () => execFileSync('node', ['tools/release/console-page-sync.mjs', '--check', '--bundle', BUNDLE_PATH], { encoding: 'utf8', stdio: 'pipe' }),
     fix: ['node', ['tools/release/console-page-sync.mjs', '--write']],
   },
@@ -126,8 +127,14 @@ function sweep() {
   let bad = 0, couldNotRun = 0;
   const failed = [];
   const details = [];
+  /* A CHECK THAT READS THE BUNDLE CANNOT PASS WITHOUT THE STEP THAT WRITES IT. `--only 'desk console page'`
+   * used to filter out the bundle step and then report COULD-NOT-MEASURE for the page, because the temp
+   * bundle it compares against had never been made - a filter that makes a check impossible to pass is the
+   * instrument answering a question nobody asked. Measured 2026-12-31: the full run was green and the same
+   * check under --only could not measure. So the bundle step runs whenever any selected check needs it. */
+  const bundleNeeded = CHECKS.some((c) => c.needsBundle && wanted(c.name));
   for (const c of CHECKS) {
-    if (!wanted(c.name)) continue;
+    if (!wanted(c.name) && !(c.needsBundle === undefined && bundleNeeded && c.name === 'console bundle')) continue;
     try {
       const out = c.run();
       if (!quiet) process.stdout.write(out.endsWith('\n') ? out : out + '\n');
