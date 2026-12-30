@@ -97,6 +97,18 @@ jobs:
           printf '%s\n' "$OUT"
           printf '%s\n' "$OUT" | grep -q '^payload=true' && echo "payload=true" >> "$GITHUB_OUTPUT" || echo "payload=false" >> "$GITHUB_OUTPUT"
 
+      - name: Say in the summary that this run published nothing
+        # A GREEN THAT CANNOT BE TOLD FROM A REAL ONE IS THE SHAPE THIS LANE SPENT THE NIGHT REMOVING. A push that
+        # carries no payload ends "success" with every deploy job skipped, and a reader scanning the runs list sees
+        # a pass where the honest reading is "this push deployed nothing". GitHub has no neutral conclusion, so the
+        # run's own summary says it in the first line, which is where a person looks before the log.
+        if: steps.ask.outputs.payload != 'true'
+        shell: bash
+        run: |
+          set -uo pipefail
+          line='**This run published nothing.** No file under alhayat-room/app or alhayat-room-android-src changed in this push, so the deploy, the APK cut and the readback were skipped. The checks above ran and their verdicts stand; this run says nothing about the site.'
+          printf '%s\n' "$line" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$line"
   # THE CHECKS RUN ON EVERY PUSH, INCLUDING A PUSH THAT TOUCHES NOTHING BUT A CHECK. No secrets, no account,
   # nothing published: this job exists so that a change to the thing that decides can make the workflow say
   # something different.
