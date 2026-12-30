@@ -548,7 +548,14 @@ jobs:
         shell: bash
         run: |
           set +e
-          apk="$GITHUB_WORKSPACE"/forge-android-src/app/build/outputs/apk/release/app-release.apk
+          # THE APK THIS WORKFLOW ACTUALLY BUILDS. Measured 2026-12-30: this gate read
+          # forge-android-src/app/build/outputs/apk/release/app-release.apk and said "not in this checkout" on
+          # two runs and two commits, because build.sh builds into $RUNNER_TEMP/forge-src and leaves the signed
+          # apk at forge-android-src/forge.apk, which the build step copies to
+          # $GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk - the file every other step in this workflow
+          # reads. The gradle path is never produced here, so the gate was asking a question about a tree this
+          # build does not write. A gate that cannot see the thing it judges reds a correct cut forever.
+          apk="$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
           if [ ! -f "$apk" ]; then
             echo "COULD-NOT-RUN: $apk is not in this checkout, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
             echo "::error title=No built APK for this product::the icon in $apk was not measured"
