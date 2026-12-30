@@ -2,6 +2,10 @@
 
 Each line: English // العربي. This file is shown inside the app ("What's new") and used for release notes.
 
+## 2.2.102 - 2026-12-30
+- The console page's dark theme no longer carries the glow, the light theme's corner wash is gone, and the buttons take the colour cycle again. // صفحة الكونسول: الوضع الغامق مبقاش فيه الجلو، وغسيل الكورنر في الوضع الفاتح اتشال، والزرارات رجعت تاخد دورة الألوان.
+- A page that changes now carries a new id, so a browser that already had the old shell fetches the new one instead of keeping what it had. // الصفحة اللي بتتغيّر بقى ليها معرّف جديد، فالمتصفح اللي كان معاه الشكل القديم بيجيب الجديد بدل ما يفضل شايله.
+- The product's number is written in one place and every surface is stamped from it, so the app and the site carry the same number again. // رقم المنتج بقى مكتوب في مكان واحد وكل واجهة بتاخد ختمها منه، فالتطبيق والموقع بقوا شايلين نفس الرقم تاني.
 ## 2.2.101 - 2026-12-29
 - Undo, redo and duplicate in the editor now read the key you pressed rather than the letter your keyboard layout produces, so Ctrl+Z works on an Arabic layout, where it used to arrive as Ctrl+ئ. // التراجع والإعادة والتكرار في المحرر بقوا بيقروا الزرار اللي ضغطته مش الحرف اللي تخطيط الكيبورد بيطلعه، فالـ Ctrl+Z بقى يشتغل على كيبورد عربي، بعد ما كان بيوصل Ctrl+ئ.
 - Delete my account in Settings now actually deletes it: the button was there and the policy promised it, and the server answered "method not allowed", so the only way out was an email. // "احذف حسابي" في الإعدادات بقى بيمسح الحساب فعلاً: الزرار كان موجود والسياسة وعدت بيه، والخادم كان بيرد "method not allowed"، فكان مفيش طريقة تخرج غير إيميل.
