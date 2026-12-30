@@ -56,6 +56,13 @@
     opacity: .16;
     -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,.9), rgba(0,0,0,0) 88%);
     mask-image: linear-gradient(180deg, rgba(0,0,0,.9), rgba(0,0,0,0) 88%); }
+  #cards { flex: 0 0 auto; }
+  .sofar { margin: 14px 20px 0; }
+  /* the kept-in value is long: the sheet stays one screen wide and the value wraps inside it */
+  .colophon { margin: 18px 18px 0; width: auto; max-width: calc(100% - 36px); box-sizing: border-box; }
+  .colophon .sofar-row { display: flex; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+  .colophon .sofar-row span, .colophon .sofar-row b { min-width: 0; overflow-wrap: anywhere; }
+  .colophon .sofar-row b { text-align: right; }
 </style>
 <link rel="stylesheet" href="fill.css">
 </head>
@@ -80,6 +87,13 @@
   <p class="voice" id="sVoice">Nothing has been accessioned yet. A link pasted below takes number 0001, and this page re-sets itself from the real figures.</p>
   <div class="blank"></div>
 </div>
+  <div class="colophon">
+    <div class="sofar-h">how this register is kept</div>
+    <div class="sofar-row"><span>kept in</span><b>this browser's own storage</b></div>
+    <div class="sofar-row"><span>quota</span><b id="sQuota">—</b></div>
+    <div class="sofar-row"><span>index</span><b id="sIndex">1 entry</b></div>
+    <p class="voice">Nothing here is a placeholder row. The register lists what exists and nothing else, and it is written from the same figures the top of the page prints.</p>
+  </div>
 <div class="form">
   <label for="url">accession a new item</label>
   <div class="line">
@@ -106,6 +120,8 @@
       document.getElementById('sBytes').textContent = S.bytes(m.bytes);
       document.getElementById('sLast').textContent = m.files.length ? new Date(m.files[0].addedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
       document.getElementById('sNext').textContent = '№ ' + pad(m.fileCount + 1);
+      document.getElementById('sQuota').textContent = (m.storage && m.storage.quota) ? S.bytes(m.storage.quota) : 'not reported by this browser';
+      document.getElementById('sIndex').textContent = m.fileCount + (m.fileCount === 1 ? ' entry' : ' entries');
       document.getElementById('sVoice').textContent = m.fileCount
         ? 'Every line above is a figure this browser reported, not a drawing of one. The next accession takes number ' + pad(m.fileCount + 1) + '.'
         : 'Nothing has been accessioned yet. A link pasted below takes number 0001, and this page re-sets itself from the real figures.';

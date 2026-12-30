@@ -50,6 +50,9 @@
   [data-theme="night"] .transport button { background: linear-gradient(180deg, #3a3f47, #23272d); color: #e7e9ee; border-color: rgba(255,255,255,.12); }
   .note { font-size: 10px; opacity: .65; padding: 10px 2px 26px; }
   .empty { padding: 18px 2px; font-size: 11px; opacity: .7; }
+  .bay { margin: 12px 0 0; }
+  .bay-row { display: flex; justify-content: space-between; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; padding: 6px 2px; border-bottom: 1px solid rgba(0,0,0,.12); opacity: .85; }
+  .bay .voice { font-size: 10.5px; line-height: 1.5; opacity: .6; margin: 8px 0 0; text-transform: none; letter-spacing: 0; }
 </style>
 <link rel="stylesheet" href="fill.css">
 </head>
@@ -66,6 +69,12 @@
     <div class="meter"><svg viewBox="0 0 100 46" id="m2"><path d="M6 40 A44 44 0 0 1 94 40" fill="none" stroke="rgba(0,0,0,.18)" stroke-width="5"/><path id="n2" d="M6 40 A44 44 0 0 1 94 40" fill="none" stroke="#c98a1f" stroke-width="5" stroke-dasharray="0 200"/></svg><span>fetched</span></div>
   </div>
   <div class="tracks" id="tracks"></div>
+  <div class="bay">
+    <div class="bay-row"><span>units loaded</span><b id="bayUnits">0</b></div>
+    <div class="bay-row"><span>bay</span><b id="bayState">empty, and that is the reading</b></div>
+    <div class="bay-row"><span>transport</span><b id="bayTr">stopped</b></div>
+    <p class="voice">A rack holds what is loaded in it. Nothing on this deck is a reserved slot.</p>
+  </div>
   <div class="transport">
     <span class="knob"></span>
     <input id="url" inputmode="url" placeholder="link to record">
@@ -87,13 +96,18 @@
     if (el) el.setAttribute('stroke-dasharray', (ARC * Math.max(0.02, Math.min(1, frac))).toFixed(1) + ' 400');
   }
 
-  function blanks(n) { var out = ''; for (var i = 0; i < Math.max(4, 9 - n); i++) out += '<div class="tr blank"><span class="no">' + String(n + i + 1).padStart(2, '0') + '</span><span class="grow" style="opacity:.35">—</span></div>'; return out; }
+  /* A rack shows the units in it. Eight dash rows read as eight files that failed to load, so there are none:
+     the bay readout below says how many are loaded and what the bay holds. */
+  function blanks(n) { return ''; }
   function paint() {
     S.summary().then(function (m) {
       document.getElementById('big').textContent = m.fileCount;
       document.getElementById('sub').textContent = S.lang() === 'ar' ? 'مقطع' : 'tracks';
       document.getElementById('sub2').textContent = S.bytes(m.bytes);
       document.getElementById('mode').textContent = m.downloads ? 'PLAYED ' + m.downloads : 'STANDBY';
+      document.getElementById('bayUnits').textContent = m.fileCount;
+      document.getElementById('bayState').textContent = m.fileCount ? 'loaded' : 'empty, and that is the reading';
+      document.getElementById('bayTr').textContent = (m.watchSeconds || 0) > 0 ? Math.round(m.watchSeconds) + 's played' : 'stopped';
       needle('n1', m.storage && m.storage.quota ? m.storage.usage / m.storage.quota : Math.min(1, m.bytes / (50 * 1024 * 1024)));
       needle('n2', Math.min(1, m.downloads / 10));
       var host = document.getElementById('tracks');

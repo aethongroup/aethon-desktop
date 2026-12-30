@@ -1,5 +1,10 @@
-/* Shared layout repair: every direction fills the phone screen instead of stopping halfway down it, and no
-   flex row is allowed to push the page wider than the viewport. */
+/* Shared layout repair: no flex row may push the page wider than the viewport, and a page's own blocks sit at
+   their own height instead of stretching to fill the phone.
+   The second rule is the fix for a whole class of defect: while the main block had flex:1, deleting an empty
+   slot or a dash row did not remove the void, it handed the space to the next element, so a page with one file
+   in it showed one real thing and then a long bare band. A page now ends where its content ends; a form that
+   belongs at the foot is pinned with margin-top:auto, and the space between is filled with the direction's own
+   material rather than with nothing. */
 html { height: 100%; }
 body { min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
 input, button, select, textarea { min-width: 0; max-width: 100%; }
@@ -15,36 +20,53 @@ body > .strip { flex: 0 0 auto; }
 body > .counters { margin-top: auto; }
 
 /* d3 archive: the register card area grows and keeps ruled paper under the last entry */
-body > #cards { flex: 1; }
+body > #cards { flex: 0 0 auto; }
 body > .form { margin-top: auto; }
 
+/* d3: a value in the colophon is long enough to widen the sheet past the phone, which as a centred flex item
+   clips it on both sides. Values wrap inside the sheet instead, so the page stays exactly one screen wide. */
+body > .masthead, body > .sofar, body > .colophon, body > .form { max-width: 100%; box-sizing: border-box; }
+.colophon .sofar-row, .sofar .sofar-row { flex-wrap: wrap; gap: 4px 12px; }
+.colophon .sofar-row span, .colophon .sofar-row b, .sofar .sofar-row span, .sofar .sofar-row b { min-width: 0; overflow-wrap: anywhere; }
+
 /* d4 arcade: the cabinet fills the screen */
-body > .cab { flex: 1; display: flex; flex-direction: column; }
-.cab > .tiles { flex: 1; align-content: stretch; }
+body > .cab { flex: 0 0 auto; margin: auto 0; display: flex; flex-direction: column; }
+.cab > .tiles { flex: 0 0 auto; align-content: start; }
 .cab .slot { border: 2px dashed #3a2470; border-radius: 14px; min-height: 108px; display: grid; place-items: center; font-size: 9px; letter-spacing: .2em; text-transform: uppercase; opacity: .4; }
 .cab > .foot { margin-top: auto; }
 
 /* d5 deck: the deck is the screen */
-body > .deck { flex: 1; display: flex; flex-direction: column; }
-.deck > .tracks { flex: 1; }
+body > .deck { flex: 0 0 auto; margin: auto 0; display: flex; flex-direction: column; }
+.deck > .tracks { flex: 0 0 auto; }
 
 /* d7 issue: the letters box is pinned to the foot of the page */
-body > .letters { margin-top: auto; }
+body > .letters { margin-top: 18px; }
 
 /* d8 tapes: the shelf takes the slack, the recorder sits at the bottom */
-body > .shelf { flex: 1; }
+/* d8 tapes: the shelf is the thing on the page, so it takes the height and the cassette fills it. The recorder
+   follows the shelf at the foot; the auto margin is gone because it was eating the height the shelf needed. */
+body > .shelf { flex: 1 1 auto; }
+body > .about { flex: 0 0 auto; }
+body > .head { flex: 0 0 auto; }
+body > .rec { margin-top: 0; }
 
 /* d9 instruments: the manifest takes the slack */
-body > .panel { flex: 1; }
-.panel > .readout { flex: 1; display: flex; flex-direction: column; }
-.readout > #rows { flex: 1; }
+body > .panel { flex: 0 0 auto; margin: auto 0; }
+.panel > .readout { flex: 0 0 auto; display: flex; flex-direction: column; }
+.readout > #rows { flex: 0 0 auto; }
 
 /* d10 poster: the table takes the slack */
-body > .poster { flex: 1; display: flex; flex-direction: column; }
+body > .poster { flex: 1 1 auto; margin: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.poster > * { flex: 0 0 auto; }
 .poster > table { flex: 0 0 auto; }
 .poster { }
 .poster > table td { vertical-align: top; }
-.poster > .add { margin-top: auto; }
+.poster > .add { margin-top: 10px; }
+.cab > .add { margin-top: 10px; }
+
+/* d4, d5 and d10 are objects, not pages: a cabinet, a deck and a printed sheet sit on a surface. When what they
+   hold is shorter than the phone, the object is centred on the surface instead of being stretched, which is how
+   each one reads as finished with one file in it. d8 does the same for the shelf, with the recorder at the foot. */
 
 /* d6 sky is fixed-position and already full bleed */
 

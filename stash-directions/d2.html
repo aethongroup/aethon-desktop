@@ -52,6 +52,12 @@
   .counters b { display: block; font-size: 17px; color: var(--amber); font-weight: 400; }
   [data-theme="day"] .counters b { color: #a4550a; }
   .empty { margin: 0 18px; padding: 26px 12px; text-align: center; border: 1px dashed rgba(255,179,71,.4); border-radius: 4px; font-size: 12px; opacity: .8; }
+  .programme { margin: 18px 16px 0; }
+  .programme .kicker { font-size: 9px; letter-spacing: .22em; text-transform: uppercase; opacity: .6; margin-bottom: 8px; }
+  .p-row { display: flex; justify-content: space-between; font-size: 11.5px; padding: 7px 0; border-bottom: 1px solid rgba(255,190,120,.16); }
+  .p-row span { opacity: .65; }
+  .p-row b { font-weight: 500; }
+  .programme .voice { font-size: 11.5px; line-height: 1.6; opacity: .7; margin: 12px 0 0; }
 </style>
 <link rel="stylesheet" href="fill.css">
 </head>
@@ -63,6 +69,14 @@
   <div class="now" id="now">—</div>
 </div>
 <div class="strip" id="strip"></div>
+<div class="programme">
+  <div class="kicker">the programme</div>
+  <div class="p-row"><span>feature</span><b id="pName">nothing on the reel</b></div>
+  <div class="p-row"><span>length</span><b id="pLen">not read by this browser</b></div>
+  <div class="p-row"><span>format</span><b id="pFmt">—</b></div>
+  <div class="p-row"><span>screened</span><b id="pWhen">never</b></div>
+  <p class="voice">A reel is a programme, not a list. Add a link and it becomes the next feature on this reel; the frames above are the films' own first seconds.</p>
+</div>
 <div class="reel">
   <div class="row"><span>on the reel</span><b id="rFiles">0</b></div>
   <div class="row"><span>held</span><b id="rBytes">0 B</b></div>
@@ -94,6 +108,11 @@
     S.summary().then(function (m) {
       document.getElementById('cFiles').textContent = m.fileCount;
       document.getElementById('cFilesL').textContent = m.fileCount === 1 ? 'reel' : 'reels';
+      var f0 = m.files[0];
+      document.getElementById('pName').textContent = f0 ? f0.name : 'nothing on the reel';
+      document.getElementById('pLen').textContent = (f0 && f0.durationMs) ? Math.round(f0.durationMs / 1000) + 's' : 'not read by this browser';
+      document.getElementById('pFmt').textContent = f0 ? (f0.name.split('.').pop() || '—').toUpperCase() : '—';
+      document.getElementById('pWhen').textContent = (m.watchSeconds || 0) > 0 ? Math.round(m.watchSeconds) + 's watched' : 'never';
       document.getElementById('cBytes').textContent = S.bytes(m.bytes);
       document.getElementById('cDl').textContent = m.downloads;
       document.getElementById('rFiles').textContent = m.fileCount;

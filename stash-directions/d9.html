@@ -43,6 +43,10 @@
   .add button { font: inherit; font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase; padding: 0 14px; border-radius: 6px;
                 border: 1px solid #35d07f; color: #35d07f; background: transparent; }
   .note { font-size: 10px; opacity: .6; min-height: 12px; }
+  .sys { margin: 12px 0 0; }
+  .sys-h { font-size: 9px; letter-spacing: .22em; text-transform: uppercase; opacity: .5; margin-bottom: 6px; }
+  .sys-row { display: flex; justify-content: space-between; font-size: 11px; padding: 6px 2px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .sys-row span { opacity: .55; letter-spacing: .1em; text-transform: uppercase; font-size: 9.5px; }
 </style>
 <link rel="stylesheet" href="fill.css">
 </head>
@@ -70,6 +74,13 @@
   <div class="readout">
     <div class="h">manifest</div>
     <div id="rows"></div>
+  </div>
+  <div class="sys">
+    <div class="sys-h">systems, in words</div>
+    <div class="sys-row"><span>storage</span><b id="sy1">—</b></div>
+    <div class="sys-row"><span>offline</span><b id="sy2">served from this browser's cache</b></div>
+    <div class="sys-row"><span>watched</span><b id="sy3">0s</b></div>
+    <div class="sys-row"><span>failed</span><b id="sy4">none</b></div>
   </div>
   <div class="add">
     <input id="url" inputmode="url" placeholder="https://…">
@@ -104,7 +115,10 @@
       lamp('l4', m.failures > 0, 'on');
       document.getElementById('rows').innerHTML = (m.fileCount ? m.files.map(function (f) {
         return '<a class="r" href="player.html?id=' + encodeURIComponent(f.id) + '"><b>' + esc(f.name) + '</b><span>' + S.bytes(f.size) + '</span></a>';
-      }).join('') : '') + blanks(m.fileCount) + fills();
+      }).join('') : '<div class="r" style="opacity:.6"><b>no files loaded</b><span>00</span></div>') + fills();
+      document.getElementById('sy1').textContent = m.fileCount + (m.fileCount === 1 ? ' file, ' : ' files, ') + S.bytes(m.bytes);
+      document.getElementById('sy3').textContent = Math.round(m.watchSeconds || 0) + 's';
+      document.getElementById('sy4').textContent = m.failures ? m.failures + ' failed' : 'none';
     });
   }
   function add() {
