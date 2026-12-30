@@ -92,6 +92,32 @@ a review. Keep quoted prose out of `${...:+...}`: use an `if`, or put the senten
 It belongs beside the `set -e` note for the same reason: a file that will not parse and a file whose self-test
 cannot fail both read as "this guard is fine" when nobody runs it.
 
+## What correct looks like
+
+A sweep that only reports defects teaches nobody what to copy. Three invocations checked by hand on
+2026-12-30, all correct, all the same discipline - capture the code, map every documented ending, and make the
+`*` case refuse rather than pass:
+
+```bash
+# a pipe for the log, the code from the pipe, not from tee
+bash tools/release/deploy-readback.sh ... 2>&1 | tee /tmp/readback.txt
+RB=${PIPESTATUS[0]}
+bash tools/release/gate-exit.sh "the read-back" "$RB" /tmp/readback.txt
+
+# a command substitution under set +e, the code on the next line, every ending mapped
+set +e
+ASK_OUT=$(bash tools/release/ask-router-deploy.sh 2>&1)
+ASK_RC=$?
+set -e
+case "$ASK_RC" in
+  0) ;;
+  3) echo "COULD-NOT-MEASURE: ..."; exit 3 ;;
+  *) echo "FAIL: ..."; exit 1 ;;
+esac
+```
+
+The `*)` arm is the part that matters: a guard that grows a new ending must not fall into a pass.
+
 ## What a fix looks like
 
 Do not weaken the assertion — add the case that reaches the branch. The two fixes from 2026-12-30:
