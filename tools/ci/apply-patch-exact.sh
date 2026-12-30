@@ -40,6 +40,12 @@ files=$(grep -E '^\+\+\+ ' "$patch" | sed -E 's#^\+\+\+ (b/)?##')
 git -C "$root" apply --check "$patch" 2>/tmp/ape.err || {
   echo "FAIL: the patch does not apply to the tree in front of me: $(head -2 /tmp/ape.err | tr '\n' ' ')" >&2; exit 1; }
 git -C "$root" apply "$patch" || { echo "FAIL: the patch passed --check and then failed to apply: $(head -2 /tmp/ape.err | tr '\n' ' ')" >&2; exit 1; }
+# A PATCH THAT CREATES A FILE IS STILL A CLAIM, AND `git diff` DOES NOT SHOW AN UNTRACKED FILE. Measured 2026-12-30 on
+# ORION's 0064: the new build/tests/boot-claims-row.sh has the hunk "@@ -0,0 +1,N @@", the tree showed nothing for it,
+# and a correct patch was refused as a wrong landing. Intent-to-add makes the new file visible to the comparison.
+for f in $files; do
+  git -C "$root" ls-files --error-unmatch "$f" >/dev/null 2>&1 || git -C "$root" add -N -- "$f" >/dev/null 2>&1 || true
+done
 
 # THE COMPARISON IS HUNK FOR HUNK, BODY AND HEADER, against what the patch asked for. Header numbers alone
 # cannot be compared: the patch's hunks carry the sender's context width, and a -U0 diff of the applied tree
@@ -77,6 +83,7 @@ PYCMP
 then
   echo "FAIL: the context matched somewhere else, so this is a wrong landing and the tree is put back." >&2
   git -C "$root" apply -R "$patch" >/dev/null 2>&1 || echo "WARNING: the revert failed, inspect $root by hand" >&2
+  git -C "$root" reset -q -- $files >/dev/null 2>&1 || true
   exit 2
 fi
 echo "applied exactly: $(printf '%s\n' "$files" | paste -sd' ' -), $(printf '%s\n' "$claimed" | wc -l | tr -d ' ') hunk(s), every one at the line the patch names"
