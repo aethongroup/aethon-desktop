@@ -67,10 +67,12 @@ const SURFACES = [
   { name: 'forge-desk', dir: 'forge-desk-src/app',   origin: 'https://aethonforge.pages.dev',  kind: 'source' },
   /* REDLINE carries the shared account control and is deployed from this tree, and it was outside every
      registered surface until 2026-12-31 - so R7 named it and the one-handler check went red on main. It has no
-     auth page of its own: the control is the sheet, and a sign-in from the pill does not come back to a route in
-     this tree, so there is no callback to declare and none is invented here. Registering the directory is what
-     the rule asks for; a callback this tree cannot show would be a claim, not a registration. */
-  { name: 'redline',    dir: 'redline-site',          origin: 'https://redline-monitor.pages.dev' }
+     auth page of its own: the control is the sheet on its own page, and a sign-in from the pill does not come
+     back to a route in this tree, so there is no callback to declare and none is invented here. Registering the
+     directory is what the rule asks for; a callback this tree cannot show would be a claim, not a registration.
+     No origin either, for the same reason: redline-monitor.pages.dev/auth is not an auth page - it answers 200
+     with the site's own landing page, so reading it would grade a route this surface never claimed. */
+  { name: 'redline',    dir: 'redline-site' }
   /* FORGE's desk tree holds no auth page and never has in this checkout: https://aethonforge.pages.dev/auth
      is served from aethongroup/forge public/auth.html, registered below as forge-site. Naming a directory
      here that does not hold the page made R4 blame a file for a URL that answers 200 text/html, on every
@@ -412,9 +414,19 @@ function stampTree(root, surfaces, pin) {
   return changed;
 }
 
+/* The route a surface's page is read at, or null when it declares none. Exported so the self-test can
+   assert both answers: an origin gets its route, a surface with no origin gets none rather than an invented
+   /auth. A check that reads a URL it made up is answering a question nobody asked. */
+export function liveRoute(s) {
+  if (!s.origin) return null;
+  return `${s.origin}${s.served || '/auth'}`;
+}
+
 async function liveCheck(surfaces, pin, modalPin) {
   const fail = [];
   const canon = pinUrl(pin);
+  const read = [];
+  const notRead = [];
   /* THE MODAL, HASHED THE SAME WAY THE HANDLER IS. A pin that is only compared on the day it is written is a note,
      not a check: this reads the served file, hashes it, and names both digests and the byte count when they differ,
      so a silent change to the sheet a person signs in through is a red build in a tree we can read. */
@@ -434,8 +446,14 @@ async function liveCheck(surfaces, pin, modalPin) {
   else console.log(`live: datumhq serves the pinned handler, sha256 ${sha.slice(0, 16)}... ${bytes.length} bytes`);
 
   for (const s of surfaces) {
+    const route = liveRoute(s);
+    /* A surface with no route of its own has nothing at a URL to read. Inventing /auth for it reports a page
+       it never claimed: redline's /auth answers 200 with the landing page, and that read as a broken redirect
+       for a surface that declares no redirect at all. Measured 2026-12-31. */
+    if (!route) { console.log(`live ${s.name}: no auth route of its own, so there is no URL to read`); notRead.push(s.name); continue; }
+    read.push(s.name);
     const path = s.served || '/auth';
-    const url = `${s.origin}${path}${path.includes('?') ? '&' : '?'}prove=${Date.now()}`;
+    const url = `${route}${path.includes('?') ? '&' : '?'}prove=${Date.now()}`;
     let code = '000', body = '';
     try {
       const r = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
@@ -484,7 +502,7 @@ async function liveCheck(surfaces, pin, modalPin) {
     } catch (err) { fail.push(`live ${e.name}: ${url} could not be read (${err.message})`); }
   }
 
-  return fail;
+  return { fail, read, notRead };
 }
 
 /* Each rule is proved against a fixture that must fail it, and the same engine is proved against a
@@ -579,6 +597,18 @@ function selfTest() {
     else console.log('self-test R7 mirror: FAILED - a declared mirror was still failed: ' + left.join('; '));
   }
 
+  /* ROUTE - a surface with no origin is read nowhere, and says so, instead of being read at an invented
+     /auth. On 2026-12-31 redline's /auth answered 200 with the landing page and the live step called that a
+     broken redirect for a surface that declares none. Both answers are asserted here. */
+  {
+    const noRoute = liveRoute({ name: 'redline', dir: 'redline-site' });
+    const withRoute = liveRoute({ name: 'fx', dir: 'app', origin: 'https://fx.example' });
+    const withServed = liveRoute({ name: 'fx', dir: 'app', origin: 'https://fx.example', served: '/account' });
+    const routeOk = noRoute === null && withRoute === 'https://fx.example/auth' && withServed === 'https://fx.example/account';
+    if (routeOk) { ok++; console.log('self-test route: a surface with no auth route is read nowhere, and one with an origin gets its route'); }
+    else console.log(`self-test route: FAILED - got ${JSON.stringify({ noRoute, withRoute, withServed })}`);
+  }
+
   const clean = path.join(tmp, 'clean');
   good(clean);
   const cleanFails = checkTree(clean, surfaces, pin, tplPath);
@@ -587,7 +617,7 @@ function selfTest() {
   fs.rmSync(tmp, { recursive: true, force: true });
   /* +1 for the known-good tree, +1 for the could-not-measure case: a check whose third answer has
      never been produced is a check with two answers. */
-  const total = cases.length + 1 + r8cases.length + 1 + 2;
+  const total = cases.length + 1 + r8cases.length + 1 + 2 + 1;
   const passed = ok + (cleanOk ? 1 : 0) + r8ok;
   console.log(`${passed}/${total} self-tests passed`);
   return passed === total;
@@ -673,9 +703,14 @@ if (!treeFails.length) {
 }
 
 if (has('--live')) {
-  const liveFails = await liveCheck(SURFACES, pin, modalPin);
+  const { fail: liveFails, read, notRead } = await liveCheck(SURFACES, pin, modalPin);
   for (const f of liveFails) console.log('FAIL ' + f);
-  if (!liveFails.length) console.log(`live: ${SURFACES.length} surfaces answered and none serves a copy`);
+  /* A count that folds a surface nobody read into the number that answered is the same lie as a green over a
+     tree the check never saw: say how many were read, out of how many, and name the ones left out. */
+  if (!liveFails.length) {
+    const out = notRead.length ? ` (${notRead.join(', ')} declares no route of its own and was not read)` : '';
+    console.log(`live: ${read.length} of ${SURFACES.length} surfaces answered and none serves a copy${out}`);
+  }
   process.exit(treeFails.length + liveFails.length ? 1 : 0);
 }
 
