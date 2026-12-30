@@ -53,7 +53,18 @@ export function decide(tree, site) {
   if (!tv) return { verdict: 'unmeasured', why: 'the tree\'s pointer could not be read, so nothing was compared' };
   if (!sv) return { verdict: 'unmeasured', why: 'the site\'s pointer could not be read, so nothing was compared' };
   const c = cmpVersion(tv, sv);
-  if (c === 0) return { verdict: 'in-step', why: 'the site serves ' + sv + ', which is what the tree carries' };
+  if (c === 0) {
+    /* THE VERSION IS NOT THE BYTES. The pointer carries a sha256 of the file it names, and two sides that agree on
+       1.5.341 can still be two different files - a version is a label, and this whole day has been about labels that
+       outlived their bytes. So the digest is compared too, and a same-version-different-bytes pair is its own state
+       rather than an in-step with a footnote. */
+    const th = String((tree && tree.sha256) || '').toLowerCase();
+    const sh = String((site && site.sha256) || '').toLowerCase();
+    if (th && sh && th !== sh) {
+      return { verdict: 'same-version-different-bytes', why: 'both sides say ' + tv + ' and their sha256 differs: tree ' + th.slice(0, 12) + ', site ' + sh.slice(0, 12) };
+    }
+    return { verdict: 'in-step', why: 'the site serves ' + sv + ', which is what the tree carries' + (th && sh ? ' (sha256 ' + th.slice(0, 12) + ' on both sides)' : '') };
+  }
   if (c > 0) return { verdict: 'ahead', why: 'the tree carries ' + tv + ' and the site serves ' + sv };
   return { verdict: 'behind-tree', why: 'the site serves ' + sv + ', which is NEWER than the tree\'s ' + tv + ' - the site is ahead of the tree, which no deploy of this tree can explain' };
 }
@@ -65,6 +76,8 @@ const CASES = [
   ['a two-digit component is compared as a number', { version: '1.5.100' }, { version: '1.5.99' }, 'ahead'],
   ['and the other way round, the site is the newer one', { version: '1.5.99' }, { version: '1.5.100' }, 'behind-tree'],
   ['the real pointer field name is read', { versionName: '1.5.341' }, { versionName: '1.5.340' }, 'ahead'],
+  ['the same version with the same digest is in step', { versionName: '1.5.341', sha256: 'aa' }, { versionName: '1.5.341', sha256: 'aa' }, 'in-step'],
+  ['the same version with a different digest is its own state', { versionName: '1.5.341', sha256: 'aa' }, { versionName: '1.5.341', sha256: 'bb' }, 'same-version-different-bytes'],
   ['the tree is unreadable', null, { version: '1.5.340' }, 'unmeasured'],
   ['the site is unreadable', { version: '1.5.341' }, null, 'unmeasured'],
 ];
@@ -106,6 +119,10 @@ async function main(argv) {
   if (d.verdict === 'unmeasured') { console.log('COULD-NOT-RUN: ' + d.why); return 3; }
   if (d.verdict === 'in-step') { console.log('in step: ' + d.why); return 0; }
   if (d.verdict === 'behind-tree') { console.log('AHEAD-SITE: ' + d.why); return 1; }
+  if (d.verdict === 'same-version-different-bytes') {
+    console.log('AHEAD: ' + d.why + ' - the site serves a different file under the same version, which no version string can show');
+    return 1;
+  }
 
   /* THE TREE IS AHEAD. Who put it there, and how long has it been waiting? A payload younger than a deploy is a race,
      not a gap, so the age decides which sentence this is - and the caller's line for that is the one flag. */
