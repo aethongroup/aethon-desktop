@@ -181,6 +181,15 @@ jobs:
         # AND A FAILING RUN NEVER BLESSES ITS OWN DEBT: the script exits on growth before it writes anything.
         run: |
           set -uo pipefail
+          # WHAT IS PROVED AND WHAT IS NOT, because the difference is the whole value of the sentence:
+          #   * the INSTRUMENT is proved, by the four fixture paths below, on every run;
+          #   * the INVOCATION is proved only as far as a run gets: on 2026-12-30 it reached the real step and
+          #     refused honestly (the check above was red for datum-tv's drift), which is not the same as passing
+          #     real arguments and reading a real table;
+          #   * THE FIRST LIVE COMPARISON IS UNTESTED. When it happens it will be measured against a record taken
+          #     before that drift, so it can red on inherited debt rather than new growth - which is why the record
+          #     is written with --write and labelled a FIRST READING rather than a pass, and why that write prints
+          #     what it took, with the date and the writer.
           # THE GROWTH PATH CANNOT BE WAITED FOR, SO IT IS DRIVEN. The red this gate exists for - a surface that
           # could not be read and is not in the record - is the path a real run almost never takes, and the run
           # that was meant to prove it never reached the comparison at all: an earlier step in this workflow was
