@@ -2737,6 +2737,12 @@ jobs:
       # THIS STEP IS A CAPTURE, NOT A CHECK, AND IT DOES NOT DECIDE ANYTHING. If the document cannot be
       # read it says so and passes, and the read-back after the deploy exits 3 on the missing file: the
       # verdict belongs in one place, and a capture that reds would put it in two.
+      #
+      # IT DOES NOT SAY "COULD-NOT-RUN", THOUGH, AND THAT IS DELIBERATE. The gate self-tests refuse a
+      # COULD-NOT-RUN sentence in a step that exits zero (tools/ci/could-not-run-exits.py, the exit-zero
+      # finding), and it is right to: a sentence a step swallows is a colour nobody acts on. Measured
+      # 2026-12-30 on run 52710790097, where this line was the only finding in 3,885 run steps. The
+      # sentence belongs to the step that answers it, which is the read-back below.
       - name: The document the site serves before this upload is kept
         run: |
           set -uo pipefail
@@ -2745,7 +2751,7 @@ jobs:
           CODE=$(curl -A "$UA" -sS --max-time 25 -o "$PREV" -w '%{http_code}' "$SITE/versions.json?cb=$(date +%s)" || echo 000)
           if [ "$CODE" != "200" ] || ! jq -e '.generated' "$PREV" >/dev/null 2>&1; then
             rm -f "$PREV"
-            echo "COULD-NOT-RUN: the document the site served before this upload could not be read (HTTP ${CODE}), so which rows this generation moved cannot be measured. The row read-back after the deploy says that rather than passing."
+            echo "the document the site served before this upload was not readable (HTTP ${CODE}), so this job kept nothing to compare against. This step decides nothing: the row read-back after the deploy exits 3 on the missing file and its sentence is the verdict."
             exit 0
           fi
           echo "the site served generated $(jq -r .generated "$PREV") before this upload; kept at $PREV for the row read-back"
