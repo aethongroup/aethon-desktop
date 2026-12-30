@@ -552,6 +552,7 @@
     "tools/release/bump-version.mjs",
     "tools/release/carrier-id-def.py",
     "tools/release/catchall-data-path.test.mjs",
+    "tools/release/channel-names-newest.py",
     "tools/release/check-apk-pointer.mjs",
     "tools/release/check-body-says-install.py",
     "tools/release/check-build-status-hooks.mjs",
