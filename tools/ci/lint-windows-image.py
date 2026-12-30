@@ -289,7 +289,7 @@ def main(argv):
         for name, why in unparsable:
             print(f"COULD NOT MEASURE: {name} does not parse ({why})")
         return 3
-    violations, windows, quiet, unknown, _u = scan(docs)
+    violations, windows, quiet, unknown = scan(docs)
     if unknown:
         # A JOB WHOSE MATRIX IS AN EXPRESSION HAS NO LABELS THIS FILE CAN READ. That is not a pass and not a
         # crash: it is a set of jobs the check could not judge, and saying so in numbers is the only honest
@@ -352,9 +352,14 @@ def main(argv):
         # a reader could act on - red-says-why caught it in this tree, which is the check working.
         parts = []
         if new:
-            parts.append('%d Windows job(s) run on an image family the installer crashes on with 0xC0000005 '
-                         '- each VIOLATION above names the job and the label to use (windows-2022 is the one '
-                         'measured clean)' % len(new))
+            # THE SIX ARE NAMED HERE AS WELL AS ON THEIR OWN LINES. Their own lines begin with path:0 so
+            # gate-vs-base can attribute them, which means they do not carry the word VIOLATION - so a FAIL
+            # line saying "each VIOLATION above" pointed at a word that was not on any of them. Measured
+            # 2026-12-30 while reading this lint's own output. The names are in the sentence now, and the
+            # sentence no longer claims a word the lines do not carry.
+            parts.append('%d Windows job(s) run on an image family the installer crashes on with 0xC0000005: %s '
+                         '- pin each to windows-2022, the one tools/release/windows-images.md measured clean'
+                         % (len(new), ', '.join('%s:%s' % (n, j) for n, j, _ in new)))
         if stale:
             parts.append('%d baseline line(s) match no job any more - each STALE line above is an entry to '
                          'delete, because that list may only shrink' % len(stale))
