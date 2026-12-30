@@ -65,6 +65,17 @@ on:
         required: false
         default: ''
         type: string
+      provenance_note:
+        # A SENTENCE ABOUT THIS CUT'S RECORD, CARRIED INTO THE RECORD ITSELF. Measured 2026-12-30: 1.0.21 went
+        # public with its tag naming cb98e139a while its APK was the 959b29de5 build, because a failed publish
+        # left the tag behind and `gh release create --target` cannot move a tag that exists. A published
+        # release is never rewritten, so the correction belongs in the next cut's own record - the build file
+        # and the release body - where a reader in March can find it. Empty means no note, which is every
+        # ordinary cut.
+        description: "A sentence written into this cut's build record and release body, for a correction a reader of this release needs. Empty for an ordinary cut."
+        required: false
+        default: ''
+        type: string
 jobs:
   android:
     permissions:
@@ -1602,6 +1613,8 @@ jobs:
           fi
       - name: Name it Nour.apk
         shell: bash
+        env:
+          PROVENANCE_NOTE: ${{ inputs.provenance_note }}
         run: |
           set -e
           N=$(find apk -name '*.apk' | wc -l || true)
@@ -1628,6 +1641,10 @@ jobs:
             "${ImageOS:-unknown}" "${ImageVersion:-unknown}" "$GITHUB_SHA" "$APK_SHA" \
             > "$GITHUB_WORKSPACE/Nour-$VERSION-android.build.txt"
           cat "$GITHUB_WORKSPACE/Nour-$VERSION-android.build.txt"
+          # A CORRECTION A READER OF THIS RELEASE NEEDS GOES IN THE RECORD, NOT IN A WORKFLOW COMMENT.
+          if [ -n "${PROVENANCE_NOTE:-}" ]; then
+            printf '# note: %s\n' "$PROVENANCE_NOTE" >> "$GITHUB_WORKSPACE/Nour-$VERSION-android.build.txt"
+          fi
       - name: The token this job needs, read before it is used
         # THIS JOB IS WHERE THE TOKEN IS USED, so the guard belongs here and nowhere else. The marker
         # it leaves lives in this job's $RUNNER_TEMP: a call in another job cannot be seen by the
@@ -1641,6 +1658,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          PROVENANCE_NOTE: ${{ inputs.provenance_note }}
         run: |
           set -e
           # The release write needs RELEASE_TOKEN, not the workflow token: run 49826137424 built a green gate
@@ -1661,6 +1679,10 @@ jobs:
             echo ""
             echo "قصص الأنبياء من القرآن، داخل التطبيق، بلا شبكة."
             echo "signing: $CERT"
+            if [ -n "${PROVENANCE_NOTE:-}" ]; then
+              echo ""
+              echo "$PROVENANCE_NOTE"
+            fi
           } > "$NOTES"
           # The gate's own words for whatever this run was allowed to leave unmeasured, if anything. The
           # file is written by tools/release/gate-allowance.sh; a run that allowed nothing writes nothing
