@@ -5002,6 +5002,9 @@ jobs:
   # that green meant "we did not try". This job is the sentence that makes the summary honest: if the site
   # did not deploy, the run fails, whatever the other jobs did.
   clear:
+    # WHAT THIS JOB CLEARS, IN ITS OWN NAME, so a person reading the run list does not have to open the YAML to
+    # find out why a mark is still there.
+    name: Clear the marks this run answered - and only those
     # THE MARK IS CLEARED BY THE GENERATION THAT ANSWERED IT, AND ONLY THEN. A mark cleared by anything else is a
     # request deleted without an answer, which is the shape this design exists to remove.
     # A RUN THAT DECIDED NOT TO GENERATE STILL OWES THE MARK BACK. Measured 2026-12-28: both release-event
@@ -5015,7 +5018,21 @@ jobs:
     # SINGLE QUOTES, because a GitHub expression only has single-quoted string literals - actionlint refuses
     # the double-quoted form outright ("got unexpected character '\"' while lexing expression"), and a
     # workflow carrying one is a workflow GitHub will reject at parse time rather than run and fail.
-    if: always() && needs.mark.result == 'success' && ((needs.deploy.result == 'success' && needs.decide.outputs.mark != '') || needs.decide.result == 'skipped')
+    # THE CONDITION THAT COULD NOT BE SATISFIED, AND THE 21 MARKS IT LEFT BEHIND. Measured 2026-12-30: 21
+    # feed-dirty marks on the repository, up from 16 the night before, 14 of them older than 24 hours and the
+    # oldest 46 hours (run 52291316286). The clause above required `needs.mark.result == 'success'`, and in a
+    # WRITER run the mark job is skipped by design - its own condition excludes writer=1 - so the job that
+    # clears was skipped by the very run that answers the most marks. In an arrival run mark does succeed, but
+    # then either deploy succeeded and the middle clause held, or decide skipped and the last clause held, and
+    # a run that decided not to generate while decide itself succeeded fell through all three. Two completed
+    # writers were read rather than reasoned about: runs 52504233232 and 52700831044 both show page success,
+    # deploy success, clear completed/skipped.
+    #
+    # SO THE QUESTION IS NOT WHICH JOB SUCCEEDED, IT IS WHETHER THIS RUN UPLOADED. A run that uploaded a
+    # generation answered the marks it read and may clear up to the newest it saw; a run that did not upload
+    # answered nothing and may only take back its own claim. deploy.outputs.uploaded is exactly that fact - it
+    # is set at the upload, before any later step can fail, and it is the output the verdict already reads.
+    if: always() && (needs.deploy.outputs.uploaded == 'yes' || needs.mark.result == 'success' || needs.decide.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -5030,6 +5047,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ANSWERED: ${{ needs.decide.outputs.mark }}
+          # THE FACT THAT DECIDES THE BRANCH BELOW, and it is read from the upload rather than inferred from a
+          # job conclusion: a run whose deploy succeeded and whose later step failed still uploaded, and a run
+          # that never uploaded answered nothing however green its other jobs were.
+          UPLOADED: ${{ needs.deploy.outputs.uploaded }}
         run: |
           set -uo pipefail
           # UP TO, NOT ALL. A mark written by an arrival after this generation read the release list is a newer
@@ -5045,9 +5066,14 @@ jobs:
           # back the marks it never read. Measured that morning: two release arrivals marked (52279341870,
           # 52279647583), neither generated, both marks were gone by 11:18:34Z, and the document stayed at
           # 10:12:19.689Z while the site served a newer build. --only deletes exactly the mark it names.
-          if [ -n "${ANSWERED:-}" ]; then
-            echo "clearing every mark this generation answered, up to $ANSWERED"
+          # A RUN THAT DID NOT UPLOAD MAY NOT CLEAR UP TO A MARK IT SAW. It read the mark and answered
+          # nothing, so --upto would delete a request nobody has answered; --only takes back its own claim.
+          if [ "${UPLOADED:-}" = "yes" ] && [ -n "${ANSWERED:-}" ]; then
+            echo "this run uploaded a generation, so it answered every mark it saw: clearing up to $ANSWERED"
             bash tools/release/feed-dirty.sh clear --repo "$GITHUB_REPOSITORY" --upto "$ANSWERED"
+          elif [ "${UPLOADED:-}" = "yes" ]; then
+            echo "this run uploaded a generation and saw no mark to answer: only its own claim is cleared"
+            bash tools/release/feed-dirty.sh clear --repo "$GITHUB_REPOSITORY" --only "$GITHUB_RUN_ID"
           else
             echo "decided not to generate, released its claim: this run wrote feed-dirty-$GITHUB_RUN_ID and answered nothing, so only that mark is cleared and every other request stands"
             bash tools/release/feed-dirty.sh clear --repo "$GITHUB_REPOSITORY" --only "$GITHUB_RUN_ID"
