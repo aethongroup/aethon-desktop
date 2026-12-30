@@ -61,7 +61,12 @@ export function decide(tree, site) {
     const th = String((tree && tree.sha256) || '').toLowerCase();
     const sh = String((site && site.sha256) || '').toLowerCase();
     if (th && sh && th !== sh) {
-      return { verdict: 'same-version-different-bytes', why: 'both sides say ' + tv + ' and their sha256 differs: tree ' + th.slice(0, 12) + ', site ' + sh.slice(0, 12) };
+      return {
+        verdict: 'same-version-different-bytes',
+        why: 'both sides say ' + tv + ' and their sha256 differs: tree ' + th.slice(0, 12) + ', site ' + sh.slice(0, 12),
+        tree_sha256: th,
+        site_sha256: sh,
+      };
     }
     return { verdict: 'in-step', why: 'the site serves ' + sv + ', which is what the tree carries' + (th && sh ? ' (sha256 ' + th.slice(0, 12) + ' on both sides)' : '') };
   }

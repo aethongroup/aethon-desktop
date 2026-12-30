@@ -43,6 +43,13 @@ export function fieldFor(product, decl, treeDoc, siteDoc, carriedMinutes, maxAge
   if (d.verdict === 'unmeasured') return { state: 'unmeasured', reason: d.why };
   if (d.verdict === 'in-step') return { state: 'in-step', why: d.why };
   if (d.verdict === 'behind-tree') return { state: 'site-ahead-of-tree', why: d.why };
+  /* THE SAME VERSION IS NOT THE SAME FILE. Two sides can both say 1.5.341 and serve different bytes; a version
+   * comparison calls that in-step, and the feed is what every other reader believes, so the digest decides here too.
+   * It is its own state - never folded into in-step, and never given the deploy grace, because a deploy does not
+   * change which file a version names. Both digests travel with it so a reader can see what differs. */
+  if (d.verdict === 'same-version-different-bytes') {
+    return { state: 'same-version-different-bytes', why: d.why, tree_sha256: d.tree_sha256 || null, site_sha256: d.site_sha256 || null };
+  }
   /* A PAYLOAD YOUNGER THAN A DEPLOY IS NOT YET BEHIND. The tool's own line decides which sentence this is, so the
    * feed cannot disagree with the run that guards the deploy. */
   const young = carriedMinutes !== null && carriedMinutes !== undefined && carriedMinutes < maxAge;
@@ -63,13 +70,18 @@ const CASES = [
   ['a tree ahead inside the grace is not called a gap', 'p', { tree: 't', site: 's' }, { version: '1.5.341' }, { version: '1.5.340' }, 3, 'ahead-within-grace'],
   ['a tree ahead past the grace is a gap', 'p', { tree: 't', site: 's' }, { version: '1.5.341' }, { version: '1.5.340' }, 41, 'ahead'],
   ['a site newer than the tree is named, not folded into ahead', 'p', { tree: 't', site: 's' }, { version: '1.5.340' }, { version: '1.5.341' }, 99, 'site-ahead-of-tree'],
+  ['the same version with the same digest is in step', 'p', { tree: 't', site: 's' }, { versionName: '1.5.341', sha256: 'aa' }, { versionName: '1.5.341', sha256: 'aa' }, 99, 'in-step'],
+  ['the same version with a different digest is its own state, not in-step', 'p', { tree: 't', site: 's' }, { versionName: '1.5.341', sha256: 'aa' }, { versionName: '1.5.341', sha256: 'bb' }, 3, 'same-version-different-bytes'],
 ];
 
 function selftest() {
   let bad = 0;
   for (const [name, product, decl, tree, site, age, want] of CASES) {
-    const got = fieldFor(product, decl, tree, site, age).state;
+    const field = fieldFor(product, decl, tree, site, age);
+    const got = field.state;
+    const digests = field.state === 'same-version-different-bytes' ? (field.tree_sha256 && field.site_sha256) : true;
     if (got !== want) { console.log(`FAIL self-test: ${name} - decided ${got}, expected ${want}`); bad += 1; }
+    else if (!digests) { console.log(`FAIL self-test: ${name} - the state did not carry both digests`); bad += 1; }
     else console.log(`PASS self-test: ${name}`);
   }
   console.log(bad ? `FAIL: tree-ahead-field: ${bad} of ${CASES.length} cases did not behave` : `tree-ahead-field: ${CASES.length} cases, all as expected`);

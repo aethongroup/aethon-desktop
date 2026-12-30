@@ -7058,6 +7058,13 @@ for (const [name, v] of Object.entries(all)) {
   v.tree_ahead_of_site = treeAhead[name] || { state: 'unmeasured', reason: 'this product was not in the map the comparison returned, so nothing was compared' };
 }
 console.log('tree ahead of site: ' + Object.entries(treeAhead).filter(([, f]) => f && f.state === 'ahead').map(([n]) => n).join(', ') || 'none');
+/* A DIFFERENT FILE UNDER THE SAME VERSION IS ITS OWN LINE, not a member of the ahead list above. It is published in
+   the field with both digests rather than failing this generation: this document is where a reader learns the state,
+   and a red here would withhold the very page that says it. The guard that refuses a deploy keeps the exit code. */
+const sameVersion = Object.entries(treeAhead).filter(([, f]) => f && f.state === 'same-version-different-bytes');
+if (sameVersion.length) {
+  console.log('tree ahead of site: SAME VERSION, DIFFERENT BYTES - ' + sameVersion.map(([n, f]) => `${n} (${f.why})`).join('; '));
+}
 
 const versionsPayload = () => ({
   generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS,
