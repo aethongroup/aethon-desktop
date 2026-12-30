@@ -38,11 +38,20 @@ READ_TOKEN=${READ_TOKEN:-${GH_TOKEN:-}}
 # IT ANSWERS IN VARIABLES, NOT ON STDOUT, because $(...) runs in a subshell: a status set inside a command
 # substitution never reaches the caller, which is the same class of mistake as the id itself - a value that looks
 # measured and was not.
+# THE PATH CARRIES "repos/". Measured 2026-12-30 on ident-mac-release run 52718936055: the requeue job failed
+# with "requeue refused: Not Found (HTTP 404)" while the run and its jobs were plainly readable with another
+# token. The token was not the problem - the job's own permissions block reads "Actions: write, Metadata: read".
+# The URL was: "aethongroup/aethon-desktop/actions/runs/<id>/jobs" answers 404, and
+# "repos/aethongroup/aethon-desktop/actions/runs/<id>/jobs" answers 200, both read in the same minute with the
+# same token. gh api does not insert "repos/" for a path that names an owner and a repository; it appends what it
+# is given to https://api.github.com/. So this loop had never once read the jobs list, and its 404 read as a
+# token scope problem for three days. The self-test below now drives the loop against a fake that answers 404 to
+# the short path, so a tree that drops the prefix again fails here instead of at a cancelled mac leg.
 JOB_ID=""
 JOB_READ_RC=0
 job_id() {
   local raw
-  raw=$(GH_TOKEN="$READ_TOKEN" "$GH" api "$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+  raw=$(GH_TOKEN="$READ_TOKEN" "$GH" api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
     --jq '.jobs[] | select(.name | endswith("/ mac") or . == "mac") | .id' 2>/dev/null)
   JOB_READ_RC=$?
   JOB_ID=$(printf '%s\n' "$raw" | grep -E '^[0-9]+$' | head -1)
@@ -50,10 +59,10 @@ job_id() {
 }
 
 fingerprint() { # "<conclusion-or-status>|<runner>|<steps>"
-  GH_TOKEN="$READ_TOKEN" "$GH" api "$REPO/actions/jobs/$1" --jq '[(.conclusion // .status), (.runner_name // ""), ((.steps // []) | length)] | join("|")'
+  GH_TOKEN="$READ_TOKEN" "$GH" api "repos/$REPO/actions/jobs/$1" --jq '[(.conclusion // .status), (.runner_name // ""), ((.steps // []) | length)] | join("|")'
 }
 
-status_of() { GH_TOKEN="$READ_TOKEN" "$GH" api "$REPO/actions/jobs/$1" --jq '.status'; }
+status_of() { GH_TOKEN="$READ_TOKEN" "$GH" api "repos/$REPO/actions/jobs/$1" --jq '.status'; }
 
 wait_for_end() { # $1 = job id; 0 when it reached completed, 1 when it did not within WAIT
   local waited=0 st=""
@@ -77,7 +86,7 @@ run_loop() {
     # A READ THAT FAILED AND A RUN WITH NO MAC JOB ARE DIFFERENT FACTS. The read's own sentence is the only thing that tells
     # them apart, so it is quoted rather than swallowed: a 404 from a token without scope looked exactly like "no mac job"
     # until this line existed.
-    err=$(GH_TOKEN="$READ_TOKEN" "$GH" api "$REPO/actions/runs/$RUN_ID/jobs?per_page=100" 2>&1 >/dev/null || true)
+    err=$(GH_TOKEN="$READ_TOKEN" "$GH" api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" 2>&1 >/dev/null || true)
     if [ -n "${err:-}" ] || [ "${JOB_READ_RC:-0}" -ne 0 ]; then
       if [ -n "${err:-}" ]; then echo "requeue refused: ${err##*gh: }"
       else echo "requeue refused: the jobs list for run $RUN_ID answered something that carries no job id"; fi
@@ -136,7 +145,7 @@ run_loop() {
       *) echo "attempt $attempt: job $job ended '$conc' with no runner assigned and $steps steps - not a queued cancel, so not re-queued"; return 0;;
     esac
     echo "attempt $attempt of $ATTEMPTS: job $job was cancelled while queued - no runner was ever assigned, $steps steps recorded, so nothing was built and nothing failed."
-    if ! "$GH" api -X POST "$REPO/actions/jobs/$job/rerun" >/dev/null 2>&1; then
+    if ! "$GH" api -X POST "repos/$REPO/actions/jobs/$job/rerun" >/dev/null 2>&1; then
       echo "attempt $attempt: the re-queue was refused by the API - stopping here rather than reporting a retry that did not happen"
       echo "  this job fails because the one action it exists for was not taken"
       return 1
@@ -158,6 +167,11 @@ self_test() {
   cat > "$tmp/bin/gh" <<'FAKEGH'
 #!/usr/bin/env bash
 all="$*"
+# THE REAL API'S SHAPE, REPRODUCED: a path without "repos/" is a 404, whatever the token. Measured 2026-12-30.
+case "$all" in
+  *"api "*)
+    case "$all" in *" repos/"*) ;; *) echo "gh: Not Found (HTTP 404)" >&2; exit 1;; esac;;
+esac
 case "$all" in
   *"/rerun"*) echo rerun >> "$FAKE_DIR/reruns"; exit "${FAKE_RERUN_CODE:-0}";;
   *"jobs?per_page=100"*)
