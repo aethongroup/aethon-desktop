@@ -1,4 +1,5 @@
 name: LUCID Android build and publish
+run-name: ${{ inputs.plant_icon_difference == '1' && '[PLANTED PROOF - a difference is expected, nothing publishes] ' || '' }}${{ github.workflow }} #${{ github.run_number }}
 # PARAMETERISED: no payload numbers live in this file. The payload tag is an input and every hash it
 # checks comes from lucid-payload-manifest.json inside that payload release at run time, so a new
 # payload needs no new workflow and a wrong-payload build fails instead of shipping.

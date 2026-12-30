@@ -1,4 +1,5 @@
 name: Nur Android build, gate and publish
+run-name: ${{ inputs.plant_icon_difference == '1' && '[PLANTED PROOF - a difference is expected, nothing publishes] ' || '' }}${{ github.workflow }} #${{ github.run_number }}
 # نور as an Android app: the site packaged inside the APK and served from the app's own https
 # origin, so its service worker registers and its recitation plays from the app, not the network.
 #

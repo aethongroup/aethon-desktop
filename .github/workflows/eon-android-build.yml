@@ -1,4 +1,5 @@
 name: EON Android build and gate
+run-name: ${{ inputs.plant_icon_difference == '1' && '[PLANTED PROOF - a difference is expected, nothing publishes] ' || '' }}${{ github.workflow }} #${{ github.run_number }}
 # EON as an Android app, built from the source tree in eon-android-src: a
 # Capacitor shell around the bundled web app in assets/public, so it opens
 # offline and never loads a website.

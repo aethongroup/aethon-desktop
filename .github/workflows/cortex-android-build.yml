@@ -1,4 +1,5 @@
 name: CORTEX Android build (rebuild over the installed app)
+run-name: ${{ inputs.plant_icon_difference == '1' && '[PLANTED PROOF - a difference is expected, nothing publishes] ' || '' }}${{ github.workflow }} #${{ github.run_number }}
 # CORTEX's number: the 2026-12-09 decision was carried out on 2026-12-14. CORTEX Android is the same
 # shell on a phone, not a second product - it loads the same index.html and app.js the desktop shell
 # loads, under the same applicationId com.aethon.omniverse - so the Android release took the desktop

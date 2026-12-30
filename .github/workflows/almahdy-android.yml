@@ -1,4 +1,5 @@
 name: Almahdy Android build, gate and publish
+run-name: ${{ inputs.plant_icon_difference == '1' && '[PLANTED PROOF - a difference is expected, nothing publishes] ' || '' }}${{ github.workflow }} #${{ github.run_number }}
 # المهدي as an Android app: the store at almahdy-store.pages.dev, full screen,
 # no browser bar, back button walking the site, and the same in-app updater
 # ORION uses. The launcher icon is taken from the site's own icon file at build

@@ -1,4 +1,5 @@
 name: Al-Hayat Android build, publish and provenance
+run-name: ${{ inputs.plant_icon_difference == '1' && '[PLANTED PROOF - a difference is expected, nothing publishes] ' || '' }}${{ github.workflow }} #${{ github.run_number }}
 # الحياة as an Android app, published the way every other product in this fleet is published:
 # the run builds the APK from the source in this repository, tags the commit it built from,
 # uploads the bytes and a digest beside them to alhayat-android-v<version>, and then reads the

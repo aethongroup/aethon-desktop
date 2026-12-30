@@ -1,4 +1,5 @@
 name: IDENT Android build, verify and publish
+run-name: ${{ inputs.plant_icon_difference == '1' && '[PLANTED PROOF - a difference is expected, nothing publishes] ' || '' }}${{ github.workflow }} #${{ github.run_number }}
 # Two artifacts from one dispatch, because the store and the self-updater cannot share one APK.
 # AppGallery review guidelines 3.9 (https://developer.huawei.com/consumer/en/doc/app/50104-03):
 # an app must not update itself outside AppGallery's own update components, and must not download

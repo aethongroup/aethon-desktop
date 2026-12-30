@@ -1,4 +1,5 @@
 name: FORGE Android build, gate and publish
+run-name: ${{ inputs.plant_icon_difference == '1' && '[PLANTED PROOF - a difference is expected, nothing publishes] ' || '' }}${{ github.workflow }} #${{ github.run_number }}
 # FORGE on Android: the Forge web app packaged inside the APK and served from the
 # app's own assets, with the page's device-access rows mapped to the real Android
 # permissions. The web app in the APK is the payload's web asset, built from

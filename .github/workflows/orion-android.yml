@@ -1,4 +1,5 @@
 name: ORION Android build, gate and publish
+run-name: ${{ inputs.plant_icon_difference == '1' && '[PLANTED PROOF - a difference is expected, nothing publishes] ' || '' }}${{ github.workflow }} #${{ github.run_number }}
 # ORION for Android: the ORION shell bundled in the APK, upright and phone-shaped
 # (portrait-locked, phone-width viewport, the shell's own phone layout), with the
 # app updating itself in place.
