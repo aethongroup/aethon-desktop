@@ -25,7 +25,6 @@ set -uo pipefail
 
 SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-fail() { echo "FAIL: $*"; exit 1; }
 cannot() { echo "CANNOT MEASURE: $*"; exit 3; }
 
 # One log, judged. Prints what it found, names the log it read, and returns 0 or 1. This is the whole
