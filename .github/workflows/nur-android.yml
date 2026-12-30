@@ -151,8 +151,18 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PLANT: ${{ inputs.plant_icon_difference }}
         run: |
           set -e
+          # A PROOF RUN DOES NOT NEED A VERSION OF ITS OWN. This row exists so a cut cannot publish a downgrade;
+          # a planted run publishes nothing (the publish job refuses plant_icon_difference) and is dispatched at
+          # the version the tree already carries, so the newer-than-published rule is not applied to it and the
+          # step says so instead of passing quietly.
+          if [ "${PLANT:-}" = "1" ]; then
+            echo "PLANTED RUN: the newer-than-published rule is not applied, because a planted run publishes nothing and is dispatched at the tree's own version"
+            echo "WANT=${{ inputs.version }}" >> "$GITHUB_ENV"
+            exit 0
+          fi
           # 10 Dec: a gate run dispatched with publish=false and no version inputs built 1.0.0/10000,
           # which is older than the published 1.0.2, so the permission row refused the update and the
           # emulator never ran. The dispatch was wrong and the run looked like the build was.
