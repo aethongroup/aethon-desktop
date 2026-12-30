@@ -367,11 +367,11 @@ jobs:
           # of 437 published android releases say neither, and STASH publishes today. Its emulator frames do not
           # exist yet, so it takes the not-measured branch, in the same words every other path uses - honest
           # rather than silent. One shared step, so this file does not carry its own copy of the rule.
-          if [ -n "${INSTALL_PROOF:-}" ] && [ -f "${INSTALL_PROOF}" ]; then
-            bash tools/release/install-evidence.sh --body "$NOTES" --version "$VNAME" --proof "$INSTALL_PROOF"
-          else
-            bash tools/release/install-evidence.sh --body "$NOTES" --version "$VNAME" --not-measured
-          fi
+          # A PROOF BRANCH STOOD HERE AND COULD NOT RUN. It read ${INSTALL_PROOF:-}, and measured across
+          # the whole repository on 2026-12-30 nothing writes that name - not a workflow, not an action, not a
+          # script. So every run took the else branch and the branch above it was a comment with syntax. Removed
+          # rather than left to look optional; the sentence below is the same one it always wrote.
+          bash tools/release/install-evidence.sh --body "$NOTES" --version "$VNAME" --not-measured
           cat "$NOTES"
           ASSETS=("$APK_PATH")
           if [ -n "${UNIVERSAL_PATH:-}" ]; then ASSETS+=("$UNIVERSAL_PATH"); fi

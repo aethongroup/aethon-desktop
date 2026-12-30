@@ -771,11 +771,13 @@ jobs:
           # so the sentence goes into a file and the variable is re-read from it: one place, both sites.
           NOTES_FILE=$(mktemp)
           printf '%s\n' "$NOTES" > "$NOTES_FILE"
-          if [ -n "${INSTALL_PROOF:-}" ] && [ -f "${INSTALL_PROOF}" ]; then
-            bash tools/release/install-evidence.sh --body "$NOTES_FILE" --version "${{ inputs.version }}" --proof "$INSTALL_PROOF"
-          else
-            bash tools/release/install-evidence.sh --body "$NOTES_FILE" --version "${{ inputs.version }}" --not-measured
-          fi
+          # A PROOF BRANCH STOOD HERE AND COULD NOT RUN. It read ${INSTALL_PROOF:-}, and measured across
+          # the whole repository on 2026-12-30 nothing writes that name - not a workflow, not an action, not a
+          # script. So every run took the else branch and the branch above it was a comment with syntax. Removed
+          # rather than left to look optional; the sentence below is the same one it always wrote. The emulator
+          # that proves this APK opens is the gate above, and its evidence is opens-ev/, which is not this file's
+          # shape - wiring that is a separate change that needs a device run to prove it.
+          bash tools/release/install-evidence.sh --body "$NOTES_FILE" --version "${{ inputs.version }}" --not-measured
           NOTES=$(cat "$NOTES_FILE")
           # A re-run re-drafts the tag first, so the file at the public URL is never an older attempt's.
           if gh release view "${{ inputs.tag }}" --repo ${{ github.repository }} >/dev/null 2>&1; then

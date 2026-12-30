@@ -890,11 +890,11 @@ jobs:
           # THE BODY SAYS WHETHER ANYTHING OPENED THESE BYTES, OR THIS PUBLISH DOES NOT GO OUT. Measured
           # 2026-12-29: 354 of 437 published android releases say neither, and ident's own newest release is one
           # of them. One shared step, so the next publish path inherits the rule instead of copying it.
-          if [ -n "${INSTALL_PROOF:-}" ] && [ -f "${INSTALL_PROOF}" ]; then
-            bash tools/release/install-evidence.sh --body apk/notes-store.md --version "$VN" --proof "$INSTALL_PROOF"
-          else
-            bash tools/release/install-evidence.sh --body apk/notes-store.md --version "$VN" --not-measured
-          fi
+          # A PROOF BRANCH STOOD HERE AND COULD NOT RUN. It read ${INSTALL_PROOF:-}, and measured across
+          # the whole repository on 2026-12-30 nothing writes that name - not a workflow, not an action, not a
+          # script. So every run took the else branch and the branch above it was a comment with syntax. Removed
+          # rather than left to look optional; the sentence below is the same one it always wrote.
+          bash tools/release/install-evidence.sh --body apk/notes-store.md --version "$VN" --not-measured
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "IDENT Android $VN (store build)" --notes-file apk/notes-store.md \
             "$F" "$F.sha256"
           # A draft carries no tag yet: asking for git/ref/tags/$TAG one second after creating the draft is a
@@ -1006,11 +1006,11 @@ jobs:
           # THE BODY SAYS WHETHER ANYTHING OPENED THESE BYTES, OR THIS PUBLISH DOES NOT GO OUT. Measured
           # 2026-12-29: 354 of 437 published android releases say neither, and ident's own newest release is one
           # of them. One shared step, so the next publish path inherits the rule instead of copying it.
-          if [ -n "${INSTALL_PROOF:-}" ] && [ -f "${INSTALL_PROOF}" ]; then
-            bash tools/release/install-evidence.sh --body apk/notes-full.md --version "$VN" --proof "$INSTALL_PROOF"
-          else
-            bash tools/release/install-evidence.sh --body apk/notes-full.md --version "$VN" --not-measured
-          fi
+          # A PROOF BRANCH STOOD HERE AND COULD NOT RUN. It read ${INSTALL_PROOF:-}, and measured across
+          # the whole repository on 2026-12-30 nothing writes that name - not a workflow, not an action, not a
+          # script. So every run took the else branch and the branch above it was a comment with syntax. Removed
+          # rather than left to look optional; the sentence below is the same one it always wrote.
+          bash tools/release/install-evidence.sh --body apk/notes-full.md --version "$VN" --not-measured
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "IDENT Android $VN" --notes-file apk/notes-full.md \
             "$F" "$F.sha256"
           # A draft carries no tag yet: asking for git/ref/tags/$TAG one second after creating the draft is a

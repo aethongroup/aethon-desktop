@@ -132,11 +132,10 @@ PYV
     echo "FAIL: $tag carries an .apk but its tag names no version, so the install sentence cannot say what was measured"
     exit 1
   fi
-  if [ -n "${INSTALL_PROOF:-}" ] && [ -f "${INSTALL_PROOF}" ]; then
-    bash "$HERE/install-evidence.sh" --body /tmp/body.md --version "$VER" --proof "$INSTALL_PROOF" || exit 1
-  else
-    bash "$HERE/install-evidence.sh" --body /tmp/body.md --version "$VER" --not-measured || exit 1
-  fi
+  # A PROOF BRANCH STOOD HERE AND COULD NOT RUN: it read ${INSTALL_PROOF:-}, which nothing in this repository
+  # writes. This annotates releases that are already published, so there is no run whose device could supply one
+  # either. The sentence below is the one it always wrote.
+  bash "$HERE/install-evidence.sh" --body /tmp/body.md --version "$VER" --not-measured || exit 1
 fi
 
 if [ "$dry" = yes ]; then

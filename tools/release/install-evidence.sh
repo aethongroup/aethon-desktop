@@ -57,6 +57,14 @@ run() {
   fi
   if [ "$notmeasured" = "1" ]; then
     printf '\n%s\n' "$SENTENCE" >> "$body"
+    # THE COUNT IS WRITTEN WHERE A SURVEY CAN READ IT, NOT INFERRED FROM EIGHT DEFAULTS. Until 2026-12-30
+    # eight publishing workflows carried an if/else on $INSTALL_PROOF, a name nothing in the repository
+    # writes, so every run took the else branch and nobody could tell "this product chose not to measure"
+    # from "the measurement was never wired". The branches are gone; this line is the record, one per run,
+    # in the run's own summary, and the same words everywhere.
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+      printf 'install evidence: NOT MEASURED for %s - no device or emulator ran these bytes.\n' "$version" >> "$GITHUB_STEP_SUMMARY"
+    fi
     echo "install evidence: the body now says it was not measured"
     return 0
   fi
@@ -111,9 +119,9 @@ PY2
 }
 
 self_test() {
-  local bad=0 d f
+  local bad=0 d f cases=0
   d=$(mktemp -d)
-  ok() { if [ "$1" = "$2" ]; then printf 'ok   %s\n' "$3"; else printf 'FAIL self-test: %s (got %s, wanted %s)\n' "$3" "$1" "$2"; bad=$((bad+1)); fi; }
+  ok() { cases=$((cases+1)); if [ "$1" = "$2" ]; then printf 'ok   %s\n' "$3"; else printf 'FAIL self-test: %s (got %s, wanted %s)\n' "$3" "$1" "$2"; bad=$((bad+1)); fi; }
   # 1. neither given: refused, and nothing appended
   f="$d/b1"; printf 'body\n' > "$f"
   "$0" --body "$f" --version 1.0.0 >/dev/null 2>&1; ok "$?" 1 'a publish that says neither is refused'
@@ -153,6 +161,12 @@ self_test() {
   # 9c. a proof that names no digest is refused when --apk is given
   f="$d/b9c"; printf 'body\n' > "$f"
   "$0" --body "$f" --version 1.0.0 --proof "$d/p3.json" --apk "$d/apk9a" >/dev/null 2>&1; ok "$?" 1 'a proof naming no digest is refused when the bytes are named'
+  # 10. the not-measured count reaches the run summary, once, and names the version
+  f="$d/b10"; printf 'body\n' > "$f"; SUM="$d/sum10"; : > "$SUM"
+  GITHUB_STEP_SUMMARY="$SUM" "$0" --body "$f" --version 3.4.5 --not-measured >/dev/null 2>&1
+  ok "$(grep -c 'install evidence: NOT MEASURED for 3.4.5' "$SUM")" 1 'the run summary carries the not-measured line'
+  GITHUB_STEP_SUMMARY="$SUM" "$0" --body "$f" --version 3.4.5 --not-measured >/dev/null 2>&1
+  ok "$(grep -c 'install evidence: NOT MEASURED' "$SUM")" 1 'a second call does not add a second line to the summary'
   # 8b. run twice, the sentence appears once: the create path and the annotate step both call this
   f="$d/b8b"; printf 'body\n' > "$f"
   "$0" --body "$f" --version 1.0.0 --not-measured >/dev/null 2>&1
@@ -164,7 +178,7 @@ self_test() {
   head -2 "$f" | grep -q 'line one' && head -2 "$f" | grep -q 'line two'; ok "$?" 0 'what the publish already said is kept'
   rm -rf "$d"
   if [ "$bad" -ne 0 ]; then echo "FAIL self-test: $bad case(s)"; return 1; fi
-  echo "self-test: all seventeen cases behaved - neither refused, not-measured accepted and worded, both refused, a good proof named in the body, another version refused, no device refused, a missing proof refused with its own sentence, a missing body an invocation error, a proof whose digest is the published file accepted, another build of the same version refused, a proof naming no digest refused, and the existing body kept"
+  echo "self-test: all $cases cases behaved - neither refused, not-measured accepted and worded, both refused, a good proof named in the body, another version refused, no device refused, a missing proof refused with its own sentence, a missing body an invocation error, a proof whose digest is the published file accepted, another build of the same version refused, a proof naming no digest refused, and the existing body kept"
 }
 
 if [ "${1:-}" = "--self-test" ]; then self_test; exit $?; fi

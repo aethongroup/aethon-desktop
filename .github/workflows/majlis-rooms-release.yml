@@ -174,11 +174,11 @@ jobs:
             # 2026-12-29: neither has one, so the not-measured sentence is true for these bytes.
             NOTES_FILE=$(mktemp)
             printf 'Signed with the product key. Certificate SHA-256: %s. This digest is what fills ASSETLINKS_SHA256 so the room link opens in the app.\n' "$(cat "$RUNNER_TEMP/cert.txt")" > "$NOTES_FILE"
-            if [ -n "${INSTALL_PROOF:-}" ] && [ -f "${INSTALL_PROOF}" ]; then
-              bash tools/release/install-evidence.sh --body "$NOTES_FILE" --version "$TAG" --proof "$INSTALL_PROOF"
-            else
-              bash tools/release/install-evidence.sh --body "$NOTES_FILE" --version "$TAG" --not-measured
-            fi
+            # A PROOF BRANCH STOOD HERE AND COULD NOT RUN. It read ${INSTALL_PROOF:-}, and measured across
+            # the whole repository on 2026-12-30 nothing writes that name - not a workflow, not an action, not a
+            # script. So every run took the else branch and the branch above it was a comment with syntax. Removed
+            # rather than left to look optional; the sentence below is the same one it always wrote.
+            bash tools/release/install-evidence.sh --body "$NOTES_FILE" --version "$TAG" --not-measured
             gh release create "$TAG" "$APK" --draft --repo "$GITHUB_REPOSITORY" --latest=false \
               --title "Majlis Rooms $TAG" \
               --notes-file "$NOTES_FILE"
