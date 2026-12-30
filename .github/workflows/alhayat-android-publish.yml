@@ -86,7 +86,77 @@ on:
         type: string
 
 jobs:
+  retired:
+    name: Whether the old 2.7 app may be published at all
+    # 2.7 IS RETIRED, AND THIS ASKS THE LANE RATHER THAN REMEMBERING THE ANSWER.
+    #
+    # He retired the old Al-Hayat app himself on 2026-12-19 01:15 - "انت المفروض تعدل في الجديدة بعد كدا" - after
+    # Instinct fixed the update button in old 2.7.14 instead of working on the new app. The lane already says the
+    # same thing: https://datum-dl.pages.dev/version/alhayat/android answers state "retired", retired true,
+    # available false, retired_of "alhayat-room", with a successor block naming the download of the app that
+    # replaced it.
+    #
+    # This workflow still carried a push trigger, so a push to its own source paths published 2.7.15 on
+    # 2026-12-30 with no person involved, and the pointer watch went red because the site's version.json still
+    # named 2.7.14. The repair is NOT to regenerate that pointer: that advertises a build of a product the lane
+    # itself says is not available, and it repeats the 2026-12-19 mistake with better tooling. The repair is to
+    # stop publishing it, on both paths, and to say why in the run.
+    #
+    # THREE ANSWERS, NOT TWO. Retired is a HOLD - the run lands neutral, the reason is printed, and every later
+    # job is skipped. Live is a pass. A lane that cannot be read is its own answer and it REFUSES: an unreadable
+    # lane is not permission to publish a retired product, and it must never be able to look like a pass.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      hold: ${{ steps.ask.outputs.hold }}
+      state: ${{ steps.ask.outputs.state }}
+    steps:
+      - name: Ask the lane whether alhayat/android is retired
+        id: ask
+        shell: bash
+        run: |
+          set -uo pipefail
+          lane="${LANE_URL:-https://datum-dl.pages.dev/version/alhayat/android}"
+          body=$(curl -fsS --max-time 20 "$lane?cb=$RANDOM" 2>/dev/null) || body=''
+          if [ -z "${body:-}" ]; then
+            echo "state=unmeasured" >> "$GITHUB_OUTPUT"
+            echo "hold=false" >> "$GITHUB_OUTPUT"
+            echo "::error title=REFUSED::the lane at $lane answered nothing, so whether this product is retired was not measured. An unreadable lane is not permission to publish: this run publishes nothing and no release is cut."
+            exit 1
+          fi
+          state=$(printf '%s' "$body" | jq -r 'if .retired == true then "retired" elif .state then .state else "live" end' 2>/dev/null) || state=''
+          case "${state:-}" in
+            retired)
+              echo "state=retired" >> "$GITHUB_OUTPUT"
+              echo "hold=true" >> "$GITHUB_OUTPUT"
+              successor=$(printf '%s' "$body" | jq -r '.successor.download // .successor.version // empty' 2>/dev/null) || successor=''
+              echo "::warning title=HOLD::the old 2.7 Al-Hayat app is retired - the lane says so (retired_of alhayat-room) and he retired it himself on 2026-12-19. This run publishes nothing."
+              {
+                echo '### HOLD - the old 2.7 Al-Hayat app is retired'
+                echo
+                echo "The lane at \`$lane\` answers state \`retired\` for this product, retired_of alhayat-room, and he retired it himself on 2026-12-19. Nothing was built and nothing was published by this run."
+                if [ -n "${successor:-}" ]; then echo; echo "The app that replaced it: $successor"; fi
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            live)
+              echo "state=live" >> "$GITHUB_OUTPUT"
+              echo "hold=false" >> "$GITHUB_OUTPUT"
+              echo "the lane answers live for alhayat/android, so this run may publish"
+              ;;
+            *)
+              echo "state=unmeasured" >> "$GITHUB_OUTPUT"
+              echo "hold=false" >> "$GITHUB_OUTPUT"
+              echo "::error title=REFUSED::the lane answered something this step cannot read as retired or live, so whether this product may be published was not measured. This run publishes nothing."
+              exit 1
+              ;;
+          esac
+
   android:
+    needs: retired
+    # THE HOLD IS A CONDITION ON THE JOB, NOT A CHECK INSIDE IT. A skipped job cannot publish anything, whatever
+    # its own steps would have done, and it is what makes "every later step is gated" true by construction rather
+    # than by remembering to add a condition to each step. The finalize job needs this one, so it is skipped with it.
+    if: needs.retired.outputs.hold != 'true'
     permissions:
       id-token: write
       contents: write
