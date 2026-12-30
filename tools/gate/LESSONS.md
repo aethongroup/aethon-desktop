@@ -559,3 +559,19 @@ the two questions apart.
 Run it in the lane's first minute, against every repository the patch will touch. A refusal
 found then is a routing decision; found at the push it is lost work that looks like a defect in
 the patch.
+
+## A fixture for a fixed condition is run against the broken condition first
+
+Measured 2026-12-30, twice in one day. The mark-clearing condition in downloads-page.yml had a clause that
+could not be true in the run that mattered, and the fix was one line. The fixture for it plants the OLD
+expression and requires the evaluator to refuse the same shape the fix now allows - because a fixture that
+only drives the new expression certifies whichever shape it happened to test, and that is how the clause
+survived two corrections.
+
+The same shape one level down: the carrier audit could declare one meta name, so LUCID's second build meta
+was reported UNDECLARED for weeks. The change that allows a second name is exactly the change that could
+stop the first name being required, so the cases were written both ways - two names declared and present is
+clean, and two names declared with one missing is still a finding.
+
+The rule: when a condition or a declaration changes, the fixture runs against the broken version and must
+fail there. A green that has never been red at the thing it was written for is a green about the fixture.

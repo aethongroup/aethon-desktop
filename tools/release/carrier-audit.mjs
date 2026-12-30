@@ -211,19 +211,27 @@ export function audit(dir, currentId, excluded = [], declaredMeta = '', recorded
    * web tree and the one a person opens. */
   const undeclared = [];
   let declaredSeen = false;
-  if (declaredMeta) {
+  /* MORE THAN ONE DECLARED CARRIER IS NORMAL, AND THE AUDIT COULD ONLY HOLD ONE. LUCID's page carries
+     <meta name="lucid-build"> and <meta name="build"> side by side: the first is declared by products.json's
+     build.meta and the second was reported as UNDECLARED for as long as only one name could be declared -
+     a carrier that agrees today and that a rename can leave behind. meta_also declares the others, and every
+     declared name must be present: a page that stopped carrying one of its ids is not a clean page. */
+  const declared = (Array.isArray(declaredMeta) ? declaredMeta : [declaredMeta]).filter(Boolean);
+  if (declared.length) {
     const page = 'index.html';
+    const seen = new Set();
     if (files.includes(page)) {
       const t = stripComments(readFileSync(join(dir, page), 'utf8'), page);
       const metaRe = /<meta\s+name=["']([^"']+)["']\s+content=["']([^"']+)["']/gi;
       for (const m of t.matchAll(metaRe)) {
         const name = m[1];
-        if (name === declaredMeta) { declaredSeen = true; continue; }
+        if (declared.includes(name)) { seen.add(name); continue; }
         if (/build/i.test(name)) undeclared.push({ name, token: m[2] });
       }
     }
-    if (!declaredSeen) {
-      findings.push({ file: page, line: 0, token: null, missing: declaredMeta });
+    declaredSeen = declared.every((n) => seen.has(n));
+    for (const n of declared) {
+      if (!seen.has(n)) findings.push({ file: page, line: 0, token: null, missing: n });
     }
   }
   return { files: files.length, binary, findings, unclassified, undeclared, declaredSeen };
@@ -313,6 +321,13 @@ function selfTest() {
   ok(a.undeclared.length === 1 && a.undeclared[0].name === 'build', 'a build-ish meta nobody declared is named, and it is not counted as a failure', JSON.stringify(a.undeclared));
   const nd = audit(noDeclared, CUR, ex, 'lucid-build');
   ok(nd.findings.length === 1 && nd.findings[0].missing === 'lucid-build', 'a page that lost its declared carrier is a finding even when every id it does carry is current', JSON.stringify(nd.findings));
+  /* TWO DECLARED CARRIERS, BOTH PRESENT, IS CLEAN - and one of them missing is still a finding. Driven both
+     ways because the change that allows a second name is exactly the change that could stop the first name
+     being required. */
+  const bothDeclared = audit(undeclaredAgrees, CUR, ex, ['lucid-build', 'build']);
+  ok(bothDeclared.undeclared.length === 0 && bothDeclared.findings.length === 0, 'a second declared carrier is read as declared, and nothing is named UNDECLARED', JSON.stringify({ u: bothDeclared.undeclared, f: bothDeclared.findings }));
+  const oneMissing = audit(noDeclared, CUR, ex, ['lucid-build', 'build']);
+  ok(oneMissing.findings.some((f) => f.missing === 'lucid-build'), 'with two names declared, a page missing one of them is still a finding', JSON.stringify(oneMissing.findings));
   const ua = audit(undeclaredAgrees, CUR, ex, 'lucid-build');
   ok(ua.findings.length === 0 && ua.undeclared.length === 1, 'an undeclared carrier that agrees is named and does not red the tree', JSON.stringify({ findings: ua.findings, undeclared: ua.undeclared }));
   ok(a.findings.length === 0, 'a tree whose carriers are current is clean', JSON.stringify(a.findings));
@@ -540,7 +555,8 @@ for (const [product, entry] of Object.entries(spec)) {
    * cannot change, which made the record unearnable and the site unable to move (measured 2026-12-29). The
    * record is compared where the audit is asked to, with --with-record. */
   const recordWidth = process.argv.includes('--with-record') ? recordedWidth(product) : 0;
-  const r = audit(dir, derived.id, build.excluded || [], build.meta || '', recordWidth);
+  const declaredMetas = [build.meta, ...(Array.isArray(build.meta_also) ? build.meta_also : [])].filter(Boolean);
+  const r = audit(dir, derived.id, build.excluded || [], declaredMetas, recordWidth);
   results.push({ product, state: r.findings.length ? 'stale' : 'clean', id: derived.id, files: r.files, binary: r.binary, unclassified: r.unclassified, findings: r.findings, undeclared: r.undeclared, declaredMeta: build.meta || '', declaredSeen: r.declaredSeen });
 }
 
