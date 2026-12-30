@@ -86,7 +86,16 @@ jobs:
         run: |
           # The deploy pushes the stamp it published back to nur-web. That push needs the same token the checkout
           # used, because the run's own GITHUB_TOKEN is scoped to this repository and cannot write there.
-          git remote set-url origin "https://x-access-token:${{ secrets.RELEASE_TOKEN }}@github.com/aethongroup/nur-web.git"
+          # The push back to nur-web needs a token of its own - the run's GITHUB_TOKEN is scoped to this
+          # repository and cannot write there - and it must not be written into the clone's .git/config,
+          # where a credential outlives the run that wrote it and is copied by caches and artifact steps
+          # (tools/release/git-auth.sh states the measurement). So the remote keeps the plain URL, the
+          # checkout's own header is removed, and git asks this helper at push time instead.
+          git config --local --unset-all http.https://github.com/.extraheader || true
+          ASKPASS="$RUNNER_TEMP/nur-push-askpass.sh"
+          printf '%s\n' '#!/bin/sh' 'case "$1" in *sername*) printf %s x-access-token ;; *) printf %s "$RELEASE_TOKEN" ;; esac' > "$ASKPASS"
+          chmod +x "$ASKPASS"
+          export GIT_ASKPASS="$ASKPASS" GIT_TERMINAL_PROMPT=0
           # BASH, NOT SH. nur-web/deploy.sh declares #!/bin/sh and then uses bash arrays at line 598
           # (DEPLOY_IDENT=(...)), so under dash - which is what ./deploy.sh resolves to on ubuntu-latest - it dies with
           # "Syntax error: ( unexpected" after the gates have passed and before the record is written. Measured on run
