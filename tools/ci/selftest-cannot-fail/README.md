@@ -1,0 +1,55 @@
+# self-tests that cannot fail
+
+A self-test that prints `FAIL` and exits 0 is worse than no self-test: it reports green forever. This
+directory holds the sweep that finds them, behaviourally, by planting faults and watching the exit code.
+
+Measured 2026-12-30 on `ensure-release` (LUCID): its self-test printed `SELF-TEST FAIL reftarget` and then
+`SELF-TEST PASS`, exit 0, because the verdict sat inside one `case`'s `else` branch.
+
+## Run it
+
+```bash
+tools/ci/selftest-cannot-fail/sweep.sh tools/release/guard-published.sh tools/release/ask-router-deploy.sh
+```
+
+Per file: run its `--self-test` (baseline). If it does not pass, report `BASELINE-NOT-ZERO` and stop — a
+file whose self-test is red in a clean checkout cannot be planted on, and is its own finding. If it passes,
+plant faults in the SUBJECT and re-run:
+
+| mutant | what it breaks |
+| --- | --- |
+| `return 0` -> `return 1` | the subject's success path answers failure |
+| `-eq 0` -> `-eq 1` | a numeric verdict inverts |
+| `-ne 0` -> `-ne 1` | the other numeric verdict inverts |
+| `= 0 ]` -> `= 1 ]` | a string equality verdict inverts |
+| `exit 0` -> `exit 1` | a success exit becomes a failure |
+| `return 1` -> `return 0` | a refusal answers success |
+| `exit 3` -> `exit 0` | could-not-run answers success |
+
+`CANNOT-FAIL` means every mutant that landed was missed: the fault is in the code the self-test judges, and
+the self-test did not notice. `NO-MUTANT` means no pattern matched the subject — that is not a pass, it
+means this file needs a mutant written against its own code.
+
+## Two things learned the hard way
+
+**Never mutate the harness.** The first `return 0` in `feed-dirty.sh` belongs to the self-test's own `gh`
+stub, and mutating it proves nothing: the stub only answers differently when a case asks it to. `mutate.py`
+excludes the `self_test()` function body for exactly this reason.
+
+**`out=$(...); rc=$?` never reaches `rc=` under `set -e`.** A self-test case written that way ends the file
+at that line when the command fails, which reads exactly like a file with fewer checks. Write it
+`if out=$(...); then rc=0; else rc=$?; fi`. This cost a cycle on `guard-published.sh` and will cost one per
+file until it is a habit.
+
+## What a fix looks like
+
+Do not weaken the assertion — add the case that reaches the branch. The two fixes from 2026-12-30:
+
+- `ask-router-deploy.sh`: the stub always answered a clean empty run list, so the run-list verdict was never
+  read. The fix teaches the stub four answers (0, 2, not-a-number, HTTP 500) and asserts both directions:
+  a clean read must not claim it could not read, and an unreadable one must still ask and say so.
+- `guard-published.sh`: every verdict function was tested one at a time, but nothing ran the script against a
+  host that stays missing, so the `exit 1` carrying the verdict was unread. The fix runs it against a local
+  server that answers 404 to everything and asserts the exit code is 1.
+
+Each was proved by planting the fault afterwards and watching the file go red.
