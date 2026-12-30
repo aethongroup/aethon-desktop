@@ -6529,3 +6529,33 @@ Two rules follow, and the second is the one that keeps being missed:
 - a commit that touches a file whose hash is recorded must touch the record in the same commit; and
 - a refusal that prints two hashes must print the path, both sizes, and which of the two is the file on disk, or
   the reader has to guess which of 1,746 files moved.
+
+## A red about a host must name the file:line it read the host from, or it is a guess wearing a red's clothes.
+
+Measured 2026-12-30. A standing red said "EON'S SERVED PAGE CARRIES NO BUILD META", and named two hosts:
+`aethoneon.pages.dev` and `eon.aethongroup.com`. Neither is EON's address. The first does not resolve at all
+(`curl: (6) Could not resolve host`). The second answers 302 and lands on `https://www.aethonenergy.com/`, which
+titles itself "Aethon Energy" and describes "a private investment firm focused on asymmetric opportunities in the
+energy industry" - a different company that owns a different domain. The host the workflow actually reads is
+`aethon-eon.pages.dev`, named at six places in `eon-android-build.yml` (lines 201, 255, 278, 373, 752, 779), and
+it serves `<meta name="build" content="a76bb431204e">` with a `version.json` naming version 1.12.38 and
+source_commit 72e89302. The page the red said carried no build stamp had carried one all along.
+
+Neither invented name appears in this repository, in `aethongroup/eon`, or in the user's memory. They were not
+carried from a stale table - they were made up by the measurement, most likely by the pattern
+`<product>pages.dev` and `<product>.aethongroup.com`, and then written down as if they had been read. A red is an
+instrument reading; an instrument that invents the name of the thing it measured is not measuring. The cost is
+concrete: the red blocked EON's plant proof run for hours, and it took one `curl` of the host the workflow names
+to dissolve it.
+
+  a red about a host, a page, a URL or a version quotes the file:line or the run id it read that fact from. If it
+  cannot, it is reported as a guess and never as a red. A hostname that appears nowhere in the tree is not
+  evidence about the tree, and one that does not resolve is a measurement of the resolver, not of the product.
+
+The same sweep found a second, quieter defect in the same family: `aethongroup.com` is not ours either. It resolves
+to porkbun hosting and redirects to the investment firm above, and `aethon.group` belongs to a construction
+consultancy. Our surfaces are `*.pages.dev`. Thirty-six user-agent strings in `tools/` still name
+`+https://aethongroup.com` as our contact URL, and two committer identities use an address at that domain
+(`orion-android.yml:1316`, `nur-web/deploy.sh:642`). None of them is a link a visitor follows - checked the live
+pages, the install page and every release body in six repositories, and none carries the domain - but a contact
+URL that lands on someone else's business is a fact worth fixing on purpose rather than by accident.
