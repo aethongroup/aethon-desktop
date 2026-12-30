@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Three states: it lands where it says, it applies but somewhere else (must be refused and reverted), it does not
+# apply at all (must say so and touch nothing).
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd); tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+fail=0
+# Twelve lines, so a hunk with three lines of context on each side has room to be placed at an offset - which is
+# exactly the case a short file hides.
+mk_repo() { rm -rf "$tmp/r"; mkdir -p "$tmp/r"; cd "$tmp/r" || exit 1; git init -q .; git config user.email t@t; git config user.name t
+  for i in $(seq 1 12); do echo "line$i"; done > f.txt; git add f.txt; git commit -qm base; cd - >/dev/null; }
+# 1. a patch that lands where it says. Its index lines are stripped, the way the lanes now send them.
+mk_repo
+cd "$tmp/r" && sed -i 's/^line8$/LINE8/' f.txt && git diff -U3 | grep -v '^index ' > "$tmp/p1.patch" && git checkout -q -- f.txt && cd - >/dev/null
+out=$(bash "$here/apply-patch-exact.sh" --patch "$tmp/p1.patch" --root "$tmp/r" 2>&1); rc=$?
+[ "$rc" = 0 ] && grep -q 'applied exactly' <<<"$out" || { echo "FAIL clean apply -> $rc: $out"; fail=1; }
+# 2. the same patch against a tree that moved by one line: the context is still there at a different line, so git
+#    applies it at an offset - and that must be refused, because the sender tested a tree where it did not move.
+mk_repo
+cd "$tmp/r" && { echo "inserted"; cat f.txt; } > f2 && mv f2 f.txt && git commit -qam moved && cd - >/dev/null
+before=$(git -C "$tmp/r" diff | wc -l)
+out=$(bash "$here/apply-patch-exact.sh" --patch "$tmp/p1.patch" --root "$tmp/r" 2>&1); rc=$?
+after=$(git -C "$tmp/r" diff | wc -l)
+[ "$rc" = 2 ] && grep -q 'wrong landing' <<<"$out" || { echo "FAIL moved tree -> $rc: $out"; fail=1; }
+[ "$before" = "$after" ] || { echo "FAIL the refused patch was left in the tree"; fail=1; }
+# 3. a patch whose context is not there at all
+mk_repo
+cd "$tmp/r" && printf 'x\n' > g.txt && git add g.txt && git commit -qm g && sed -i 's/^x$/y/' g.txt && git diff -U0 > "$tmp/p3.patch" && git checkout -q -- g.txt && cd - >/dev/null
+printf 'z\n' > "$tmp/r/g.txt"
+out=$(bash "$here/apply-patch-exact.sh" --patch "$tmp/p3.patch" --root "$tmp/r" 2>&1); rc=$?
+[ "$rc" = 1 ] && grep -q 'does not apply' <<<"$out" || { echo "FAIL no context -> $rc: $out"; fail=1; }
+[ "$(cat "$tmp/r/g.txt")" = z ] || { echo "FAIL a patch that did not apply changed the tree"; fail=1; }
+if [ "$fail" = 1 ]; then echo "self-test: FAILED"; exit 1; fi
+echo "self-test: all three states behaved - a patch that lands where it says passes, one that applies at a moved offset is refused and reverted, and one with no context changes nothing"
