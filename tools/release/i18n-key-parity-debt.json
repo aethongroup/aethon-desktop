@@ -468,6 +468,38 @@
    "class": "decision",
    "why": "the translation route returns text from unrelated documents for this sentence in these locales - measured 2026-12-24: Azerbaijani news headlines, a Belarusian pedestrian-hazard sentence, an Irish caving society entry and degenerate Kazakh repetition - so it cannot be machine-filled here and is owed to a person. On 2026-12-25 the remaining cells were written by hand, in each pack's own register, in every locale this lane can write and read: 30 packs, which took the shortfall from 54 to 24. What is left is am-ET, ceb-PH, ha-NG, haw-US, ig-NG, km-KH, ku-TR, la, lo-LA, my-MM, ny-MW, ps-AF, rw-RW, sd-PK, si-LK, sm-WS, sn-ZW, so-SO, su-ID, ug-CN, xh-ZA, yi, yo-NG, zu-ZA - languages where this lane cannot ground what an update service is called, how a stale answer is described, or the word for 'shortly', so they stay English and stay on this record rather than carry a sentence nobody wrote. Count may only shrink.",
    "expires": "2027-01-31"
+  },
+  "3D rendering is unavailable here.": {
+   "packs": 19,
+   "class": "not_fillable_here",
+   "expires": "2027-02-28",
+   "why": "One sentence, nineteen packs, two different reasons and they are kept apart so a reviewer can tell which is which. REFUSED BY THE DOOR'S GATES (13): af-ZA, fy-NL, gu-IN, lo-LA, mn-MN, my-MM, ps-AF, so-SO, sr-RS, tk-TM, tr-TR, yo-NG, zu-ZA, plus en - the English pack itself, which the door will not translate into and which therefore needs the sentence added by hand. DROPPED BY RULE (6): ar, ar-SA, fa-IR, sd-PK, ug-CN, ur-PK - Arabic script, where interface text is hand-written and never machine. 84 packs were filled and landed on 2026-12-30. This entry is the remainder, and it comes off when either the door supports those languages or we decide it never will, and when a reader has written the six.",
+   "packs_by_class": {
+    "refused_by_door": [
+     "af-ZA",
+     "fy-NL",
+     "gu-IN",
+     "lo-LA",
+     "mn-MN",
+     "my-MM",
+     "ps-AF",
+     "so-SO",
+     "sr-RS",
+     "tk-TM",
+     "tr-TR",
+     "yo-NG",
+     "zu-ZA",
+     "en"
+    ],
+    "dropped_by_rule": [
+     "ar",
+     "ar-SA",
+     "fa-IR",
+     "sd-PK",
+     "ug-CN",
+     "ur-PK"
+    ]
+   }
   }
  }
 }
