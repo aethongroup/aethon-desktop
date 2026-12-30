@@ -52,30 +52,21 @@ permissions:
   # event the built-in token is allowed to start, so this needs no cross-repo secret and no second credential.
   actions: write
 
-concurrency:
-  # A DEPLOY QUEUES; IT DOES NOT GET CANCELLED. This was cancel-in-progress: true until 2026-12-30, and that
-  # setting is the root of the only failure class this workflow has produced twice. A BUILD may be cancelled
-  # because a newer build supersedes it - nothing was ever published. A DEPLOY may not: cancelling it means the
-  # document it was going to publish never appears anywhere, and the release it named stays undownloadable.
-  #
-  # Measured 2026-12-29, twice:
-  #   1.5.337 - pointer commit 473b5c4 wrote the pointer at 22:13:26Z; its dispatch (52625158194) and its push
-  #   deploy (52625162767) were both cancelled inside two seconds by the next push, and the host served 1.5.336
-  #   until an unrelated deploy ran at 22:22:49Z. The pointer workflow's readback failed, correctly, naming the
-  #   fields the host still served.
-  #   1.5.339 - the same shape at 23:21:44Z; the host's apk.json said 1.5.338 while the page said 1.5.339 until
-  #   the deploy was dispatched by hand at 23:24:43Z.
-  #
-  # The counter-measurement that made this cancel-in-progress in the first place, kept because it is still true:
-  # on 2026-12-25 run 51845968296 sat inside "Commit the line" for thirteen minutes with cancel-in-progress
-  # false, every later deploy queued behind it, the site stayed on 1.5.235 while the 1.5.237 deploy waited, and a
-  # person had to cancel it by hand. That is a queue with no drain. THE DRAIN IS THE JOB CEILING, not the
-  # cancellation: the deploy job below carries timeout-minutes: 15, so a wedged deploy dies on its own and the
-  # queue moves. Queue plus a ceiling has neither fault; cancel has one and no ceiling has the other.
-  #
-  # The group stays scoped to the branch so a deploy of one branch never waits behind another's.
-  group: alhayat-room-web-${{ github.ref }}
-  cancel-in-progress: false
+# CONCURRENCY LIVES ON THE DEPLOY JOB, NOT HERE. Workflow-level concurrency is claimed the moment the run is
+# created, before anyone knows whether this push carries a payload - so a push that changes nothing but a check
+# still joins the deploy lane, and GitHub replaces the pending run in that lane with it. Measured 2026-12-30:
+# runs 52645913786 and 52645948028 were both CANCELLED with jobs: [] - neither ever started - because two payload
+# commits landed twenty seconds apart and the newer run replaced the older pending one. cancel-in-progress was
+# already false at the time: that setting stops a RUNNING deploy being killed, it does not stop a PENDING one
+# being replaced.
+#
+# That is the whole 1.5.337 and 1.5.339 failure, exactly: the pointer's deploy sat pending, a burst of pushes
+# (mostly payload=false, whose runs skip every job and deploy nothing) kept replacing it, and the host served the
+# old pointer until an unrelated deploy happened to run. Job-level concurrency is claimed only when the job is
+# about to run, and a skipped job never enters it, so a check-only push cannot take the deploy lane at all.
+#
+# The retry in the pointer workflow and the comparison in the watch are the second and third lines; this is the
+# first, because the right answer is that the wrong runs never enter the lane.
 
 jobs:
   # DID THE PAYLOAD MOVE? One question, answered by a script that is itself checked (tools/ci/payload-changed.sh,
@@ -248,6 +239,13 @@ jobs:
   deploy:
     needs: [changed, gates, before]
     if: needs.changed.outputs.payload == 'true'
+    # THE LANE IS CLAIMED HERE, BY THE JOB THAT DEPLOYS. A run whose deploy job is skipped - every push that
+    # carries no payload - never joins this group, so it cannot replace a deploy that is waiting to run. A deploy
+    # that HAS started is never killed either: cancel-in-progress stays false. Queue, claimed at the job, is the
+    # pair that has neither fault.
+    concurrency:
+      group: alhayat-room-web-deploy-${{ github.ref }}
+      cancel-in-progress: false
     # The readback lives in its own job so a readback that could not run cannot stand for the deploy.
     outputs:
       held: ${{ steps.held.outputs.held }}
