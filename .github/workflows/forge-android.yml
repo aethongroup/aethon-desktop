@@ -45,6 +45,15 @@ on:
         required: true
         default: 'true'
         type: string
+      plant_icon_difference:
+        # THE GATE MUST BE ABLE TO REFUSE, and one script makes the plant for every product
+        # (tools/release/icon-plant.sh, with tools/ci/icon-plant.test.sh behind it). A planted run paints one
+        # pixel in the committed icon set, must fail at the icon gate, and cannot publish: the Publish step
+        # refuses the input and the run is dispatched at the version the tree already carries.
+        description: 'Set to 1 to paint one pixel in the committed icon set and require the icon gate to refuse it. A planted run cannot publish.'
+        required: false
+        default: ''
+        type: string
       gate:
         description: 'Run the emulator gate (install, open, screenshot, safe area)'
         required: false
@@ -543,7 +552,9 @@ jobs:
           ls -l forge.apk
           cp forge.apk "$GITHUB_WORKSPACE/FORGE-Android-$VERSION-release.apk"
 
-      - name: The launcher icon inside the built APK is the product's mark (a difference fails this job, and so does a cut that could not measure)
+      # THE TITLE IS WHAT A SCANNER SEES: a planted run's red was read as a genuine defect cascade by another lane
+      # because the sentence said PLANTED and the step name did not.
+      - name: "The launcher icon inside the built APK is the product's mark ${{ inputs.plant_icon_difference == '1' && '(PLANTED PROOF RUN - a difference is expected, and this step is meant to fail)' || '(a difference fails this job, and so does a cut that could not measure)' }}"
         # A GATE, AND ITS NAME SAYS WHAT IT GATES. This step fails the job when the icon inside the
         # built APK is not the product's mark. It does not fail the job when it could not measure: the
         # tool exits 0 equal, 1 different, 3 could-not-run, and only 1 is a defect in the product.
@@ -566,6 +577,8 @@ jobs:
         # and two publishes went red with "COULD-NOT-RUN" over a report that said verdict=equal.
         if: always()
         shell: bash
+        env:
+          PLANT: ${{ inputs.plant_icon_difference }}
         run: |
           set +e
           # THE APK THIS WORKFLOW ACTUALLY BUILDS. Measured 2026-12-30: this gate read
@@ -587,6 +600,13 @@ jobs:
             echo "::error title=forge-android-src is not in this checkout::the icon in $apk has no source to be compared to"
             exit 3
           fi
+          # THE PLANT IS ONE SCRIPT FOR EVERY PRODUCT. It paints one pixel in the committed set, refuses if the
+          # bytes did not change, and says which file it painted; a plant that paints nothing would hand the
+          # comparison a tree identical to the committed one and a green would mean the opposite of the proof.
+          if [ "${PLANT:-}" = "1" ]; then
+            bash "$GITHUB_WORKSPACE/tools/release/icon-plant.sh" --tree "$tree" --plant | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "${PIPESTATUS[0]}" = "0" ] || { echo "COULD-NOT-RUN: the plant could not be made, so the gate's ability to refuse a difference was not proved" | tee -a "$GITHUB_STEP_SUMMARY"; exit 3; }
+          fi
                     # THE INSTRUMENT IS PROVED BEFORE IT IS TRUSTED. maktab-android.yml does this and the ten did not.
           python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --self-test
           # THE EXIT CODE MUST SURVIVE THE TEE. Measured 2026-12-28 in runs 52350342736 and 52354892239: the
@@ -605,8 +625,16 @@ jobs:
           # A MEASURED DIFFERENCE IS A FAILURE; AN INABILITY TO MEASURE IS NOT. The tool exits 0 equal,
           # 1 different, 3 could-not-run, so the two are separated here rather than both reding a publish.
           case "$ICON_RC" in
-            0) echo "PASS: the launcher icon in $apk is the mark in $tree" | tee -a "$GITHUB_STEP_SUMMARY" ;;
-            1) echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+            0) if [ "${PLANT:-}" = "1" ]; then
+                 echo "FAIL: a pixel was planted in the committed set and the comparison still said equal, so this check cannot see a difference it was given" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1
+               fi
+               echo "PASS: the launcher icon in $apk is the mark in $tree" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            1) if [ "${PLANT:-}" = "1" ]; then
+                 echo "FAIL (PLANTED, DELIBERATE): this run's own plant_icon_difference input painted one pixel in the committed icon set, and the comparison caught it. This red is the proof that the gate refuses a difference - it is not a defect in the product, the icons on main are untouched, and Publish is refused for a planted run." | tee -a "$GITHUB_STEP_SUMMARY"
+                 echo "::error title=Planted difference, deliberate red::the icon gate caught the one painted pixel, which is what this run was dispatched to prove"
+                 exit 1
+               fi
+               echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
             *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ; exit 3 ;;
           esac
 
@@ -909,7 +937,9 @@ jobs:
 
           retention-days: 14
       - name: Publish
-        if: success() && env.PUBLISH == 'true'
+        # A PROOF RUN CANNOT PUBLISH: the plant flag and the publish flag are separate inputs and both have to
+        # say this run publishes nothing before the plant is trusted to have proved anything.
+        if: success() && env.PUBLISH == 'true' && inputs.plant_icon_difference != '1'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
