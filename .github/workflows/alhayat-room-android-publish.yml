@@ -445,6 +445,10 @@ jobs:
           esac
 
       - name: The number this build carries is above the one already on a phone
+        # A PROOF RUN IS NOT A RELEASE, AND THIS STEP IS THE COMPARISON. A planted run publishes nothing and is
+        # dispatched at the tree's own number, so the floor would stop it before an APK existed and the plant would
+        # never be compared against anything. It steps aside only when BOTH inputs say the run publishes nothing.
+        if: inputs.plant_icon_difference != '1' || inputs.publish == 'true'
         if: ${{ inputs.feed_only != true }}
         # The fleet rule from tonight's STASH downgrade: read the highest published versionCode for this
         # product's family from the releases, derive it from the tag's versionName with the same table
