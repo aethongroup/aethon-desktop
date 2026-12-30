@@ -265,7 +265,7 @@ jobs:
             # above decides: it reds when the unreadable set contains something the committed baseline did not,
             # and it greens when the set holds. Reding here as well would make the threshold meaningless - the
             # job would be red on every night it has ever been red, which is the shape that gets ignored.
-            # gate-exit-bypass: declared - the unreadable-set step above decides new-versus-held; a red here as well would make that threshold meaningless by redding every night it has ever been red.
+            # gate-exit-bypass: declared 2026-12-30 - the unreadable-set step above decides new-versus-held; a red here as well would make that threshold meaningless by redding every night it has ever been red - re-judge when the unreadable-set step stops deciding new-versus-held and this one has to
             3) echo "::warning title=could-not-run for at least one surface::nothing failed, but those surfaces are not proved either - each is named above, and the unreadable-set step decides whether this is new (red) or held (green)"; exit 0 ;;
             # AN EMPTY CODE IS NOT A VERDICT. On 2026-12-21 this printed "the check did not finish (rc=)" and
             # failed the job: the checker had been killed or crashed before it could exit, so the run carried

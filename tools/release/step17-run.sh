@@ -82,7 +82,7 @@ fi
 # process '/usr/bin/sh' failed with exit code 3" - a job red over a probe that measured nothing. Both scripts
 # use the same three codes (0 pass, 1 a measured failure, 3 insufficient evidence), so the code is mapped once
 # here: 1 still fails the job, 3 warns and does not. The diagnostics above still run for either.
-# gate-exit-bypass: declared - a probe that gathered insufficient evidence warns and does not fail the job; the measured verdicts above stand, and run 52366830787 is the run that taught this.
+# gate-exit-bypass: declared 2026-12-30 - a probe that gathered insufficient evidence warns and does not fail the job; the measured verdicts above stand, and run 52366830787 is the run that taught this - re-judge when the tap probe stops returning 3 on a runner that has no device
 if [ "$rc" = 3 ]; then
   echo "::warning title=COULD-NOT-RUN::a probe in this step could not gather enough evidence (exit 3), so nothing is claimed about it; the measured verdicts above stand and this job is not failed by an inability to measure"
   exit 0

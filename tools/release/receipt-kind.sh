@@ -29,7 +29,7 @@ if [ "${1:-}" = "--self-test" ]; then
   done
   n=$((n + 1))
   bash "$0" "not-a-release" >/dev/null 2>&1; rc=$?
-  # gate-exit-bypass: declared - this is a self-test asserting that a child exited 3, which is the opposite of a bypass.
+  # gate-exit-bypass: declared 2026-12-30 - this is a self-test asserting that a child exited 3, which is the opposite of a bypass - re-judge when the rule tells a self-test assertion from a bypass, and then this declaration is deleted rather than re-judged
   if [ "$rc" -eq 3 ]; then echo "PASS: a tag that names neither a release nor a payload is COULD-NOT-RUN"; else echo "FAIL: an unclassifiable tag exited $rc, not 3"; bad=$((bad + 1)); fi
   echo "receipt-kind self-test: $((n - bad)) of $n cases behaved"
   [ "$bad" -eq 0 ] || exit 1

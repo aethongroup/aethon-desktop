@@ -1476,7 +1476,7 @@ jobs:
           # AND IT SAYS SO WHERE THE COLOUR IS READ. A warning lives in the log; the run summary is what a reader
           # looks at first, and a green step whose title does not admit it judged nothing is the same misleading
           # green this lane spends its nights deleting. So the summary carries the sentence too.
-          # gate-exit-bypass: declared - 3 means the app declined to make the check because of its own cooldown; the step's summary says in words that the row judged nothing, and failing on that is how a test teaches a lane to ignore its reds.
+          # gate-exit-bypass: declared 2026-12-30 - 3 means the app declined to make the check because of its own cooldown; the step's summary says in words that the row judged nothing - re-judge when the in-app updater test can run on every build without the app's cooldown declining it
           if ($code -eq 3) {
             $note = "**In-app updater test: measured nothing.** The app declined to make a check on this run (its own cooldown - the reason is in the log), so this row judged nothing: the update host was not tested and the installed version was not read. Unverified, not a failure."
             Write-Host ("::warning title=updater test measured nothing::" + $note)

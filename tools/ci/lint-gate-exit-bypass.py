@@ -159,26 +159,47 @@ def leads_to_pass(lines, i, line):
     return False
 
 
-DECLARE = re.compile(r'#\s*gate-exit-bypass:\s*declared\s*(?:-\s*(.*))?$')
+DECLARE = re.compile(r'#\s*gate-exit-bypass:\s*declared\s*(.*)$')
+STALE_DAYS = 90
 
 
 def declarations(text):
-    """line number -> reason, from `# gate-exit-bypass: declared - <reason>` in the file itself.
+    """line number -> {date, why, rejudge, raw}, from `# gate-exit-bypass: declared ...` in the file itself.
 
     WHY IN THE FILE AND NOT IN THE BASELINE. The baseline is a list of file names with no room for the reason,
     it lives away from the code, and this lint's own history says what happens then: an entry nobody can
-    re-judge becomes permanent. A declaration sits on the line it excuses, carries the sentence that justifies
-    it, and is printed on every run - so the exceptions are as visible as the findings, and a reader can
-    disagree with one without opening another file.
+    re-judge becomes permanent. A declaration sits on the line it excuses and is printed on every run, so the
+    exceptions are as visible as the findings and a reader can disagree with one without opening another file.
 
-    A declaration with no reason is a finding, not an exception: the point is that somebody wrote down why.
+    AND IT HAS TO EXPIRE, OR IT IS A COMMENT. The shape is:
+
+        # gate-exit-bypass: declared 2026-12-30 - <why> - re-judge when <what would change>
+
+    A date and a condition are both required: without them the next person inherits a sentence with no way to
+    tell whether it is still true. A declaration older than STALE_DAYS is printed as STALE on every run rather
+    than failing it - a red that arrives because a calendar moved is a red people learn to skip, and the point
+    is that somebody sees the age and re-judges it.
     """
     out = {}
     for i, line in enumerate(text.splitlines(), 1):
         m = DECLARE.search(line)
         if m:
-            out[i] = (m.group(1) or '').strip()
+            body = (m.group(1) or '').strip()
+            dm = re.match(r'(\d{4}-\d{2}-\d{2})\s*-\s*(.*)$', body)
+            date = dm.group(1) if dm else ''
+            rest = dm.group(2) if dm else body
+            why, _, rejudge = rest.partition('- re-judge when ')
+            out[i] = {'date': date, 'why': why.strip(), 'rejudge': rejudge.strip(), 'raw': body}
     return out
+
+
+def age_days(date):
+    import datetime
+    try:
+        d = datetime.date.fromisoformat(date)
+    except ValueError:
+        return None
+    return (datetime.date.today() - d).days
 
 
 def findings(root, files):
@@ -243,7 +264,9 @@ def main():
     found = findings(ROOT, files)
     debt = declared()
     excused = [x for x in found if x.get('declared') is not None]
-    unexplained = [x for x in excused if not x['declared']]
+    unexplained = [x for x in excused
+                   if not x['declared']['why'] or not x['declared']['date'] or not x['declared']['rejudge']
+                   or age_days(x['declared']['date']) is None]
     new = [x for x in found if x['file'] not in debt and x.get('declared') is None]
     stale = sorted(debt - {x['file'] for x in found})
     print('gate-exit bypass: %d file(s) read; %d finding(s); %d declared in %s'
@@ -261,18 +284,33 @@ def main():
         for f in stale:
             print('FAIL: %s no longer carries a finding, and is still declared - delete that line, because a'
                   ' baseline that can only grow is an escape hatch' % f)
+    stale = 0
     for x in excused:
-        if x['declared']:
-            print('DECLARED: %s:%d  %s - %s' % (x['file'], x['line'], x['rule'], x['declared']))
+        d = x['declared']
+        if d['why'] and d['date'] and d['rejudge']:
+            age = age_days(d['date'])
+            old = age is not None and age > STALE_DAYS
+            if old:
+                stale += 1
+            print('%s %s:%d  %s - %s - re-judge when %s (declared %s, %d day(s) ago)'
+                  % ('STALE DECLARED:' if old else 'DECLARED:', x['file'], x['line'], x['rule'],
+                     d['why'], d['rejudge'], d['date'], age if age is not None else -1))
     if unexplained:
         bad = True
         for x in unexplained:
-            print('FAIL: %s:%d  %s - declared with no reason; a declaration without a sentence is a hiding'
-                  ' place' % (x['file'], x['line'], x['rule']))
+            d = x['declared']
+            missing = [n for n, v in (('a date', d['date']), ('a reason', d['why']),
+                                      ('a re-judge condition', d['rejudge'])) if not v]
+            print('FAIL: %s:%d  %s - declared without %s; a declaration that cannot expire is a comment, and'
+                  ' one with no sentence is a hiding place'
+                  % (x['file'], x['line'], x['rule'], ' or '.join(missing) or 'a usable date'))
     if bad:
         return 1
     print('PASS: nothing new wraps the adapter, nothing copies it, and nothing new turns a 3 into a 0'
-          + ('; %d declared in the file, each with its reason, printed above' % len(excused) if excused else '')
+          + ('; %d declared in the file, each with its date and its re-judge condition, printed above'
+             % len(excused) if excused else '')
+          + ('; %d of them older than %d days, printed as STALE and not failing this run' % (stale, STALE_DAYS)
+             if stale else '')
           + ('; %d pre-existing row(s) declared in %s' % (len(debt), BASELINE) if debt else ''))
     return 0
 
@@ -320,13 +358,18 @@ def self_test():
     case('the same three-to-zero declared with its reason passes', 0,
          {'tools/release/b.sh': bypass.replace(
              'if [ "$rc" = 3 ]; then',
-             '# gate-exit-bypass: declared - this probe cannot measure on a runner without a device, and the\n'
-             '# step after it reports the absence; the reason is written here rather than in a list.\n'
+             '# gate-exit-bypass: declared 2026-12-30 - this probe cannot measure on a runner without a device'
+             ' - re-judge when the probe can run without one.\n'
              'if [ "$rc" = 3 ]; then')})
     case('a declaration with no reason is still a finding', 1,
          {'tools/release/b.sh': bypass.replace(
              'if [ "$rc" = 3 ]; then',
              '# gate-exit-bypass: declared -\nif [ "$rc" = 3 ]; then')})
+    case('a declaration with a date and a reason but no re-judge condition is a finding', 1,
+         {'tools/release/b.sh': bypass.replace(
+             'if [ "$rc" = 3 ]; then',
+             '# gate-exit-bypass: declared 2026-12-30 - it cannot measure here, and nothing says when that stops.\n'
+             'if [ "$rc" = 3 ]; then')})
     case('a call followed by || true fails', 1,
          {'tools/release/a.sh': 'bash tools/release/gate-exit.sh "a gate" "$rc" /tmp/log || true\n'})
     case('a call followed by || : fails', 1,

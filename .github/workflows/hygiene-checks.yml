@@ -694,7 +694,7 @@ jobs:
           node tools/release/i18n-source-fallback.mjs --packs prism/desk-src/app/i18n \
             --en prism/desk-src/app/i18n/en.json --declared tools/release/i18n-source-fallback.json --report
           code=$?
-          # gate-exit-bypass: declared - this step is a report and not a verdict: the tool's 1 is a count printed on every push until the declarations are written, and the comment above says when it becomes a plain call. A 3 still fails the step.
+          # gate-exit-bypass: declared 2026-12-30 - this step is a report and not a verdict: the tool's 1 is a count printed on every push until the declarations are written, and the comment above says when it becomes a plain call. A 3 still fails the step - re-judge when the i18n fallback declarations are written and this becomes a plain call with no --report
           if [ "$code" = "3" ]; then echo "::error::COULD-NOT-RUN: the fallback gate could not look, so the count above is not a count"; exit 3; fi
           exit 0
       - name: The build-id walk's pointer cases, on every push that touches tools
