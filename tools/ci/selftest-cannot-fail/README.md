@@ -41,6 +41,33 @@ at that line when the command fails, which reads exactly like a file with fewer 
 `if out=$(...); then rc=0; else rc=$?; fi`. This cost a cycle on `guard-published.sh` and will cost one per
 file until it is a habit.
 
+
+## The second shape: the function is tested, the carrier is not
+
+Distinct from the unreachable branch, and probably commoner. A self-test whose cases call an internal function
+and check its return code proves the function refuses. It does not prove the script exits non-zero when it
+refuses - and the function that carries the verdict out can be broken while every case still passes.
+
+Worked example, `tools/release/emulator-provenance-gate.sh`, 2026-12-30. Its self-test calls `judge_log`
+directly:
+
+```bash
+judge_log "$d/good.log" "planted good job" >/dev/null || { echo "self-test FAIL: the reference case was rejected"; st=1; }
+judge_log "$d/none.log" "planted silent job" >/dev/null && { echo "self-test FAIL: a log with no pass line was accepted"; st=1; }
+```
+
+Change `fail() { echo "FAIL: $*"; exit 1; }` (line 28) to `exit 0` and the self-test stays green: the judge
+still returns 1, the cases still pass, and the script prints `FAIL: ...` and exits 0.
+
+`carrier-scan.py` finds the candidates: does the self-test block ever execute the script itself (`"$0"`,
+`bash "$0"`, `"$SCRIPT"`)? If it never does, the carrier is untested. That is a candidate and not a finding -
+`eon-two-press-drive.sh` is carrier-untested and still catches the `fail()` mutation, because its cases call the
+function inside a subshell where `exit 1` becomes the case's exit code. Prove it by planting; do not report the
+scan's verdict.
+
+The fix shape is the same as everywhere else: add one case that runs the script itself against a planted bad
+input and asserts the exit code.
+
 ## What a fix looks like
 
 Do not weaken the assertion — add the case that reaches the branch. The two fixes from 2026-12-30:
