@@ -101,6 +101,14 @@ LOG
 PASS: installed emulator on attempt 1 (version read: 37.3.10, pinned 37.3.10)
 LOG
   judge_log "$d/novars.log" "planted no-vars job" >/dev/null && { echo "self-test FAIL: a pass line without the two variables was accepted"; st=1; }
+  # THE CARRIER, WHICH NOTHING RAN. The cases above call judge_log and check its return, so the function that
+  # carries the verdict out of the script - fail() at line 28 - was never read: changing its `exit 1` to
+  # `exit 0` left this self-test green while the script printed "FAIL: ..." and exited 0. Measured 2026-12-30.
+  # These two run the SCRIPT, through the --log argument it already offers, and read its exit code.
+  bash "$0" --log "$d/none.log" >/dev/null 2>&1; got=$?
+  [ "$got" = 1 ] || { echo "self-test FAIL: the script exited $got on a log with no pass line, not 1 - the verdict does not reach the exit code"; st=1; }
+  bash "$0" --log "$d/good.log" >/dev/null 2>&1; got=$?
+  [ "$got" = 0 ] || { echo "self-test FAIL: the script exited $got on the reference log, not 0"; st=1; }
   # 4. a mismatch
   cat > "$d/mismatch.log" <<'LOG'
 PASS: installed emulator on attempt 1 (version read: 37.3.10, pinned 37.3.10)
