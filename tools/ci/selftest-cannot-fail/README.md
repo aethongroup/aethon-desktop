@@ -48,16 +48,22 @@ Distinct from the unreachable branch, and probably commoner. A self-test whose c
 and check its return code proves the function refuses. It does not prove the script exits non-zero when it
 refuses - and the function that carries the verdict out can be broken while every case still passes.
 
-Worked example, `tools/release/emulator-provenance-gate.sh`, 2026-12-30. Its self-test calls `judge_log`
-directly:
+Worked example, `tools/release/emulator-provenance-gate.sh`, 2026-12-30 - and the first attempt at it was
+wrong in a way worth recording. The file defines `fail() { echo "FAIL: $*"; exit 1; }` at line 28, and mutating
+that changes nothing: `fail` is never called anywhere in the file. A helper that is never called is not a
+carrier, and mutating it reads as a finding when it is dead code.
+
+The carrier is the line that turns a verdict into an exit code. Here it is line 157:
 
 ```bash
-judge_log "$d/good.log" "planted good job" >/dev/null || { echo "self-test FAIL: the reference case was rejected"; st=1; }
-judge_log "$d/none.log" "planted silent job" >/dev/null && { echo "self-test FAIL: a log with no pass line was accepted"; st=1; }
+judge_log "$LOG" "${LABEL:-$LOG}"; exit $?
 ```
 
-Change `fail() { echo "FAIL: $*"; exit 1; }` (line 28) to `exit 0` and the self-test stays green: the judge
-still returns 1, the cases still pass, and the script prints `FAIL: ...` and exits 0.
+Change that `exit $?` to `exit 0` and the self-test stays green while the script prints `FAIL: ...` and exits 0.
+The fix adds two cases that run the SCRIPT through its own `--log` argument - one on a log with no pass line
+expecting exit 1, one on the reference log expecting exit 0 - and the same mutation then goes red.
+
+So: find the line that exits with the function's return, and mutate that. Not the helper's own `exit`.
 
 `carrier-scan.py` finds the candidates: does the self-test block ever execute the script itself (`"$0"`,
 `bash "$0"`, `"$SCRIPT"`)? If it never does, the carrier is untested. That is a candidate and not a finding -
