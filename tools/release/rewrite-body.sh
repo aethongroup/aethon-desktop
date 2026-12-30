@@ -6,9 +6,17 @@
 # else, and then read the WHOLE body back: an edit that reads back only its own fragment cannot notice what it
 # removed. That is the defect that cost v0.8.42 (REDLINE mirror 71d9ce06b) and it is the same shape here.
 #
-# usage: rewrite-body.sh --repo OWNER/REPO --tag TAG --require COMMIT \
-#          --line 'provenance: ...' --line 'installed: ...'
-#   --require: a string that must appear in the final body (the commit the bytes were built from).
+# usage: rewrite-body.sh --repo OWNER/REPO --tag TAG [--commit SHA] \
+#          [--audit 'text']... [--package PATH] --line 'installed: ...'
+#   --commit:  the full 40-hex commit these bytes were built from. The script asks
+#              tools/release/release-body.mjs for the sentence that names it and writes that sentence as its own
+#              "provenance:" line, so the commit is never typed by the lane that calls this. Without it no
+#              provenance line is written and the body this run leaves may name no commit at all - which is the
+#              defect the whole gate exists for, so every lane is expected to pass it.
+#   --audit:   one thing that was audited before publication, handed to release-body.mjs. Repeatable.
+#   --package: the built package, handed to release-body.mjs so the body can say how the package serves its page.
+#   --require: a string that must appear in the final body. --commit already sets this to the commit; pass it for
+#              any other string the body has to carry.
 #   --line:    a full line, written once. A line with the same prefix (the text before the first ':') that is
 #              already in the body is removed first, together with its wrapped continuation lines, so a re-publish
 #              replaces the sentence instead of stacking a second one.
@@ -16,11 +24,14 @@
 # run cannot stand behind); 3 nothing could be measured (the release or its body could not be read).
 set -uo pipefail
 
-REPO=""; TAG=""; REQUIRE=""; EVIDENCE_ONLY=0; LINES=()
+REPO=""; TAG=""; REQUIRE=""; EVIDENCE_ONLY=0; LINES=(); COMMIT=""; AUDITS=(); PACKAGE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO="$2"; shift 2 ;;
     --tag) TAG="$2"; shift 2 ;;
+    --commit) COMMIT="$2"; shift 2 ;;
+    --audit) AUDITS+=("$2"); shift 2 ;;
+    --package) PACKAGE="$2"; shift 2 ;;
     --require) REQUIRE="$2"; shift 2 ;;
     # Opt-in, because it changes what a body KEEPS: an inherited line must then declare its own evidence,
     # and a line naming another release is dropped. Off by default so no lane is migrated by this change.
@@ -29,7 +40,31 @@ while [ $# -gt 0 ]; do
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
-[ -n "$REPO" ] && [ -n "$TAG" ] || { echo "usage: rewrite-body.sh --repo OWNER/REPO --tag TAG --line '...' [--require COMMIT]" >&2; exit 2; }
+[ -n "$REPO" ] && [ -n "$TAG" ] || { echo "usage: rewrite-body.sh --repo OWNER/REPO --tag TAG --line '...' [--commit SHA] [--require COMMIT]" >&2; exit 2; }
+
+# THE COMMIT SENTENCE COMES FROM THE INSTRUMENT, NOT FROM THE LANE. tools/release/release-body.mjs refuses a
+# short sha, a commit that does not resolve in this checkout, and a body that would name a tree nobody can look
+# at; asking it for the sentence is how every writer ends up saying the same true thing instead of each one
+# composing its own. Measured 2026-12-30: 1726 of 2262 tags carry a body naming no commit, and the desktop and
+# web lanes write a shell build id ("built from the shell v4d866811df04") that is a content hash of the served
+# tree, never a commit - so the sentence a lane writes by hand is the sentence that misses.
+if [ -n "$COMMIT" ]; then
+  HERE_BODY=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/release-body.mjs
+  [ -f "$HERE_BODY" ] || { echo "COULD NOT MEASURE: $HERE_BODY is not there, so the commit sentence could not be written" >&2; exit 3; }
+  body_args=(--commit "$COMMIT")
+  for a in "${AUDITS[@]:-}"; do [ -n "$a" ] && body_args+=(--audit "$a"); done
+  [ -n "$PACKAGE" ] && body_args+=(--package "$PACKAGE")
+  prov=""
+  prov=$(node "$HERE_BODY" "${body_args[@]}" 2>/tmp/rb-prov-err.$$ | head -1) || {
+    echo "REFUSING: the commit sentence could not be written: $(head -1 /tmp/rb-prov-err.$$ 2>/dev/null)" >&2; rm -f /tmp/rb-prov-err.$$; exit 3; }
+  rm -f /tmp/rb-prov-err.$$
+  case "$prov" in
+    Built\ from\ *) : ;;
+    *) echo "REFUSING: release-body.mjs answered with something that does not name a commit: $prov" >&2; exit 3 ;;
+  esac
+  LINES+=("provenance: $prov")
+  [ -n "$REQUIRE" ] || REQUIRE="$COMMIT"
+fi
 [ ${#LINES[@]} -gt 0 ] || { echo "FAIL: no line to write, so this would rewrite nothing" >&2; exit 2; }
 
 work=$(mktemp -d)

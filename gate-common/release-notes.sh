@@ -525,6 +525,24 @@ cmd_write() {
 
   local body
   body=$(note_body "$product" "$version" "$stamp" "$site")
+  # THE NOTE NAMES THE COMMIT THESE BYTES CAME FROM, NOT ONLY THE SHELL THEY SERVE. The sentence above names a
+  # shell build - a content hash of the tree the site was serving - which is a true statement about the page and
+  # no statement at all about the tree the package was built from. Measured 2026-12-30: 1726 of the repository's
+  # 2262 tags carry a body that names no commit, and this is the writer that produced most of them.
+  #
+  # The commit is read from the checkout the lane built, never typed: SOURCE_COMMIT when the lane sets it, HEAD
+  # otherwise. tools/release/release-body.mjs then composes the sentence and refuses a short sha, a commit that
+  # does not resolve here, or a body that would name a tree nobody can look at - so a lane that cannot say which
+  # tree it built stops here instead of publishing a note that says nothing.
+  local src="${SOURCE_COMMIT:-}"
+  [ -n "$src" ] || src=$(git rev-parse HEAD 2>/dev/null || true)
+  [ -n "$src" ] || { echo "FAIL: no source commit (SOURCE_COMMIT is unset and git rev-parse HEAD answered nothing), so the note cannot name the commit these bytes came from"; exit 1; }
+  local prov=""
+  prov=$(node "$(dirname "${BASH_SOURCE[0]:-$0}")/../tools/release/release-body.mjs" --commit "$src" 2>&1 | head -1) || true
+  case "$prov" in
+    Built\ from\ *) : ;;
+    *) echo "FAIL: the commit sentence could not be written ($prov), so this note would name no commit"; exit 1 ;;
+  esac
   rm -rf "$tmp"
   # TWO WAYS TO WRITE, and the default is the old one until a lane has adopted the new one on purpose.
   #
@@ -550,10 +568,15 @@ cmd_write() {
     [ -n "$repo" ] || repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)
     [ -n "$repo" ] || { echo "FAIL: GITHUB_REPOSITORY is unset and the repository could not be read, so which release this writes was not decided"; exit 1; }
     bash "$(dirname "${BASH_SOURCE[0]:-$0}")/../tools/release/rewrite-body.sh" --repo "$repo" --tag "$tag" \
-      --require "$stamp" --require-evidence --line "desktop: $body$ev" \
+      --commit "$src" --require "$stamp" --require-evidence --line "desktop: $body$ev" \
       || { echo "FAIL: the note for $tag could not be written through the line-owning writer, so the body is unchanged"; exit 1; }
   else
-    gh release edit "$tag" --notes "$body$ev"
+    # THE REPLACE PATH CARRIES THE COMMIT TOO. It sets the whole body, so a note written here without the
+    # provenance sentence would overwrite one a lines-mode lane had written - the FERRY 0.1.13 defect in the
+    # other direction.
+    gh release edit "$tag" --notes "$prov
+
+$body$ev"
   fi
   echo "note written from the payload ($n asset(s) read, stamp $stamp):"
   printf '%s\n' "$body"
