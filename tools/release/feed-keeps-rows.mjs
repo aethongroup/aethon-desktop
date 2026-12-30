@@ -36,6 +36,24 @@ async function readFeed(where) {
   return JSON.parse(readFileSync(where, 'utf8'));
 }
 
+// THE SECOND READ IS THE POINT. A Pages alias can answer the previous deployment for a minute after a
+// generation, and `cache-control: no-cache` on the request does not stop that: the answer is a real 200 from a
+// real deployment, just not the current one. On 2026-12-13 that shape made a check red about a row the live
+// feed never dropped, and the deploy that would have published the row was the thing it blocked. So when the
+// comparison is about to refuse, the live feed is read a second time with a query the alias cannot have cached,
+// and the two answers are compared by their own `generated` stamp. Same stamp twice: the row really is gone.
+// Different stamp: the first answer was behind, and the newer one is the one this run is compared against.
+function bust(where) {
+  if (!/^https?:\/\//.test(where)) return where;
+  const u = new URL(where);
+  u.searchParams.set('_settle', String(Date.now()));
+  return u.toString();
+}
+
+function stampOf(feed) {
+  return (feed && (feed.generated || feed.generated_at || feed.stamp)) || '(no generated stamp)';
+}
+
 export function rowsOf(feed) {
   const out = new Map();
   const products = (feed && feed.products) || {};
@@ -67,7 +85,7 @@ export function withheldOf(feed) {
   return out;
 }
 
-export async function check({ live, next, read = readFeed, out = say } = {}) {
+export async function check({ live, next, read = readFeed, out = say, settle = true } = {}) {
   let liveFeed, nextFeed;
   try { liveFeed = await read(live); } catch (e) {
     out(`COULD-NOT-RUN: the feed the site serves could not be read (${e.message}), so no row was compared`);
@@ -77,12 +95,29 @@ export async function check({ live, next, read = readFeed, out = say } = {}) {
     out(`COULD-NOT-RUN: the feed this run generated could not be read (${e.message}), so no row was compared`);
     return 3;
   }
-  const before = rowsOf(liveFeed);
+  let before = rowsOf(liveFeed);
   const after = rowsOf(nextFeed);
   const withheld = withheldOf(nextFeed);
-  out(`reading: the rows in the feed the site serves now (${before.size}) against the rows in the feed this run generated (${after.size}, plus ${withheld.size} withheld with a reason). A row present in the first and absent from both is a build that would leave the page.`);
-  const gone = [];
-  for (const [pair, tag] of before) if (!after.has(pair) && !withheld.has(pair)) gone.push([pair, tag]);
+  out(`reading: ${live} generated ${stampOf(liveFeed)} (${before.size} row(s)) against ${next} generated ${stampOf(nextFeed)} (${after.size} row(s), plus ${withheld.size} withheld with a reason). A row present in the first and absent from both is a build that would leave the page.`);
+  const goneOf = (rows) => { const g = []; for (const [pair, tag] of rows) if (!after.has(pair) && !withheld.has(pair)) g.push([pair, tag]); return g; };
+  let gone = goneOf(before);
+  // About to refuse: read the live feed once more, past any cached answer, and compare the two by their own
+  // generated stamp before the refusal is allowed to stand.
+  if (gone.length && settle && /^https?:\/\//.test(live)) {
+    let again;
+    try { again = await read(bust(live)); } catch (e) {
+      out(`COULD-NOT-RUN: the feed the site serves answered once (generated ${stampOf(liveFeed)}) and could not be read again to settle whether it was current (${e.message}), so whether ${gone.length} row(s) would disappear was not measured`);
+      return 3;
+    }
+    if (stampOf(again) !== stampOf(liveFeed)) {
+      out(`  note: the first answer was behind this deployment: it said generated ${stampOf(liveFeed)}, the settled read says ${stampOf(again)}. Compared against the settled read, not the cached one.`);
+      liveFeed = again;
+      before = rowsOf(again);
+      gone = goneOf(before);
+    } else {
+      out(`  note: read twice, both answers generated ${stampOf(again)}, so the row(s) below are not a stale answer.`);
+    }
+  }
   const heldOver = [...before.keys()].filter((k) => !after.has(k) && withheld.has(k));
   if (heldOver.length) out(`  note: ${heldOver.length} row(s) are withheld in this generation with a reason, so the page keeps a cell that says why: ${heldOver.join(', ')}`);
   const added = [...after.keys()].filter((k) => !before.has(k));
@@ -109,7 +144,9 @@ async function selfTest() {
     lucid: { platforms: { android: { tag: 'lucid-android-v1.10.24' } } },
   } };
   const same = JSON.parse(JSON.stringify(live));
-  const readPair = (liveFeed, nextFeed) => async (where) => (where === 'l' ? liveFeed : nextFeed);
+  // The settling read comes back with a query the alias cannot have cached, so the fake matches on the
+  // prefix: 'l' and 'l?_settle=...' are both the live feed.
+  const readPair = (liveFeed, nextFeed) => async (where) => (where.startsWith('l') ? liveFeed : nextFeed);
 
   let rc = await check({ live: 'l', next: 'n', read: readPair(live, same), out: () => {} });
   if (rc === 0) pass('a generation that keeps every row passes'); else fail('a generation that keeps every row passes', `exit ${rc}, wanted 0`);
@@ -141,6 +178,40 @@ async function selfTest() {
 
   rc = await check({ live: 'l', next: 'n', read: async () => { throw new Error('403'); }, out: () => {} });
   if (rc === 3) pass('a feed that cannot be read is could-not-run, not a pass'); else fail('a feed that cannot be read is could-not-run, not a pass', `exit ${rc}, wanted 3`);
+
+  // THE COSTUME THIS FIXTURE EXISTS FOR. The first answer is the previous deployment: it carries a row this
+  // generation does not, so a one-read check refuses a generation that dropped nothing. The settled read is the
+  // current deployment, which does not carry the row either - and the run must pass, saying which answer it
+  // used and why.
+  const behind = { generated: '2026-12-13T00:00:00Z', products: {
+    nur: { platforms: { android: { tag: 'nur-android-v1.0.7' }, windows: { tag: 'nur-desktop-v0.1.6' } } },
+  } };
+  const current = { generated: '2026-12-13T00:12:41Z', products: {
+    nur: { platforms: { windows: { tag: 'nur-desktop-v0.1.6' } } },
+  } };
+  const lagging = (() => { let n = 0; return async () => (n++ === 0 ? behind : current); })();
+  const lagLines = [];
+  rc = await check({ live: 'https://example.invalid/versions.json', next: 'n', read: lagging, out: (s3) => lagLines.push(s3) });
+  if (rc !== 0) fail('an alias answering the previous deployment is settled, not refused', `exit ${rc}, wanted 0; it said: ${lagLines.slice(-1)[0] || ''}`);
+  else if (!lagLines.some((l) => l.includes('the first answer was behind this deployment'))) fail('an alias answering the previous deployment is settled, not refused', 'it passed without saying the first answer was behind');
+  else if (!lagLines.some((l) => l.includes('2026-12-13T00:00:00Z') && l.includes('2026-12-13T00:12:41Z'))) fail('an alias answering the previous deployment is settled, not refused', 'it did not print both generated stamps');
+  else pass('an alias answering the previous deployment is settled, not refused, and both stamps are printed');
+
+  // And the settle must not hide a row that really is gone: the same answer twice refuses.
+  rc = await check({ live: 'https://example.invalid/versions.json', next: 'n', read: async (where) => (String(where).includes('_settle') ? live : live), out: () => {}, settle: true });
+  if (rc === 0) pass('a live feed that is unchanged on the settling read still passes'); else fail('a live feed that is unchanged on the settling read still passes', `exit ${rc}, wanted 0`);
+  const goneNext = { generated: 'z', products: { nur: { platforms: { windows: { tag: 'nur-desktop-v0.1.6' } } }, lucid: { platforms: { android: { tag: 'lucid-android-v1.10.24' } } } } };
+  const sgLines = [];
+  rc = await check({ live: 'https://example.invalid/versions.json', next: 'n', read: async (where) => (String(where).includes('example.invalid') ? live : goneNext), out: (s4) => sgLines.push(s4) });
+  if (rc !== 1) fail('a row that is gone on the settled read is still refused', `exit ${rc}, wanted 1`);
+  else if (!sgLines.some((l) => l.includes('FAIL nur/android') && l.includes('nur-android-v1.0.7'))) fail('a row that is gone on the settled read is still refused', 'it did not name nur/android and its tag');
+  else if (!sgLines.some((l) => l.includes('read twice, both answers generated'))) fail('a row that is gone on the settled read is still refused', 'it refused without saying the answer was read twice and agreed');
+  else pass('a row that is gone on the settled read is still refused, naming the pair and the tag');
+
+  // A live read that answers once and then cannot be read again is a cannot-look, not a refusal and not a pass.
+  let calls = 0;
+  rc = await check({ live: 'https://example.invalid/versions.json', next: 'n', read: async () => { calls += 1; if (calls === 1) return live; throw new Error('503'); }, out: () => {} });
+  if (rc === 3) pass('a settling read that cannot be answered is could-not-run'); else fail('a settling read that cannot be answered is could-not-run', `exit ${rc}, wanted 3`);
 
   if (bad) { say(`SELF-TEST FAILED: ${bad} of ${n} case(s) did not behave`); return 1; }
   say(`self-test: ${n}/${n} - a generation that keeps every row passes, one that drops a row is refused naming the pair and the tag, a row withheld with a reason is not a disappearance, a row in neither map is still refused, and an unreadable feed is could-not-run rather than a pass`);
