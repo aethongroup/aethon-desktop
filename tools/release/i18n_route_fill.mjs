@@ -1,4 +1,5 @@
 import fs from 'fs'; import vm from 'vm';
+import { bundlePath, writeBundleCell } from './i18n-bundle.mjs';
 import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { spawnSync } from 'child_process';
@@ -70,6 +71,15 @@ const BOOL_FLAGS = new Set(['no-prove', 'no-spend-check', 'self-test', 'selftest
 }
 const codes = "as dv eo eu haw ku ky la mi mt ny rw sm sn te tg tk ug".split(' ');
 const [,, name, dir, kind, budgetMin] = process.argv;
+/* A DIRECTORY THAT CARRIES A BUNDLE - one JSON file holding every locale, which is how ident ships - is read
+   and written through tools/release/i18n-bundle.mjs. The append path below assumes one file per locale and
+   would write a single locale's text over every language at once. */
+const bundleFile = dir ? bundlePath(dir) : null;
+const bundleLocale = (code) => {
+  if (!bundleFile) return null;
+  try { return JSON.parse(fs.readFileSync(bundleFile, 'utf8'))[code] || null; } catch { return null; }
+};
+if (bundleFile) console.log('bundle: ' + bundleFile + ' holds every locale in one file, so its cells are read and written through it');
 // Usage: node i18n_route_fill.mjs <PRODUCT> <dir> <json|js> <budget-minutes>
 // Fills only the values that are still identical to their English key, in the eighteen locales the
 // m2m100 vocabulary has no codes for, and writes a per-locale record: what was filled, what was kept
@@ -712,8 +722,8 @@ const unreachable = [];
    queue never contained, and the queue itself was the drift list rather than the debt. So the queue is computed in
    one place, printed for every locale before the first call, and the same computation is what the loop fills. */
 function queueFor(code) {
-  const p = `${dir}/${code}.${kind}`;
-  const pack = load(p);
+  const p = bundleFile || `${dir}/${code}.${kind}`;
+  const pack = bundleFile ? bundleLocale(code) : load(p);
   if (!pack) return { p, pack: null, keys: [], held: [], paid: 0, source: 'no pack' };
   const staleKeys = staleByLocale && Array.isArray(staleByLocale[code]) ? staleByLocale[code] : [];
   /* When the gate dumped the slots, its list is the definition of a target, not "the value equals the key".
@@ -790,7 +800,7 @@ for (const code of targets) {
      answered in the target language ("s3_reset_q weergawe") while every shape check passed. The English pack is
      the source; a cell with no English value is not translatable and keeps its English with that reason (the
      fourth check below refuses it by name). */
-  const enSrc = load(`${dir}/en.${kind}`) || {};
+  const enSrc = (bundleFile ? bundleLocale('en') : load(`${dir}/en.${kind}`)) || {};
   const srcText = (k) => sourceFor(k, enSrc).src;
   if (!keys.length && !q.held.length) continue;
   /* The cells written into the pack as they are accepted; the loop below pushes to it and the write-back reads it. */
@@ -1122,6 +1132,12 @@ for (const code of targets) {
         log.drift = log.drift || {}; (log.drift[code] = log.drift[code] || []).push([x.in, x.out, adm.back || adm.state]);
         continue;
       }
+      /* A BUNDLE IS WRITTEN ONCE, AT THE END, FROM THIS LIST. The replacement path below mutates `text` and
+         counts the cell immediately, and a bundle has no per-locale text to mutate: measured in the rehearsal on
+         2026-12-30, a replaced cell printed "filled 1" and the file was byte-identical, because the only flush is
+         the one the bundle branch skips. So in bundle mode every cell - replaced or appended - is collected here
+         and the merge is the only thing that writes and the only thing that counts. */
+      if (bundleFile) { add.push([x.in, x.out]); continue; }
       const re = new RegExp('("' + esc(JSON.stringify(x.in).slice(1, -1)) + '"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"');
       /* A key the pack does not carry is not a kept-English cell, it is a cell the reader gets in English
          because the pack has no entry. The gate counts it, so the fill has to be able to write it. It is
@@ -1169,7 +1185,36 @@ for (const code of targets) {
     }
     for (const s of j.short_label_path || []) slp.push(s);
   }
-  if (add.length) {
+  if (add.length && bundleFile) {
+    /* ONE FILE, EVERY LANGUAGE. The merge replaces only the named cells, and it puts the original bytes back
+       if the result does not read back the same. When that happens the RUN STOPS: a restore means the writer
+       has just proved it cannot verify its own write, so nothing after it can be trusted to describe the file,
+       and a run that carried on would report "filled N" about a file whose last write was undone. The cells
+       already written stay in the tree and the sentence says how many. */
+    /* A WRITE THAT THROWS IS A STOP TOO, WITH ITS OWN SENTENCE. Measured 2026-12-30: a read-only bundle made
+       writeBundleCell throw EACCES and the fill died on a stack trace, which is the one shape this lane never
+       accepts - an inability must be a sentence naming what it could not do, and the exit code must say the
+       run did not finish. */
+    let r;
+    try { r = writeBundleCell(bundleFile, code, Object.fromEntries(add)); }
+    catch (e) {
+      console.error(`${code}: the bundle could not be written - ${e && e.code ? e.code + ' ' : ''}${e && e.message ? e.message : e}`);
+      console.error(`STOPPED after the bundle refused the write at ${code}: ${Object.keys(log.filled).length} locale(s) were written before the stop and are in the tree; nothing further was asked`);
+      try { fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(log, null, 1)); } catch { /* the packs are the record that matters */ }
+      process.exit(3);
+    }
+    if (!r.ok) {
+      console.error(`${code}: ${add.length} cell(s) refused - ${r.reason}`);
+      console.error(`STOPPED after the bundle restored the original bytes at ${code}: ${Object.keys(log.filled).length} locale(s) were written before the stop and are in the tree; nothing further was asked`);
+      try { fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(log, null, 1)); } catch { /* the packs are the record that matters */ }
+      process.exit(3);
+    }
+    /* the count is what the merge says it wrote, not what this loop believes it asked for */
+    filled += r.wrote;
+    text = fs.readFileSync(bundleFile, 'utf8');
+    if (prov) for (const [k] of add) { prov[code] = prov[code] || {}; prov[code][k] = { source: 'machine', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10), added: true }; }
+    console.log(`${code}: ${r.wrote} cell(s) merged into the bundle, every other language left as it was`);
+  } else if (add.length) {
     /* WHAT THE PACK SHOULD READ BACK AS IS `text`, NOT THE COPY READ AT THE START. A locale can both replace an
        existing value and gain a missing key in the same run, and the comparison below used the pack as it was
        before either: measured 2026-12-23 in a rehearsal over ORBIT's es, 71 missing keys were appended, one echoed
@@ -1218,8 +1263,11 @@ for (const code of targets) {
   /* STAMPED ONLY WHERE THE PACK IS MACHINE-WRITTEN, because a marker on a pack a person wrote is a false claim
      in the other direction. The run's own writes for this code, or a record that already says this code is
      machine, are the two facts that justify it; a pack the run touched and did not write stays as it is. */
-  if (markerWanted(provenanceRecord(), code)) text = stampJsonMarker(text, p);
-  fs.writeFileSync(p, text);
+  if (!bundleFile) {
+    /* the marker and the write-back are per-locale-file things; a bundle was written by the merge above */
+    if (markerWanted(provenanceRecord(), code)) text = stampJsonMarker(text, p);
+    fs.writeFileSync(p, text);
+  }
   /* the pack says where its strings came from, in the same run that wrote them */
   const wrote = (add || []).map(([k]) => k);
   const marked = markPackProvenance(dir, code, wrote);

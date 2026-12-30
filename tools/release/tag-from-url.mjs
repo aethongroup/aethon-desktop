@@ -14,15 +14,30 @@
  * A query string is not part of the path, and a file name is not a tag - comparing the file name is how
  * a check reports disagreement everywhere, which is the same failure in the other direction.
  */
-import { pathToFileURL } from 'node:url';
+import fs from 'node:fs';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
 /* AN ARGUMENT THIS SCRIPT DOES NOT KNOW IS REFUSED, NOT IGNORED. On 2026-12-29 a script that took
    --selftest quietly ran its live check for --self-test, the spelling used everywhere else in the tree: a
    misspelling produced a green that read like a passing selftest. Both spellings are accepted here, and any
    other argument that starts with -- stops the script by name. A positional argument is left alone. */
-const MODE_ARGV = process.argv.slice(2);
+/* THE GUARD BELONGS TO THIS SCRIPT AS A PROGRAM, NOT TO EVERY PROGRAM THAT IMPORTS IT. Measured 2026-12-30:
+   a consumer with any flag of its own died here at import time with "REFUSED: this script does not take
+   --endpoint". Same rule as i18n_fragment_lint.mjs: a module is not a program. */
+/* IS THIS MODULE THE PROGRAM? The realpath, not a filename pattern: a symlink, a relative invocation from
+   another directory or a copy under a different name all resolve to the same file, and a regex on argv[1]
+   reads every one of them as "not the program" and skips the guard entirely. */
+const IS_PROGRAM = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    const a = fs.realpathSync(process.argv[1]);
+    const b = fs.realpathSync(fileURLToPath(import.meta.url));
+    return a === b;
+  } catch { return false; }
+})();
+const MODE_ARGV = IS_PROGRAM ? process.argv.slice(2) : [];
 const SELFTEST_FLAG = MODE_ARGV.some((a) => a === '--self-test' || a === '--selftest');
-{
+if (IS_PROGRAM) {
   const unknown = MODE_ARGV.find((a) => a.startsWith('--') && a !== '--self-test' && a !== '--selftest');
   if (unknown) {
     console.log(`REFUSED: this script does not take ${JSON.stringify(unknown)}. It accepts --self-test (or --selftest), and nothing else.`);

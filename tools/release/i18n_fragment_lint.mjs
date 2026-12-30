@@ -12,6 +12,7 @@
 // Usage:  node i18n_fragment_lint.mjs            lint every product pack
 //         node i18n_fragment_lint.mjs --self-test  prove the rules can fail
 import fs from 'fs';
+import { fileURLToPath } from 'node:url';
 import path from 'path';
 import vm from 'vm';
 import { eonAndroidPacks, eonTreeDir } from './eon-tree.mjs';
@@ -21,9 +22,26 @@ import { placeholdersKept } from './i18n_roundtrip_prover.mjs';
    --selftest quietly ran its live check for --self-test, the spelling used everywhere else in the tree: a
    misspelling produced a green that read like a passing selftest. Both spellings are accepted here, and any
    other argument that starts with -- stops the script by name. A positional argument is left alone. */
-const MODE_ARGV = process.argv.slice(2);
+/* THE GUARD BELONGS TO THIS SCRIPT AS A PROGRAM, NOT TO EVERY PROGRAM THAT IMPORTS IT. It read the parent's
+   argv, so importing this module from a script with any flag of its own killed that script at import time:
+   measured 2026-12-30, `i18n_route_fill.mjs --endpoint http://127.0.0.1:8099` - the fill's own documented
+   way to prove a refusal path against a local stub without spending a neuron - died with "REFUSED: this
+   script does not take --endpoint" before it read a pack. A module is not a program; the same rule the fill
+   itself already applies. */
+/* IS THIS MODULE THE PROGRAM? The realpath, not a filename pattern: a symlink, a relative invocation from
+   another directory or a copy under a different name all resolve to the same file, and a regex on argv[1]
+   reads every one of them as "not the program" and skips the guard entirely. */
+const IS_PROGRAM = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    const a = fs.realpathSync(process.argv[1]);
+    const b = fs.realpathSync(fileURLToPath(import.meta.url));
+    return a === b;
+  } catch { return false; }
+})();
+const MODE_ARGV = IS_PROGRAM ? process.argv.slice(2) : [];
 const SELFTEST_FLAG = MODE_ARGV.some((a) => a === '--self-test' || a === '--selftest');
-{
+if (IS_PROGRAM) {
   const unknown = MODE_ARGV.find((a) => a.startsWith('--') && a !== '--self-test' && a !== '--selftest');
   if (unknown) {
     console.log(`REFUSED: this script does not take ${JSON.stringify(unknown)}. It accepts --self-test (or --selftest), and nothing else.`);

@@ -74,6 +74,25 @@ export function checkTree(ctx) {
     return { ok: false, code: 'no-tree', line: `the fill directory ${ctx.dir || '(none)'} is not in this checkout, so the fill would spend its budget on nothing` };
   }
   const all = fs.readdirSync(ctx.dir);
+  /* A BUNDLE IS A PACK THIS FILL CAN READ, AND IT IS THE SHAPE THE APP SHIPS. ident moved its strings into
+     sentrix-desk-src/src/ui/i18n-all.json - one file holding every locale - and the fill's reader only knew
+     per-locale files, so run 52643414976 refused with "holds 3 file(s) and none of them is a pack this fill
+     can read". It is read now (tools/release/i18n-bundle.mjs), so this recognises it and says what it found:
+     the locale count and how many cells, not just the file name. */
+  const bundleFile = ctx.kind === 'json' ? path.join(ctx.dir, 'i18n-all.json') : null;
+  if (bundleFile && fs.existsSync(bundleFile)) {
+    let bundle = null;
+    try { bundle = JSON.parse(fs.readFileSync(bundleFile, 'utf8')); } catch (e) { bundle = null; }
+    if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle)) {
+      return { ok: false, code: 'read-nothing', line: `${bundleFile} is in ${ctx.dir} but it is not the object of locales a bundle pack is, so there is nothing to fill` };
+    }
+    const locales = Object.keys(bundle).filter((k) => !k.startsWith('_') && bundle[k] && typeof bundle[k] === 'object');
+    const cells = locales.reduce((n, k) => n + Object.keys(bundle[k]).length, 0);
+    if (!locales.length) {
+      return { ok: false, code: 'read-nothing', line: `${bundleFile} carries no locale, so there is nothing to fill` };
+    }
+    return { ok: true, code: 'tree', line: `${ctx.dir} holds a bundle pack, ${bundleFile.split('/').pop()}: ${locales.length} locale(s) and ${cells} cell(s), read through tools/release/i18n-bundle.mjs` };
+  }
   const packs = all.filter((f) => (ctx.kind === 'js' ? f.endsWith('.js') : f.endsWith('.json')) && CODE.test(f.replace(/\.(json|js)$/, '')));
   if (!packs.length) {
     return { ok: false, code: 'read-nothing', line: `${ctx.dir} holds ${all.length} file(s) and none of them is a pack this fill can read (kind ${ctx.kind}), so there is nothing to fill` };
@@ -720,6 +739,14 @@ function selfTest() {
   const stOld = mk('stateold/i18n-fill-state.json', JSON.stringify({ entries: [], cells: { ident: { ku: { codes: ['product_cap_reached'], at: '2020-01-01' } } } }));
   const sxB = checkRecord({ product: 'ident', dir: 'stateold/ident-web/i18n', stateFile: stOld, recordFile: 'stateold/ident-web/i18n/i18n-fill-record.json' });
   t('a cap from another day is named and does not refuse the run', sxB.ok === null && /2020-01-01/.test(sxB.line) && /none of them today/.test(sxB.line), JSON.stringify(sxB));
+  /* A BUNDLE IS A PACK THIS FILL CAN READ - the shape ident ships - and a bundle that is not an object of
+     locales is read-nothing by name, not a pass. */
+  mk('bundle/ui/i18n-all.json', JSON.stringify({ en: { a: 'A', b: 'B' }, de: { a: 'A' }, _meta: { x: 1 } }));
+  const bn = checkTree({ dir: path.join(tmp, 'bundle/ui'), kind: 'json' });
+  t('a bundle directory is a pack this fill can read, and it says how many locales and cells', bn.ok === true && /2 locale\(s\) and 3 cell\(s\)/.test(bn.line), JSON.stringify(bn));
+  mk('bundlebad/ui/i18n-all.json', JSON.stringify(['not', 'an', 'object']));
+  const bb = checkTree({ dir: path.join(tmp, 'bundlebad/ui'), kind: 'json' });
+  t('a bundle that is not an object of locales is read-nothing, by name', bb.ok === false && bb.code === 'read-nothing' && /not the object of locales/.test(bb.line), JSON.stringify(bb));
   console.log(`self-test passed: ${ran} cases - a missing tree, a tree with no packs, packs counted against what is there, m2m refusing a set it cannot carry, auto splitting, a stale tree of this fill refused and a stale tree elsewhere left alone, an unmeasured invariant, a red gate refused and a green one named and a missing one never a pass, a cap from today refused and one from another day not, a fill read as a fill, a repeat refused and released by a reason and by a success and by the window, a self fill with nowhere to push, a named repository with no checkout, a missing vocabulary refused by name, a check that throws refused as a refusal and not a pass, the queue count, a locale claimed by two pack files refused with both named, and a scheduled run refusing a narrowed scope while a dispatch may name one`);
   return 0;
 }
