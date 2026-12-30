@@ -12,11 +12,18 @@ name: A release body names the commit it was built from
 # A MANUAL DISPATCH IS NORMAL HERE, NOT A LEAK. Measured 2026-12-28: four dispatches in twenty-two minutes sat
 # between two hourly fires, and read from outside they looked like something re-dispatching the check. They were
 # the push lane re-running it after each patch landed, which is how a change to this rule gets proved on the real
-# archive. Nothing in this repository dispatches this workflow: the only triggers are the cron above and a person.
+# archive. Nothing in this repository dispatches this workflow: a person does, and since 2026-12-30 that is the
+# only trigger there is.
 
+# THE HOURLY CRON IS GONE, AND THE REASON IS MEASURED. It fired 42 times and every one of the last four runs
+# failed (29 Dec 09:57, 29 Dec 18:14, 29 Dec 23:52, 30 Dec 07:02), while the step that records the reading ran
+# anyway and committed one line an hour. Measured 2026-12-30: the record it was writing held 1478 debt lines and
+# 267 seen lines - 1745 lines, each seeded by whichever read happened to reach that far - and the run printed
+# "1482 historical bodies name no commit against 1478 recorded", four over, so the denominator moved with the
+# numerator. An hourly job whose runs all fail does not keep a record current; it writes a partial view into the
+# file a ratchet is compared against. The record is now derived from the tag set (--rebuild-record), and this
+# workflow runs when a person runs it, after a change to the rule or a rebuild of the record.
 on:
-  schedule:
-    - cron: '31 * * * *'
   workflow_dispatch:
     inputs:
       rule_from:
@@ -47,6 +54,11 @@ jobs:
           sparse-checkout: |
             tools/release/release-body-commit.mjs
             tools/release/release-body-commit.history.txt
+            # THE READINGS FILE IS IN THE CHECKOUT BECAUSE THE RECORD STEP COMMITS IT. The step that keeps this
+            # run's reading writes tools/release/release-body-commit.series.txt and `git add`s it; a sparse
+            # checkout that leaves the file out makes that add fail, and the step goes red for a reason that has
+            # nothing to do with a release body.
+            tools/release/release-body-commit.series.txt
             # THE BASELINE AND THE EXCEPTIONS ARE INPUTS, NOT DECORATION. The reader refuses to judge growth
             # without them (a missing baseline is not a baseline of zero), so a checkout that left them out would
             # turn every run into could-not-run - and this workflow treats could-not-run as a warning and a green
@@ -191,7 +203,11 @@ jobs:
       # else. A record that waits for a person is a record that is always behind, and the drift is invisible
       # until somebody reads the series - which is exactly what happened on 2026-12-28.
       - name: Keep this reading in the series, so the record is not one person behind
-        if: ${{ !cancelled() }}
+        # A FAILED READING IS NOT A READING. This step used to run on !cancelled(), so a run that could not look -
+        # or that found the debt growing - still appended its numbers to the series, and the series then read as
+        # a history of the archive rather than a history of what each run managed to see. The series is a record of
+        # readings that were taken, so only a run that finished its judgement writes one.
+        if: ${{ success() }}
         shell: bash
         run: |
           set -uo pipefail
