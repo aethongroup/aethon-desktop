@@ -15,6 +15,11 @@ An expression is not something a run proves once and then stops needing proof fo
 of the workflow and evaluates it over the shapes that exist, so a clause that cannot be true is a failing
 case rather than a queue that grows quietly.
 
+A row whose `wanted` is None is UNMEASURED, and it is printed as such rather than counted as a pass. It is a
+shape this table cannot answer from here - whether the run can exist at all is a fact about the mark job, not
+about this expression - and a table with a named hole is honest where a table with an assumed cell is what
+keeps biting us. Filling one means asking the lane that owns the mark job, then giving the row a wanted.
+
     python3 tools/release/feed-clear-condition.py
     python3 tools/release/feed-clear-condition.py --self-test
 
@@ -44,6 +49,16 @@ SHAPES = [
      "it answered nothing and may not clear anything"),
     ("run whose mark job failed and which never uploaded", "", "failure", "success", False,
      "no generation, no claim of its own - nothing to clear, and nothing may be taken back"),
+    # THE CELL THIS TABLE CANNOT FILL FROM HERE, NAMED RATHER THAN ASSUMED. If a run can take a mark and then
+    # have `decide` SUCCEED while choosing not to generate - the feed is already up to date, which is an
+    # ordinary arrival - then it took a mark, answered nothing, and is not the skip path, so its own mark is
+    # never cleared. That is the accumulation shape this whole file exists for, one case narrower. Whether the
+    # shape is reachable is a fact about the mark job, not about this expression: ask the lane that owns it,
+    # and when the answer comes back give this row a `wanted` instead of a question.
+    ("a run that took a mark and whose decide succeeded without generating", "", "success", "success", None,
+     "UNMEASURED: reachability unknown from here. If it is reachable, this run took a mark, answered nothing, "
+     "is not the skip path, and its own mark is never cleared - ask the mark job's lane whether decide can "
+     "succeed with run=false while a mark stands, and which path releases it"),
 ]
 
 
@@ -80,17 +95,26 @@ def main():
         return 3
     print(f"condition: {expr}")
     bad = 0
+    unmeasured = 0
     for name, uploaded, mark, decide, wanted, why in SHAPES:
         try:
             got = evaluate(expr, uploaded, mark, decide)
         except Exception as e:  # noqa: BLE001 - a translation failure is a could-not-run, not a verdict
             print(f"COULD-NOT-RUN: {name}: {e}")
             return 3
+        if wanted is None:
+            unmeasured += 1
+            print(f"  UNMEASURED {name}: this expression runs={got}, and what it should do is not known here - {why}")
+            continue
         ok = got == wanted
         print(f"  {'ok  ' if ok else 'FAIL'} {name}: runs={got}, wanted={wanted} - {why}")
         if not ok:
             bad += 1
-    print(f"{len(SHAPES) - bad} of {len(SHAPES)} shape(s) as intended")
+    measured = len(SHAPES) - unmeasured
+    line = f"{measured - bad} of {measured} shape(s) as intended"
+    if unmeasured:
+        line += f", {unmeasured} unmeasured and named above rather than counted"
+    print(line)
     return 1 if bad else 0
 
 

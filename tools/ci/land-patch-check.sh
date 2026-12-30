@@ -16,6 +16,15 @@ set -uo pipefail
 # THE PATCH'S OWN HEADERS, NOT THE TREE. `git apply --numstat` reads the tree as well, so a patch that has
 # already been applied - which is exactly the state when this runs, just before the push - would name no
 # file at all and the check would pass by measuring nothing.
+#
+# AND A PATCH THAT FAILS `--check` MAY ALREADY BE IN THE TREE. `git apply --check` answers one question - does
+# this patch fit this tree - and a patch that has landed does not fit it any more, so "patch failed" means one
+# of two opposite things and the exit code cannot tell them apart. Measured 2026-12-30: four patches were
+# reported to main as stale against a main that already carried all four, and the round of re-cutting them was
+# avoided by asking the other question first. `git apply --check --reverse <patch>` passes exactly when the
+# patch's changes are already present; run it before calling any patch failed, and confirm the landing by
+# numstat at the commit that carried it. Same failure as the paragraph above, from the other side: a tool
+# answered a question nobody asked, and the answer was read as a verdict.
 named_by_patch() { grep -a '^diff --git ' "$1" 2>/dev/null | sed 's|^diff --git a/||; s| b/.*$||' | sort -u; }
 carried_by_commit() { git show --name-only --format= "$1" 2>/dev/null | sed '/^$/d' | sort; }
 
