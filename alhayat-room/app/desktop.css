@@ -164,3 +164,9 @@
    second push would have cancelled the first deploy inside two seconds, which is how 1.5.337 and 1.5.339 were
    both left undownloadable. The proof is two deploy runs, both completed, neither cancelled. If you are reading
    this a month later and wondering why two comments landed together, that is why. */
+
+
+/* ============ THE QUEUE'S PROOF, PART 2 OF 2 ============
+   The second push of the deliberate pair. Under cancel-in-progress this push would have killed the deploy the
+   commit before it started; with the queue it waits its turn and both runs finish. Read the two runs' own
+   conclusions, not this comment. */
