@@ -554,7 +554,11 @@ jobs:
             echo "FAIL: refusing to publish a debug-signed APK"; exit 1
           fi
           APK=$(ls "$GITHUB_WORKSPACE"/PRISM-Android-*-release.apk | head -1)
-          gh release view "${{ inputs.tag }}" --repo "$RELEASES_REPO" >/dev/null 2>&1 || gh release create "${{ inputs.tag }}" --repo "$RELEASES_REPO" --title "PRISM Android ${{ inputs.version }}" --notes "PRISM ${{ inputs.version }} for Android, built from ${{ inputs.payload_tag }}."
+          # --target, AND NOT THE DEFAULT BRANCH. Measured 2026-12-30 on prism-android-v1.0.159: it was created
+          # without it, so target_commitish reads "main" - a branch, which moves, and which cannot answer "which
+          # commit is this". The commit is the one this job checked out and built, github.sha, the same value
+          # name-the-commit.sh writes into the body below.
+          gh release view "${{ inputs.tag }}" --repo "$RELEASES_REPO" >/dev/null 2>&1 || gh release create "${{ inputs.tag }}" --repo "$RELEASES_REPO" --target "${{ github.sha }}" --title "PRISM Android ${{ inputs.version }}" --notes "PRISM ${{ inputs.version }} for Android, built from ${{ inputs.payload_tag }}."
           # A re-run must not quietly validate one build and ship another. If this tag already carries an
           # APK from an earlier attempt, that asset is deleted HERE, loudly, before this run uploads - so
           # there is never a moment where the file at the public URL is not the file this run built and
