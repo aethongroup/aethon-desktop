@@ -342,12 +342,15 @@ else
   gh workflow run feed-due.yml --ref main -R "$REPO" >/dev/null 2>&1 \
     && echo "feed: asked feed-due.yml on main to look at the mark" \
     || echo "feed: could not ask feed-due.yml to regenerate (nothing failed here - the publish stands)"
-  # THE BOUND IS MEASURED, NOT CHOSEN. 2026-12-30, forge-android-v1.0.60: the release was published at
-  # 00:37:54Z and the route still served 1.0.57 at 282s, then served 1.0.60 minutes later - so the gap is
-  # longer than the 300s this used to wait, and that wait was a guess. 900s is a bandage over someone else's
-  # latency, not the fix: the structural one is that the cut writes the pointer it publishes, so there is no
-  # gap to wait out. Until then poll past the measured 282s and say the number waited and the bound it was
-  # waited against, so the next person can see which one ran out.
+  # THE BOUND IS MEASURED, NOT CHOSEN, AND IT IS A CHAIN, NOT A CACHE. 2026-12-30, forge-android-v1.0.60,
+  # measured hop by hop: the release published at 00:37:54Z; feed-due was dispatched at 00:37:57Z and finished
+  # in 44s; the document that publishes the feed ("Update feeds stay fresh", run 52648166795) only started at
+  # 00:42:53Z; and this poll, already sending cache-control: no-cache and a ?cb= buster, still read 1.0.57 at
+  # 00:42:39Z. So the wait is publish -> feed-due -> dispatch -> generate -> deploy -> visible, over five
+  # minutes end to end, and the old 300s sat under it. 900s covers the chain with margin. That is a bandage
+  # over three hops of somebody else's latency, not the fix: the structural one is that the cut writes the
+  # pointer it publishes, so there is no chain to wait out. The sentences print the number waited and the
+  # bound it was waited against, so the next person can see which one ran out.
   FEED_BOUND=900
   FEED_READ=0
   node "$HERE/feed-carries-cut.mjs" --product "$FEED_PRODUCT" --version "$FEED_VERSION" \
