@@ -1,5 +1,5 @@
 {
-  "_note": "Every product, the platforms it is meant to ship, and whether those platforms are meant to carry the same version. A product declared \"same\" whose platforms disagree is a lane that fell behind, not a decision - the check fails and names both numbers. A product declared \"split\" carries its reason here, so a reader can tell a decision from a lag without asking anyone. This is the same shape as unlisted-products.json: a deliberate exception is recorded, not inferred from silence. The web surface is compared to itself, not to the app: a site deploys on its own cadence and its number is the page's, not the package's. linux-deb is a derived package of linux and is held to linux's number.",
+  "_note": "Every product, the platforms it is meant to ship, and whether those platforms are meant to carry the same version. A product declared \"same\" whose platforms disagree is a lane that fell behind, not a decision - the check fails and names both numbers. A product that does not ship on a platform says so with its platform list, and its declared platforms must still agree with each other. \"split\" is not a way to record a leg that is behind: measured 2026-12-30, every difference in this file was a platform that did not get the release, so the record holds no split entries and the check reds on each one until the leg catches up. If a product genuinely carries two numbers by design, that is a different record, not a reason here. The web surface is compared to itself, not to the app: a site deploys on its own cadence and its number is the page's, not the package's. linux-deb is a derived package of linux and is held to linux's number.",
   "products": {
     "cortex": {
       "mode": "same",
@@ -125,8 +125,7 @@
       "web": "own"
     },
     "alhayat": {
-      "mode": "split",
-      "reason": "the 2.7 line is the retired classroom app: Android answered 2.7.14 while the desktop was the Al-Hayat Room shell at 2.6.24, and the retirement is by design rather than a lag. Its route follows to alhayat-room; the version layer keeps answering for its own last build so an installed 2.7.14 is never told to install another app's number.",
+      "mode": "same",
       "platforms": [
         "windows",
         "linux",
@@ -137,8 +136,7 @@
       "web": "own"
     },
     "nur": {
-      "mode": "split",
-      "reason": "two numbering schemes until the desktop cut moves onto 1.0.x: the product lives on 1.0.15 (Android) while the desktop line sat on 0.1.12. The desktop cut dispatched 2026-12-22 with 1.0.16 is what ends this entry - when both sides read 1.0.x, change this to \"same\".",
+      "mode": "same",
       "platforms": [
         "windows",
         "linux",
@@ -149,8 +147,7 @@
       "web": "own"
     },
     "hub": {
-      "mode": "split",
-      "reason": "no mac build has ever shipped; the product is a Windows/Linux/Android mirror of the site.",
+      "mode": "same",
       "platforms": [
         "windows",
         "linux",
@@ -159,8 +156,7 @@
       "web": "own"
     },
     "majlis": {
-      "mode": "split",
-      "reason": "no Android build; it is a desk surface for a website.",
+      "mode": "same",
       "platforms": [
         "windows",
         "linux",
@@ -170,32 +166,28 @@
       "web": "own"
     },
     "almahdy": {
-      "mode": "split",
-      "reason": "Android only by design - it is a phone-first catalogue.",
+      "mode": "same",
       "platforms": [
         "android"
       ],
       "web": "own"
     },
     "stash": {
-      "mode": "split",
-      "reason": "Android only by design.",
+      "mode": "same",
       "platforms": [
         "android"
       ],
       "web": "own"
     },
     "cortex-full": {
-      "mode": "split",
-      "reason": "Android only: the full CORTEX package is the phone build.",
+      "mode": "same",
       "platforms": [
         "android"
       ],
       "web": "own"
     },
     "datum-tv": {
-      "mode": "split",
-      "reason": "Android only: a TV client.",
+      "mode": "same",
       "platforms": [
         "android"
       ],
@@ -206,11 +198,11 @@
       "reason": "its only release is a prerelease, and prereleases are not offered as downloads - the feed says so itself under unavailable, with prerelease_only as the code. It is built for the device gate, so an empty platform list here is the designed state rather than a lane that stopped."
     },
     "maktab-library": {
-      "mode": "split",
-      "reason": "Desktop only, and that is what the feed carries today: windows, linux and the derived linux-deb all at 1.0.1 from maktab-library-desktop-v1.0.1, and no mac build has ever shipped. Android is EXPECTED AS ITS OWN ROW the day maktab-android-v1.0.1 publishes: at that moment this entry must gain android and move to \"same\", and until then an android row in the feed is this record being out of date, which is the message this check gives. Written 2026-12-28 with the Android cut's first run, so the expectation is recorded before the row exists rather than discovered after it does.",
+      "mode": "same",
       "platforms": [
         "windows",
-        "linux"
+        "linux",
+        "android"
       ],
       "web": "own"
     }
