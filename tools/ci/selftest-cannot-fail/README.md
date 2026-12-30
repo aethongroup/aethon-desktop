@@ -92,6 +92,36 @@ a review. Keep quoted prose out of `${...:+...}`: use an `if`, or put the senten
 It belongs beside the `set -e` note for the same reason: a file that will not parse and a file whose self-test
 cannot fail both read as "this guard is fine" when nobody runs it.
 
+## The shape outside the guard: an invocation that cannot see the exit code
+
+A guard that answers correctly and an invocation that discards the answer look identical in a green run, and
+this is the only shape of the four that lives outside the guard's own file - which is why nobody swept for it.
+
+`invocation-scan.py` reads every workflow and tool file for the guards by name and reports four shapes:
+`PIPE` (`| tee/head/tail/grep` with no `${PIPESTATUS[0]}` read), `OR-TRUE`, `DROPPED` (`X=$(...)` with no `$?`
+on the line or the next four), and `BACKGROUND`.
+
+**It took three rules to make its zero mean something, and each one was a false positive first:**
+
+1. **command position** - the guard's path must start a command (start of line, or after `;` `|` `&&` `||`
+   `$(` `then` `do`), not appear anywhere in the line;
+2. **a quoted name is text** - `grep -q 'gate-exit.sh'` and an echo sentence are not calls;
+3. **run, not mentioned** - an interpreter must be named (`bash`/`sh`/`node`/`python3`), so
+   `wc -c < /tmp/guard/publish-release-asset.sh` does not count, and neither does a `gh api .../contents/...`
+   size read that names the file in its URL.
+
+**What its zero covers:** eight guard names across `.github/workflows`, `tools/release` and `tools/ci` of
+aethon-desktop - guard-published, assert-live-version, deploy-readback, ask-router-deploy,
+emulator-provenance-gate, cleanup-created-release, deploy-version-has-release, gate-exit, provenance-step and
+publish-release-asset. Measured 2026-12-30: zero hits.
+
+**What it does not cover:** node and python gates, and an invocation built from a variable (`$GATE ...`), which
+no static rule can resolve. Read the zero as "no shell invocation of these ten discards the exit code", not as
+"the fleet is clean".
+
+**Prove it still catches:** plant `bash tools/release/gate-exit.sh ... | tee /tmp/o.txt` in a file and it answers
+`PIPE`; plant the same call with `|| true` and it answers `OR-TRUE`; a clean call answers nothing.
+
 ## What correct looks like
 
 A sweep that only reports defects teaches nobody what to copy. Three invocations checked by hand on
