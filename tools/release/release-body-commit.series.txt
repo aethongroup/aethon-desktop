@@ -1,0 +1,37 @@
+# The readings of the release-body count, one line per run, oldest first.
+#
+# THIS IS NOT THE DEBT SET. The debt set is the tag list in release-body-commit.history.txt, one line per
+# tag, written once, and its line count is the denominator of "N of M". These readings used to be appended
+# to that same file, which made the denominator a log: M grew with every reading because readings and tags
+# shared a file. Measured 2026-12-30: 1,822 lines, three readings added in one day, M 2227 -> 2234 -> 2237
+# while N held at 126 - a count whose denominator moves with the act of counting.
+#
+# So the readings live here and may grow for ever. The rule that keeps a person from being one behind stays:
+# the run writes its own reading. It just writes it to the file that is allowed to grow.
+failcount 2026-12-26T11:30:43Z 557 of 2113
+failcount 2026-12-26T19:59:52Z 559 of 2028, window narrowed 2113 to 2028, two more unamended bodies in view
+failcount 2026-12-28T11:18:32Z 559 of 2201
+failcount 2026-12-28T12:17:26Z 126 of 2202
+failcount 2026-12-28T13:40:45Z 126 of 2203
+failcount 2026-12-28T14:44:55Z 126 of 2204
+failcount 2026-12-28T14:46:27Z 126 of 2204
+failcount 2026-12-28T14:56:40Z 126 of 2204
+failcount 2026-12-28T15:06:17Z 126 of 2204
+failcount 2026-12-28T15:17:53Z 126 of 2204
+failcount 2026-12-28T15:50:15Z 126 of 2204
+failcount 2026-12-28T15:57:04Z 126 of 2204
+failcount 2026-12-28T16:19:48Z 126 of 2204
+failcount 2026-12-28T17:19:49Z 126 of 2207
+failcount 2026-12-28T18:10:28Z 126 of 2207
+failcount 2026-12-28T19:24:32Z 126 of 2209
+failcount 2026-12-28T20:09:36Z 126 of 2209
+failcount 2026-12-28T21:10:16Z 126 of 2209
+failcount 2026-12-28T22:09:54Z 126 of 2210
+failcount 2026-12-28T23:11:11Z 126 of 2210
+failcount 2026-12-29T00:06:51Z 126 of 2214
+failcount 2026-12-29T02:31:55Z 126 of 2218
+failcount 2026-12-29T08:30:16Z 126 of 2224
+failcount 2026-12-29T09:58:20Z 126 of 2225
+failcount 2026-12-29T18:15:50Z 126 of 2227
+failcount 2026-12-29T23:53:58Z 126 of 2234
+failcount 2026-12-30T07:03:52Z 126 of 2237

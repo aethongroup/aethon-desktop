@@ -734,6 +734,12 @@ if (argv.includes('--emit-ancestry')) {
   process.exit(0);
 }
 const historyPath = arg('history') || new URL('./release-body-commit.history.txt', import.meta.url).pathname;
+/* THE READINGS LIVE IN THEIR OWN FILE, BECAUSE A READING IS NOT A TAG. They were appended to the history
+   file until 2026-12-30, which made the denominator of "N of M" a log: M grew with every reading because
+   readings and tags shared a file. Measured that day - 1,822 lines, three readings added in one day, M
+   2227 -> 2234 -> 2237 while N held at 126. The tag list keeps the tags, one line each, written once, and
+   M is its line count; the readings may grow here for ever without touching it. */
+const seriesPath = arg('series') || new URL('./release-body-commit.series.txt', import.meta.url).pathname;
 let history;
 try { history = readHistory(readFileSync(historyPath, 'utf8')); } catch (e) {
   console.log('COULD-NOT-RUN: the recorded historical set could not be read (' + historyPath + ': ' + e.message + '), so whether the debt grew cannot be said. A missing file is not an empty set: an empty one would report every historical body as new debt.');
@@ -814,7 +820,12 @@ else {
      on the delta: growth is already a FAIL through the rows themselves, and a rule that also failed on its own
      record would go red every time the record was one run behind. */
   {
-    const series = readFailCounts(readFileSync(historyPath, 'utf8'));
+    /* An old clone has no series file yet and its readings are still inside the history file, so both are
+       read: the series file first, and the history file as the fallback that keeps an un-migrated tree honest
+       instead of reporting "no reading was ever recorded". */
+    let series = [];
+    try { series = readFailCounts(readFileSync(seriesPath, 'utf8')); } catch { /* not migrated yet */ }
+    if (!series.length) series = readFailCounts(readFileSync(historyPath, 'utf8'));
     const last = series.length ? series[series.length - 1] : null;
     const now = count('FAIL');
     /* THE RUN KEEPS ITS OWN RECORD. This used to end in an instruction to a person - "append this when the reading
@@ -822,15 +833,20 @@ else {
        itself, idempotent per count and minute so a re-run of the same reading does not write twice. */
     if (argv.includes('--record')) {
       const nowIso = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-      const line = `failcount ${nowIso} ${now} of ${releases.length}`;
+      /* M IS THE TAG SET, NOT THE RELEASE LIST. The tag set is the debt set plus the seen set - one line per
+         tag in the history file, written once - so it moves only when a tag is added, which is the event this
+         rule exists to catch. The release list was M before, and it grows for reasons that have nothing to do
+         with a body naming no commit. */
+      const tags = new Set([...readHistory(readFileSync(historyPath, 'utf8')).debt, ...readHistory(readFileSync(historyPath, 'utf8')).seen]);
+      const line = `failcount ${nowIso} ${now} of ${tags.size}`;
       const sameMinute = last && last.count === now && String(last.at || '').slice(0, 16) === nowIso.slice(0, 16);
-      if (sameMinute) console.log(`record: this reading is already the last line of ${historyPath} (${last.count} at ${last.at}); nothing appended`);
+      if (sameMinute) console.log(`record: this reading is already the last line of ${seriesPath} (${last.count} at ${last.at}); nothing appended`);
       else {
         try {
-          appendFileSync(historyPath, (readFileSync(historyPath, 'utf8').endsWith('\n') ? '' : '\n') + line + '\n');
-          console.log(`record: appended "${line}" to ${historyPath}`);
+          appendFileSync(seriesPath, (readFileSync(seriesPath, 'utf8').endsWith('\n') ? '' : '\n') + line + '\n');
+          console.log(`record: appended "${line}" to ${seriesPath}`);
         } catch (e) {
-          console.log(`record: COULD-NOT-WRITE the series line to ${historyPath} (${e.message}); the reading above stands and the series is one behind until someone appends it`);
+          console.log(`record: COULD-NOT-WRITE the series line to ${seriesPath} (${e.message}); the reading above stands and the series is one behind until someone appends it`);
         }
       }
     }

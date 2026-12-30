@@ -195,15 +195,21 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
+          # BOTH FILES, BECAUSE THEY ARE TWO RECORDS NOW. The history file holds the tag set - one line per
+          # tag, written once - and the series file holds the readings, which may grow. The run writes its own
+          # reading into the series; the tag set only moves when a tag is added, which is the event the rule
+          # catches. Measured 2026-12-30: three readings in one day moved M from 2227 to 2237 while N held at
+          # 126, because the two shared a file and the denominator was a log.
           F=tools/release/release-body-commit.history.txt
-          if git diff --quiet -- "$F"; then
+          S=tools/release/release-body-commit.series.txt
+          if git diff --quiet -- "$F" "$S"; then
             echo "record: the series already carries this reading; nothing to commit"
             exit 0
           fi
           git config user.name "release-body-commit"
           git config user.email "release-body-commit@users.noreply.github.com"
-          git add -- "$F"
-          git commit -q -m "the release-body series records this reading" -- "$F" || { echo "record: nothing to commit after all"; exit 0; }
+          git add -- "$F" "$S"
+          git commit -q -m "the release-body series records this reading" -- "$F" "$S" || { echo "record: nothing to commit after all"; exit 0; }
           for i in 1 2 3; do
             if git push -q origin HEAD:main; then echo "record: pushed the reading"; exit 0; fi
             echo "record: push refused (try $i of 3), rebasing onto origin/main and trying again"
