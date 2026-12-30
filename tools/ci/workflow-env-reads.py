@@ -7,10 +7,18 @@ guard that was meant to let a proof run past the already-published row was a com
 workflow parsed, the YAML lint passed, the step's own fixture passed, and only reading it again found it.
 A branch keyed on a variable nothing writes is invisible to every other check in this tree.
 
-WHAT IT CHECKS. For every step's run body, every ${VAR} / $VAR it reads must be written somewhere the step
+WHAT IT CHECKS, IN TWO SURFACES.
+  (1) SHELL VARIABLES, in every step's run body: every ${VAR} / $VAR it reads must be written somewhere the step
 can plausibly see it: declared as a key in any env: block in the file, assigned anywhere in the file
 (VAR=..., export/local/readonly VAR, read VAR, printf -v VAR), named in a `for NAME in ...` list, or
 published to $GITHUB_ENV. A read whose name appears nowhere in the file as a writer is a finding.
+
+  (2) WORKFLOW INPUTS, everywhere an expression can name one - a step's `if:`, a job's `if:`, `env:`, `with:`
+and the run body: every `inputs.<name>` must be declared under that workflow's on.workflow_dispatch.inputs or
+on.workflow_call.inputs. This surface was added on 2026-12-30 after a step condition read `inputs.publish` in a
+workflow that never declared it: the branch could never fire, actionlint refused the file, and the check above
+reported "zero undeclared reads in 623 workflows" because it only ever looked inside run bodies. A check with a
+surface is only as good as the surface it declares, and this one declared less than it covered.
 
 WHAT IT DOES NOT CLAIM. This is text, not shell. A name assembled at runtime (printf -v "$k", export
 "${k?}") is counted as written because the name appears literally in the `for k in ...` list that fills it;
@@ -89,6 +97,93 @@ def writers_in_file(text):
     return w
 
 
+EXPR = re.compile(r'\$\{\{([^}]*)\}\}')
+INPUT_READ = re.compile(r'\binputs\.([A-Za-z_][A-Za-z0-9_-]*)')
+
+
+def declared_inputs(doc):
+    """Every input name this workflow declares, from on.workflow_dispatch and on.workflow_call.
+
+    yaml.safe_load turns the key `on` into the boolean True, so both spellings are read - a check that only
+    looks for 'on' silently sees no triggers at all in every file it reads.
+    """
+    names = set()
+    trig = doc.get('on', doc.get(True))
+    if not isinstance(trig, dict):
+        return names, False
+    seen_trigger = False
+    for kind in ('workflow_dispatch', 'workflow_call'):
+        block = trig.get(kind)
+        if isinstance(block, dict):
+            seen_trigger = True
+            ins = block.get('inputs')
+            if isinstance(ins, dict):
+                names.update(str(k) for k in ins)
+    return names, seen_trigger
+
+
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+
+
+def strip_heredocs(text):
+    """Drop the bodies of heredocs, keeping the line that opens each one.
+
+    The opening line stays because it can hold a real read (cat <<EOF > "$OUT"); what follows is data.
+    """
+    out, delim = [], None
+    for line in text.split('\n'):
+        if delim is not None:
+            if line.strip() == delim:
+                delim = None
+            continue
+        m = HEREDOC.search(line)
+        if m:
+            delim = m.group(2)
+        out.append(line)
+    return '\n'.join(out)
+
+
+def input_reads(path):
+    """[(where, [names])] for every inputs.<name> read outside the declared set.
+
+    Read from the raw text, not from the parsed document, because the point is to cover every expression a
+    person can write - a step's if:, a job's if:, env:, with:, a run body - and the parsed tree makes it easy
+    to miss one surface again.
+    """
+    raw = open(path, encoding='utf-8').read()
+    try:
+        doc = yaml.safe_load(raw)
+    except Exception:
+        return []
+    if not isinstance(doc, dict):
+        return []
+    declared, _ = declared_inputs(doc)
+    out = []
+    # Comments are stripped first: a comment naming inputs.x is prose, not a read.
+    body = '\n'.join(l for l in raw.split('\n') if not l.lstrip().startswith('#'))
+    missing = set()
+    for m in EXPR.finditer(body):
+        for name in INPUT_READ.findall(m.group(1)):
+            if name not in declared:
+                missing.add(name)
+    # AN `if:` NEEDS NO ${{ }}. A condition written bare - `if: inputs.publish == 'true'` - is a full
+    # expression, and reading only the wrapped ones is how half this surface would have been missed again.
+    # HEREDOC BODIES ARE NOT WORKFLOW TEXT. workflows-can-run.yml carries its planted cases as heredocs
+    # inside a run body, and a raw scan of that file read `if: inputs.publish` out of a fixture and called it
+    # an undeclared input in a workflow that declares none - the first thing the widened surface found was
+    # itself. A heredoc's contents are a program's input, never a key of this document.
+    for line in strip_heredocs(body).split('\n'):
+        m = re.match(r'\s*(?:-\s*)?if:\s*(.+)$', line)
+        if not m:
+            continue
+        for name in INPUT_READ.findall(m.group(1)):
+            if name not in declared:
+                missing.add(name)
+    if missing:
+        out.append(('(file)', sorted(missing)))
+    return out
+
+
 def check_file(path, root=None):
     """Return [(job, step_label, [names])] for one workflow file."""
     raw = open(path, encoding='utf-8').read()
@@ -128,6 +223,8 @@ def check_file(path, root=None):
             if missing:
                 label = step.get('name') or step.get('uses') or '(unnamed step)'
                 out.append((job_name, str(label), missing))
+    for where, names in input_reads(path):
+        out.append((where, 'an input this workflow never declares', names))
     return out
 
 
@@ -149,7 +246,7 @@ jobs:
             echo "standing aside"
           fi
 """
-    good = """on: {workflow_dispatch: {inputs: {publish: {default: ''}}}}
+    good = """on: {workflow_dispatch: {inputs: {publish: {default: ''}, plant: {default: ''}}}}
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -171,7 +268,7 @@ jobs:
       - name: The already-published row stands aside
         shell: bash
         env:
-          PLANT: ${{ inputs.plant }}
+          PLANT: ${{ inputs.plant }}   # declared below, so this fixture stays clean
         run: |
           if [ "${PLANT:-}" = "1" ]; then echo "standing aside"; fi
 """
@@ -186,7 +283,76 @@ jobs:
     # FAMILY in the good fixture is read but never written: the fixture is meant to be clean, so declare it.
     print('planted defect found:', [m for _, _, m in f1])
     print('clean fixture findings:', f2)
+    # THE REGRESSION THIS SURFACE EXISTS FOR. A step condition reading an input the file never declares was
+    # green in this check for a whole day because the read sat in `if:`, which the run-body scan cannot see.
+    undeclared = """on: {workflow_dispatch: {inputs: {plant_icon_difference: {default: ''}}}}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    if: inputs.also_undeclared == 'true'
+    steps:
+      - name: A condition reading an input nobody declared
+        if: ${{ inputs.plant_icon_difference != '1' || inputs.publish == 'true' }}
+        shell: bash
+        run: echo hi
+"""
+    declared_ok = """on: {workflow_dispatch: {inputs: {plant_icon_difference: {default: ''}, publish: {default: ''}}}}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    if: inputs.publish == 'true'
+    steps:
+      - name: The same condition, with both inputs declared
+        if: ${{ inputs.plant_icon_difference != '1' || inputs.publish == 'true' }}
+        shell: bash
+        env:
+          PUB: ${{ inputs.publish }}
+        run: echo "$PUB"
+"""
+    # A FIXTURE IS NOT A CONDITION. workflows-can-run.yml plants its cases as heredocs inside a run body;
+    # a scan that reads them reports the workflow for the defect it is demonstrating.
+    heredoc_ok = """on: {workflow_dispatch: {inputs: {publish: {default: ''}}}}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: A planted case, written as a heredoc
+        shell: bash
+        run: |
+          tmp=$(mktemp -d)
+          cat > "$tmp/planted.yml" <<'YAML'
+          jobs:
+            a:
+              if: inputs.fixture_only
+          YAML
+      - name: A real condition
+        if: inputs.publish == 'true'
+        shell: bash
+        run: echo hi
+"""
+    p5 = os.path.join(d, 'planted-heredoc-fixture.yml')
+    open(p5, 'w').write(heredoc_ok)
+    f5 = check_file(p5)
+    p3 = os.path.join(d, 'planted-undeclared-input.yml')
+    p4 = os.path.join(d, 'planted-declared-input.yml')
+    open(p3, 'w').write(undeclared)
+    open(p4, 'w').write(declared_ok)
+    f3 = check_file(p3)
+    f4 = check_file(p4)
+    names3 = sorted({n for _, _, m in f3 for n in m})
     ok = f1 and any('PLANT' in m for _, _, m in f1) and not f2
+    print('planted undeclared-input findings:', names3)
+    print('declared-input fixture findings:', f4)
+    print('heredoc-fixture findings:', f5)
+    if f5:
+        print('SELF-TEST FAIL: a fixture planted inside a heredoc was read as a workflow condition, so the check reports the files that demonstrate it')
+        ok = False
+    if 'publish' not in names3 or 'also_undeclared' not in names3:
+        print('SELF-TEST FAIL: a condition reading an undeclared input was not caught - the surface this check was widened for does not work')
+        ok = False
+    if f4:
+        print('SELF-TEST FAIL: a condition whose inputs are all declared was reported, so the rule refuses the shape it asks for')
+        ok = False
     if not CANNOT_FOLLOW.strip():
         print('SELF-TEST FAIL: the output carries no statement of what the check cannot follow')
         ok = False
