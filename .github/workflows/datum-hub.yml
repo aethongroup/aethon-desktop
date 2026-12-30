@@ -769,7 +769,19 @@ jobs:
         run: |
           set -e
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "FAIL: CF_API_TOKEN is not set for this repository; the web build cannot be published." >&2; exit 1; }
-          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages project create datum-hub --production-branch=main 2>/dev/null || true
+          # THE CREATE'S ANSWER IS KEPT, NOT SWALLOWED. This line used to read `2>/dev/null || true`, so a 403
+          # naming the token's scope, an auth failure or a wrong account id all read as success here and surfaced
+          # later with the log deleted. The shape is alhayat-trials-publish.yml's: print what wrangler said, pass
+          # only on success or on "already exists", and fail HERE on anything else.
+          HUB_CREATE_LOG=/tmp/hub-create.log
+          HUB_CREATE_RC=0
+          bash "$GITHUB_WORKSPACE/tools/release/wrangler3.sh" pages project create datum-hub --production-branch=main > "$HUB_CREATE_LOG" 2>&1 || HUB_CREATE_RC=$?
+          echo "wrangler pages project create datum-hub exited $HUB_CREATE_RC; what it said:"
+          cat "$HUB_CREATE_LOG" || true
+          if [ "$HUB_CREATE_RC" -ne 0 ] && ! grep -qiE 'already exists|already have a project|already have this project|project with this name' "$HUB_CREATE_LOG"; then
+            echo "::error title=Pages project create was refused::wrangler exited $HUB_CREATE_RC and did not say the project already exists. The lines above are its own words; a token scope, account id or auth problem shows here rather than later with the log deleted."
+            exit 1
+          fi
           # THE BYTES AT THE DOOR ARE THE BYTES THE COMMIT HOLDS. This job writes two files into ui/ (build.json and
           # version.json) and uploads the directory, so the page it publishes has to still be the page the hub's
           # commit carries. The guard reads the committed blob and the file at the upload path and refuses on a name
