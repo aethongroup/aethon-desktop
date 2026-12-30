@@ -115,6 +115,9 @@ jobs:
           name: cortex-desk-source-zip
           path: ${{ runner.temp }}/cortex-desk-artifacts/*.zip
           if-no-files-found: error
+          # A week covers any release investigation, and this artifact is a source zip rather than a
+          # photograph of something unreleased. Without this line it sits on the platform default of 90 days.
+          retention-days: 7
 
       - name: Publish the tag only when every required platform is on it
         id: gate

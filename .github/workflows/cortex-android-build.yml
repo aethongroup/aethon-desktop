@@ -441,6 +441,9 @@ jobs:
           name: cortex-source-zip
           path: ${{ runner.temp }}/cortex-artifacts/*.zip
           if-no-files-found: error
+          # A week covers any release investigation, and this artifact is a source zip rather than a
+          # photograph of something unreleased. Without this line it sits on the platform default of 90 days.
+          retention-days: 7
 
       - name: Record this public build as in progress
         if: ${{ inputs.publish == 'true' && (inputs.edition == 'plain' || inputs.edition == 'full') }}

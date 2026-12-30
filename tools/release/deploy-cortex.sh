@@ -46,7 +46,15 @@ OUT="$SITE/public"
 node tools/release/check-inline-scripts.mjs --allow-empty "$OUT/index.html" "$OUT/auth.html" \
   || { echo "FAIL: the page's own inline scripts do not parse, so the shell it carries cannot run; not deploying"; exit 1; }
 PROJECT=cortex-datum
-BASE=${CORTEX_BASE:-https://${PROJECT}.pages.dev}
+# THE HOST IS READ, NOT ASSEMBLED. It used to be built from ${PROJECT}, which is a product name standing in for an
+# address: two facts that can drift apart with nothing comparing them, and the lint that refuses hand-built hosts
+# named this file for it. tools/release/product-hosts.json carries cortex-site and host-from-config.sh reads it.
+# CORTEX_BASE still overrides, which is how the self-test points this script at a local server. PROJECT stays,
+# because wrangler needs the project NAME - that is not a host.
+BASE=${CORTEX_BASE:-}
+if [ -z "$BASE" ]; then
+  BASE=$(bash "$(dirname "$0")/host-from-config.sh" cortex-site) || { echo "COULD-NOT-RUN: no cortex site host could be read from tools/release/product-hosts.json, so nothing was deployed"; exit 3; }
+fi
 SELFTEST=${CORTEX_SELFTEST:-0}
 DEPLOY_CMD=""
 if [ "$SELFTEST" = "1" ] && [ -n "${CORTEX_DEPLOY_CMD:-}" ]; then DEPLOY_CMD=$CORTEX_DEPLOY_CMD; fi
@@ -72,6 +80,13 @@ selftest() {
   cp -a "cortex/site-src/functions" "$T/cortex/site-src/functions"
   cp -a "cortex/site-src/tools" "$T/cortex/site-src/tools"
   cp -a "cortex/site-src/package.json" "$T/cortex/site-src/package.json"
+  # RUN THIS FROM A CLEAN WORKTREE WHEN THE RESULT MATTERS. The cases derive their id from the tree they are
+  # given, so a long-lived working tree that has run a build carries generated state - ignored packs, a
+  # version.json from an earlier stamp - and four of the ten cases fail there while the same commit passes from a
+  # fresh worktree. Measured 2026-12-30: 4 of 10 in a working tree that had been building all day, 10 of 10 from
+  # `git worktree add` at the same commit. The failures are real about that tree, which is the point of the guard
+  # they fire in, but they say nothing about this script; do not read them as "the script is broken", and do not
+  # "fix" the script to make them go away.
   # A throwaway REPOSITORY, not just a throwaway directory: tools/release/build-id.py refuses to derive an id
   # outside a git work tree, and it is right to - an id from a disk walk would hash untracked files. The
   # comment above has said "throwaway repo" since this harness was written, but nothing ever ran git init, so
