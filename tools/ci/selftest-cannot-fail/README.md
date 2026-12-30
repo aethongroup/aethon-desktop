@@ -74,6 +74,24 @@ scan's verdict.
 The fix shape is the same as everywhere else: add one case that runs the script itself against a planted bad
 input and asserts the exit code.
 
+## A third trap: an apostrophe inside `${VAR:+...}`
+
+Reported by another lane from `build/install-test.sh`, and verified here:
+
+```bash
+V=1
+echo "${V:+the card's number is set}"
+echo after
+```
+
+`bash -n` answers `unexpected EOF while looking for matching '` at the expansion and then `syntax error:
+unexpected end of file` at the end of the file. The whole file stops parsing, and the message points at the
+expansion rather than at the prose - it reads like a structural fault somewhere else, which is how it survives
+a review. Keep quoted prose out of `${...:+...}`: use an `if`, or put the sentence in a variable first.
+
+It belongs beside the `set -e` note for the same reason: a file that will not parse and a file whose self-test
+cannot fail both read as "this guard is fine" when nobody runs it.
+
 ## What a fix looks like
 
 Do not weaken the assertion — add the case that reaches the branch. The two fixes from 2026-12-30:
