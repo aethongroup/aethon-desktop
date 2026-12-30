@@ -2353,6 +2353,43 @@ html[data-theme] .run-glass[aria-disabled="true"]{
 html[data-theme="light"] .ws .ws-acts .ws-tpl{
   background:hsl(var(--h) var(--s) var(--l) / .26);border:1px solid hsl(var(--h) var(--s) calc(var(--l) - 18%) / .55);
   color:hsl(var(--h) var(--s) calc(var(--l) - 34%))}
+/* THE SAME CONTROL, WITH ITS LIST DRAWN HERE. The select above is gone: it opened the system's white sheet in the
+   dark theme. The picker keeps the column's width, the accent's soft surface and the ten-pixel type, and its panel
+   is the theme's own opaque surface. Anchored to the column's inline end so a wide row never runs off the screen. */
+.ws .ws-acts .pick.ws-tpl-pick{display:block;width:100%;max-width:none}
+.ws .ws-acts .pick.ws-tpl-pick .pick-ctl{width:100%;max-width:none;font-size:10px;font-weight:700;text-align:center;
+  color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:10px;
+  padding:4px 18px 4px 6px}
+.ws .ws-acts .pick.ws-tpl-pick .pick-panel{inset-inline-start:auto;inset-inline-end:0;min-width:max(100%,120px)}
+/* THE TEMPLATE AS A BARE MARK IN THE STRIP. The code screen draws the strip instead of the column at both widths, so
+   this is where the templates are reachable: the mark is a symbol with no tile and no word (the word is in title and
+   aria-label, like the other four), and the panel it opens is the app's own. On the desk's 56px rail the panel opens
+   beside the rail rather than under a 44px mark, because under it there is nothing to read it against. */
+.ws .pick.ws-tpl-pick.strip{display:inline-flex;width:44px;height:44px;max-width:none}
+.ws .pick.ws-tpl-pick.strip .pick-ctl{width:44px;height:44px;padding:0;border:0;border-radius:10px;background:transparent;
+  background-image:none;display:inline-flex;align-items:center;justify-content:center;color:var(--txt-55)}
+.ws .pick.ws-tpl-pick.strip .pick-ctl:active{color:var(--accent);background:var(--accent-soft)}
+.ws .pick.ws-tpl-pick.strip .pick-ctl svg{display:block;width:20px;height:20px}
+.ws .pick.ws-tpl-pick.strip .pick-panel{inset-inline-start:auto;inset-inline-end:0;top:calc(100% + 6px);min-width:150px}
+@media (min-width:901px){
+  .ws.onc .pick.ws-tpl-pick.strip .pick-ctl svg{width:22px;height:22px}
+  /* THE RAIL IS ON THE PAGE'S LEADING EDGE, SO THE PANEL OPENS TOWARD THE CODE. Measured 2026-12-30 at 1280: anchored
+     to the inline end the panel landed at x=-111, off the left of the window, because the rail sits there and not on
+     the trailing edge. It opens to the inline start instead - over the editor, where there is room to read it. */
+  .ws.onc .pick.ws-tpl-pick.strip .pick-panel{inset-inline-start:calc(100% + 8px);inset-inline-end:auto;top:-6px}
+}
+html[data-theme="light"] .ws .ws-acts .pick.ws-tpl-pick .pick-ctl{
+  background:hsl(var(--h) var(--s) var(--l) / .26);border:1px solid hsl(var(--h) var(--s) calc(var(--l) - 18%) / .55);
+  color:hsl(var(--h) var(--s) calc(var(--l) - 34%))}
+/* a tool's option list takes the card's width and the shape of the field above it */
+.pick.tool-pick{display:block;width:100%;max-width:100%}
+.pick.tool-pick .pick-ctl{width:100%;max-width:none;font-size:13px;background:var(--s2);border:1px solid var(--hair);
+  border-radius:10px;padding:8px 26px 8px 10px}
+/* THE PANEL IS ITS ROWS' WIDTH, NOT THE FIELD'S. Measured 2026-12-30 at 1280: stretched to the control it came out
+   1119 css px wide and covered the Run button and half the card, so a list of three indents read as a second page.
+   It is anchored to the control's inline start and sized by its content, which is what the base rule already does for
+   every other picker in the app. */
+.pick.tool-pick .pick-panel{inset-inline-start:0;inset-inline-end:auto;min-width:0;width:max-content;max-width:min(80vw,320px)}
 
 /* ---------- ONE SHAPE FOR EVERY BUTTON IN THE PROGRAM ----------
    «كل الازرار البرنامج لفت زي بعض» (2026-12-24). Measured before this block, at 1440 across room, subjects, code,

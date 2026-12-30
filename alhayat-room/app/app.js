@@ -60,12 +60,19 @@ const APP_BUILD = (function () {
    styles the closed control and nothing about the open one, because the open one is not in the document at all.
    So every picker is drawn from these pieces: a control that shows the current value, a panel that takes the
    theme's background, text, font, border and accent, and a height that is its own options' height. */
-function pickerHTML(id, cls, items, cur, label) {
-  const now = items.find((i) => i.v === cur) || items[0] || { v: "", label: "" };
+function pickerHTML(id, cls, items, cur, label, mark) {
+  const sel = items.find((i) => i.v === cur) || null;
+  const now = sel || items[0] || { v: "", label: "" };
+  /* NOTHING IS CHOSEN UNTIL SOMETHING IS CHOSEN. A picker whose current value is not in its list - the template mark,
+     which is an action rather than a setting - used to mark its first row as the selection, so an untouched list read
+     as "وورد" already picked. The mark follows the value that is actually chosen, and a list with none marks none. */
   const rows = items.map((i) =>
-    `<button type="button" class="pick-row${i.v === now.v ? " on" : ""}" data-v="${escH(i.v)}" role="option" aria-selected="${i.v === now.v}">${escH(i.label)}</button>`).join("");
+    `<button type="button" class="pick-row${sel && i.v === sel.v ? " on" : ""}" data-v="${escH(i.v)}" role="option" aria-selected="${!!sel && i.v === sel.v}">${escH(i.label)}</button>`).join("");
+  /* A PICKER CAN BE A MARK. On the code screen's strip every action is a bare symbol and the word lives in title and
+     aria-label, so the control takes the mark instead of the current value and the panel is still the app's own. */
+  const face = mark || `<span class="pick-cur">${escH(now.label)}</span>`;
   return `<div class="pick${cls ? " " + cls : ""}" data-pick="${id}">` +
-    `<button type="button" class="pick-ctl" id="${id}" aria-haspopup="listbox" aria-expanded="false" aria-label="${escH(label || "")}" title="${escH(label || "")}"><span class="pick-cur">${escH(now.label)}</span></button>` +
+    `<button type="button" class="pick-ctl" id="${id}" aria-haspopup="listbox" aria-expanded="false" aria-label="${escH(label || "")}" title="${escH(label || "")}">${face}</button>` +
     `<div class="pick-panel" role="listbox" hidden>${rows}</div></div>`;
 }
 /* THE PANEL CLOSES ON A CLICK ANYWHERE ELSE, WHICH IS WHAT A POPUP OWES A PERSON. One listener for the whole
@@ -91,8 +98,12 @@ function wirePicker(root, id, onPick) {
     panel.hidden = wasOpen;
     ctl.setAttribute("aria-expanded", String(!wasOpen));
   };
+  const cur = box.querySelector(".pick-cur");
   panel.querySelectorAll(".pick-row").forEach((r) => {
-    r.onclick = (e) => { e.stopPropagation(); close(); onPick(r.dataset.v); };
+    /* THE CONTROL SHOWS WHAT WAS CHOSEN, ON A SCREEN THAT DOES NOT REDRAW. The code screen redraws after a pick and
+       its label comes back with the redraw, but a tool's option list is drawn once and only read on Run, so without
+       this line the control kept the old value on its face while the run used the new one. */
+    r.onclick = (e) => { e.stopPropagation(); close(); if (cur) cur.textContent = r.textContent; onPick(r.dataset.v); };
   });
   box.onkeydown = (e) => { if (e.key === "Escape") { close(); ctl.focus(); } };
 }

@@ -283,11 +283,17 @@
     var t = A.list.filter(function (x) { return x.id === id; })[0];
     if (!t) return A.viewList();
     var opts = (t.opts || []).map(function (o) {
+      /* THE OPTION LIST IS THE APP'S OWN PICKER. A native <select> opens the system's sheet - white in the dark
+         theme - the same defect the language picker was fixed for. The chosen value lives in a hidden field beside
+         the picker, so the run reads it from [data-opt] exactly as it always did. */
       var ctrl = o.v
-        ? '<select style="' + SEL + '" data-opt="' + esc(o.k) + '">' + o.v.map(function (v, i) {
+        ? (function () {
             var lab = (o.labels && (o.labels[document.documentElement.lang || "ar"] || o.labels.ar) || o.v);
-            return '<option value="' + esc(v) + '">' + esc(lab[i] || v) + "</option>";
-          }).join("") + "</select>"
+            var items = o.v.map(function (v, i) { return { v: String(v), label: String(lab[i] || v) }; });
+            var first = String(o.v[0]);
+            return '<span style="display:block;width:100%">' + pickerHTML("toolopt-" + o.k, "tool-pick", items, first, o.k) +
+              '<input type="hidden" data-opt="' + esc(o.k) + '" value="' + esc(first) + '"></span>';
+          })()
         : '<input style="' + SEL + ';min-width:120px" data-opt="' + esc(o.k) + '" value="' + esc(o.text || "") + '">';
       return '<label style="display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:10px">' +
         '<b style="font-size:13px">' + esc(o.k) + "</b>" + ctrl + "</label>";
@@ -310,6 +316,11 @@
 
   A.wire = function (root) {
     var q = function (s) { return root.querySelector(s); };
+    /* every option list on a tool screen answers to a row press and writes the choice into its own hidden field */
+    root.querySelectorAll("[data-pick^='toolopt-']").forEach(function (box) {
+      var hid = box.parentElement ? box.parentElement.querySelector("[data-opt]") : null;
+      wirePicker(root, box.getAttribute("data-pick"), function (v) { if (hid) hid.value = v; });
+    });
     var back = q("#toolBack");
     if (back) back.onclick = function () { location.hash = "#/tools"; };
     root.querySelectorAll("[data-tool]").forEach(function (el) {

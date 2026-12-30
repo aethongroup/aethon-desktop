@@ -354,7 +354,9 @@ let confirming = null;
        pointer and a screen reader find it and the thumb only meets the mark. */
     plus: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5.6v12.8M5.6 12h12.8"/></svg>',
     device: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.2" y="2.8" width="11.6" height="18.4" rx="2.4"/><path d="M12 7.6v6.2M9.4 11.4 12 14l2.6-2.6"/></svg>',
-    format: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6.4h16M7 12h10M10 17.6h4"/></svg>'
+    format: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6.4h16M7 12h10M10 17.6h4"/></svg>',
+    /* the subject templates: three stacked sheets, the top one whole - a set of starting points, not a page */
+    tpl: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2 20.6 7.6 12 12 3.4 7.6z"/><path d="M4.4 12.2 12 16l7.6-3.8"/><path d="M4.4 16.2 12 20l7.6-3.8"/></svg>'
   };
 
   /* ONE LIST OF THE COMMANDS, WITH THE KEYS. This is the only place the phone and the lesson get their words from, so
@@ -955,6 +957,17 @@ let confirming = null;
           <button type="button" class="ws-sym" data-wsnew="ask" aria-label="${esc(t("ws_new"))}" title="${esc(t("ws_new"))}">${ICON.plus}</button>
           <button type="button" class="ws-sym" data-wsimport="1" aria-label="${esc(t("ws_import"))}" title="${esc(t("ws_import_hint"))}">${ICON.device}</button>
           <button type="button" class="ws-sym" data-wsformat="1" aria-label="${esc(t("format_code"))}" title="${esc(t("format_code"))}">${ICON.format}</button>
+          ${(() => {
+            /* THE SUBJECT TEMPLATES ARE REACHABLE FROM THIS SCREEN. Measured 2026-12-30: the column's own controls are
+               not drawn on the code screen at either width (.ws.onc .ws-acts is display:none), so the template list was
+               in the markup and no thumb or pointer could open it. It is the fifth bare mark, and its list is the app's
+               own panel - the same rows, the theme's surface, no system sheet. */
+            const tp = (window.CODE && CODE.templates) || [];
+            if (!tp.length) return "";
+            const l2 = String(document.documentElement.lang || "ar").slice(0, 2);
+            const its = tp.map((x) => ({ v: String(x.id), label: String((x.name && (x.name[l2] || x.name.ar)) || x.id) }));
+            return pickerHTML("wsTplStrip", "ws-tpl-pick strip", its, "", t("ws_template"), ICON.tpl);
+          })()}
         </div>` : ""}
         <div class="ws-tree">
           <div class="ws-col-h"><span class="lbl">${t("ws_files")}</span><i class="ws-chev" data-wstoggle="1" role="button" tabindex="0">\u25b4</i></div>
@@ -972,10 +985,17 @@ let confirming = null;
               /* «قوالب لكل مادة» - one control, and choosing a subject adds that subject's starting files. A select
                  rather than five more buttons: the column is 196 wide on a computer and 108 on a phone, and five
                  more stacked buttons would be the whole column. */
-              return `<select class="ws-tpl" id="wsTpl" aria-label="${esc(t("ws_template"))}" title="${esc(t("ws_template"))}">
-                <option value="">${esc(t("ws_template"))}</option>
-                ${tp.map((x) => `<option value="${esc(x.id)}">${esc((x.name && (x.name[String(document.documentElement.lang || 'ar').slice(0,2)] || x.name.ar)) || x.id)}</option>`).join("")}
-              </select>`; })()}
+              /* THE LIST IS DRAWN HERE, NOT BY THE OPERATING SYSTEM. Measured 2026-12-30: a native <select> opens
+                 the system's own sheet - white in the dark theme, the system font - and nothing in the stylesheet
+                 reaches it, because the open list is not in the document. The rows are the same rows; the panel is
+                 the theme's. The control shows the word for "template" again after a choice, because this is an
+                 action rather than a setting: it says what pressing it does. */
+              const lang2 = String(document.documentElement.lang || "ar").slice(0, 2);
+              const items = [{ v: "", label: t("ws_template") }].concat(tp.map((x) => ({
+                v: String(x.id),
+                label: String((x.name && (x.name[lang2] || x.name.ar)) || x.id),
+              })));
+              return pickerHTML("wsTpl", "ws-tpl-pick", items, "", t("ws_template")); })()}
             ${onCode ? "" : (() => { const can = !!(state().active && node(state().active)); /* THE RUN CONTROL IS A SYMBOL, NOT A WORD. He asked for it twice - «وخلي تشغيل برمز فقط» - and it is the
                screen's standing rule: a control says what it does with a mark, not with a word that has to fit in a
                46px column in two languages. The label does not disappear, it moves to where a screen reader reads
@@ -1742,8 +1762,11 @@ let confirming = null;
       });
       /* the template select answers to a CHANGE, not to a click inside the card: the value lands after the click, so a
        click handler read the previous value and the template never loaded. */
-    const tsel = root.querySelector("#wsTpl");
-    if (tsel) tsel.onchange = () => { const v = tsel.value; tsel.value = ""; if (v) loadTemplate(v); };
+    /* the template control is the app's own picker now, so it answers to a row press rather than to a change on a
+       control the operating system draws. The value comes from the row that was pressed, never from the control. */
+    ["wsTpl", "wsTplStrip"].forEach((id) => {
+      if (root.querySelector(`[data-pick="${id}"]`)) wirePicker(root, id, (v) => { if (v) loadTemplate(v); });
+    });
     if (el.find) el.find.addEventListener("input", count);
     if (el.rep) el.rep.addEventListener("input", count);
     /* THE LIST FILTERS AS YOU TYPE, AND ENTER RUNS THE FIRST ROW LEFT. That is the half of a command palette this
