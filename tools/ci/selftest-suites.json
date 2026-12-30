@@ -711,6 +711,7 @@
     "tools/release/version-with-copies.mjs",
     "tools/release/versioncode-floor-verdict.sh",
     "tools/release/wait-for-feed-name.sh",
+    "tools/release/wait-for-run.sh",
     "tools/release/web-version-spent.sh",
     "tools/release/worker-vars-drift.py",
     "tools/release/write-consumer-pins.mjs",
