@@ -28,6 +28,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from shell_regions import HEREDOC, classify  # noqa: E402 - the shared answer to "which regions is this line"
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Measured 2026-12-13: 2365 bash blocks across the workflow tree. A scan that finds fewer than this is a
@@ -99,18 +102,16 @@ NOT_A_COMMAND = re.compile(
 
 
 def _heredoc_mask(lines):
-    """Line numbers inside a heredoc body, which are data and not shell."""
-    inside, out = None, set()
-    for n, line in enumerate(lines, 1):
-        if inside is not None:
-            out.add(n)
-            if line.strip() == inside:
-                inside = None
-            continue
-        m = HEREDOC_OPEN.search(line)
-        if m and '<<<' not in line:
-            inside = m.group(1)
-    return out
+    """Line numbers inside a heredoc body, which are data and not shell.
+
+    Reads the shared tokenizer rather than matching an opener anywhere on a line. Measured 2026-12-30: the
+    pattern-only version opened a heredoc on a COMMENT that quoted `<<'EOF'` while explaining one, and then
+    treated every line below it in the step as data - including the plain `cmd` / `rc=$?` pair this file's
+    rule 2 exists to catch. The lint reported that step clean. A mask that hides the defect it was written to
+    find is worse than no mask, so the mask now asks which regions each line carries.
+    """
+    classified = classify('\n'.join(lines))
+    return {line.number for line in classified if HEREDOC in line.kinds()}
 
 
 def _inner_shell_mask(lines):
@@ -348,8 +349,11 @@ def self_test():
     os.makedirs(wf)
     fails = 0
 
+    ran = []
+
     def case(label, body, want):
         nonlocal fails
+        ran.append(label)
         open(os.path.join(wf, 'planted.yml'), 'w').write(body)
         r = subprocess.run([sys.executable, os.path.abspath(__file__), '--root', d],
                            capture_output=True, text=True)
@@ -486,6 +490,16 @@ def self_test():
           rc=$?
           exit "$rc"
 """, 1)
+    # A COMMENT that quotes a heredoc opener opens nothing. Measured 2026-12-30: the pattern-only mask opened a
+    # heredoc on the comment below and masked the rest of the step, so the plain capture under it - the exact
+    # defect this lint exists to catch - was reported clean.
+    case('a comment quoting a heredoc opener does not mask the capture below it', head + """      - name: a comment that quotes an opener
+        run: |
+          set -e
+          # this step ends with a heredoc opener <<'EOF' in the workflow text, quoted here so a reader sees it
+          timeout 200 python3 tools/release/route-freshness.py > /tmp/cross-check.out 2>&1
+          rc=$?
+""", 1)
     case('a capture after a heredoc body is left alone', head + """      - name: the record
         run: |
           set -euo pipefail
@@ -501,7 +515,9 @@ def self_test():
           rc=$?
           set -e
 """, 0)
-    print('selftest passed: 16 cases' if not fails else f'SELF-TEST FAILED: {fails} case(s)')
+    # The count is measured, not written down: a self-test that prints a number it does not count is a claim
+    # about itself.
+    print(f'selftest passed: {len(ran)} cases' if not fails else f'SELF-TEST FAILED: {fails} of {len(ran)} case(s)')
     return 0 if not fails else 1
 
 

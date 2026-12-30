@@ -54,6 +54,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
+from shell_regions import COMMENT, DOUBLE, HEREDOC, SINGLE, classify  # noqa: E402 - the shared answer
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if '--root' in sys.argv:
     ROOT = os.path.abspath(sys.argv[sys.argv.index('--root') + 1])
@@ -109,27 +112,28 @@ def candidates(root, files):
 
 
 def code_lines(text):
-    """(line number, line) with shell and YAML comment lines dropped.
+    """(line number, line) for the lines that can carry shell, with comment, quoted and heredoc lines dropped.
 
-    A line that only describes the rule - in a header, in a refusal message, in this lint's own
-    docstring - is not a violation. The first version of the copy rule read the adapter's own header
-    and called the adapter a copy of itself.
+    A line that only describes the rule - in a header, in a refusal message, in this lint's own docstring - is
+    not a violation. The first version of the copy rule read the adapter's own header and called the adapter a
+    copy of itself.
+
+    The tokenizer answers it now. The previous version toggled a flag on every odd apostrophe in a line, which
+    is the same parity guess that read the awk program's own `exit 0 }'; then` in tools/release/toolchain-floor.sh
+    as a shell exit: it is wrong on any line carrying an apostrophe inside a double-quoted string, and it knows
+    nothing about a heredoc body, which is data too.
+
+    A LINE THE TOKENIZER CANNOT DECIDE IS READ AS SHELL HERE. Dropping it would hide a bypass in the one place
+    nobody is looking; reading it can only produce a visible finding that someone then argues with.
     """
-    inside = False
-    for i, line in enumerate(text.splitlines(), 1):
-        # A LINE INSIDE A SINGLE-QUOTED PROGRAM IS NOT SHELL. Measured 2026-12-30 on tools/release/toolchain-floor.sh:
-        # the awk program's own `exit 0 }'; then` was read as a shell exit that turned a could-not-measure into a
-        # pass, and the finding pointed at the awk program rather than at any decision the script made. The state is
-        # carried across lines because the program is the thing that spans them.
-        was_inside = inside
-        if line.count("'") % 2 == 1:
-            inside = not inside
-        if was_inside:
+    for line in classify(text):
+        if line.unknown:
+            yield line.number, line.text
             continue
-        if line.lstrip().startswith(('#', '//')):
+        kinds = set(line.kinds())
+        if kinds and kinds <= {COMMENT, SINGLE, DOUBLE, HEREDOC}:
             continue
-        yield i, line
-
+        yield line.number, line.text
 
 
 def leads_to_pass(lines, i, line):
@@ -378,6 +382,14 @@ def self_test():
     # down why. Without the second case a marker would become a way of saying nothing at all.
     bypass = ('#!/usr/bin/env bash\n'
               'if [ "$rc" = 3 ]; then\n  echo "nothing measured, carrying on"\n  exit 0\nfi\n')
+    # AN APOSTROPHE INSIDE A DOUBLE-QUOTED STRING USED TO HIDE THE BYPASS BELOW IT. The old reader toggled an
+    # "inside a program" flag on every odd apostrophe in a line, so one apostrophe in a sentence flipped it and
+    # every line after it was skipped as program text. Two real declarations in this tree were invisible that
+    # way: .github/workflows/downloads-page.yml:2613 and tools/release/step17-run.sh:86.
+    apostrophe = ('#!/usr/bin/env bash\n'
+                  'echo "the probe\'s device is missing"\n'
+                  'if [ "$rc" = 3 ]; then\n  echo "nothing measured, carrying on"\n  exit 0\nfi\n')
+    case('an apostrophe in a sentence does not hide the bypass below it', 1, {'tools/release/c.sh': apostrophe})
     case('a three-to-zero with no declaration fails', 1, {'tools/release/b.sh': bypass})
     case('the same three-to-zero declared with its reason passes', 0,
          {'tools/release/b.sh': bypass.replace(

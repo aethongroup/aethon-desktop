@@ -19,11 +19,14 @@ The denominator is printed, so a run that found nothing to check does not read l
   tools/ci/lint-quoted-programs.py [--root DIR] [--self-test]
   0 every program parsed; 1 a program did not parse; 3 nothing could be read
 
-NOT WIRED INTO HYGIENE YET, AND THE NUMBER THAT DECIDES IT IS THE LAST ONE. On this tree: 52 multi-line programs,
-0 that do not parse, 10 the extractor could not read - each named in the output rather than folded into a total.
-The criterion for wiring is met on the first two and not on the third: a broken program among those 10 would not be
-caught, and a gate that cannot look must say so rather than pass. So it stays a tool until the extraction can read
-every one, at which point it either reads clean or names what does not parse.
+NOT WIRED INTO HYGIENE YET, AND THE NUMBER THAT DECIDES IT IS THE LAST ONE. Measured 2026-12-30 with the shared
+tokenizer doing the extraction: 49 multi-line programs, 0 that do not parse, 7 the extractor could not read - each
+named in the output rather than folded into a total. (The first extraction, which took the first single-quoted
+string after the tool name, read 52 programs and could not read 10; three of those ten were `awk -F'...'`, whose
+option argument it sliced as the program.) The criterion for wiring is met on the first two and not on the third: a
+broken program among those 7 would not be caught, and a gate that cannot look must say so rather than pass. So it
+stays a tool until the extraction can read every one, at which point it either reads clean or names what does not
+parse.
 """
 import os
 import re
@@ -31,60 +34,54 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from shell_regions import classify, command_positions, quoted_regions_after  # noqa: E402 - the shared answer
+
 TOOLS = ('awk',)
+
+
+def classified_line_text(classified, number):
+    for line in classified:
+        if line.number == number:
+            return line.text
+    return ''
 
 
 def programs(text):
     """Yield (line_number, tool, program) for each single-quoted program handed to a tool.
 
-    The scan is quote-aware in the shell's own way: a single quote opens and the next single quote closes. That is
-    why a stray apostrophe inside a program shows up here as a program that does not parse - which is the defect,
-    not a limitation of the check.
+    The tokenizer answers both questions this scan used to guess at: whether a word is in command position, and
+    where the quoted program that follows it begins and ends. The guesses it replaces are below, kept because
+    each one cost a real false finding.
+
+    COMMAND POSITION. The first cut matched the word anywhere, so `sed 's/if own_has ... && awk/if awk/'` read as
+    an awk invocation and the sed program was handed to awk.
+
+    NOT INSIDE A QUOTED STRING. The second cut counted apostrophes before the match and called it quoted text if
+    the count was odd - which is wrong on any line carrying a quote inside a double-quoted string, and says
+    nothing at all about a heredoc body or a comment.
+
+    ONLY PROGRAMS THAT SPAN LINES. A one-line program such as 's/a/b/' is not where this defect lives - a comment
+    needs a line of its own to be mis-quoted this way - and slicing a one-liner out of a command that carries
+    other quoted arguments produces more false findings than the check is worth.
     """
-    lines = text.split('\n')
-    for i, line in enumerate(lines):
-        # COMMAND POSITION ONLY. The first cut matched the word anywhere, so `sed 's/if own_has ... && awk/if awk/'`
-        # read as an awk invocation and the sed program was handed to awk - a false finding, and the shape that
-        # would have kept this tool out of the gate forever. A tool is being invoked when it starts a line or
-        # follows a pipe, a list operator, a subshell opener or a negation.
-        m = re.search(r'(?:^|[|&;(!]|\$\()\s*(awk|sed|perl)\b', line)
-        if not m:
+    classified = classify(text)
+    for line_no, col, word in command_positions(classified):
+        if word not in ('awk', 'sed', 'perl'):
             continue
-        # AND NOT INSIDE A QUOTED STRING. `sed 's/if own_has ... && awk/if awk/'` puts awk in command position as
-        # far as a regex can see, but it is text inside a sed program. Counting quotes before the match settles it.
-        if line[:m.start(1)].count("'") % 2 == 1:
-            continue
-        tool = m.group(1)
-        rest = line[m.end():]
-        # A program is the first single-quoted string after the tool name.
-        j = rest.find("'")
-        if j < 0:
-            continue
-        body, k, depth_open = [], j + 1, True
-        cursor = i
-        while cursor < len(lines):
-            chunk = (rest if cursor == i else lines[cursor])
-            start = k if cursor == i else 0
-            while start < len(chunk):
-                if chunk[start] == "'":
-                    depth_open = False
-                    break
-                body.append(chunk[start])
-                start += 1
-            if not depth_open:
-                break
-            body.append('\n')
-            cursor += 1
-            k = 0
-        program = ''.join(body)
-        # ONLY PROGRAMS THAT SPAN LINES. A one-line program such as 's/a/b/' is not where this defect lives - a
-        # comment needs a line of its own to be mis-quoted this way - and slicing a one-liner out of a command
-        # that carries other quoted arguments produces more false findings than the check is worth. Measured
-        # 2026-12-30 on this tree: 2,483 single-quoted strings of all shapes, 221 that did not parse, and the
-        # multi-line awk programs alone are the class that broke two deploys.
-        if '\n' not in program.strip():
-            continue
-        yield i + 1, tool, program
+        for program, open_col, ends_on in quoted_regions_after(classified, line_no, col):
+            if ends_on is None:
+                continue
+            # AN OPTION'S ARGUMENT IS NOT THE PROGRAM. `awk -F'[(,)]' -v label="$2" 'BEGIN{...}'` hands awk two
+            # single-quoted strings, and only the last is a program; taking the first handed awk the field
+            # separator and produced four findings about files that are fine. Measured on this tree 2026-12-30:
+            # the first-argument extractor turned four real awk programs into four false "does not parse"s.
+            before = classified_line_text(classified, line_no)[:open_col].rstrip()
+            if word == 'awk' and (before.endswith('-F') or re.search(r'-v\s+[A-Za-z_][A-Za-z0-9_]*=$', before)):
+                continue
+            if '\n' not in program.strip():
+                continue
+            yield line_no, word, program
 
 
 def parses(tool, program):

@@ -505,6 +505,7 @@
     "tools/ci/run-logic-is-current.mjs",
     "tools/ci/selftest-suites-calls.py",
     "tools/ci/selftest-suites-record.py",
+    "tools/ci/shell_regions.py",
     "tools/ci/site-deploy-release-guard.sh",
     "tools/ci/status-after-pipe.mjs",
     "tools/ci/suite-steps-can-be-skipped.py",

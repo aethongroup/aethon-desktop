@@ -33,6 +33,9 @@ import re
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'ci'))
+from shell_regions import COMMAND, classify  # noqa: E402 - the shared answer to "which regions is this line"
+
 COLUMNS = ('slug', 'publishes', 'gated', 'how', 'artifact', 'state', 'enforcement', 'measured')
 ICON_STEP = 'apk-launcher-icon'
 
@@ -79,17 +82,33 @@ def refuses(text):
 
     Reads the case block that follows the icon tool call and looks for an exit that is not exit 0. A step
     whose report is piped into tee, or whose case only echoes, cannot fail the job whatever it measured.
+
+    THE TEXT IT READS IS SHELL, NOT RAW LINES. It used to search every line in a forty-line window for
+    `exit <something>`, so a comment saying what a refusing gate would do, or a heredoc body quoting one, read
+    as the gate refusing. Measured 2026-12-30: that is the same shape as the three lints in tools/ci, and it is
+    now the same answer - the shared tokenizer says which parts of a line are shell, and only those are read.
+    A line it cannot decide is skipped rather than turned into a finding, because a finding manufactured out of
+    text nobody can classify is the defect this file is about.
     """
-    lines = text.splitlines()
+    lines = text.split('\n')
     start = None
     for i, line in enumerate(lines):
         if ICON_STEP in line:
             start = i
     if start is None:
         return None
-    block = lines[start:start + 40]
-    for line in block:
-        m = re.search(r'exit\s+(\S+)', line)
+    # ONLY THE STEP BODY IS CLASSIFIED. The file is YAML and this reader wants the shell inside it: a workflow's
+    # prose carries apostrophes ("Don't publish"), and reading the whole file as shell carries one out of a
+    # description and turns the step below it into quoted text. Measured 2026-12-30: doing that made lucid's row
+    # - a real case block with a real `exit 1` - read as a report that cannot fail. The step starts at the call.
+    classified = classify('\n'.join(lines[start:]))
+    for line in classified:
+        if line.number > 40:
+            break
+        if line.unknown:
+            continue
+        shell = ''.join(line.text[r.start:r.end] for r in line.regions if r.kind == COMMAND)
+        m = re.search(r'exit\s+(\S+)', shell)
         if m and m.group(1) not in ('0', '0;'):
             return True
     return False
@@ -187,6 +206,20 @@ def self_test():
             with open(p, 'w') as fh:
                 fh.write(head + ''.join('\t'.join(r) + '\n' for r in rows))
             return read_table(p)
+
+        # A REPORT-ONLY STEP WITH A COMMENT THAT QUOTES A REFUSING ONE. The old reader searched raw lines in a
+        # forty-line window, so the comment below made a tee step read as a gate that refuses.
+        wf('build-commented.yml', 'steps:\n  - run: python3 tools/release/%s --self-test | tee -a x\n'
+           '    # a refusing gate would carry: 1) exit 1 ;;\n'
+           '    echo done\n' % ICON_STEP)
+        with open(os.path.join(d, 'build-commented.yml')) as fh:
+            verdict = refuses(fh.read())
+        if verdict is not False:
+            print('FAIL self-test: a comment quoting a refusing gate made a report-only step read as refusing '
+                  '(got %r)' % verdict)
+            bad += 1
+        else:
+            print('ok   a comment quoting a refusing gate does not make a report-only step refuse')
 
         ok_rows = [('a', 'build-gated.yml', 'build-gated.yml', 'same-run', 'x.apk', 'covered', 'refusing', 'fixture')]
         rows, err = table(ok_rows)
