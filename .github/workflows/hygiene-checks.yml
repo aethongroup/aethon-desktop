@@ -722,6 +722,20 @@ jobs:
         if: ${{ !cancelled() }}
         run: node tools/release/i18n-locale-census.mjs --self-test
 
+      # HUB'S DICTIONARY IS REAL AND LIVES IN ANOTHER REPOSITORY. datum-hub's ui/app.js carries en and ar with
+      # 103 keys each and nothing missing, so no PRODUCTS entry in this tree can reach it - the census says so
+      # in its own line rather than reporting a number it did not read. Two repositories in one step is a
+      # checkout, not a design change: the file is named in HUB_TREE and the census counts it beside the rest.
+      - name: HUB's language table, counted from the repository it lives in
+        if: ${{ !cancelled() }}
+        run: |
+          set -uo pipefail
+          if ! git clone --depth 1 --quiet https://github.com/aethongroup/datum-hub.git "$RUNNER_TEMP/datum-hub"; then
+            echo "COULD-NOT-RUN: datum-hub could not be checked out, so HUB's table was not counted in this run"
+            exit 3
+          fi
+          HUB_TREE="$RUNNER_TEMP/datum-hub/ui/app.js" node tools/release/i18n-locale-census.mjs | tail -20
+
       - name: The PRISM parity rules, judged from a capture instead of a device
         if: ${{ !cancelled() }}
         # prism-parity.sh drives an emulator and had nineteen refusals with no case that made any of them
