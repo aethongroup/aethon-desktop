@@ -11,6 +11,13 @@
 # produced and require them to be the same. A hunk that moved is refused and the tree is put back, because the
 # sender tested a tree where it did not move.
 #
+# WHICH HALF OF THE CHECK THIS IS. This catches the TREE moving: a hunk whose context still matches at a
+# different line, applied at an offset the sender never tested. It cannot catch a SENDER who is wrong about where
+# the change belongs - if their header names the wrong line and the context matches only there, the patch and the
+# tree agree and this passes. The other half is the sender's, and it is not optional: they apply the patch to the
+# tree they are sending against and diff the applied files against the files they intended, requiring an empty
+# diff. Neither half covers the other, so a patch is trusted only when both have run.
+#
 # Usage: apply-patch-exact.sh --patch FILE [--root DIR]
 # Exit: 0 applied and every hunk landed at the line the patch names; 1 it does not apply; 2 it applied at a
 #       different offset and was reverted; 3 nothing was measured (no git, not a repo, no patch).
