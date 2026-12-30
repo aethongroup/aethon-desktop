@@ -166,6 +166,8 @@ jobs:
             --version "$VERSION" --version-code "$VCODE" --published-code "${PUB:-}"
       - name: Stamp the version the APK must carry
         shell: bash
+        env:
+          PLANT: ${{ inputs.plant_icon_difference }}
         run: |
           set -e
           G=eon-android-src/android/app/build.gradle
@@ -174,9 +176,17 @@ jobs:
           grep -E "versionCode $VCODE|versionName \"$VERSION\"" "$G"
           sed -i -E "s/\"version\": \"[^\"]*\"/\"version\": \"$VERSION\"/" eon-android-src/package.json
           grep -m1 '"version"' eon-android-src/package.json
-          # the stamped tree is checked too, so the code the build actually
-          # compiles is the one that cleared the floor
-          python3 tools/check-versioncode.py --gradle "$G"
+          # THE STAMPED TREE IS CHECKED TOO - AND THIS IS THE SECOND PLACE THE FLOOR IS COMPARED, so it needs the
+          # same stand-aside the step above carries. Measured 2026-12-30: the planted proof run 52703720638 died
+          # here with "FAIL: versionCode 11238 does not rise above 11238 (the floor recorded for com.aethon.eon)"
+          # before an APK existed, so the plant was never compared against anything - the same shape as forge's
+          # first attempt, one guard further down the job. The comparison steps aside only when BOTH inputs say
+          # the run publishes nothing; the stamping above is work, and it still runs.
+          if [ "${PLANT:-}" = "1" ] && [ "${PUBLISH:-false}" != "true" ]; then
+            echo "planted proof run: the floor comparison is skipped here, because a run that publishes nothing cannot put a build on a phone; the stamp above still ran, so this APK carries $VERSION / $VCODE"
+          else
+            python3 tools/check-versioncode.py --gradle "$G"
+          fi
 
       - name: Install the Capacitor libraries the Gradle build links against
         shell: bash
