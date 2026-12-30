@@ -538,3 +538,24 @@ the checkout that would put that path there.
 
 Fixed with `shell: bash` on the one step that runs before the checkout. The
 general fix, where a job has many such steps, is to move the checkout first.
+
+## A lane's push scope is a fact it reads before it cuts a patch, not one it discovers at the push
+
+Measured 2026-12-30: three patches were applied to aethongroup/overdrive, verified, committed -
+and the push answered "remote: Permission to aethongroup/overdrive.git denied", HTTP 403,
+twice. The commits were right and they could not land. The lane that cut them and the lane that
+pushes them were not the same lane, and nothing said so until the last step of the work.
+
+The API is not the instrument. `GET /repos/{owner}/{repo}` answers `.permissions.push: true`
+for that token, because the field reports the ACCOUNT's role on the repository, not what the
+token was granted. A fine-grained token can hold Contents: read while its account is an admin,
+and the API will say push: true while git says 403. Two different questions with one word.
+
+`git push --dry-run` is the instrument: it authenticates the write path against the remote and
+reports the refusal, and it writes nothing - no branch, no object, no tag. tools/ci/can-push.sh
+wraps it, exits 0 can write / 1 refused / 3 could not tell, and prints the sentence that keeps
+the two questions apart.
+
+Run it in the lane's first minute, against every repository the patch will touch. A refusal
+found then is a routing decision; found at the push it is lost work that looks like a defect in
+the patch.
