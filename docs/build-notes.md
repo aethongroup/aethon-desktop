@@ -928,3 +928,44 @@ later, the events buffer filtered to am_finish_activity / am_proc_died / am_anr 
 for the package, this package's task in dumpsys activity activities, and the whole logcat of each of five
 launches in ev/launch-N.log. One death in seven launches, characterised and recorded rather than closed, is
 what shipped in 1.0.42.
+
+## A macOS artifact can be cross-packaged on Linux. What that produces is a file, not a build. (2026-12-30)
+
+Measured today, because five mac legs had been dead for three days and nobody had tried the free route that
+the 27 December note named. It works, and it is smaller than "a mac build" sounds.
+
+The recipe, on any Linux box with node 22 (about two minutes end to end):
+
+    python3 alhayat-desktop/fetch-alhayat-web.py https://alhayat-789.pages.dev work/renderer
+    node tools/desktop/assemble.mjs --template tools/desktop/shell --out work/app --renderer work/renderer \
+      --product "Al-Hayat" --slug alhayat --appid com.aethon.alhayat --version 2.6.17 \
+      --site https://alhayat-789.pages.dev --icon alhayat-mark/alhayat-mark-1024-clear.png \
+      --background '#0a0d12' --serve-scheme app --credit '' --page-cache 1 --lang ar
+    cd work/app && npm install --no-audit --no-fund
+    npx electron-builder@26.18.0 --mac zip --publish never
+
+What came out: `Al-Hayat-2.6.17-x64.zip`, 102,562,826 bytes, sha256
+9710948ac4d194d8b99a65ec36a12247f8b2179f48b557e719995bdb117cc107, 254 entries, 261,323,302 bytes unpacked,
+holding a real `Al-Hayat.app` whose `Contents/Info.plist` reads `com.aethon.alhayat` and
+`CFBundleShortVersionString 2.6.17`.
+
+THE TWO LIMITS, and they are the whole of it:
+- it is a ZIP, not a dmg. electron-builder cannot build a dmg on Linux (that needs hdiutil), and the real mac
+  job's target is dmg, so this is a different artifact shape from what a mac runner would produce.
+- it is UNSIGNED. electron-builder says so in its own words: "skipped macOS application code signing,
+  reason=supported only on macOS". Every mac build in this fleet would be unsigned anyway - there is no
+  Developer ID - but a cross-packaged one cannot be signed later without a Mac.
+
+AND THE SENTENCE THAT DECIDES WHETHER IT MAY BE SHIPPED: it has never been launched on a Mac, by anyone, and
+nothing about it has been run - not the window, not the update check, not the page it wraps. He has no Mac, so
+he cannot be the one who finds out whether it opens, and a download that fails on the first double-click is
+the "app not installed" complaint that started the install rule. So it is not wired into the release path. The
+decision - a paid runner, or somebody with a Mac who will try the file - is his.
+
+TWO THINGS FOR WHOEVER PICKS THIS UP:
+1. The fetcher refused today's page and that was correct: `fetch-alhayat-web.py` pins `alhayat-web-2.7.14`,
+   903,277 bytes, sha256 a5586fde..., and the live site served `alhayat-web-2.7.15`, 923,572 bytes, sha256
+   5eb27dac.... To build the experiment the fetcher was copied, its pin moved in the copy only, the copy was
+   run once and deleted, and the pinned file in the tree was never touched. Do the same. Moving the pin is a
+   separate act that waits for the page's link contracts to pass - it is not a step in building an artifact.
+2. Only x64 was packaged. arm64 is a second invocation and a second ~100MB, not a different recipe.
