@@ -1,0 +1,156 @@
+name: datumhq mirror sync (deliberate, by hand, never on push)
+
+# WHAT THIS IS FOR. aethongroup/datumhq carries a copy of eight files whose home is aethongroup/site-datum, and
+# tools/check-mirror.mjs - inside datumhq - is the instrument that compares them. datumhq-mirror-check.yml runs that
+# instrument hourly and goes red when a copy has not followed its home. This workflow is the other half: the act of
+# copying them across, run by a person who has looked at the list.
+#
+# IT DOES NOT RUN ON PUSH, ON A SCHEDULE, OR ON ANY EVENT BUT A DISPATCH. A sync that fires by itself is a sync nobody
+# read: on 2026-12-30 the copy of auth-modal.v1.js sat behind the home while the hub could not deploy, and the right
+# answer was to move the home first and the copy second, in that order, with a person deciding when. An automatic
+# version would have moved auth code forward on one surface while the other was still refusing.
+#
+# WHAT IT REFUSES, because a sync that quietly copies six files and reports success is worse than the red it replaces:
+#   - a site-datum working tree that is not clean, since then it is not the home the comparison measured;
+#   - fewer than eight files named by the instrument, or a file the instrument names that is not in both trees;
+#   - a file whose bytes differ between the two trees AFTER the copy, which would mean the copy did not take.
+#
+# WHAT IT PRINTS: every path it copied, with the sha256 before and after, and every path it found already equal. The
+# hashes are the record; the commit message repeats them so the repository carries the same evidence the log does.
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: 'why this sync is being run - it goes in the commit message, so a reader of datumhq knows'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: The home, aethongroup/site-datum
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/site-datum
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: site-datum
+      - name: The copy, aethongroup/datumhq
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/datumhq
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: datumhq
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: The home is the tree the comparison measured, and nothing else
+        working-directory: site-datum
+        run: |
+          set -uo pipefail
+          DIRTY=$(git status --porcelain)
+          if [ -n "$DIRTY" ]; then
+            echo "::error title=Refusing to sync a dirty home::site-datum's working tree carries changes that are not the commit being mirrored, so a copy taken from it would be a copy of something nobody reviewed:"
+            printf '%s\n' "$DIRTY"
+            exit 1
+          fi
+          echo "site-datum is clean at $(git rev-parse HEAD)"
+
+      - name: Ask the instrument which files it compares, then copy exactly those
+        working-directory: datumhq
+        run: |
+          set -uo pipefail
+          HOME_DIR="$GITHUB_WORKSPACE/site-datum"
+          # THE LIST COMES FROM THE INSTRUMENT, NOT FROM THIS FILE. A second hard-coded list would drift from the
+          # first the moment somebody adds a ninth file, and then the sync would report success over a file it never
+          # looked at. The instrument prints one line per file: "ok <path>: ..." or "FAIL <path>: ...".
+          set +e
+          node tools/check-mirror.mjs > /tmp/mirror-before.txt 2>&1
+          before_rc=$?
+          set -e
+          echo "the instrument exited $before_rc before the sync; its own words:"
+          cat /tmp/mirror-before.txt
+          mapfile -t FILES < <(sed -n 's/^\(ok\|FAIL\) \([^:]*\):.*/\2/p' /tmp/mirror-before.txt | sort -u)
+          if [ "${#FILES[@]}" -lt 8 ]; then
+            echo "::error title=Refusing to sync on a short list::the instrument named ${#FILES[@]} file(s), fewer than the eight this mirror is made of, so a sync now would copy an incomplete set and call it done: ${FILES[*]:-none}"
+            exit 1
+          fi
+          echo "the instrument named ${#FILES[@]} file(s): ${FILES[*]}"
+
+          CHANGED=0
+          EQUAL=0
+          : > /tmp/copied.txt
+          for rel in "${FILES[@]}"; do
+            src="$HOME_DIR/$rel"
+            dst="$rel"
+            if [ ! -f "$src" ]; then
+              echo "::error title=Refusing to sync a file the home does not have::$rel is named by the instrument and is not in site-datum, so the instrument and the home disagree about what this mirror is."
+              exit 1
+            fi
+            if [ ! -f "$dst" ]; then
+              echo "::error title=Refusing to sync a file the copy does not have::$rel is named by the instrument and is not in datumhq, so this is not the mirror the instrument was written for."
+              exit 1
+            fi
+            before=$(sha256sum "$dst" | cut -d' ' -f1)
+            want=$(sha256sum "$src" | cut -d' ' -f1)
+            if [ "$before" = "$want" ]; then
+              echo "equal    $rel  sha256 $before"
+              EQUAL=$((EQUAL + 1))
+              continue
+            fi
+            mkdir -p "$(dirname "$dst")"
+            cp -f "$src" "$dst"
+            after=$(sha256sum "$dst" | cut -d' ' -f1)
+            if [ "$after" != "$want" ]; then
+              echo "::error title=Refusing to call a copy a copy::$rel reads $after after the copy and the home is $want, so the bytes did not take."
+              exit 1
+            fi
+            echo "copied   $rel  before $before  after $after"
+            printf '%s  before %s  after %s\n' "$rel" "$before" "$after" >> /tmp/copied.txt
+            CHANGED=$((CHANGED + 1))
+          done
+          echo "copied $CHANGED of ${#FILES[@]}, already equal $EQUAL"
+          {
+            echo "### datumhq mirror sync"
+            echo ""
+            echo "$CHANGED of ${#FILES[@]} file(s) copied from aethongroup/site-datum; $EQUAL already equal."
+            echo ""
+            echo '```'
+            cat /tmp/copied.txt 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$CHANGED" -eq 0 ]; then
+            echo "::notice title=Nothing to copy::every file the instrument names already matches the home, so no commit is made."
+          fi
+
+      - name: Commit and push, if anything was copied
+        working-directory: datumhq
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          set -uo pipefail
+          if [ ! -s /tmp/copied.txt ]; then
+            echo "nothing was copied, so there is nothing to commit and nothing to push"
+            exit 0
+          fi
+          git config user.name "aethon-ci-agent"
+          git config user.email "ci@aethongroup.dev"
+          git add -A
+          {
+            echo "mirror: the eight files follow their home in site-datum"
+            echo ""
+            echo "Synced by hand from aethongroup/site-datum at $(git -C "$GITHUB_WORKSPACE/site-datum" rev-parse HEAD)."
+            echo ""
+            echo "Reason given by the person who ran it: $REASON"
+            echo ""
+            echo "Files, with the sha256 on each side of the copy:"
+            sed 's/^/  /' /tmp/copied.txt
+          } > /tmp/msg.txt
+          cat /tmp/msg.txt
+          git commit -q -F /tmp/msg.txt
+          git push origin HEAD:main
+          echo "pushed $(git rev-parse HEAD) to aethongroup/datumhq main"
