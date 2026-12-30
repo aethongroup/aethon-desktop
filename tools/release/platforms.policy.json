@@ -1,0 +1,188 @@
+{
+ "_note": "The declared platform list only. Which platforms each product is meant to ship, and nothing about versions, modes, splits or reasons - those are measured, not typed. coverage-report.mjs reads this file and the live feed and writes the record; nothing here can make a lag look like a decision.",
+ "products": {
+  "cortex": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac",
+    "mac-intel",
+    "android"
+   ],
+   "web": "own"
+  },
+  "eon": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac",
+    "mac-intel",
+    "android"
+   ],
+   "web": "own"
+  },
+  "ferry": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac",
+    "mac-intel",
+    "android"
+   ],
+   "web": "own"
+  },
+  "forge": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac",
+    "mac-intel",
+    "android"
+   ],
+   "web": "own"
+  },
+  "ident": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac",
+    "mac-intel",
+    "android"
+   ],
+   "web": "own"
+  },
+  "lucid": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac",
+    "mac-intel",
+    "android"
+   ],
+   "web": "own"
+  },
+  "orion": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac",
+    "mac-intel",
+    "android"
+   ],
+   "web": "own"
+  },
+  "orbit": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac",
+    "mac-intel",
+    "android"
+   ],
+   "web": "own"
+  },
+  "prism": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac",
+    "mac-intel",
+    "android"
+   ],
+   "web": "own"
+  },
+  "redline": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac",
+    "mac-intel",
+    "android"
+   ],
+   "web": "own"
+  },
+  "alhayat-room": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac",
+    "mac-intel",
+    "android"
+   ],
+   "web": "own"
+  },
+  "alhayat": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac",
+    "mac-intel",
+    "android"
+   ],
+   "web": "own"
+  },
+  "nur": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac",
+    "mac-intel",
+    "android"
+   ],
+   "web": "own"
+  },
+  "hub": {
+   "platforms": [
+    "windows",
+    "linux",
+    "android"
+   ],
+   "web": "own"
+  },
+  "majlis": {
+   "platforms": [
+    "windows",
+    "linux",
+    "mac",
+    "mac-intel"
+   ],
+   "web": "own"
+  },
+  "almahdy": {
+   "platforms": [
+    "android"
+   ],
+   "web": "own"
+  },
+  "stash": {
+   "platforms": [
+    "android"
+   ],
+   "web": "own"
+  },
+  "cortex-full": {
+   "platforms": [
+    "android"
+   ],
+   "web": "own"
+  },
+  "datum-tv": {
+   "platforms": [
+    "android"
+   ],
+   "web": "own"
+  },
+  "orion-sim": {
+   "platforms": [],
+   "web": "none"
+  },
+  "maktab-library": {
+   "platforms": [
+    "windows",
+    "linux",
+    "android"
+   ],
+   "web": "own"
+  }
+ }
+}
