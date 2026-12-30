@@ -444,6 +444,7 @@
     "tools/ci/almahdy-icon-foreground.mjs",
     "tools/ci/almahdy-release-exists.mjs",
     "tools/ci/annotate.py",
+    "tools/ci/apply-patch-exact.sh",
     "tools/ci/catchall-audit.py",
     "tools/ci/check-version-literal-defaults.mjs",
     "tools/ci/console-icons-from-brand.test.mjs",
