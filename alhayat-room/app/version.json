@@ -1,10 +1,10 @@
 {
-  "version": "1.5.339",
-  "webVersion": "1.5.339",
+  "version": "1.5.340",
+  "webVersion": "1.5.340",
   "date": "2026-12-30",
   "notes": {
-    "ar": "شريط التنقل اللي تحت في نسخة الكمبيوتر كان في 1.5.338 طلع فوق الشاشة بدل ما يقعد تحت، وده غلط مني. رجع تاني تحت زي ما كان، ولسه أضيق وفي نص الشاشة زي ما طلبت. الموبايل مفيش فيه أي تغيير.",
-    "en": "In 1.5.338 the bottom bar on a computer jumped to the top of the window instead of staying on the floor. That was my mistake. It is back on the bottom now, still narrower and centred as you asked. Nothing changes on a phone."
+    "ar": "التحديث بقى بيسأل على البناء نفسه مش على رقم النسخة: لو الصفحة اتغيّرت والرقم زي ما هو، الشريط هيقولك إن فيه تحديث. وكمان مبقاش يعرض تراجع ولا \"تحديث\" مفيهوش جديد.",
+    "en": "The update banner now decides by the build the page carries, not by its version number, so a rebuilt page at the same version still offers you the reload. It also refuses a downgrade and refuses an \"update\" whose content is identical."
   },
   "id_def": 4
 }
