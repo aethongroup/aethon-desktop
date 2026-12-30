@@ -31,6 +31,17 @@ It compares publish times, not version numbers: it catches "a newer build was
 published and the route still hands over the old one", not "the route serves a
 higher version than was ever published" (that is the publish guard's job).
 
+A SERVED version.json CARRIES TWO KINDS OF FIELD AND THEY ANSWER TWO QUESTIONS. `generated` is the
+build's own write clock: read against the wall clock, it answers "is this current". `commit` is the last
+commit that touched that product's tree, and `build` is a content id derived from that tree: together they
+answer "what is this", and they cannot answer "is this current", because a deploy of a change that did not
+touch that product's tree leaves both exactly where they were. Measured 2026-12-30: LUCID's deploy at
+02:35:11Z succeeded, its deploy step printed "Deployment complete!" at 02:35:47Z, and the immutable URL and
+the alias served byte-identical documents - while `commit` still read 4f48f8ac51e, the last commit that
+touched lucid-web/, because that night's commits touched other products. Reading that field as "the deploy
+did not land" is a misread of the field, not a finding about the site. So: currency from `generated`, content
+from `commit` and `build`, and never the other way round.
+
 A release that repackages an existing build is not a newer build. When the
 newest release carries the same build id as the file the route serves (the
 v<hash> in the asset name, or the tag), the row counts as current however much
