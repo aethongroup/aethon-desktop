@@ -119,6 +119,18 @@
    "state": "cases",
    "unbacked_delegations": []
   },
+  "tools/alhayat-room/kept-on-device.sh": {
+   "backed": null,
+   "cases": 8,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 11,
+   "region": null,
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
+  },
   "tools/android/apk-release-audit.sh": {
    "backed": null,
    "cases": 8,
@@ -2818,6 +2830,18 @@
    "region": "7305689426dbbfe3",
    "state": "cases",
    "unbacked_delegations": []
+  },
+  "tools/release/deploy-tip-guard.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 3,
+   "region": "56cc93a9442d8336",
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
   },
   "tools/release/deploy-version-has-release.sh": {
    "backed": null,

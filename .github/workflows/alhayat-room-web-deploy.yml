@@ -131,12 +131,70 @@ jobs:
           node-version: '20'
       - name: The payload-change decision's own cases, before it decides anything
         run: bash tools/tests/room-payload-changed-cases.sh
+  tip:
+    # THE QUEUE IS BOUNDED HERE, BEFORE ANY LANE IS CLAIMED.
+    #
+    # Measured 2026-12-30: five runs queued at the deploy job for two heads - four for e409ca0b9 and one for
+    # 887a8d4fd - and none of them started, because the deploy job's concurrency group takes one at a time. Every
+    # one of the four would have been refused on arrival by the lineage guard inside the deploy job ("the live
+    # Worker already serves a later commit"), so the lane held a queue of runs that could only say no while the site
+    # waited. A guard that fires after the lane is claimed cannot bound a queue; this one fires before it, because a
+    # job whose `if` is false never enters the concurrency group at all.
+    #
+    # WHAT IT REFUSES, and what it deliberately does not: a run whose head is not the tip of its branch. It cancels
+    # nothing, it never kills a deploy that has started, and it does not touch the concurrency setting -
+    # cancel-in-progress stays false, because a running deploy is never killed. The refusal names the tip, so a
+    # person reading it knows the work is not lost, only older, and that the next deploy publishes it.
+    #
+    # A HOLD IS NOT A SUCCESS, which is this file's rule already: the run ends non-zero with HOLD as its first word
+    # rather than green, because a green run that changed nothing reads in a summary as a ship.
+    #
+    # THE COST, named rather than discovered: a deliberate re-run of an older commit - a rollback - is refused here
+    # too. That is the trade this guard makes; a rollback moves the branch, and pretending otherwise would leave the
+    # queue unbounded for a case nobody has needed.
+    #
+    # THE DECISION LIVES IN tools/release/deploy-tip-guard.mjs, not in this file, so its six cases can be run
+    # against it: a decision inside YAML is a decision no fixture can reach. The tip is read from the API with this
+    # run's own token rather than from a remote URL with a token inside it.
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    outputs:
+      is_tip: ${{ steps.t.outputs.is_tip }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The guard's own cases, before it decides anything
+        run: node tools/release/deploy-tip-guard.mjs --selftest
+
+      - name: This run's head is the tip of its branch
+        id: t
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          TIP=$(curl -fsS -m 20 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${{ github.repository }}/git/ref/heads/${{ github.ref_name }}" 2>/dev/null \
+            | python3 -c 'import json,sys; print((json.load(sys.stdin).get("object") or {}).get("sha",""))' 2>/dev/null || true)
+          rc=0
+          node tools/release/deploy-tip-guard.mjs --head "$GITHUB_SHA" --tip "${TIP:-}" --branch "${{ github.ref_name }}" || rc=$?
+          case "$rc" in
+            0|3) echo "is_tip=true" >> "$GITHUB_OUTPUT" ;;   # 3 is COULD-NOT-RUN: deploy, and the line says so
+            5) echo "is_tip=false" >> "$GITHUB_OUTPUT"
+               echo "::error title=HOLD - superseded::HOLD: this run is for $GITHUB_SHA, not the tip of ${{ github.ref_name }} (${TIP:-unreadable}) - nothing deployed from it, nothing lost, and the deploy lane was never claimed"
+               echo "HOLD: superseded - nothing was deployed from this run, and it never entered the deploy lane" >> "$GITHUB_STEP_SUMMARY"
+               exit 1 ;;
+            *) echo "is_tip=true" >> "$GITHUB_OUTPUT"; exit "$rc" ;;
+          esac
+
   # An account made before the deploy, and the same account read after it. The only thing this proves is
   # the thing that matters: that a student's account and progress are still there once the Worker has been
   # replaced. Durable Object storage should make this true; a green here is the evidence, not the assumption.
   before:
-    needs: [changed, gates]
-    if: needs.changed.outputs.payload == 'true'
+    needs: [changed, gates, tip]
+    if: needs.changed.outputs.payload == 'true' && needs.tip.outputs.is_tip == 'true'
     permissions:
       contents: read   # this job only reads; the workflow-level write does not reach it
     runs-on: ubuntu-latest
@@ -256,8 +314,8 @@ jobs:
           echo "account $NAME has lesson durability exercise 1 marked, on the Worker that is about to be replaced"
 
   deploy:
-    needs: [changed, gates, before]
-    if: needs.changed.outputs.payload == 'true'
+    needs: [changed, gates, before, tip]
+    if: needs.changed.outputs.payload == 'true' && needs.tip.outputs.is_tip == 'true'
     # THE LANE IS CLAIMED HERE, BY THE JOB THAT DEPLOYS. A run whose deploy job is skipped - every push that
     # carries no payload - never joins this group, so it cannot replace a deploy that is waiting to run. A deploy
     # that HAS started is never killed either: cancel-in-progress stays false. Queue, claimed at the job, is the
@@ -856,7 +914,11 @@ jobs:
   after:
     permissions:
       contents: read   # this job only reads; the workflow-level write does not reach it
-    needs: [before, deploy]
+    needs: [before, deploy, tip]
+    # A SUPERSEDED RUN HAS NOTHING TO SAY ABOUT DURABILITY. Without this, `after` ran with both its needs skipped
+    # and printed "NOT MEASURED: the live Worker was rate limited before the deploy" - a sentence about a rate
+    # limit for a run that never asked the Worker anything.
+    if: needs.tip.outputs.is_tip == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
