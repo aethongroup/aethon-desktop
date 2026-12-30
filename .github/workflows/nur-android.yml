@@ -737,7 +737,9 @@ jobs:
                fi
                echo "PASS: the launcher icon in $apk is the mark in the committed set" | tee -a "$GITHUB_STEP_SUMMARY" ;;
             1) if [ "${PLANT:-}" = "1" ]; then
-                 echo "PASS (planted): the one painted pixel was caught, so this check refuses what it is given" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+                 echo "FAIL (PLANTED, DELIBERATE): this run's own plant_icon_difference input painted one pixel in the committed icon set, and the comparison caught it. This red is the proof that the gate refuses a difference - it is not a defect in the product, the icons on main are untouched, and the publish job is skipped for a planted run." | tee -a "$GITHUB_STEP_SUMMARY"
+                 echo "::error title=Planted difference, deliberate red::the icon gate caught the one painted pixel, which is what this run was dispatched to prove"
+                 exit 1
                fi
                echo "FAIL: the launcher icon in $apk is not the mark in the committed set - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
             *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY" ; exit 3 ;;
@@ -1563,7 +1565,10 @@ jobs:
   publish:
     needs: [android]
     runs-on: ubuntu-26.04
-    if: inputs.publish == 'true'
+    # A PROOF RUN CANNOT PUBLISH. plant_icon_difference paints a pixel in the committed set to make the icon gate
+    # refuse; without this the same run would go on to sign and publish a release, which is a release cut to prove
+    # a sentence. The plant is read in the icon step only, so the guard has to sit here, on the job.
+    if: inputs.publish == 'true' && inputs.plant_icon_difference != '1'
     env:
       VERSION: ${{ inputs.version || '1.0.0' }}
     steps:
