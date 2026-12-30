@@ -34,8 +34,13 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
-  # Cloudflare is reached with CLOUDFLARE_API_TOKEN / FORGE_CF_API_TOKEN; the repository token only reads.
+  # WRITE, BECAUSE THIS WORKFLOW NOW WRITES THE DEPLOYMENT RECORD. It published for weeks without one, and
+  # tools/ci/surface-deployments.jsonl held 1746 lines with no redline-monitor in any of them, so the provenance
+  # check reported the host as "something deployed outside the workflow" about a deployment this very workflow
+  # made (run 52263177930, push on f30aa597bc). The line goes to refs/records/redline-monitor, a ref nothing else
+  # writes; tools/ci/fold-records.sh is the only writer of the file on main. Cloudflare is still reached with
+  # CLOUDFLARE_API_TOKEN / FORGE_CF_API_TOKEN.
+  contents: write
 jobs:
   deploy:
     name: Name the bytes, publish them, then read the host back
@@ -174,6 +179,32 @@ jobs:
           done
           echo "RED: the host did not serve this deploy's version.json within ${WINDOW}s (it answers source_commit '${got:-<none>}', this deploy is $GITHUB_SHA)"
           exit 1
+
+      - name: Record the deployment this run made
+        # THE DEPLOY PATH RECORDS WHAT IT PUBLISHED. Without this the host serves a deployment no run accounts for,
+        # and the provenance check can only report it as one deployed outside its workflow - which is what it said
+        # about this surface on 2026-12-30, when the deploy came from run 52263177930 and this workflow made it.
+        # --from-host reads the deployment id from the host itself, so the line names what is served rather than
+        # what this run believes it uploaded.
+        if: ${{ github.event_name == 'push' || inputs.publish != false }}
+        env:
+          CLOUDFLARE_ACCOUNT_ID: 958e5017e0e74e6858938ea978382ae9
+        run: |
+          set -uo pipefail
+          export CF_API_TOKEN=$(cat "$CF_API_TOKEN_FILE")
+          rc=0
+          node tools/ci/record-deployment.mjs --surface redline-monitor --project redline-monitor --from-host \
+            --commit "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" \
+            --workflow redline-site-deploy.yml > /tmp/record.txt 2>&1 || rc=$?
+          cat /tmp/record.txt
+          bash tools/release/gate-exit.sh "the deployment record for redline-monitor" "$rc" /tmp/record.txt
+        id: rec
+
+      - name: Commit the line
+        if: ${{ always() && steps.rec.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          bash tools/ci/commit-record.sh redline-monitor
 
       - name: A run that published nothing is not a deploy
         # The other half of the condition above: whatever the trigger, this run must have published, or it says

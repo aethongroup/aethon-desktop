@@ -539,7 +539,15 @@ async function checkSurface(ctx, s) {
       return { surface: s.surface, verdict: 'could-not-run', line: `${s.surface}: ${subject} has no line in ${recFrom.repo}/${recFrom.path}, which is this repository's clock record and not the owner's - the owner's ${s.repo}/${s.record || ctx.recordDefault} could not be read, so a missing line there is not established. ${has_}` };
     }
     const identity = await recordProvenance(ctx, recFrom.repo, recFrom.path, rec);
-    return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${subject}, which is not in ${recFrom.repo}/${recFrom.path} - something deployed outside the workflow. ${has_}${identity}` };
+    /* "OUTSIDE THE WORKFLOW" WAS A CLAIM THE EVIDENCE DID NOT SUPPORT. Measured 2026-12-30: redline-monitor redded
+       with that sentence about a deployment that came from run 52263177930, a push on f30aa597bc, made by
+       redline-site-deploy.yml - the workflow that declares this surface and had simply never recorded anything
+       (1746 lines in the record, none for redline-monitor). A reader told "outside the workflow" goes looking for
+       a rogue deployer; the true sentence sends them to the step that is missing, which is where the fix is. */
+    const served = s.workflow
+      ? `${s.workflow} serves this surface and recorded nothing for commit ${(host.commit || 'an unknown commit').slice(0, 12)}, so the deploy path has no line to find`
+      : `no workflow is declared for this surface, so nothing here can say which run served commit ${(host.commit || 'an unknown commit').slice(0, 12)}`;
+    return { surface: s.surface, verdict: 'red', line: `${s.surface}: ${subject}, which is not in ${recFrom.repo}/${recFrom.path} - ${served}. ${has_}${identity} The fix is in that workflow: record the deployment after the upload.` };
   }
   /* A deployment recorded from a run that shipped and then failed is a red with a name: something is live that no
      successful run accounts for, and the line says which run and which step. */
