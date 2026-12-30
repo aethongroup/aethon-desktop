@@ -130,66 +130,125 @@ def trim(w, h, px):
     return [[px[y][x] for x in range(minx, maxx + 1)] for y in range(miny, maxy + 1)]
 
 
-def lanczos(t):
-    t = abs(t)
-    if t < 1e-9:
-        return 1.0
-    if t >= LANCZOS_A:
-        return 0.0
-    return (LANCZOS_A * __import__("math").sin(__import__("math").pi * t) * __import__("math").sin(__import__("math").pi * t / LANCZOS_A)) / (__import__("math").pi ** 2 * t * t)
+# ---- THE RESAMPLER IS INTEGER ARITHMETIC, ON PURPOSE ----
+# The first version of this file built the Lanczos window from math.sin in floats. Two machines with different
+# libm rounded one density differently: measured 2026-12-30, EON's drawable-xxhdpi/splash_icon.png came out
+# different on a runner than on the box from the same input and the same geometry ("mark ink: 396x440 from
+# 512x512", "xxhdpi: mark 280px, canvas 864px" printed identically on both), and the build's own step "The
+# generator produced the icons this commit carries" caught it. A generator whose bytes follow the platform cannot
+# be the thing a commit is compared against, so nothing below touches libm or a float: the sine is range-reduced
+# and summed as a Taylor series in Q30, the weights are normalised to sum exactly to the scale, the accumulation
+# runs in Python's exact integers, and there is one integer rounding at the end.
+Q = 1 << 30
+PI_Q = 3373259426          # pi, in Q30
+TWO_PI_Q = 2 * PI_Q
+SUB = 1 << 32                  # subpixel positions: a 16-bit fraction truncates the scale enough to move a weight by 1e-3
+QQ = Q * Q                    # two passes, each normalised to Q
+A = int(LANCZOS_A)            # the kernel's half-width in pixels, as an integer
+A_Q = A * Q                   # and in the same fixed point
+A_SUB = A * SUB
+
+
+
+def sin_q(x):
+    """sin(x) with x and the result in Q30. Integer only, so it is the same on every machine."""
+    x %= TWO_PI_Q
+    if x > PI_Q:
+        x -= TWO_PI_Q
+    x2 = (x * x) // Q
+    term = x
+    acc = x
+    for k in (3, 5, 7, 9, 11, 13, 15):
+        term = -((term * x2) // Q) // ((k - 1) * k)
+        acc += term
+    return acc
+
+
+def lanczos_q(t):
+    """Lanczos-3 at t, both in Q30."""
+    at = abs(t)
+    if at < Q // 1000000000:
+        return Q
+    if at >= A_Q:
+        return 0
+    pi_t = (PI_Q * at) // Q
+    a = sin_q(pi_t)
+    b = sin_q(pi_t // A)
+    den = (pi_t * pi_t) // Q
+    if den == 0:
+        return Q
+    return (A * a * b) // den
+
+
+def _trunc(a, b):
+    """Division truncated toward zero, which is what the float version's int() did at a negative edge."""
+    return a // b if a >= 0 else -((-a) // b)
+
+
+def weights_q(src, dst):
+    """The filter's weights for one axis, as (index, weight) with the weights summing to exactly Q."""
+    src, dst = int(src), int(dst)
+    scale_q = (src << 32) // dst
+    step = max(scale_q, SUB)
+    out = []
+    for i in range(dst):
+        centre_q = ((2 * i + 1) * scale_q) // 2 - (SUB // 2)
+        lo = _trunc(centre_q - A_SUB, SUB) + 1
+        hi = _trunc(centre_q + A_SUB, SUB)
+        ws = []
+        for j in range(lo, hi + 1):
+            w = lanczos_q((((j << 32) - centre_q) * Q) // step)
+            if w:
+                ws.append((min(max(j, 0), src - 1), w))
+        total = sum(w for _, w in ws)
+        if total == 0:
+            # a degenerate scale still produces a picture: the nearest sample, exactly
+            out.append([(min(max(_trunc(centre_q + SUB // 2, SUB), 0), src - 1), Q)])
+            continue
+        norm = [[j, (w * Q) // total] for j, w in ws]
+        drift = Q - sum(w for _, w in norm)
+        if drift:
+            norm[0][1] += drift          # the sum is exactly Q, so accumulation cannot drift by a level
+        out.append([(j, w) for j, w in norm])
+    return out
 
 
 def resize(px, nw, nh):
-    """Lanczos-3, separable, premultiplied alpha. Fixed weights, so the result is the same everywhere."""
+    """Lanczos-3, separable, premultiplied alpha, integer end to end."""
+    nw, nh = int(nw), int(nh)
     sh, sw = len(px), len(px[0])
-    # premultiply
-    pre = [[(r * a / 255.0, g * a / 255.0, b * a / 255.0, float(a)) for (r, g, b, a) in row] for row in px]
-
-    def weights(src, dst):
-        scale = src / dst
-        out = []
-        for i in range(dst):
-            centre = (i + 0.5) * scale - 0.5
-            lo = int(centre - LANCZOS_A) + 1
-            hi = int(centre + LANCZOS_A)
-            ws = []
-            for j in range(lo, hi + 1):
-                w = lanczos((j - centre) / max(scale, 1.0))
-                if w:
-                    ws.append((min(max(j, 0), src - 1), w))
-            total = sum(w for _, w in ws) or 1.0
-            out.append([(j, w / total) for j, w in ws])
-        return out
-
-    wx, wy = weights(sw, nw), weights(sh, nh)
-    # horizontal
+    pre = [[(r * a, g * a, b * a, a) for (r, g, b, a) in row] for row in px]
+    wx, wy = weights_q(sw, nw), weights_q(sh, nh)
     tmp = []
     for y in range(sh):
         row = []
         for xs in wx:
-            acc = [0.0, 0.0, 0.0, 0.0]
+            r = g = b = a = 0
             for j, w in xs:
                 p = pre[y][j]
-                acc[0] += p[0] * w; acc[1] += p[1] * w; acc[2] += p[2] * w; acc[3] += p[3] * w
-            row.append(acc)
+                r += p[0] * w; g += p[1] * w; b += p[2] * w; a += p[3] * w
+            row.append((r, g, b, a))
         tmp.append(row)
-    # vertical
     out = []
     for ys in wy:
         row = []
         for x in range(nw):
-            acc = [0.0, 0.0, 0.0, 0.0]
+            r = g = b = a = 0
             for j, w in ys:
                 p = tmp[j][x]
-                acc[0] += p[0] * w; acc[1] += p[1] * w; acc[2] += p[2] * w; acc[3] += p[3] * w
-            a = max(0.0, min(255.0, acc[3]))
-            if a <= 0.0:
+                r += p[0] * w; g += p[1] * w; b += p[2] * w; a += p[3] * w
+            # The alpha is clamped before it is used as a divisor, which is what the float version did: a
+            # negative lobe can push the sum past full opacity, and dividing by the unclamped value darkens the
+            # colour at that edge by more than a rounding step.
+            a_use = min(max(a, 0), 255 * QQ)
+            a_out = (a_use + QQ // 2) // QQ
+            if a_out <= 0 or a_use == 0:
                 row.append((0, 0, 0, 0))
-            else:
-                r = max(0.0, min(255.0, acc[0] * 255.0 / a))
-                g = max(0.0, min(255.0, acc[1] * 255.0 / a))
-                b = max(0.0, min(255.0, acc[2] * 255.0 / a))
-                row.append((int(r + 0.5), int(g + 0.5), int(b + 0.5), int(a + 0.5)))
+                continue
+            r_out = min(255, max(0, (r + a_use // 2) // a_use))
+            g_out = min(255, max(0, (g + a_use // 2) // a_use))
+            b_out = min(255, max(0, (b + a_use // 2) // a_use))
+            row.append((r_out, g_out, b_out, min(255, a_out)))
         out.append(row)
     return out
 
@@ -199,10 +258,10 @@ def centred(ink, box):
     ih, iw = len(ink), len(ink[0])
     if iw >= ih:
         nw = box
-        nh = max(1, int(round(ih * box / iw)))
+        nh = max(1, (ih * box * 2 + iw) // (2 * iw))
     else:
         nh = box
-        nw = max(1, int(round(iw * box / ih)))
+        nw = max(1, (iw * box * 2 + ih) // (2 * ih))
     small = resize(ink, nw, nh)
     canvas = [[(0, 0, 0, 0) for _ in range(box)] for _ in range(box)]
     ox, oy = (box - nw) // 2, (box - nh) // 2
