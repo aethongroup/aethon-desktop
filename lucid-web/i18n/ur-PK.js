@@ -316,5 +316,6 @@ window.LUCIDTR['ur-PK'] = {
  "OK": "OK",
  "This build cannot open a name field here": "یہ بنائی یہاں نام کا فیلڈ نہیں کھول سکتی",
   "Download": "ڈاؤن لوڈ",
- "The update service is answering with old information. Try again shortly.": "اپ ڈیٹ سروس پرانے معلومات کے ساتھ جواب دیتا ہے. جلد ہی دوبارہ کوشش کریں."
+ "The update service is answering with old information. Try again shortly.": "اپ ڈیٹ سروس پرانے معلومات کے ساتھ جواب دیتا ہے. جلد ہی دوبارہ کوشش کریں.",
+ "3D rendering is unavailable here.": "یہاں تھری ڈی رینڈرنگ دستیاب نہیں ہے۔"
 };

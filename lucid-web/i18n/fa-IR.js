@@ -341,5 +341,6 @@ window.LUCIDTR["fa-IR"] = {
  "This build cannot open a name field here": "این ساختمان نمی تواند یک زمینه نام را در اینجا باز کند.",
  "OK": "OK",
  "Download": "دانلود",
- "The update service is answering with old information. Try again shortly.": "سرویس به روز رسانی با اطلاعات قدیمی پاسخ می دهد. سعی کنید به زودی دوباره."
+ "The update service is answering with old information. Try again shortly.": "سرویس به روز رسانی با اطلاعات قدیمی پاسخ می دهد. سعی کنید به زودی دوباره.",
+ "3D rendering is unavailable here.": "نمایش سه‌بعدی در اینجا در دسترس نیست."
 };

@@ -470,10 +470,10 @@
    "expires": "2027-01-31"
   },
   "3D rendering is unavailable here.": {
-   "packs": 19,
-   "class": "not_fillable_here",
+   "packs": 13,
+   "class": "refused_by_door",
    "expires": "2027-02-28",
-   "why": "One sentence, nineteen packs, two different reasons and they are kept apart so a reviewer can tell which is which. REFUSED BY THE DOOR'S GATES (13): af-ZA, fy-NL, gu-IN, lo-LA, mn-MN, my-MM, ps-AF, so-SO, sr-RS, tk-TM, tr-TR, yo-NG, zu-ZA,  DROPPED BY RULE (6): ar, ar-SA, fa-IR, sd-PK, ug-CN, ur-PK - Arabic script, where interface text is hand-written and never machine. The English pack is not in this list: the door will not translate into English, so its sentence was written by hand and it carries the key now. 84 packs were filled and landed on 2026-12-30. This entry is the remainder, and it comes off when either the door supports those languages or we decide it never will, and when a reader has written the six.",
+   "why": "One sentence, thirteen packs, one reason: the door's own gates refuse these languages for this string. The other six that were short have been written by hand - ar, ar-SA, fa-IR, ur-PK, sd-PK, ug-CN - because Arabic script in this interface is hand-written and never machine, and the English pack got the sentence by hand as well. What remains is capacity, not judgement: af-ZA, fy-NL, gu-IN, lo-LA, mn-MN, my-MM, ps-AF, so-SO, sr-RS, tk-TM, tr-TR, yo-NG, zu-ZA. The entry comes off when the door supports those languages or we decide it never will.",
    "packs_by_class": {
     "refused_by_door": [
      "af-ZA",
@@ -489,14 +489,6 @@
      "tr-TR",
      "yo-NG",
      "zu-ZA"
-    ],
-    "dropped_by_rule": [
-     "ar",
-     "ar-SA",
-     "fa-IR",
-     "sd-PK",
-     "ug-CN",
-     "ur-PK"
     ]
    }
   }
