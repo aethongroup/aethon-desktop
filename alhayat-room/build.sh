@@ -69,8 +69,10 @@ node ../tools/harness/check.mjs
 rm -rf deploy/public
 cp -r app deploy/public
 # TWO FILES, TWO WRITERS, ONE SERVED DOCUMENT.
-# app/version.json is the web payload's number and the bump tool owns it; app/apk.json is the pointer at the
-# published APK and the Android cut owns it. They were one file until 2026-12-20, and the two lanes pushed at
+# app/version.json carries two numbers and the file belongs to neither lane alone: `webVersion` is the page
+# stamp and the bump tool moves it; `version` is the number the APK and the pointer can prove, so it moves only
+# when that file moves. app/apk.json is the pointer at the published APK and the Android cut owns it. They were
+# one file until 2026-12-20, and the two lanes pushed at
 # each other: the cut's feed push was rejected three times against the web lane's bumps and 1.5.42 was
 # published as a release with no feed behind it. The host still serves one /version.json, composed here, so a
 # reader sees the same document it always did and neither lane can block the other's push.
