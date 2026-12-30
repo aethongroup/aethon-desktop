@@ -140,27 +140,35 @@ jobs:
         run: |
           bash tools/ci/gate-step.sh 'Every comparison against the schedule event names a cron the same file declares' python3 tools/ci/lint-schedule-names.py .
       - name: Every path a workflow runs exists in the tree that runs it
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'Every path a workflow runs exists in the tree that runs it' python3 tools/ci/lint-referenced-paths-exist.py
       - name: A read-back polls the artifact it grades, never a proxy for it
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'A read-back polls the artifact it grades, never a proxy for it' python3 tools/ci/lint-readback-proxy.py
       - name: The skipped-need lint refuses a readback that runs on a skipped deploy, before it judges the tree
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'The skipped-need lint refuses a readback that runs on a skipped deploy, before it judges the tree' python3 tools/ci/lint-skipped-need.py --self-test
       - name: A job that runs when its need was skipped says what it requires of that need
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'A job that runs when its need was skipped says what it requires of that need' python3 tools/ci/lint-skipped-need.py
       - name: A release whose bytes are correct is never un-published by a document downstream of it
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'A release whose bytes are correct is never un-published by a document downstream of it' python3 tools/ci/lint-no-feed-revert.py
       - name: The route check goes red without un-publishing, proved on its own code
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'The route check goes red without un-publishing, proved on its own code' python3 tools/ci/prove-route-no-revert.py
       - name: No workflow file is named for the version it cuts
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'No workflow file is named for the version it cuts' python3 tools/ci/lint-workflow-filenames.py
       - name: A comment that states the cancel rule matches the key under it
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'A comment that states the cancel rule matches the key under it' python3 tools/ci/lint-concurrency-claim.py
       - name: A committed output matches a fresh build of the product that generates it
@@ -172,6 +180,7 @@ jobs:
         # npm ci, not npm install: install rewrites package-lock.json, and the build's own dirty-tree guard
         # then refuses with "this tree is not its commit" - which is a second way to measure nothing.
         # A product added to tools/release/generated-outputs.json needs its install line here too.
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'A committed output matches a fresh build of the product that generates it' <<'GATE_STEP_163'
           set -euo pipefail
@@ -193,6 +202,7 @@ jobs:
         # behind - 1.5.71 through 1.5.73 shipped Android only while the desktop stayed on 1.5.70 - and a
         # deliberate split is recorded with its reason in tools/release/platform-coverage.json rather
         # than inferred from silence. A feed that cannot be read is COULD-NOT-RUN, exit 3.
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'Every product'\''s platforms carry the same version, or the split is recorded' node tools/release/platform-coverage.mjs
       # A credential in a remote URL is written into the clone's .git/config, and a .git/config is copied by
@@ -200,9 +210,11 @@ jobs:
       # 18 workflows did exactly that, and one wrote a credential helper that carried the token the same way.
       # The fixtures run first: a scan that cannot fail is not a check.
       - name: The credential-in-a-URL scan catches the shape it was written for, before it judges the fleet
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'The credential-in-a-URL scan catches the shape it was written for, before it judges the fleet' python3 tools/release/no-token-in-url.py --fixtures
       - name: No workflow puts a credential in a remote URL or in .git/config
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'No workflow puts a credential in a remote URL or in .git/config' python3 tools/release/no-token-in-url.py
       # A placeholder cannot fake its size, and size against the file's own history is the only thing that
@@ -210,6 +222,7 @@ jobs:
       # The loop is over every top-level tree that holds a tracked asset, found from git rather than listed,
       # and the guard's fixtures run first: a check that cannot fail is not a check.
       - name: No product tree carries a placeholder where artwork used to be
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'No product tree carries a placeholder where artwork used to be' bash tools/check-asset-shrink-all.sh
       # The result check sees the tree afterwards; this sees the act, while the commit is the thing under
@@ -217,9 +230,11 @@ jobs:
       # passed, because a placeholder and an icon are both a file with the right name. This one names the
       # commit, the files and the bytes.
       - name: The reader catches a bulk replacement before it judges this push
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'The reader catches a bulk replacement before it judges this push' node tools/check-asset-collapse.mjs --fixtures
       - name: No commit in this push replaced artwork in bulk
+        if: always()
         env:
           BASE: ${{ github.event.before }}
           HEAD: ${{ github.sha }}
@@ -229,15 +244,18 @@ jobs:
       # The self-test runs first: it proves the check still catches the shape that hid two days of refusals,
       # including the Java shape EON shipped until 2026-12-19.
       - name: The refusal lint catches the shape it was written for, before it judges the fleet
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'The refusal lint catches the shape it was written for, before it judges the fleet' python3 tools/ci/lint-updater-refusals.py --self-test
       - name: No updater calls a refusal offline, and every updater retries one
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'No updater calls a refusal offline, and every updater retries one' python3 tools/ci/lint-updater-refusals.py
       # RED ON PURPOSE, AND IT IS SUPPOSED TO STAY RED UNTIL THE PRODUCTS ARE FIXED. It reports the offenders
       # per product so each product's lane can take its own; the number going down is the measure of the work,
       # and a baseline would let it sit at the same number forever.
       - name: No surface is hard-coded light outside a theme scope
+        if: always()
         run: |
           bash tools/ci/gate-step.sh 'No surface is hard-coded light outside a theme scope' python3 tools/ci/lint-literal-light-surfaces.py
   publish-provenance:
