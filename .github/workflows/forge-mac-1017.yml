@@ -8,6 +8,17 @@ concurrency:
 
 on:
   workflow_dispatch:
+    inputs:
+      # THE RUNNER IS AN INPUT, NOT A LABEL TYPED INTO THIS FILE. macos-15-intel failed to acquire twice on
+      # 2026-12-28 and macos-13 was retired on 2026-12-04; a label that never arrives queues with zero steps and
+      # the platform cancels it after about sixteen minutes, which reads as "cancelled" rather than failed. The
+      # shared lane takes the runner as an input defaulting to macos-15, and this file now does the same, so the
+      # next retirement is a dispatch value rather than a five-file edit.
+      mac_runner:
+        description: 'Runner label for the mac leg. Empty takes macos-15, the standard arm64 host.'
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: write
   # actions: write, or the step that asks the download feed to rebuild is a 403 and the mac lane can never
@@ -23,11 +34,13 @@ env:
   FEED_BASE: https://datum-dl.pages.dev
 jobs:
   mac:
-    # Intel, on purpose. macos-15 is arm64-only and its hosted capacity is constrained: the first
-    # dispatch of this workflow sat queued for 15 minutes and then failed with "the job was not
-    # acquired by Runner of type hosted". electron-builder cross-builds both dmgs from either host, so
-    # the Intel image builds the arm64 dmg just as well and is far easier to get.
-    runs-on: macos-15-intel
+    # THE INTEL LABEL THAT USED TO SIT HERE IS GONE, AND THE REASON IT WAS HERE IS THE REASON IT WENT. It was
+    # chosen because macos-15's hosted capacity was constrained on the day, and the first dispatch queued 15
+    # minutes and failed with "the job was not acquired by Runner of type hosted". By 2026-12-28 macos-15-intel
+    # was the label that never arrived - twice - and macos-13 was retired on 2026-12-04, so the "easier to get"
+    # host became the one that cannot be got at all. electron-builder cross-builds both dmgs from either host,
+    # so the host's own architecture is not what decides the artifacts.
+    runs-on: ${{ inputs.mac_runner != '' && inputs.mac_runner || 'macos-15' }}
     timeout-minutes: 50
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

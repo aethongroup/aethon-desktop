@@ -11,6 +11,16 @@ name: REDLINE desktop release - build, gate, publish
 on:
   workflow_dispatch:
     inputs:
+      # THE RUNNER IS AN INPUT, NOT A LABEL TYPED INTO THIS FILE. macos-15-intel failed to acquire twice on
+      # 2026-12-28 and macos-13 was retired on 2026-12-04; a label that never arrives queues with zero steps and
+      # the platform cancels it after about sixteen minutes, which reads as "cancelled" rather than failed. The
+      # shared lane takes the runner as an input defaulting to macos-15, and this file now does the same, so the
+      # next retirement is a dispatch value rather than a five-file edit.
+      mac_runner:
+        description: 'Runner label for the mac leg. Empty takes macos-15, the standard arm64 host.'
+        required: false
+        default: ''
+        type: string
       repository:
         description: 'repository whose tree this release builds (the checkouts and the notes read the same value)'
         required: true
@@ -276,7 +286,7 @@ jobs:
     # app. The row is still written - in the release note, through mac_unrun_note - so the hole is stated
     # rather than left for a reader to notice.
     if: inputs.allow_missing != 'mac'
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.mac_runner != '' && inputs.mac_runner || 'macos-15' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
