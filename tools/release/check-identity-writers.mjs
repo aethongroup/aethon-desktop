@@ -18,6 +18,7 @@ import { readdirSync, readFileSync, mkdtempSync, writeFileSync, mkdirSync } from
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -25,6 +26,15 @@ const argv = process.argv.slice(2);
 const dirArg = argv.indexOf('--dir');
 const dir = dirArg >= 0 ? argv[dirArg + 1] : join(root, '.github/workflows');
 const selfTest = argv.includes('--self-test');
+
+// A REFUSAL THAT ONLY REACHES THE LOG IS A REFUSAL NOBODY READS. Measured 2026-12-30, run 52652427839: this check
+// failed its own self-test on forge-android.yml and the run page carried "Process completed with exit code 1" and
+// nothing else, so the sentence had to be reproduced by running the file by hand. Every refusal is printed twice
+// now: to the log as it was, and as an ::error annotation the run page shows. Percent and newlines are escaped the
+// way GitHub reads them, and the fixture below asserts both the line and the escaping.
+function annotation(title, message) {
+  return '::error title=' + title + '::' + String(message).replace(/%/g, '%25').replace(/\r?\n/g, '%0A');
+}
 
 // A WRITE is a step that produces the document: the fleet writer, or the one PRISM's publish legs call.
 // A call can wrap across lines, so the test is on the tool's name, not on --out being on the same line.
@@ -136,7 +146,29 @@ if (selfTest) {
   const r3 = check(tmp3);
   if (r3.fails.length) bad.push('a comment mentioning the document was counted as a writer: ' + JSON.stringify(r3.fails));
   else console.log('ok    a comment about the document is not a writer');
-  if (bad.length) { for (const b of bad) console.error('FAIL ' + b); process.exit(1); }
+  // THE ANNOTATION, PROVED BOTH WAYS: present when the check refuses, absent when it passes. A child run of this
+  // same file is the only way to assert what a reader would see, because the annotation is printed by the process
+  // that refuses, not by the function that decides.
+  {
+    const annDir = mkdtempSync(join(tmpdir(), 'idwritersA-'));
+    writeFileSync(join(annDir, 'w.yml'), 'jobs:\n  a:\n    steps:\n      - run: node tools/release/desk-identity.mjs --out build-identity-win.json\n');
+    const refused = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', annDir], { encoding: 'utf8' });
+    const out = (refused.stdout || '') + (refused.stderr || '');
+    if (refused.status !== 1) bad.push('a refusing run did not exit 1 (got ' + refused.status + ')');
+    else if (!/^::error title=check-identity-writers::.+never uploads one/m.test(out)) bad.push('a refusal printed no ::error annotation: ' + JSON.stringify(out.slice(0, 300)));
+    else console.log('ok    a refusal carries its sentence as an ::error annotation');
+    const okDir = mkdtempSync(join(tmpdir(), 'idwritersB-'));
+    writeFileSync(join(okDir, 'ok.yml'), 'jobs:\n  a:\n    steps:\n      - run: echo nothing to do with a document\n');
+    const passed = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--dir', okDir], { encoding: 'utf8' });
+    const out2 = (passed.stdout || '') + (passed.stderr || '');
+    if (passed.status !== 0) bad.push('a passing run did not exit 0 (got ' + passed.status + ')');
+    else if (/::error/.test(out2)) bad.push('a passing run printed an ::error annotation: ' + JSON.stringify(out2.slice(0, 300)));
+    else console.log('ok    a passing run prints no annotation');
+    const esc = annotation('t', '50% of two\nlines');
+    if (esc !== '::error title=t::50%25 of two%0Alines') bad.push('the annotation does not escape the way GitHub reads it: ' + esc);
+    else console.log('ok    the annotation escapes percent and newlines');
+  }
+  if (bad.length) { for (const b of bad) { console.error('FAIL ' + b); console.log(annotation('check-identity-writers self-test', b)); } process.exit(1); }
   console.log('check-identity-writers self-test: every workflow that writes a document also uploads it, and deleting that upload from a copy fails by name');
   process.exit(0);
 }
@@ -146,5 +178,5 @@ const r = check(dir);
 // says so, so nobody reads a delivered document as a thrown-away one and "fixes" it by adding an upload.
 for (const row of r.rows) console.log('  ' + row.file + ': writes ' + row.writes + ', uploads ' + row.uploads + (row.packed ? ', packed into the artefact ' + row.packed : ''));
 if (r.unreadable) { console.error(r.fails[0]); process.exit(3); }
-if (r.fails.length) { for (const f of r.fails) console.error('FAIL ' + f); process.exit(1); }
+if (r.fails.length) { for (const f of r.fails) { console.error('FAIL ' + f); console.log(annotation('check-identity-writers', f)); } process.exit(1); }
 console.log('PASS: ' + r.rows.length + ' workflow(s) touch a build-identity document, and every one that writes one uploads it');
