@@ -9,9 +9,13 @@ name: The deployment audit's series is still moving
 # So the series is read from here. aethon-desktop takes a push every few minutes, which is why this check does not
 # live inside the thing it watches: a workflow that watches itself goes quiet with it.
 #
-# THREE HOURS. The writer is hourly and demonstrably drifts - 2026-12-28's fires ran at 09:14, 10:15, 11:06, 11:56,
-# 13:14, 14:20, 15:57, 16:59, 17:54, 18:59, 19:54 and 20:51Z, each later than the hour before it - so a tighter bound
-# cries about lateness rather than silence. Three hours catches a stopped writer before a working day starts.
+# NINETY MINUTES, AND NOT LESS. It was three hours while the writer was cron-only: the fires drifted later every hour
+# and a tighter bound would have cried about lateness rather than silence. On 2026-12-30 the writer also gained a push
+# trigger on orion-web's main, so this bound is now the backstop rather than the main route - and the drift had got
+# worse anyway: 29 of the 37 hourly :17 slots between 2026-12-29T00:17Z and 2026-12-30T12:17Z produced no run at all,
+# and the same account's daily cron arrived 7h34m late, so three hours sat inside the gap it was built to catch. Ninety
+# minutes is one missed hourly line plus slack; a bound tight enough to fire while a legitimate deploy is mid-flight
+# teaches everyone to ignore it, which is the failure this file exists to fix.
 #
 # AND IT BREAKS THE SILENCE, rather than only reporting it. When the newest line is older than the bound this step
 # asks orion-web to run deploy-audit.yml, says in its own output that it did and at what time, and still fails: a

@@ -9,10 +9,15 @@
 # series is read from HERE, a repository that takes a push every few minutes, and this is the thing outside it that
 # can red.
 #
-# THE BOUND IS THREE HOURS. The writer is hourly and demonstrably drifts: 2026-12-28's fires ran at 09:14, 10:15,
-# 11:06, 11:56, 13:14, 14:20, 15:57, 16:59, 17:54, 18:59, 19:54 and 20:51Z, each later than the hour before it. A
-# tighter bound would cry about lateness; three hours catches a stopped writer before a working day starts without
-# crying wolf on a late fire.
+# THE BOUND IS NINETY MINUTES. Two things changed since it was three hours. The writer now also runs on a push to
+# orion-web's main (2026-12-30), so this bound is the backstop rather than the main route, and a backstop that fires
+# every ninety minutes is cheap. And the drift it was written around got worse rather than better: measured
+# 2026-12-30, 29 of the 37 hourly :17 slots between 2026-12-29T00:17Z and 2026-12-30T12:17Z produced no run at all,
+# and the same account's daily cron on brand-terms-parity.yml ('23 3 * * *') arrived 7h34m late. A three-hour bound
+# now sits inside the gap it was built to catch.
+#
+# NOT LOWER THAN NINETY. A bound tight enough to fire while a legitimate deploy is mid-flight teaches everyone to
+# ignore it, which is the failure this file exists to fix. Ninety minutes is one missed hourly line plus slack.
 #
 # A LINE IT CANNOT READ IS COULD-NOT-RUN. An unreadable series is not a current series, and it is not a stale one
 # either: a file that is absent, an API that refuses, or a line carrying no parseable timestamp are all exit 3, and
@@ -36,7 +41,7 @@ set -uo pipefail
 
 REPO=aethongroup/orion-web
 PATH_IN_REPO=tools/deploy-audit-series.txt
-BOUND=180
+BOUND=90
 NOW=""
 SERIES_FILE=""
 COMMIT_LABEL=""
@@ -51,7 +56,7 @@ while [ "$#" -gt 0 ]; do
     --series-file) SERIES_FILE="${2:-}"; shift 2 ;;
     --commit) COMMIT_LABEL="${2:-}"; shift 2 ;;
     --no-dispatch) DISPATCH=no; shift ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "usage: deploy-audit-series-age.sh [--repo owner/name] [--path path] [--bound-minutes N] [--now ISO] [--series-file F] [--commit LABEL]" >&2; exit 2 ;;
   esac
 done

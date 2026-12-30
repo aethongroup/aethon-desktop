@@ -24,19 +24,19 @@ has 'the stale arm says STALE' "$OUT" "STALE:"
 has 'the stale arm prints the line it read' "$OUT" "2026-12-28T22:52:46+0200"
 has 'the stale arm prints the commit it read' "$OUT" "at commit abc1234"
 
-# 2. A LINE INSIDE THE BOUND. Two hours old against a three-hour bound: lateness, not silence.
-printf '2026-12-29T01:00:00+0200 audit-deployments: 82/99 projects\n' > "$T/fresh.txt"
+# 2. A LINE INSIDE THE BOUND. Half an hour old against a ninety-minute bound: lateness, not silence.
+printf '2026-12-29T02:30:00+0200 audit-deployments: 82/99 projects\n' > "$T/fresh.txt"
 OUT=$(bash tools/ci/deploy-audit-series-age.sh --series-file "$T/fresh.txt" --now "$NOW" --commit abc1234); rc=$?
 ok 'a line inside the bound passes' "$rc" "0"
 has 'the fresh arm says FRESH' "$OUT" "FRESH:"
-has 'the fresh arm prints the age against the bound' "$OUT" "against a 180-minute bound"
+has 'the fresh arm prints the age against the bound' "$OUT" "against a 90-minute bound"
 
-# 3. THE BOUND ITSELF: exactly 180 minutes is inside, 181 is not. A bound nobody has seen bite at its edge is a bound
+# 3. THE BOUND ITSELF: exactly 90 minutes is inside, 91 is not. A bound nobody has seen bite at its edge is a bound
 #    whose comparison nobody has read.
-printf '2026-12-29T00:00:00+0200 audit-deployments: 82/99 projects\n' > "$T/edge.txt"
+printf '2026-12-29T01:30:00+0200 audit-deployments: 82/99 projects\n' > "$T/edge.txt"
 bash tools/ci/deploy-audit-series-age.sh --series-file "$T/edge.txt" --now "$NOW" >/dev/null 2>&1; rc=$?
 ok 'exactly the bound is inside it' "$rc" "0"
-printf '2026-12-28T23:59:00+0200 audit-deployments: 82/99 projects\n' > "$T/edge2.txt"
+printf '2026-12-29T01:29:00+0200 audit-deployments: 82/99 projects\n' > "$T/edge2.txt"
 bash tools/ci/deploy-audit-series-age.sh --series-file "$T/edge2.txt" --now "$NOW" >/dev/null 2>&1; rc=$?
 ok 'one minute past the bound is stale' "$rc" "1"
 
