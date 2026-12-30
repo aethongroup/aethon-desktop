@@ -629,6 +629,33 @@ jobs:
       - name: No product's committed icons carry the moment they were generated
         run: bash tools/ci/icon-tree-timestamps.sh
 
+  bypass-rule-push:
+    name: The bypass rule runs on a push, because the shard that carries it does not
+    # THE RULE THAT WATCHES SWALLOWED GATE CODES DID NOT RUN ON THE PATH WHERE A SWALLOW LANDS. gate-rules-c holds
+    # "Nothing turns the adapter's three codes back into a green", and it carries `github.event_name != 'push'`,
+    # so on a push of main the rule was SKIPPED - the same shape as the icon scan two jobs up, found the same way.
+    # Measured 2026-12-30: a planted three-to-zero pushed alone produced a hygiene run whose bypass step never
+    # existed (run 52661686788, the run red on an unrelated step), and only a dispatch made gate-rules-c run.
+    #
+    # A rule that runs when somebody already suspects something runs at the wrong time. This job gives it the push
+    # path, with the same reasoning the icon job uses: the lint and its cases read the committed tree and take
+    # seconds, so they do not need gate-rules-c's twelve-minute budget, which is why the shards stay off push.
+    #
+    # gate-rules-a, -b and -d stay gated for now. Their steps are not all tree-only, and moving a shard onto push
+    # is a budget decision rather than a correctness one; the rule in this job is the one that was measuring
+    # nothing on the path that ships.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Nothing turns the adapter's three codes back into a green
+        run: python3 tools/ci/lint-gate-exit-bypass.py
+      - name: The bypass rule itself has been seen to fail on each thing it forbids
+        run: python3 tools/ci/lint-gate-exit-bypass.py --self-test
+
   gate-rules-b:
     name: The gate rules live in one file, and a lane that keeps its own copy says so (2 of 4)
     concurrency:
