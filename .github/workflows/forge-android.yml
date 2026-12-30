@@ -85,6 +85,12 @@ jobs:
     env:
       PUBLISH: ${{ inputs.publish || 'false' }}
       RUN_GATE: ${{ inputs.gate || '1' }}
+      # THE COMMIT THIS BUILD IS, NAMED ONCE. Two things need it and they must never be read from two places:
+      # the identity the build writes about itself into the APK (assets/build-identity.json, which is what
+      # provenance reads back) and the commit the release tag is created on (--target). Read from one variable
+      # they agree by construction; read from two they agree by accident until the day they do not, and then
+      # the check passes on a wrong pairing. The first step proves this value is the tree on disk.
+      BUILD_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -105,6 +111,13 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+          # The identity the build writes and the commit its tag takes both come from BUILD_COMMIT, so it has to
+          # be this same value and not merely a similar one.
+          if [ "${BUILD_COMMIT:-}" != "$GITHUB_SHA" ]; then
+            echo "::error::FAIL: BUILD_COMMIT is '${BUILD_COMMIT:-unset}' and this run was created for $GITHUB_SHA, so the identity the APK would carry and the commit its tag would take come from two different values"
+            exit 1
+          fi
+          echo "the APK's identity and its tag will both name $BUILD_COMMIT"
 
       - name: The site is an address, not a name
         shell: bash
@@ -515,6 +528,13 @@ jobs:
           test -n "$KEYSTORE_B64" || { echo "FAIL: no FORGE keystore in secrets; refusing to build an APK that cannot install over 1.0.8"; exit 1; }
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/forge-release.jks"
           echo "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/.ks-pass"
+          # THE BUILD WRITES WHAT IT IS, ABOUT ITSELF, FROM THE ONE VALUE ITS TAG WILL TAKE. provenance reads
+          # this back out of the APK and compares it with the commit the tag names; until 2026-12-30 there was
+          # nothing to read, so forge-android could only answer COULD-NOT-LOOK. assets/version.json is not a
+          # substitute: it names the page payload's commit in aethongroup/forge, which is a dependency and a
+          # different artefact, and it is right to say so.
+          printf '{"commit":"%s","version":"%s"}\n' "$BUILD_COMMIT" "$VERSION" > "$RUNNER_TEMP/forge-src/build-identity.json"
+          cat "$RUNNER_TEMP/forge-src/build-identity.json"
           cd forge-android-src
           SDK="$ANDROID_HOME" KS="$RUNNER_TEMP/forge-release.jks" \
             KS_PASS_FILE="$RUNNER_TEMP/.ks-pass" ALIAS="$KEY_ALIAS" \
@@ -915,7 +935,7 @@ jobs:
           # moves, so that release cannot answer "which commit is this", which is the whole point of the tag.
           # The commit is the one this job checked out and built: GITHUB_SHA, asserted against the tree by the
           # first step of this job.
-          gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+          gh release create "$TAG" --draft --target "$BUILD_COMMIT" \
             --title "FORGE Android $VERSION" \
             --notes "FORGE on Android $VERSION (versionCode $VCODE). Page: $PAGE_BUILD from pack $PAYLOAD_TAG (pack tarball sha256 $PAYLOAD_SHA, index.html sha256 $PAGE_SHA). The pack descriptor names the page's build and the tarball's digest; it carries no site_build_at_pack, so whether that page is the one the site serves is asked of the site at build time rather than read from the pack. Built from $(git rev-parse --short HEAD). Permissions: the web app's six. Signed by the same key as 1.0.8."
           gh release upload "$TAG" "$APK" "$APK.sha256"
