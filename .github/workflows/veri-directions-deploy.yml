@@ -70,19 +70,71 @@ jobs:
           n=$(find "$dir" -maxdepth 1 -type f | wc -l)
           echo "publishing $n file(s) from $dir/ at $GITHUB_SHA"
 
-      - name: Deploy it, naming the commit that carries it
-        # A REFUSED UPLOAD IS INFORMATION. If the token cannot create a new project, this step prints the
-        # host's own 403 and the run stops there - the fix is a scope on the token, held by the account
-        # holder, and retrying into it would only produce the same answer more slowly.
+      - name: The project exists, or is made once, and a refusal is named here
+        # THE FIRST RUN OF THIS WORKFLOW TAUGHT THIS STEP, AND IT COST A NIGHT OF NOT KNOWING. Measured
+        # 2026-12-30, run 52845447442 on 77e7af906: the deploy step exited 1, the read-back was skipped, and the
+        # run page carried nothing but "Process completed with exit code 1" - the cause of the first failure of
+        # this path was in a log that answers 403 without a token.
+        #
+        # What the same hour showed from outside: veri-directions.pages.dev did not resolve at all, so no project
+        # had been created, while stash-directions.pages.dev - the other product deployed to this account the same
+        # evening, by a workflow that creates its project explicitly first - answered 200 with its own page.
+        # `wrangler pages deploy --project-name` does not create a missing project on a runner: it asks, and a
+        # runner cannot answer.
+        #
+        # So the create is its own step, allowed to fail for exactly one reason - the project is already there -
+        # and every other answer is named HERE, in wrangler's own words, instead of three steps later as "the
+        # deploy failed". A token scope or account id problem shows up as its own refusal rather than as a
+        # deploy that failed for reasons nobody can read.
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          OUT=/tmp/create.log
+          RC=0
+          bash tools/release/wrangler.sh pages project create "$PROJECT" --production-branch main > "$OUT" 2>&1 || RC=$?
+          echo "wrangler pages project create exited $RC; what it said:"
+          cat "$OUT" || true
+          if [ "$RC" -eq 0 ]; then
+            echo "the project is there (created now)"
+            exit 0
+          fi
+          if grep -qiE 'already exists|already have a project|already have this project|project with this name' "$OUT"; then
+            echo "the project already exists, which is the normal answer after the first run"
+            exit 0
+          fi
+          echo "::error title=Pages project create was refused::wrangler exited $RC and did not say the project already exists. The lines above are its own words; a token scope, account id or auth problem shows here rather than at the deploy step."
+          exit 1
+
+      - name: Deploy it, naming the commit that carries it, and refusing a deploy that never said it finished
+        # A FAILURE PRINTS ITS OWN CAUSE. This step used to end on a pipeline under `set -euo pipefail`, so a
+        # wrangler that exited 1 stopped the run with nothing on the page but the exit code. Now the status is
+        # read, the last fifteen lines are printed, and a wrangler that exits 0 without saying it uploaded is
+        # still a red - because a deploy that said nothing is not a deploy that worked.
+        #
+        # Deployed by path rather than by cd, so the pipeline status is wrangler's own and PIPESTATUS survives.
+        # There is no functions/ tree beside these files, so there is nothing the working directory would change.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        shell: bash
+        run: |
+          set -uo pipefail
           echo "deploying commit $GITHUB_SHA to project $PROJECT"
-          ( cd veri-directions && bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy . \
+          bash tools/release/wrangler.sh pages deploy veri-directions \
             --project-name "$PROJECT" --branch main \
-            --commit-hash "$GITHUB_SHA" --commit-message "veri-directions from $GITHUB_SHA" 2>&1 | tee /tmp/deploy.txt )
+            --commit-hash "$GITHUB_SHA" --commit-message "veri-directions from $GITHUB_SHA" 2>&1 | tee /tmp/deploy.txt
+          RC=${PIPESTATUS[0]}
+          if [ "$RC" -ne 0 ]; then
+            echo "::error title=Pages deploy failed::wrangler exited $RC; its last 15 lines follow, so the cause is on the run page rather than in a log nobody can open."
+            tail -15 /tmp/deploy.txt || true
+            exit 1
+          fi
+          grep -qE 'Deployment complete|Uploaded|Success' /tmp/deploy.txt || {
+            echo "::error title=Pages deploy printed no success::wrangler exited 0 but never said the deployment finished."
+            tail -15 /tmp/deploy.txt || true
+            exit 1
+          }
 
       - name: The pages this run published answer, and the index links all ten
         # THE READ-BACK IS THE ONLY THING THAT SAYS A PAGE IS LIVE. The host propagates a direct upload within
