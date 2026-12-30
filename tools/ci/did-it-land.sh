@@ -55,9 +55,64 @@ mode_commits() {
   return $([ "$bad" -eq 0 ] && echo 0 || echo 1)
 }
 
+carried() { # carried <patch> -> 0 when every line the patch adds is present on the branch
+  python3 - "$REPO" "$BRANCH" "$1" <<'PYADDED'
+import subprocess, sys
+repo, branch, patch = sys.argv[1], sys.argv[2], sys.argv[3]
+current, added, files = None, {}, []
+for line in open(patch, encoding='utf-8', errors='replace'):
+    if line.startswith('+++ '):
+        current = line[4:].strip()
+        if current.startswith('b/'):
+            current = current[2:]
+        if current and current != '/dev/null':
+            files.append(current)
+            added.setdefault(current, [])
+        continue
+    if line.startswith('+') and not line.startswith('+++') and current:
+        added[current].append(line[1:].rstrip('\n'))
+if not files:
+    sys.exit(1)
+for f in files:
+    body = subprocess.run(['git', '-C', repo, 'show', '%s:%s' % (branch, f)],
+                          capture_output=True, text=True).stdout
+    have = set(body.split('\n'))
+    for want in added.get(f, []):
+        if want.strip() == '':
+            continue
+        if want not in have:
+            sys.exit(1)
+sys.exit(0)
+PYADDED
+}
+
+carried_commit() { # carried_commit <patch> -> "<sha> <subject>" of the commit that introduced its longest added line
+  python3 - "$REPO" "$BRANCH" "$1" <<'PYSIG'
+import subprocess, sys
+repo, branch, patch = sys.argv[1], sys.argv[2], sys.argv[3]
+current, best = None, None
+for line in open(patch, encoding='utf-8', errors='replace'):
+    if line.startswith('+++ '):
+        current = line[4:].strip()
+        if current.startswith('b/'):
+            current = current[2:]
+        continue
+    if line.startswith('+') and not line.startswith('+++') and current and line[1:].strip():
+        body = line[1:].rstrip('\n')
+        if best is None or len(body) > len(best[1]):
+            best = (current, body)
+if not best:
+    sys.exit(1)
+out = subprocess.run(['git', '-C', repo, 'log', '--reverse', '--format=%h %s', '-S', best[1], branch, '--', best[0]],
+                     capture_output=True, text=True).stdout.strip().split('\n')
+print(out[0] if out and out[0] else '')
+sys.exit(0)
+PYSIG
+}
+
 mode_patch() {
   [ -f "$PATCH" ] || { echo "COULD-NOT-RUN: no patch at $PATCH" >&2; return 3; }
-  local sha256 tip
+  local sha256 tip files commit
   sha256=$(sha256sum "$PATCH" | cut -d' ' -f1)
   tip=$(git -C "$REPO" rev-parse --short "$BRANCH" 2>/dev/null) || { echo "COULD-NOT-RUN: $BRANCH does not resolve in $REPO" >&2; return 3; }
   echo "patch  sha256 $sha256"
@@ -66,7 +121,28 @@ mode_patch() {
     echo "APPLIES-CLEAN $PATCH"
     return 0
   fi
+  # A PATCH THAT WILL NOT APPLY HAS TWO MEANINGS, AND ONLY ONE OF THEM IS A PROBLEM. When the branch already
+  # carries these changes the patch cannot apply - it would apply them twice - and reporting that as
+  # DOES-NOT-APPLY makes a reader work out from a second command which case they are in. Both facts are known at
+  # the moment the line is printed, so both are printed: a patch reverses cleanly exactly when its changes are
+  # already in the tree, and the commit that last touched its files is the one to look at.
+  # ARE THE CHANGES ALREADY THERE? A patch reverses cleanly only while the tree still matches it exactly, and a
+  # tree that has moved since - the normal case once anything else lands on the same files - reverses nothing
+  # even though every line the patch added is present. So the question is asked about the added lines themselves:
+  # if the branch carries all of them, the change is in and the patch cannot apply again.
+  if carried "$PATCH"; then
+    files=$(git -C "$REPO" apply --numstat "$PATCH" 2>/dev/null | awk '{print $3}' | tr '\n' ' ')
+    # NAME THE COMMIT THAT PUT IT THERE, not merely one that touched the file afterwards: the longest line the
+    # patch adds is specific enough for -S to find its introduction, and a reader who is told "the last commit
+    # touching these files" learns nothing about which commit landed the change.
+    commit=$(carried_commit "$PATCH")
+    [ -n "$commit" ] || commit="last commit touching ${files% }: $(git -C "$REPO" log -1 --format='%h %s' "$BRANCH" -- $files 2>/dev/null || echo 'no commit found - the files may have been renamed')"
+    echo "ALREADY-LANDED $PATCH"
+    echo "  every line this patch adds is already on $BRANCH, so it would apply them twice; landed by: $commit"
+    return 0
+  fi
   echo "DOES-NOT-APPLY $PATCH"
+  echo "  the branch does not carry these changes and they do not fit it either - re-cut against $tip"
   sed 's/^/  /' /tmp/did-it-land.err | head -10
   return 1
 }
@@ -117,8 +193,16 @@ self_test() {
   [ "$rc" -eq 1 ] && grep -q 'DOES-NOT-APPLY' <<<"$out" || { echo "FAIL: a patch against another tree was not refused ($rc)"; bad=$((bad+1)); }
   git -C "$d/r" checkout -q -- a.txt
 
+  # THE CASE THAT USED TO READ LIKE A FAILURE: the patch really was landed, so it cannot apply again. The tool
+  # must say so and name the commit, not leave a reader to run a second command to find out.
+  ( cd "$d/r" && git checkout -q -- . && git apply "$d/fits.patch" && git add -A && git commit -qm "land the patch" )
+  local landed_sha; landed_sha=$(git -C "$d/r" rev-parse --short HEAD)
+  out=$("$0" --repo "$d/r" --patch "$d/fits.patch"); rc=$?
+  [ "$rc" -eq 0 ] && grep -q '^ALREADY-LANDED' <<<"$out" && grep -q "$landed_sha" <<<"$out" \
+    || { echo "FAIL: a patch already on the branch was not reported ALREADY-LANDED with its commit ($rc): $out"; bad=$((bad+1)); }
+
   if [ "$bad" -eq 0 ]; then
-    echo "self-test: a commit on main lands, a commit on a side branch does not, a sha this clone never saw is unknown, a patch that fits is clean with its sha256, and a patch against another tree is refused"
+    echo "self-test: a commit on main lands, a commit on a side branch does not, a sha this clone never saw is unknown, a patch that fits is clean with its sha256, a patch against another tree is refused, and a patch already on the branch says ALREADY-LANDED and names the commit"
     return 0
   fi
   echo "self-test: $bad case(s) did not behave"

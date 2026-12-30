@@ -16,9 +16,16 @@ ancestor of the branch), `NOT-LANDED` (in this clone, not on the branch - the ca
 `UNKNOWN` (this clone has never seen the object: a sha that was never pushed, which is itself the answer when the
 sender still holds the bytes). Exit 1 if any line is not `LANDED`.
 
-**A patch.** A patch is not a commit, so ancestry cannot answer for it. This prints the patch's sha256 and whether
-it still applies clean to the branch tip: `APPLIES-CLEAN` or `DOES-NOT-APPLY` with the reason. A patch that has
-already landed does not apply any more, and that is the honest answer - check the commit list for the landing.
+**A patch.** A patch is not a commit, so ancestry cannot answer for it. This prints the patch's sha256 and one of
+three answers:
+
+- `APPLIES-CLEAN` - these bytes are not in the tree and they fit it.
+- `ALREADY-LANDED` - every line the patch adds is already on the branch, so it would apply them twice. The tool
+  names the commit that put them there, found by asking git which commit introduced the patch's longest added
+  line. This is a pass, not a failure: a landed patch cannot apply again, and the reader should not have to run a
+  second command to learn that.
+- `DOES-NOT-APPLY` - the branch does not carry these changes and they do not fit it either. That one is a real
+  answer: re-cut against the tip the line names.
 
 **A stamp.** For a repository this machine cannot read, `--stamp` prints the live build stamp and says what it is
 worth in the same breath: a stamp corroborates that a publish happened, and it never proves a commit. A private
@@ -28,11 +35,14 @@ a tree check.
 ## The procedure, when a route changes hands
 
 1. Fetch the branch, and note its tip - the answer is only true for the tree you read: `git fetch origin main`,
-   `git rev-parse --short origin/main`.
+   `git rev-parse --short origin/main`. Run `--patch` in a CLEAN checkout of that branch: `git apply --check` reads
+   the working tree, so a worktree that already has the patch applied will report it as not applying while the
+   branch does not carry it yet. `--commits` has no such requirement, because it reads the object store.
 2. Put every sha you believe you sent in a file and run `--commits`. `UNKNOWN` lines are the ones to ask about
    first: they were never in this clone, so nothing here can say they landed.
 3. For each patch still in hand, run `--patch`. `APPLIES-CLEAN` means those bytes are not in the tree yet;
-   `DOES-NOT-APPLY` after a landing is expected, so cross-check the commit list before re-sending.
+   `ALREADY-LANDED` names the commit that landed them, so nothing is re-sent; `DOES-NOT-APPLY` means the change is
+   in neither the tree nor the patch's reach, and it is the one to re-cut.
 4. For a private repository, `--stamp` the host and write down what the lane that cut it reported. Say
    "accounted for by that lane" rather than "landed".
 5. Anything still in doubt goes back to its author for a re-send, with the patch's sha256 so the re-send can be
