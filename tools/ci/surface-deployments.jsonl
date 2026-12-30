@@ -1806,3 +1806,4 @@
 {"surface":"orion-2t5","deployment_id":"9b4e3159-2ef9-4682-a01e-96c766187b4c","commit":"288c289b0488f81e16b86be60c8faaf24d800ddd","by":"host-watch","deployed_from":"aethongroup/orion-web","workflow":"heads","at":"2026-12-30T17:23:03.962Z"}
 {"surface":"datum-dl","deployment_id":"80023e35-9170-4687-8d6e-613c7cd4365f","commit":"c993469e879093e1b7bb6f9775083990f5720759","run_id":52815267777,"workflow":"downloads-page.yml","at":"2026-12-30T18:50:07.808Z"}
 {"surface":"datum-dl","deployment_id":"5c455f54-237b-4435-b550-297a0f6fa7b7","commit":"c993469e879093e1b7bb6f9775083990f5720759","run_id":52818643140,"workflow":"downloads-page.yml","at":"2026-12-30T19:09:43.134Z"}
+{"surface":"datum-dl","deployment_id":"4032518a-2b8c-41fb-9d83-3bc8dd3c9255","commit":"e25bcb977655864b285a02ba1fba4fb1e448870c","run_id":52852843829,"run_conclusion":"failure","failed_step":"The host serves the bytes this run built","workflow":"downloads-page.yml","at":"2026-12-30T22:39:56.606Z"}
