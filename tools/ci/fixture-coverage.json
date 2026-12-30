@@ -4189,6 +4189,18 @@
    "state": "cases",
    "unbacked_delegations": []
   },
+  "tools/release/payload-ahead-of-site.mjs": {
+   "backed": null,
+   "cases": 5,
+   "covered": [],
+   "declared": null,
+   "kind": "suite",
+   "refusals": 5,
+   "region": "f7f4171eb6862dcc",
+   "state": "cases",
+   "unbacked_delegations": [],
+   "unreadable": []
+  },
   "tools/release/payload-file-guard.sh": {
    "backed": null,
    "cases": 6,

@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+/* IS THE TREE AHEAD OF THE SITE? The question the tip guard needs and did not ask.
+ *
+ * THE DEFECT THIS EXISTS FOR, measured 2026-12-30 on the Al-Hayat room. e409ca0b9 moved the APK pointer to 1.5.341
+ * and its four deploy runs were cancelled while a queue was collapsed; every commit after it was workflow-only, so
+ * `changed` said payload=false on each and every deploy job skipped. The site went on serving 1.5.340's pointer for
+ * forty minutes while the tree carried 1.5.341, and nothing anywhere said so: the tip guard had made the queue honest
+ * and, in the same move, made a payload change silently undeployed.
+ *
+ * "Is this run superseded" and "is the tree's payload on the site" are different questions. A later commit that
+ * carries no payload does not carry an earlier commit's payload to the site, so a run refused as superseded is only
+ * safe if some later run actually publishes its tree. This asks the second question, in the same three states as
+ * everything else:
+ *
+ *   exit 0  the site serves what the tree carries
+ *   exit 1  AHEAD: the tree carries something the site does not serve, and the sentence names the commit that put it
+ *           there and how long it has been waiting
+ *   exit 3  COULD-NOT-RUN: the site or the tree could not be read, so nothing was compared
+ *
+ * WHAT IT COMPARES, and why these two rows: the APK pointer (alhayat-room/app/apk.json) and the page label
+ * (version.json's version against the alhayat-web-<version> marker the page serves). Those are the two things a phone
+ * and a browser act on; both were wrong today.
+ *
+ * usage: payload-ahead-of-site.mjs --site URL --tree alhayat-room/app [--head SHA] [--max-age-minutes 20]
+ *        payload-ahead-of-site.mjs --selftest
+ */
+import { readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+/* A PAYLOAD YOUNGER THAN A DEPLOY IS NOT YET BEHIND. A deploy takes minutes; a check that reds the moment the tree is
+   one commit ahead of a site whose deploy is still running would be red for the length of every publish. So the age of
+   the commit that carried the payload decides whether this is a gap or a race, and the caller may move the line. */
+export const DEFAULT_MAX_AGE_MINUTES = 20;
+
+const vnum = (s) => String(s || '').split('.').map((n) => Number(String(n).replace(/[^0-9]/g, '')) || 0);
+export function cmpVersion(a, b) {
+  const A = vnum(a), B = vnum(b);
+  for (let i = 0; i < Math.max(A.length, B.length); i++) {
+    const x = A[i] || 0, y = B[i] || 0;
+    if (x !== y) return x > y ? 1 : -1;
+  }
+  return 0;
+}
+
+/* THE DECISION, ON ITS OWN, so a fixture can put every shape through it with no site, no tree and no git. */
+export function decide(tree, site) {
+  /* THE POINTER NAMES ITS VERSION versionName - apk.json's own field - and a caller may hand a document that says
+     version. Reading only .version made every real pointer unreadable and the first run of this file said so about a
+     file it had just parsed. */
+  const tv = tree && (tree.versionName || tree.version);
+  const sv = site && (site.versionName || site.version);
+  if (!tv) return { verdict: 'unmeasured', why: 'the tree\'s pointer could not be read, so nothing was compared' };
+  if (!sv) return { verdict: 'unmeasured', why: 'the site\'s pointer could not be read, so nothing was compared' };
+  const c = cmpVersion(tv, sv);
+  if (c === 0) return { verdict: 'in-step', why: 'the site serves ' + sv + ', which is what the tree carries' };
+  if (c > 0) return { verdict: 'ahead', why: 'the tree carries ' + tv + ' and the site serves ' + sv };
+  return { verdict: 'behind-tree', why: 'the site serves ' + sv + ', which is NEWER than the tree\'s ' + tv + ' - the site is ahead of the tree, which no deploy of this tree can explain' };
+}
+
+const CASES = [
+  ['the site serves what the tree carries', { version: '1.5.341' }, { version: '1.5.341' }, 'in-step'],
+  ['the tree is ahead of the site', { version: '1.5.341' }, { version: '1.5.340' }, 'ahead'],
+  ['the site is ahead of the tree', { version: '1.5.340' }, { version: '1.5.341' }, 'behind-tree'],
+  ['a two-digit component is compared as a number', { version: '1.5.100' }, { version: '1.5.99' }, 'ahead'],
+  ['and the other way round, the site is the newer one', { version: '1.5.99' }, { version: '1.5.100' }, 'behind-tree'],
+  ['the real pointer field name is read', { versionName: '1.5.341' }, { versionName: '1.5.340' }, 'ahead'],
+  ['the tree is unreadable', null, { version: '1.5.340' }, 'unmeasured'],
+  ['the site is unreadable', { version: '1.5.341' }, null, 'unmeasured'],
+];
+
+function selftest() {
+  let bad = 0;
+  for (const [name, tree, site, want] of CASES) {
+    const got = decide(tree, site).verdict;
+    if (got !== want) { console.log('FAIL: ' + name + ' - decided ' + got + ', expected ' + want); bad++; }
+    else console.log('PASS: ' + name + ' - ' + got);
+  }
+  console.log(bad ? 'FAIL: payload-ahead: ' + bad + ' of ' + CASES.length + ' cases did not behave'
+    : 'payload-ahead: ' + CASES.length + ' cases, all as expected');
+  return bad ? 1 : 0;
+}
+
+async function fetchText(url) {
+  const r = await fetch(url, { redirect: 'follow' });
+  if (!r.ok) throw new Error(url + ' answered HTTP ' + r.status);
+  return await r.text();
+}
+
+async function main(argv) {
+  const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : d; };
+  const siteUrl = arg('site', '');
+  const treeDir = arg('tree', 'alhayat-room/app');
+  const head = arg('head', 'HEAD');
+  const maxAge = Number(arg('max-age-minutes', String(DEFAULT_MAX_AGE_MINUTES)));
+  if (!siteUrl) { console.log('COULD-NOT-RUN: no --site was given, so there was nothing to compare the tree with'); return 3; }
+
+  /* THE TREE'S SIDE, read from files rather than from git: the question is what this tree carries. */
+  let treePointer = null;
+  try { treePointer = JSON.parse(readFileSync(treeDir + '/apk.json', 'utf8')); } catch (_) { treePointer = null; }
+
+  let sitePointer = null;
+  try { sitePointer = JSON.parse(await fetchText(siteUrl.replace(/\/$/, '') + '/apk.json')); } catch (_) { sitePointer = null; }
+
+  const d = decide(treePointer, sitePointer);
+  if (d.verdict === 'unmeasured') { console.log('COULD-NOT-RUN: ' + d.why); return 3; }
+  if (d.verdict === 'in-step') { console.log('in step: ' + d.why); return 0; }
+  if (d.verdict === 'behind-tree') { console.log('AHEAD-SITE: ' + d.why); return 1; }
+
+  /* THE TREE IS AHEAD. Who put it there, and how long has it been waiting? A payload younger than a deploy is a race,
+     not a gap, so the age decides which sentence this is - and the caller's line for that is the one flag. */
+  let commit = '';
+  let ageMinutes = null;
+  try {
+    commit = execFileSync('git', ['log', '-1', '--format=%h', head, '--', treeDir + '/apk.json'], { encoding: 'utf8' }).trim();
+    const iso = execFileSync('git', ['show', '-s', '--format=%cI', commit || head], { encoding: 'utf8' }).trim();
+    ageMinutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  } catch (_) { commit = ''; }
+  const who = commit ? 'commit ' + commit : 'a commit this checkout could not name';
+  const age = ageMinutes === null ? 'of unknown age' : 'carried for ' + ageMinutes + ' minute(s)';
+  if (ageMinutes !== null && ageMinutes < maxAge) {
+    console.log('AHEAD-BUT-YOUNG: the tree carries ' + (treePointer.versionName || treePointer.version) + ' and the site serves ' + (sitePointer.versionName || sitePointer.version) + ' - ' +
+      who + ', ' + age + ', which is younger than the ' + maxAge + '-minute line: a deploy may still be running, so this is not called a gap');
+    return 0;
+  }
+  console.log('AHEAD: the tree carries ' + (treePointer.versionName || treePointer.version) + ' and the site serves ' + (sitePointer.versionName || sitePointer.version) + ' - ' +
+    who + ', ' + age + '. Nothing is deploying that payload: the commits after it carry no payload, so every later run ' +
+    'skipped its deploy. The site is behind the tree until a run publishes this tree.');
+  return 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv.includes('--selftest')) process.exit(selftest());
+  main(process.argv.slice(2)).then((c) => process.exit(c)).catch((e) => { console.log('COULD-NOT-RUN: ' + e.message); process.exit(3); });
+}

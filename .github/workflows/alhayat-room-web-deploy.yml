@@ -116,6 +116,35 @@ jobs:
           line='**This run published nothing.** This tree is already what the site serves, and no file under alhayat-room/deploy or alhayat-room-android-src changed, so the deploy, the APK cut and the readback were skipped. The checks above ran and their verdicts stand; this run says nothing about the site.'
           printf '%s\n' "$line" >> "$GITHUB_STEP_SUMMARY"
           printf '%s\n' "$line"
+      - name: The tree is not ahead of the site
+        # A SKIPPED DEPLOY IS ONLY SAFE IF SOMETHING ELSE PUBLISHES THIS TREE. The tip guard made the queue honest and
+        # in the same move made a payload change silently undeployed: e409ca0b9 moved the APK pointer to 1.5.341, its
+        # runs were refused or cancelled as superseded, and every commit after it was workflow-only - so `changed` said
+        # payload=false on each and every deploy job skipped, while the site served 1.5.340's pointer for forty
+        # minutes and nothing said so. This asks the other question: not "is this run superseded" but "does the site
+        # serve what this tree carries". A tree ahead of the site is a HOLD naming the commit that put it there.
+        #
+        # IT RUNS ONLY WHEN THE PAYLOAD DID NOT MOVE. A push that carries the payload deploys it; this is for the pushes
+        # that carry nothing and would otherwise end green with the site quietly behind.
+        if: steps.ask.outputs.payload != 'true'
+        shell: bash
+        run: |
+          set -uo pipefail
+          rc=0
+          node tools/release/payload-ahead-of-site.mjs --site https://alhayat-room.aethongroup.workers.dev \
+            --tree alhayat-room/app --head "$GITHUB_SHA" > /tmp/ahead.txt 2>&1 || rc=$?
+          cat /tmp/ahead.txt
+          case "$rc" in
+            0) tail -1 /tmp/ahead.txt >> "$GITHUB_STEP_SUMMARY" ;;
+            3) echo "COULD-NOT-RUN: the site or the tree could not be read, so whether this tree is ahead of the site was not measured - this run deployed nothing and cannot say the site is in step"
+               echo "COULD-NOT-RUN: the tree-versus-site comparison could not be made this run" >> "$GITHUB_STEP_SUMMARY" ;;
+            1) echo "::error title=HOLD - the tree is ahead of the site::$(tail -1 /tmp/ahead.txt)"
+               tail -1 /tmp/ahead.txt >> "$GITHUB_STEP_SUMMARY"
+               exit 1 ;;
+            *) echo "COULD-NOT-RUN: the comparison exited $rc, which is not one of its verdicts, so nothing was compared"
+               echo "COULD-NOT-RUN: the tree-versus-site comparison returned an unrecognised code ($rc)" >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+
   # THE CHECKS RUN ON EVERY PUSH, INCLUDING A PUSH THAT TOUCHES NOTHING BUT A CHECK. No secrets, no account,
   # nothing published: this job exists so that a change to the thing that decides can make the workflow say
   # something different.
