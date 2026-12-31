@@ -3007,6 +3007,13 @@ jobs:
       # a failed leg. This reads the callers statically, so the next required flag names the callers nobody updated
       # at the moment it lands. The self-test runs first: a caller without the flag and a caller whose flags cannot
       # be read both have to be refused, or this is a check that agrees with whatever it is looking at.
+      # THE BODY WRITER'S OWN SELF-TEST RUNS HERE, because a self-test nothing runs is a file with opinions. It
+      # sat red on main from 13:28Z - eight cases failing because it compared the checkout's HEAD against a tag
+      # another lane controls - and no workflow ran it, so a rule that took five callers with it landed behind a
+      # gate that was already broken and nobody could see it. The fixture now owns its tag and its commit.
+      - name: The body writer's own self-test passes
+        run: |
+          bash tools/ci/gate-step.sh 'The body writer refuses a call with no commit, keeps another lane'"'"'s line, and catches a line its write loses' bash tools/release/rewrite-body-test.sh
       - name: The caller check still refuses a caller without the flag, and one it cannot read
         run: |
           bash tools/ci/gate-step.sh 'The caller check still refuses a caller without the flag, and one it cannot read' node tools/release/rewrite-body-callers.mjs --self-test
