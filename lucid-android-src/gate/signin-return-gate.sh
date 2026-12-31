@@ -304,10 +304,18 @@ AFTER_R=$(adb_t exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
 TOOK=$(adb_t logcat -d 2>/dev/null | grep -c 'signin uri taken' || true)
 echo "  the app's own log lines saying it took the URI: ${TOOK:-0}"
 adb_t logcat -d 2>/dev/null | grep 'signin uri taken' | tail -2 | sed 's/^/  log: /'
-if [ "$BEFORE_R" = "$AFTER_R" ]; then
-  fail "a lucid://auth URI carrying an error reached the app and the screen is identical before and after ($BEFORE_R): the link was delivered and dropped, so a person arriving on a stale sign-in link sees a screen that looks untouched (return-04b-refusal.png)"
+# TWO SIGNALS, AND BOTH ARE REQUIRED, because on 31 Dec 2026 this check passed on a build that dropped the
+# URI: run 52971398926 compared two frames of LUCID's home screen, which animates, and called the animation
+# a refusal. The app's own log line is the signal that it took the URI at all, and the screen change is the
+# signal that a person saw something. A pass needs both; either one alone is a guess about what moved.
+if [ "${TOOK:-0}" -lt 1 ] && [ "$BEFORE_R" = "$AFTER_R" ]; then
+  fail "a lucid://auth URI carrying an error reached the app, the app logged nothing about taking it, and the screen is identical before and after ($BEFORE_R): the link was delivered and dropped (return-04b-refusal.png)"
+elif [ "${TOOK:-0}" -lt 1 ]; then
+  fail "a lucid://auth URI carrying an error reached the app and the screen changed ($BEFORE_R -> $AFTER_R), but the app logged no line saying it took the URI, so what moved may be this app's animation and not a refusal: the check needs both signals and has one (return-04b-refusal.png)"
+elif [ "$BEFORE_R" = "$AFTER_R" ]; then
+  fail "the app logged that it took the lucid://auth URI, and the screen is identical before and after ($BEFORE_R): it took the link and showed the person nothing"
 else
-  ok "a lucid://auth URI carrying an error changed the screen ($BEFORE_R -> $AFTER_R): the app did something with the link instead of dropping it"
+  ok "the app logged that it took the lucid://auth URI and the screen changed ($BEFORE_R -> $AFTER_R): the link reached the handler and something was drawn for it"
 fi
 
 # ---------------------------------------------------------------------------------------------------
