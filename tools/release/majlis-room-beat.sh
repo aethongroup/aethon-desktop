@@ -45,6 +45,42 @@ else
   sleep 7
   adb shell uiautomator dump /sdcard/home3.xml >/dev/null 2>&1 || true
   adb pull /sdcard/home3.xml /tmp/home3.xml >/dev/null 2>&1 || true
+  # WHOSE ROOM IS THIS? The app's own session line and this beat's curl must be two different guests. If they are the
+  # same, the app did not walk into a room - it is the room's owner looking at its own room - and every assertion below
+  # would be theatre (main's ruling, 31 Dec 2026). The app logs the id it holds as a hash and never the value; the same
+  # hash is computed here from the curl jar's own cookie, so the two can be compared without either value reaching a log.
+  APPID=$(adb logcat -d 2>/dev/null | grep -o 'session[^\n]*valueHash=[0-9a-f]*' | tail -1 | sed 's/.*valueHash=//' || true)
+  if [ -z "$APPID" ]; then
+    adb shell am force-stop app.majlis >/dev/null 2>&1
+    adb shell am start -n app.majlis/.MainActivity >/dev/null 2>&1
+    sleep 5
+    APPID=$(adb logcat -d 2>/dev/null | grep -o 'session[^\n]*valueHash=[0-9a-f]*' | tail -1 | sed 's/.*valueHash=//' || true)
+  fi
+  CURLID=$(python3 -c "
+import sys
+def jh(s):
+    h = 0
+    for ch in s:
+        h = (31 * h + ord(ch)) & 0xFFFFFFFF
+    return format(h, 'x')
+v = ''
+for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
+    if line.startswith('#') or not line.strip():
+        continue
+    p = line.rstrip(chr(10)).split(chr(9))
+    if len(p) >= 7 and p[5] == 'mj_uid':
+        v = p[6]
+print(jh(v) if v else '')
+" "$SEED/owner.jar" 2>/dev/null || true)
+  echo "identities: the app holds ${APPID:-<unread>}; the beat's curl holds ${CURLID:-<unread>} (java String.hashCode, the same shape the app logs)"
+  if [ -z "$APPID" ] || [ -z "$CURLID" ]; then
+    echo "COULD-NOT-RUN: one of the two identities could not be read (app '${APPID:-<none>}', curl '${CURLID:-<none>}'), so whether this room belongs to the app or to someone else was not measured - and nothing below it would be evidence."; exit 3
+  fi
+  if [ "$APPID" = "$CURLID" ]; then
+    echo "FAIL: the app and the beat's curl are the SAME identity (valueHash $APPID). The room's owner is the guest installed on the device, so the app never walked into a room - it opened its own - and every assertion after this line would be theatre. The cause is the beat seeding the room from an identity the app also holds, not the app."
+    exit 1
+  fi
+  echo "PASS: the room belongs to one guest and the app is another, so what follows is a student walking into someone else's room"
   echo "the home after seeding: $(python3 -c "import re;x=open('/tmp/home3.xml',encoding='utf-8').read();print(' | '.join(re.findall(r'text=\"([^\"]+)\"',x)[:14]))" 2>/dev/null || echo '<none>')"
   TAP3=$(python3 tools/release/first-room-card-tap.py /tmp/home3.xml --exact "Room screen proof" || true)
   # A NEW ROOM IS NOT NECESSARILY ABOVE THE FOLD. The hierarchy carries only what is drawn, so a card below the visible
