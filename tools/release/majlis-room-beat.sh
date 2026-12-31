@@ -29,17 +29,38 @@ CODE=$(curl -s -c "$SEED/owner.jar" -b "$SEED/owner.jar" -X POST -H 'Content-Typ
   -d '{"name":"Room screen proof","subject":"proof","joinMode":"request"}' "$MAPI/rooms" \
   | python3 -c "import sys,json;print(json.load(sys.stdin).get('room',{}).get('code',''))" 2>/dev/null || true)
 echo "seeded room for this beat: ${CODE:-<none>}"
+# THE ROOM THIS BEAT MADE IS DELETED WHEN THE BEAT ENDS, however it ends. Main's ruling is that the room list is the
+# first thing he opens and a dozen rooms called "Room screen proof" would make a finished app read as a test bench. A
+# single fixed room cannot carry this proof: the owner of a room is whoever created it, and that identity is a cookie
+# this run cannot hold between runs, so the owner has to be this run's own guest. What keeps the list clean is therefore
+# the trap, not a fixed code.
+if [ -n "$CODE" ]; then
+  trap 'curl -s -c "$SEED/owner.jar" -b "$SEED/owner.jar" -X DELETE "$MAPI/rooms/$CODE" >/dev/null 2>&1 || true' EXIT
+fi
 if [ -z "$CODE" ]; then
-  echo "COULD-NOT-RUN: the demo server did not answer the create-room call, so this run had no room to enter and nothing here is evidence about the room screen."
+  echo "COULD-NOT-RUN: the demo server did not answer the create-room call, so this run had no room to enter and nothing here is evidence about the room screen."; exit 3
 else
   adb shell am force-stop app.majlis >/dev/null 2>&1
   adb shell am start -n app.majlis/.MainActivity >/dev/null 2>&1
   sleep 7
   adb shell uiautomator dump /sdcard/home3.xml >/dev/null 2>&1 || true
   adb pull /sdcard/home3.xml /tmp/home3.xml >/dev/null 2>&1 || true
+  echo "the home after seeding: $(python3 -c "import re;x=open('/tmp/home3.xml',encoding='utf-8').read();print(' | '.join(re.findall(r'text=\"([^\"]+)\"',x)[:14]))" 2>/dev/null || echo '<none>')"
   TAP3=$(python3 tools/release/first-room-card-tap.py /tmp/home3.xml --exact "Room screen proof" || true)
+  # A NEW ROOM IS NOT NECESSARILY ABOVE THE FOLD. The hierarchy carries only what is drawn, so a card below the visible
+  # list is absent from it - which is not the same as a room that is not there. Scroll the way a person would, and look
+  # again before saying the room was never opened.
+  for i in 1 2 3 4 5; do
+    if [ -n "$TAP3" ]; then break; fi
+    adb shell input swipe 540 1400 540 500 120 >/dev/null 2>&1
+    sleep 1
+    adb shell uiautomator dump /sdcard/home3.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/home3.xml /tmp/home3.xml >/dev/null 2>&1 || true
+    TAP3=$(python3 tools/release/first-room-card-tap.py /tmp/home3.xml --exact "Room screen proof" || true)
+  done
+  echo "the seeded room's card at: ${TAP3:-<none>}"
   if [ -z "$TAP3" ]; then
-    echo "COULD-NOT-RUN: the seeded room's card was not in the home hierarchy, so the room screen was never opened."
+    echo "COULD-NOT-RUN: the seeded room's card was not in the home hierarchy, before or after scrolling, so the room screen was never opened."; exit 3
   else
     adb shell input tap $TAP3 >/dev/null 2>&1
     sleep 5
@@ -48,7 +69,7 @@ else
     echo "gate for the seeded room: $(python3 -c "import re;x=open('/tmp/gate3.xml',encoding='utf-8').read();print(' | '.join(re.findall(r'text=\"([^\"]+)\"',x)[:6]))" 2>/dev/null || echo '<none>')"
     JOIN3=$(python3 tools/release/first-room-card-tap.py /tmp/gate3.xml --exact "Send join request" || true)
     if [ -z "$JOIN3" ]; then
-      echo "COULD-NOT-RUN: the seeded room's gate had no Send join request button, so no request was made."
+      echo "COULD-NOT-RUN: the seeded room's gate had no Send join request button, so no request was made."; exit 3
     else
       adb shell input tap $JOIN3 >/dev/null 2>&1
       sleep 6
@@ -59,7 +80,7 @@ else
         | python3 -c "import sys,json;d=json.load(sys.stdin);r=[q for q in (d.get('requests') or []) if q.get('status')=='pending'];print(r[0]['id'] if r else '')" 2>/dev/null || true)
       echo "the owner's pending request: ${REQ:-<none>}"
       if [ -z "$REQ" ]; then
-        echo "COULD-NOT-RUN: the student's join never reached the owner's request list, so there was nothing to accept."
+        echo "COULD-NOT-RUN: the student's join never reached the owner's request list, so there was nothing to accept."; exit 3
       else
         curl -s -c "$SEED/owner.jar" -b "$SEED/owner.jar" -X POST -H 'Content-Type: application/json' \
           -d '{"action":"accept"}' "$MAPI/rooms/$CODE/requests/$REQ" >/dev/null
@@ -88,7 +109,7 @@ else
         SENDAT=$(python3 -c 'import xml.etree.ElementTree as ET;r=[n.get("bounds") for n in ET.parse("/tmp/room1.xml").iter() if n.get("content-desc")=="Send"];v=r[0].replace("[","").replace("]","").split(",") if r else None;print((int(v[0])+int(v[2]))//2,(int(v[1])+int(v[3]))//2) if v else None' 2>/dev/null || true)
         echo "send button at: ${SENDAT:-<none>}"
         if [ -z "$MSGAT" ] || [ -z "$SENDAT" ]; then
-          echo "COULD-NOT-RUN: the room drew without a composer or without a send button in the hierarchy, so nothing was typed and nothing was posted."
+          echo "COULD-NOT-RUN: the room drew without a composer or without a send button in the hierarchy, so nothing was typed and nothing was posted."; exit 3
         else
           adb shell input tap $MSGAT >/dev/null 2>&1
           sleep 1
@@ -117,7 +138,7 @@ else
           adb pull /sdcard/home4.xml /tmp/home4.xml >/dev/null 2>&1 || true
           TAP4=$(python3 tools/release/first-room-card-tap.py /tmp/home4.xml --exact "Room screen proof" || true)
           if [ -z "$TAP4" ]; then
-            echo "COULD-NOT-RUN: after the restart the seeded room's card was not on the home, so the room was not reopened."
+            echo "COULD-NOT-RUN: after the restart the seeded room's card was not on the home, so the room was not reopened."; exit 3
           else
             adb shell input tap $TAP4 >/dev/null 2>&1
             sleep 5
