@@ -892,6 +892,13 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ needs.build.outputs.payload_version }}
+          # THE STEP SHELLS OUT TO gh, SO IT NEEDS A TOKEN IN ITS OWN ENV. Every other gh call in this workflow
+          # carries RELEASE_TOKEN; this one carried nothing, and on run 52951564872 it did the right thing and
+          # refused: "To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable."
+          # It failed in two seconds on a package that had already built, which reads as a broken step rather
+          # than a missing variable. RELEASE_TOKEN rather than github.token because the release is a DRAFT
+          # until the family is complete, and a draft is what this step uploads to.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           VERSION="${VERSION:-}"
@@ -961,6 +968,15 @@ jobs:
       # only when no release exists behind it, because deleting a tag a release points at would leave the
       # release untagged instead of cleaning up after a failed run.
       - name: Delete the tag if this run did not publish
+        # FOUR OUTCOMES, NOT TWO, and every one of them says which it is. The rule used to be inline here as
+        # "gh release view succeeded, so a release exists, so the tag stays" - and `gh release view` SUCCEEDS FOR
+        # A DRAFT. Measured 2026-12-31: cortex-desktop-v5.162.45 outlived the draft it was created for, so a retry
+        # would meet a tag with no release behind it. The same step also fell through to "no tag to delete" when
+        # the read itself failed, which is a gate going quiet when it cannot look.
+        #
+        # The logic lives in tools/release/desk-tag-cleanup.sh so it can be proved with a fake gh in four cases
+        # (published, draft, absent, unreadable) instead of being a paragraph of bash only a run can exercise:
+        # tools/release/desk-tag-cleanup.test.sh runs all four, and two faults were planted to watch it go red.
         if: always() && inputs.publish == 'true'
         shell: bash
         env:
@@ -969,18 +985,7 @@ jobs:
         run: |
           set -uo pipefail
           if [ -z "${VERSION:-}" ]; then echo "no payload version was reported, so this run created no tag"; exit 0; fi
-          TAG="cortex-desktop-v$VERSION"
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "release $TAG exists, so its tag stays: nothing to clean up"
-            exit 0
-          fi
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
-            # release-mutation: orphan-tag - the release read above says no release of that name exists, so this tag has published nothing
-            gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" >/dev/null
-            echo "deleted tag $TAG: this run created it and published no release"
-          else
-            echo "no tag $TAG to delete"
-          fi
+          bash tools/release/desk-tag-cleanup.sh "cortex-desktop-v$VERSION" --repo "$GITHUB_REPOSITORY"
       - name: Every secret this run needed was read through the guard
         # SAME CONDITION AS THE READ IT ASSERTS ON. This was `always()`, so a publish=false run - which
         # skips the guarded read AND the checkout the script lives in - ran the assertion against a file
