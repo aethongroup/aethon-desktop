@@ -1,8 +1,12 @@
 name: Shell blocks that do not parse
 
-# REPORT-ONLY, AND ITS OWN FILE ON PURPOSE. A signal added to a workflow that is already red on most pushes inherits the
-# red and nobody learns anything from it. This one never fails the run: it prints what it measured, and the day it should
-# start failing is a decision made with the number in front of it.
+# A GATE, IN ITS OWN FILE ON PURPOSE. A signal added to a workflow that is already red on most pushes inherits the red and
+# nobody learns anything from it.
+#
+# It is a gate rather than a report because its baseline is zero and it has been proved to fail on the planted bug: a
+# leftover `exit 1` and `fi` under a replaced check. Any finding it produces from here is a regression a commit
+# introduced. One thing it must never do is fail on a block it SKIPPED: a step that declares another shell is a
+# measurement gap, not a defect, and a gate that reds on its own blindness gets switched off within a week.
 #
 # Why it exists: on 31 Dec 2026 the majlis cut went red twice because a check was replaced by slicing the workflow text
 # from its first FAIL line, leaving the old block's trailing `exit 1` and `fi` under the new one. The step printed PASS
@@ -36,8 +40,6 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          # Report-only: the exit code is recorded and printed, never propagated. A checker that reds on its first night
-          # gets switched off, and then the number stops being visible.
           set +e
           python3 tools/ci/workflow-block-syntax.py .github/workflows/*.yml > /tmp/blocks.txt 2>&1
           rc=$?
@@ -50,10 +52,19 @@ jobs:
             tail -1 /tmp/blocks.txt
             echo '```'
             echo ""
-            echo "checker exit code: $rc (report-only: this job stays green either way)"
+            echo "checker exit code: $rc"
             grep '^FAIL: \|^REVIEW: ' /tmp/blocks.txt | head -40 || true
             echo ""
             echo "Blocks whose step declares another shell (pwsh, python, cmd) are skipped rather than parsed as bash: a"
-            echo "PowerShell step read by bash produces a syntax error about PowerShell existing, not about a broken workflow."
+            echo "PowerShell step read by bash produces a syntax error about PowerShell existing, not about a broken"
+            echo "workflow. A skip is a measurement note and is never a failure."
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "report-only: the checker answered $rc"
+          if [ "$rc" -eq 1 ]; then
+            echo "::error::a shell block in .github/workflows does not parse, or a block prints PASS and then exits non-zero. The FAIL and REVIEW lines above name each one, and the step summary carries the counts."
+            exit 1
+          fi
+          if [ "$rc" -eq 3 ]; then
+            echo "::error::COULD-NOT-RUN: the checker measured nothing at all, which is not a pass."
+            exit 3
+          fi
+          echo "PASS: every shell block in .github/workflows parses, and none prints PASS and then exits non-zero. The skipped count is in the summary; a skipped block is not a finding."
