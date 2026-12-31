@@ -209,6 +209,16 @@ jobs:
           # free-tag job and by the publisher; this hands it to the one call that names the commit.
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: bash tools/release/build-lucid-desktop-linux.sh
+      # THE BUILD HAS TO BE ABLE TO TELL US WHY IT DIED. The archive route answers 404 on every form of its URL
+      # and this job page's panel keeps only the last few thousand characters, so a failure that happens earlier
+      # is unreadable after the fact - which is how two causes in a row were guessed from a truncated tail and
+      # both were wrong. The build writes its own log (build-lucid-desktop-linux.sh, LUCID_BUILD_LOG); this reads
+      # it and puts the FIRST line that is a failure into the summary with a marker of its own. A log that was
+      # never written is said out loud, because an empty box reads as fine.
+      - name: Say why the build failed
+        if: failure()
+        shell: bash
+        run: bash tools/release/say-why-linux-build-failed.sh
       - name: The window dots carry no glyph in any state
         shell: bash
         run: |
