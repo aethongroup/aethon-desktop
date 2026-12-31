@@ -34,6 +34,12 @@ chmod +x "$T/bin/gh"
 export PATH="$T/bin:$PATH"
 export STUB_BODY="$T/body.md"
 
+# EVERY CASE THAT EXPECTS A WRITE NOW PASSES --commit, because the script refuses to write a body that names no
+# commit. HEAD of the checkout is the honest stand-in for "the tree these bytes were built from": release-body.mjs
+# resolves it in this checkout, which is the only thing it asks of a commit.
+HEAD=$(git rev-parse HEAD 2>/dev/null || true)
+[ -n "$HEAD" ] || { echo "COULD-NOT-RUN: no HEAD in this checkout, so a commit to name could not be produced"; exit 3; }
+
 n=0 bad=0
 case_() { # <name> <want rc> <must contain> <lines...>
   local name=$1 want=$2 must=$3; shift 3
@@ -49,14 +55,14 @@ case_() { # <name> <want rc> <must contain> <lines...>
 #    install line was there and the desktop write removed it.
 printf 'installed: this publish installed these bytes on an Android emulator and read versionName 0.1.13 back.\nFERRY desktop 0.1.12, built from the shell v7393a06.\n' > "$STUB_BODY"
 case_ "another lane's line survives the write" 0 "kept: all 2 line(s)" \
-  --repo o/r --tag ferry-v0.1.13 --line 'desktop: FERRY desktop 0.1.13, built from the shell v7393a06.'
+  --commit "$HEAD" --repo o/r --tag ferry-v0.1.13 --line 'desktop: FERRY desktop 0.1.13, built from the shell v7393a06.'
 grep -qF 'installed: this publish installed these bytes' "$STUB_BODY" \
   && echo "PASS self-test: the install line is still in the body after the write" \
   || { bad=$((bad+1)); n=$((n+1)); echo "SELF-TEST FAIL: the install line was removed by the write"; }
 
 # 2. a re-publish replaces this lane's line instead of stacking a second one.
 case_ "a re-publish replaces the line, it does not stack" 0 "1 line(s) starting desktop:" \
-  --repo o/r --tag ferry-v0.1.13 --line 'desktop: FERRY desktop 0.1.13, built from the shell v7393a06.'
+  --commit "$HEAD" --repo o/r --tag ferry-v0.1.13 --line 'desktop: FERRY desktop 0.1.13, built from the shell v7393a06.'
 k=$(grep -cF 'desktop: FERRY desktop' "$STUB_BODY" || true)
 if [ "$k" = 1 ]; then echo "PASS self-test: one desktop line after two writes"; else bad=$((bad+1)); n=$((n+1)); echo "SELF-TEST FAIL: $k desktop lines after two writes"; fi
 n=$((n+1))
@@ -65,17 +71,17 @@ n=$((n+1))
 #    way in, so only the read-back can notice.
 printf 'installed: this publish installed these bytes.\nold: something else entirely.\n' > "$STUB_BODY"
 STUB_LOSE='old: something else entirely.' case_ "a line lost by the write is caught by the read-back" 1 "are gone from it now" \
-  --repo o/r --tag t --line 'desktop: FERRY desktop 0.1.13.'
+  --commit "$HEAD" --repo o/r --tag t --line 'desktop: FERRY desktop 0.1.13.'
 
 # 4. a body that cannot be read is could-not-run, never a fresh body that silently drops everything.
 rm -f "$STUB_BODY"
 case_ "an unreadable body is could-not-run" 3 "COULD NOT MEASURE" \
-  --repo o/r --tag t --line 'desktop: x'
+  --commit "$HEAD" --repo o/r --tag t --line 'desktop: x'
 
 # 5. --require names the commit the bytes came from, and its absence from the body is a failure.
 printf 'installed: something.\n' > "$STUB_BODY"
 case_ "a body that does not name the required commit fails" 1 "does not name" \
-  --repo o/r --tag t --require 30e013db0946 --line 'desktop: FERRY desktop 0.1.13.'
+  --commit "$HEAD" --repo o/r --tag t --require 30e013db0946 --line 'desktop: FERRY desktop 0.1.13.'
 
 # 5b. A LINE THAT NAMES A BUILD IS NEVER DROPPED QUIETLY. Measured 2026-12-28 on run 52277080334: the note
 #     writer emitted "built from the shell v4d866811df04 that <site> was serving ..." without an evidence
@@ -84,21 +90,24 @@ case_ "a body that does not name the required commit fails" 1 "does not name" \
 #     downstream, in a message about the wrong thing. It must fail here instead, naming the line.
 printf 'FERRY desktop 0.1.13, built from the shell v7393a06 that https://ferry.example was serving.\n' > "$STUB_BODY"
 case_ "a shell sentence with no evidence is refused, not dropped" 4 "REFUSING" \
-  --repo o/r --tag ferry-v0.1.13 --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
+  --commit "$HEAD" --repo o/r --tag ferry-v0.1.13 --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
 n=$((n+1))
 grep -qF 'built from the shell v7393a06' "$STUB_BODY" \
   && echo "PASS self-test: the refused body was left exactly as it was" \
   || { bad=$((bad+1)); echo "SELF-TEST FAIL: the refused body was written anyway"; }
 
 # 6. no line to write is a usage error, not a no-op that reports success.
-case_ "no --line is refused" 2 "no line to write" --repo o/r --tag t
+# A CALL WITH A COMMIT AND NO --line STILL WRITES SOMETHING TRUE: the provenance sentence is itself a line this
+# script owns, so "no line to write" is no longer a refusal - the refusal is the one below, a call with no commit.
+case_ "a call with a commit and no --line writes the provenance line" 0 "1 line(s) starting provenance:" \
+  --commit "$HEAD" --repo o/r --tag t
 
 # 7. the evidence rule, opt-in: an inherited line with no evidence is dropped and named, and a line that
 #    carries its own run survives. This is the FERRY gap - the 0.1.12 sentence and the Android line both lived
 #    in one body, and only one of them was measured for this release.
 printf 'installed: these bytes were installed on an emulator. evidence=run:49488542318\nsomebody typed this sentence by hand.\n' > "$STUB_BODY"
 case_ "the evidence rule drops an inherited line that names no run" 0 "dropped: names no evidence" \
-  --repo o/r --tag ferry-v0.1.13 --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
+  --commit "$HEAD" --repo o/r --tag ferry-v0.1.13 --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
 grep -qF 'evidence=run:49488542318' "$STUB_BODY" \
   && echo "PASS self-test: the line that carries its own run survived" \
   || { bad=$((bad+1)); n=$((n+1)); echo "SELF-TEST FAIL: the evidenced line was dropped too"; }
@@ -110,13 +119,45 @@ grep -qF 'somebody typed this sentence by hand' "$STUB_BODY" \
 # 8. the evidence rule does not keep a line that names another release even when it carries evidence.
 printf 'installed: for 0.1.12 only. evidence=run:49488542318\n' > "$STUB_BODY"
 case_ "a line naming another release is dropped even with evidence" 0 "names another release" \
-  --repo o/r --tag ferry-v0.1.13 --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
+  --commit "$HEAD" --repo o/r --tag ferry-v0.1.13 --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
 
 # 9. without the flag, today's behaviour is unchanged: an unmarked line is still kept. That is what makes the
 #    rule a migration rather than a change to every lane at once.
 printf 'FERRY desktop 0.1.12, built from the shell v7393a06.\n' > "$STUB_BODY"
-case_ "without the flag an unmarked line is still kept" 0 "kept: all 1 line(s)" \
+# 8. A WRITER THAT CAN WRITE A BODY NAMING NO COMMIT IS THE HOLE THE WHOLE RULE LEAKS THROUGH. The flag is
+#    required now, so this asks the script to do the thing it used to do happily and expects a refusal.
+printf 'installed: x\n' > "$STUB_BODY"
+case_ "no --commit is refused: a body that names no commit is not written" 2 "would write a body that names no commit" \
   --repo o/r --tag ferry-v0.1.13 --line 'desktop: FERRY desktop 0.1.13.'
+grep -qF 'provenance:' "$STUB_BODY" && { bad=$((bad+1)); n=$((n+1)); echo "SELF-TEST FAIL: a provenance line was written by a call that gave no commit"; } \
+  || echo "PASS self-test: the refused call left the body exactly as it was, with no provenance line"
+
+# 9. A COMMIT THE TAG CANNOT REACH IS A CLAIM THE RELEASE REFUTES, and the writer is where it can be caught before
+#    anyone reads it. Two commits in a throwaway repository, the tag on the first, the second offered as the
+#    build's commit: the body must not be written.
+TAG_UNDER_TEST='ferry-v0.1.13'
+GITDIR=$(mktemp -d)
+(
+  cd "$GITDIR" && git init -q && git config user.email t@t && git config user.name t \
+    && printf 'a\n' > f && git add f && git commit -qm one \
+    && git tag "$TAG_UNDER_TEST" \
+    && printf 'b\n' > f && git add f && git commit -qm two
+) >/dev/null 2>&1
+LATER=$(cd "$GITDIR" && git rev-parse HEAD)
+printf 'installed: x\n' > "$STUB_BODY"
+out=$(cd "$GITDIR" && bash "$SUT" --repo o/r --tag "$TAG_UNDER_TEST" --commit "$LATER" --line 'desktop: FERRY desktop 0.1.13.' 2>&1) && rc=0 || rc=$?
+n=$((n+1))
+if [ "$rc" = "5" ] && printf '%s' "$out" | grep -qF 'its history does not contain'; then
+  echo "PASS self-test: a commit the tag cannot reach is refused -> exit 5: $(printf '%s' "$out" | head -1 | cut -c1-90)"
+else
+  bad=$((bad+1)); echo "SELF-TEST FAIL a commit the tag cannot reach: exit $rc, wanted 5"; printf '%s\n' "$out" | sed 's/^/    /'
+fi
+grep -qF 'provenance:' "$STUB_BODY" && { bad=$((bad+1)); n=$((n+1)); echo "SELF-TEST FAIL: a provenance line was written for a commit the tag cannot reach"; } \
+  || echo "PASS self-test: the refused body was left exactly as it was"
+rm -rf "$GITDIR"
+
+case_ "without the flag an unmarked line is still kept" 0 "kept: all 1 line(s)" \
+  --commit "$HEAD" --repo o/r --tag ferry-v0.1.13 --line 'desktop: FERRY desktop 0.1.13.'
 
 if [ "$bad" = 0 ]; then
   echo "SELF-TEST PASS: $n cases - another lane's line survives, a re-publish replaces instead of stacking, a line lost by the write is caught by the read-back, an unreadable body is could-not-run, a missing required commit fails, an empty write is refused, and the opt-in evidence rule keeps only lines that carry their own run for this release"

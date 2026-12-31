@@ -21,7 +21,9 @@
 #              already in the body is removed first, together with its wrapped continuation lines, so a re-publish
 #              replaces the sentence instead of stacking a second one.
 # Exit: 0 the body was rewritten and read back correct; 1 the read-back disagrees (the body says something the
-# run cannot stand behind); 3 nothing could be measured (the release or its body could not be read).
+# run cannot stand behind); 2 the call itself is wrong (no line, no commit); 3 nothing could be measured (the
+# release or its body could not be read); 5 the commit is not in the tag's history, so the body would name code
+# these bytes were not built from.
 set -uo pipefail
 
 REPO=""; TAG=""; REQUIRE=""; EVIDENCE_ONLY=0; LINES=(); COMMIT=""; AUDITS=(); PACKAGE=""
@@ -48,6 +50,15 @@ done
 # composing its own. Measured 2026-12-30: 1726 of 2262 tags carry a body naming no commit, and the desktop and
 # web lanes write a shell build id ("built from the shell v4d866811df04") that is a content hash of the served
 # tree, never a commit - so the sentence a lane writes by hand is the sentence that misses.
+# NO COMMIT, NO WRITE. This used to be optional so a lane could migrate in its own time, and that is the hole
+# the whole rule leaks through: a writer that can produce a body naming no commit will produce one, because the
+# lane that calls it is in a hurry and the sentence it has is a shell build id. Measured 2026-12-30: 1608 tags
+# carry a release body that names no commit. So the flag is required, and a lane that has not been taught to pass
+# it fails here - loudly, at the write, with the release still a draft - instead of publishing another one.
+if [ -z "$COMMIT" ]; then
+  echo "REFUSING: no --commit was given, so this would write a body that names no commit. A release that cannot state the commit its bytes were built from should not publish; pass --commit with the full 40-hex sha of the tree this package was built from." >&2
+  exit 2
+fi
 if [ -n "$COMMIT" ]; then
   HERE_BODY=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/release-body.mjs
   [ -f "$HERE_BODY" ] || { echo "COULD NOT MEASURE: $HERE_BODY is not there, so the commit sentence could not be written" >&2; exit 3; }
@@ -64,6 +75,17 @@ if [ -n "$COMMIT" ]; then
   esac
   LINES+=("provenance: $prov")
   [ -n "$REQUIRE" ] || REQUIRE="$COMMIT"
+  # THE TAG MUST BE ABLE TO REACH THE COMMIT, OR THE BODY IS A CLAIM THE RELEASE REFUTES. The gate measures this
+  # after publication and fails the row; measuring it here means the sentence is never written in the first place.
+  # A tag that is not in this checkout is not measured, and that is said out loud rather than assumed either way:
+  # this fleet builds first and tags after, so the common case is that the tag does not exist yet.
+  tagsha=$(git rev-parse --verify "refs/tags/$TAG^{commit}" 2>/dev/null || true)
+  if [ -z "$tagsha" ]; then
+    echo "note: the tag $TAG is not in this checkout, so whether its history contains $COMMIT was not measured here; the release-body gate measures it after publication" >&2
+  elif [ "$tagsha" != "$COMMIT" ] && ! git merge-base --is-ancestor "$COMMIT" "$tagsha" 2>/dev/null; then
+    echo "REFUSING: $TAG points at $tagsha and its history does not contain $COMMIT, so this body would name code these bytes were not built from. Either the commit is wrong or the tag is on another line; neither is fixed by writing the sentence." >&2
+    exit 5
+  fi
 fi
 [ ${#LINES[@]} -gt 0 ] || { echo "FAIL: no line to write, so this would rewrite nothing" >&2; exit 2; }
 
