@@ -523,6 +523,40 @@ jobs:
                 fail "FAIL: no row for the first lesson ($FIRST_LESSON) answered on the native subject screen - the guest is showing: $(texts)"
               fi
             fi
+            # THE OTHER LANGUAGE AND THE OTHER PALETTE, in the same run. A native screen has to survive English
+            # with the layout mirrored the other way, and dark, and a walk that only ever photographed Arabic in
+            # light would have said nothing about either. Both are the app's own controls and its own launch extra,
+            # never a fixture: the theme control names the palette it is in, so the file name is what the app
+            # reported rather than what the walk assumed.
+            say "2n. the same screens in English, and in the other palette"
+            adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+            timeout 60 adb shell am start -W -n "$LAUNCHER" --es base "$BASE" --es lang en >/dev/null 2>&1 || true
+            sleep 8
+            shot 1n-entry-en
+            if press "field:name"; then adb shell input text "smoke" >/dev/null 2>&1 || true; fi
+            if press "field:pin"; then adb shell input text "1234" >/dev/null 2>&1 || true; fi
+            IMS=$(adb shell dumpsys input_method 2>/dev/null || true)
+            if grep -q "mInputShown=true" <<< "$IMS"; then adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 1; fi
+            if press "Enter the room"; then
+              GOT="$GOT native-en"
+              sleep 8
+              shot 2n-rooms-en
+              THEME_BEFORE=$(timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | grep -o 'theme-toggle [a-z]*' | sed -n '1p')
+              say "  the theme control says: ${THEME_BEFORE:-<not on the glass>}"
+              if press "theme-toggle"; then
+                sleep 3
+                THEME_AFTER=$(timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | grep -o 'theme-toggle [a-z]*' | sed -n '1p')
+                shot "2n-rooms-${THEME_AFTER##* }"
+                say "  after the press the theme control says: ${THEME_AFTER:-<not on the glass>}"
+              else
+                BAD="$BAD native-theme-toggle"
+                fail "FAIL: the native rooms screen's theme control did not answer - the guest is showing: $(texts)"
+              fi
+            else
+              BAD="$BAD native-entry-en"
+              fail "FAIL: the native entry screen in English did not answer its own action - the guest is showing: $(texts)"
+            fi
+
             adb logcat -d > "$OUT/logcat-native.txt" 2>/dev/null || true
             # THE FEED SERVER THIS STEP STARTED IS KILLED BEFORE THE VERDICT. Run 52946510098 printed its last row
             # at 10:23:36 and its FAIL annotation landed, and the step still sat open until the job's 45-minute
