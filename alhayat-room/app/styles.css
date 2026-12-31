@@ -1635,6 +1635,12 @@ html[data-theme] [class].ah-tile.new:active:not(:disabled){
 .ah-mtop{display:flex;align-items:center;gap:6px;margin-bottom:2px}
 .ah-mtop b{font-size:10px;color:var(--accent)}
 .ah-mtop i{font-style:normal;font-size:10px;color:var(--txt-55);margin-inline-start:auto}
+/* A MESSAGE THAT DID NOT SEND. It sits in the thread where it would have been, in the app's own danger colour, with
+   the reason and one control that sends the same text again - a person reading the class should never have to work
+   out that a bubble they typed is missing. */
+.ah-failed{border-color:var(--danger)}
+.ah-failed .ah-ferr{font-size:11px;color:var(--danger)}
+.ah-frow{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:6px}
 .ah-m p{margin:0;font-size:12px;line-height:1.5;color:var(--txt)}
 .ah-chip{font-size:10px;font-weight:700;padding:1px 6px;border-radius:16px;border:1px solid var(--line);color:var(--txt-70);cursor:pointer}
 .ah-chip.done{border-color:var(--accent-line);color:var(--accent);cursor:default}

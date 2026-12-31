@@ -38,11 +38,12 @@
   const langOf = () => (document.documentElement.getAttribute("lang") || "ar");
   const isAr = () => langOf() === "ar";
 
-  const S = { groups: [], open: null, msgs: [], sheet: false, creating: false, adding: false, stats: null, kind: "msg", busy: false, err: "", tg: null,
+  const S = { groups: [], open: null, msgs: [], failed: [], sheet: false, creating: false, adding: false, stats: null, kind: "msg", busy: false, err: "", tg: null,
               self: [], selfOpen: false, selfErr: "", selfBusy: false, selfCopied: "", selfLoaded: false, selfQ: "" };
   const T = {
     ar: { unnamed: "جروب بلا اسم", chat: "الشات", groups: "جروبات", members: "أعضاء", messages: "رسايل", newg: "جروب جديد", all: "كل الجروبات",
           class_ended: "الحصة خلصت، فالرسالة ما اتبعتتش. الشات بيفتح تاني لما المدرس يبدأ الحصة اللي بعدها.", not_staff: "بدء الحصة أو إنهاءها للمدرس بس.",
+          retry: "جرّب تاني", send_failed: "الرسالة ما اتبعتتش",
           nums: "الأرقام", back: "رجوع", add: "إضافة", send: "إرسال", empty: "مفيش جروبات لسه. اعمل جروب وابدأ.",
           att_file: "ملف", att_image: "صورة", att_cam: "كاميرا", att_voice: "تسجيل صوتي",
           att_big: "الحد ٢٥ ميجا. الملف ده أكبر.", att_bad: "النوع ده مش مسموح. الصور والصوت والفيديو والـPDF والملفات النصية بس.",
@@ -64,6 +65,7 @@
           self_copy_fail: "مش قادر أنسخ، اختار الكلام وانسخه بنفسك", self_count: "محفوظ", self_search: "دوّر في اللي كتبته", self_nomatch: "مفيش حاجة فيها الكلمة دي", self_plain: "الجهاز ده مش بيدعم التشفير، فالنوتس محفوظة هنا من غير تشفير" },
     en: { unnamed: "Unnamed group", chat: "Chat", groups: "groups", members: "members", messages: "messages", newg: "New group", all: "All groups",
           class_ended: "This class has ended, so the message was not posted. It opens again when the teacher starts the next one.", not_staff: "Only the teacher can start or end a class.",
+          retry: "Try again", send_failed: "This message did not send",
           nums: "Numbers", back: "Back", add: "Add", send: "Send", empty: "No groups yet. Make one and start.",
           att_file: "File", att_image: "Photo", att_cam: "Camera", att_voice: "Voice note",
           att_big: "The limit is 25 MB. This file is bigger.", att_bad: "That type is not allowed. Images, audio, video, PDF and plain text only.",
@@ -90,7 +92,8 @@
           self_save: "Enregistrer", self_empty: "Rien encore. Tout ce que vous écrivez ici reste, et vous le retrouverez.",
           self_copy: "Copier", self_copied: "Copié", self_del: "Supprimer", self_fail: "Impossible d’enregistrer pour l’instant, réessayez",
           self_copy_fail: "Impossible de copier, sélectionnez le texte et copiez-le", self_count: "enregistré", self_search: "Rechercher dans vos notes", self_nomatch: "Rien ne correspond", self_plain: "Cet appareil ne peut pas chiffrer : vos notes sont stockées ici sans chiffrement",
-          class_ended: "Le cours est terminé, le message n'a pas été envoyé. Le chat rouvre quand le professeur commence le cours suivant.", not_staff: "Seul le professeur peut commencer ou terminer un cours." }
+          class_ended: "Le cours est terminé, le message n'a pas été envoyé. Le chat rouvre quand le professeur commence le cours suivant.", not_staff: "Seul le professeur peut commencer ou terminer un cours.",
+          retry: "Réessayer", send_failed: "Ce message n'a pas été envoyé" }
   };
   const t = (k) => (T[langOf()] || T.en)[k] || T.en[k] || k;
 
@@ -639,6 +642,13 @@
           : `<p dir="auto">${esc(m.text)}</p>`}${attHtml(m)}
       </div>`;
     }).join("");
+    /* THE ONES THAT DID NOT SEND, drawn where they would have been, each with its own retry. */
+    const failed = (S.failed || []).map((f) => `<div class="ah-m mine ah-failed">
+        <div class="ah-mtop"><b>${esc(myName())}</b><i>${when(f.at)}</i></div>
+        <p dir="auto">${esc(f.text)}</p>
+        <div class="ah-frow"><span class="ah-ferr">${esc(t(f.why) !== f.why ? t(f.why) : (f.why === "send_failed" ? t("send_failed") : f.why))}</span>
+          <button class="ah-btn" data-chat="retry" data-id="${esc(f.id)}">${t("retry")}</button></div>
+      </div>`).join("");
     return `<section class="sect chatsec">
       <div class="ah-thread">
         <div class="ah-thead">
@@ -652,7 +662,7 @@
           ${people.length ? people.map((p) => `<button class="ah-srow" data-chat="addwho" data-name="${esc(p.name)}"><span class="ah-av sm" style="--c:hsl(${hue(p.name)} 62% 58%)">${esc(initials(p.name))}</span><span class="ah-smain"><b>${esc(p.name)}</b></span></button>`).join("") : `<div class="pn">${t("nobody")}</div>`}
           ${S.err ? `<div class="pn" style="color:var(--danger)">${esc(S.err)}</div>` : ""}
         </div>` : ""}
-        <div class="ah-msgs">${msgs || `<div class="pn">${t("no_msgs")}</div>`}</div>
+        <div class="ah-msgs">${msgs || (failed ? "" : `<div class="pn">${t("no_msgs")}</div>`)}${failed}</div>
         <div class="ah-kind">
           ${["msg", "ask", "task", "issue"].map((k) => `<button class="ah-k ${S.kind === k ? "on" : ""}" data-chat="kind" data-kind="${k}">${k === "msg" ? t("messages") : t(k)}</button>`).join("")}
         </div>
@@ -741,9 +751,32 @@
     else {
       /* THE CLASS'S OWN ANSWER. When the room says the session has ended, the screen draws the ended state with the
          same sentence rather than a transient error, and the words stay in the box. */
-      if (d && (d.sayKey === "class_ended" || d.error === "class_ended")) { S.ended = true; S.err = ""; }
-      else { const why = d && (d.sayKey && t(d.sayKey) !== d.sayKey ? t(d.sayKey) : d.say || d.error); S.err = why || "send_failed"; }
-      inp.value = text;
+      if (d && (d.sayKey === "class_ended" || d.error === "class_ended")) { S.ended = true; S.err = ""; inp.value = text; }
+      else {
+        const why = d && (d.sayKey && t(d.sayKey) !== d.sayKey ? t(d.sayKey) : d.say || d.error);
+        /* A SEND THAT DID NOT LAND IS A BUBBLE, NOT A SENTENCE IN THE COMPOSER. Measured 2026-12-31: the text went
+           back into the box with one line of error, so a person reading the thread saw nothing at all and had no
+           way to try again except typing it a second time. The text now lives in the thread as a bubble that says
+           it did not send, with the retry on it, and pressing retry sends that same text again. */
+        S.failed = S.failed.concat([{ id: "f" + Date.now() + Math.random().toString(36).slice(2, 7),
+                                      text: text, kind: kind, fmt: fmt, at: Date.now(), why: why || "send_failed" }]);
+        S.err = "";
+      }
+    }
+    paint();
+  }
+  /* THE SAME TEXT, SENT AGAIN. Nothing about the transport changes: it is the same /send with the same body, and
+     the bubble settles into sent or stays failed with the reason it got. */
+  async function retry(id) {
+    const f = S.failed.find((x) => x.id === id);
+    if (!f || S.busy) return;
+    S.busy = true;
+    const d = await api("/send", { token: token(), name: myName(), group: S.open, text: f.text, kind: f.kind, fmt: f.fmt });
+    S.busy = false;
+    if (d && d.ok) { S.failed = S.failed.filter((x) => x.id !== id); }
+    else {
+      const why = d && (d.sayKey && t(d.sayKey) !== d.sayKey ? t(d.sayKey) : d.say || d.error);
+      f.why = why || "send_failed";
     }
     paint();
   }
@@ -801,6 +834,7 @@
     else if (act === "selfdel") { ev.preventDefault(); selfDel(el.getAttribute("data-id")); }
     else if (act === "selfcopy") { ev.preventDefault(); copyNote(el.getAttribute("data-id")); }
     else if (act === "send") { ev.preventDefault(); send(); }
+    else if (act === "retry") { ev.preventDefault(); retry(el.getAttribute("data-id")); }
     else if (act === "kind") { S.kind = el.getAttribute("data-kind"); paint(); }
     else if (act === "plain") { ev.preventDefault(); S.plain = true; paintFmtChip(); }
     else if (act === "done") { ev.preventDefault(); markDone(el.getAttribute("data-id")); }
