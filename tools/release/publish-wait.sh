@@ -22,6 +22,23 @@
 # workflow's own timeout-minutes in seconds; the wait stops itself a --reserve-seconds before that, so
 # the reason is printed by this script rather than being cut off with the job.
 #
+# TWO FACTS A READER OF THIS SCRIPT NEEDS, because both have already cost a wrong ruling.
+#
+# 1. A DRAFT RELEASE IS INVISIBLE TO AN ANONYMOUS READ, AND ITS TAG IS A PLACEHOLDER. GitHub gives an
+#    unpublished release the temporary tag untagged-<hash> until it is published, and GET
+#    /releases/tags/<tag> answers 404 to a reader without write access while the release exists as a draft.
+#    So a 404 on a release's tag means "not visible to this reader", never "gone". On 2026-12-31 that 404
+#    was read as a deleted release and became a wrong ruling that the pipeline could lose a published
+#    release mid-run; the draft was there the whole time, with twelve assets in it. Read drafts on the
+#    signed-in releases page, which shows the Draft badge and the untagged tag.
+#
+# 2. THIS SCRIPT NEVER DELETES ANYTHING. Its give-up paths leave the draft exactly where it is: a release
+#    that stays a draft is the safe direction, a half-served one is not. No workflow in the lucid desktop
+#    family deletes a release or a tag either - measured 2026-12-31 by grepping lucid-desktop-release.yml
+#    and the three leg workflows; the one release-deleting tool in this tree,
+#    tools/release/replace-stale-draft.sh, is wired to nur-android.yml only. If a draft ever does
+#    disappear, the cause is not in this family, and that is worth knowing before an hour is spent on it.
+#
 # usage: publish-wait.sh --tag TAG --need .exe,.AppImage,.deb [--checks 90] [--interval 30]
 #                        [--siblings lucid-build-mac.yml,lucid-build-linux.yml] [--since ISO8601]
 #                        [--job-budget-seconds 2400] [--reserve-seconds 120]
