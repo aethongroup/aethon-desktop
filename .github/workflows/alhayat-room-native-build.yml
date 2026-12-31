@@ -335,17 +335,27 @@ jobs:
           # run 52960140101 read the same page's 13 TextViews, 2 EditTexts and Button twenty minutes earlier. So the
           # dump is retried until the WebView has children, bounded, and a tree that never fills in is named as what
           # it is: the page's nodes were never published, with uiautomator's sentence beside it.
-          dump_ui() {  # dump_ui FILE - retry until the tree carries page nodes; 0 when it does
-            local f="$1" i=0
-            while [ "$i" -lt 8 ]; do
+          # A TIME BUDGET, NOT A COUNT. Each "could not get idle state" dump costs 12 to 20 seconds, so eight of them
+          # per frame is what ate the gate's twenty minutes on run 52978072136 while the page published nothing at
+          # all. The retry now has 45 seconds in total per frame, and the fact that the tree is not publishing is
+          # said once for the run, not at every frame.
+          TREE_QUIET=""
+          dump_ui() {  # dump_ui FILE - retry until the tree carries page nodes, inside a time budget; 0 when it does
+            local f="$1" end=$(( $(date +%s) + 45 ))
+            while [ "$(date +%s)" -lt "$end" ]; do
               timeout 30 adb shell uiautomator dump /sdcard/ui.xml > "$OUT/uiautomator-said.txt" 2>&1
               timeout 30 adb shell cat /sdcard/ui.xml > "$f" 2>/dev/null
               if [ -s "$f" ] && grep -q 'class="android.widget.TextView"\|class="android.widget.EditText"\|class="android.widget.Button"' "$f"; then
+                TREE_QUIET=""
                 return 0
               fi
-              i=$((i + 1))
               sleep 1
             done
+            if [ -z "$TREE_QUIET" ]; then
+              TREE_QUIET=yes
+              echo "  THE PAGE'S NODES ARE NOT PUBLISHING: 45 seconds of dumps and the WebView still has no children; uiautomator said: $(tr '\n' ' ' < "$OUT/uiautomator-said.txt" 2>/dev/null | cut -c1-200)"
+              echo "  (said once per run; every frame below is taken as a picture and its rows are COULD-NOT-RUN rather than repeated)"
+            fi
             return 1
           }
           texts() {
