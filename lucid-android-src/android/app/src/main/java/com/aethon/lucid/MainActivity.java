@@ -124,6 +124,8 @@ public class MainActivity extends BridgeActivity {
         if (getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         }
+        /* The launch path: a link that started the app carries its URI here, not in onNewIntent. */
+        takeSigninUri(getIntent());
         /* The gate's console probe: --ez aethon_console_probe true makes the wrapper call
            console.log inside the page's own JS context, so the line that must arrive under
            Capacitor/Console is one this launch produced. Inert unless the extra is set. */
@@ -232,12 +234,37 @@ public class MainActivity extends BridgeActivity {
         com.aethon.lucid.update.UpdateAnnouncer.announce(this);
     }
 
+    /* THE APP'S OWN SCHEMES, READ AT LAST. The manifest declares lucid://auth and aethonlucid://auth for
+       VIEW, and until 31 Dec 2026 nothing consumed them: onNewIntent acted only on its own extras, so a URI
+       arrived and was dropped. Measured on 1.10.184, run 52968079348: the OS delivered both intents to the
+       running app ("intent has been delivered to currently running top-most instance") and the screen was
+       byte-identical afterwards, 168,186 bytes both. Both paths are taken here - the launch path through
+       onCreate and the already-running path through onNewIntent - because a link tapped from cold starts
+       differently from one tapped while the app is in front, and only one of those worked before. */
+    private void takeSigninUri(android.content.Intent intent) {
+        if (intent == null) return;
+        if (!android.content.Intent.ACTION_VIEW.equals(intent.getAction())) return;
+        android.net.Uri uri = intent.getData();
+        if (!com.aethon.capacitor.signin.SigninReturnPlugin.isAuthUri(uri)) return;
+        com.getcapacitor.Bridge b = getBridge();
+        if (b == null || b.getWebView() == null) {
+            Log.w(TAG, "signin uri arrived before the bridge was ready: " + uri);
+            return;
+        }
+        Log.i(TAG, "signin uri taken scheme=" + uri.getScheme() + " host=" + uri.getHost()
+                + " has_code=" + (uri.getQueryParameter("code") != null)
+                + " has_error=" + (uri.getQueryParameter("error") != null));
+        com.aethon.capacitor.signin.SigninReturnPlugin.deliverSchemeUri(b, uri);
+    }
+
     @Override
     public void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
         if (intent != null) {
             setIntent(intent);
             if (intent.getBooleanExtra("aethon_control_panel", false)) openControlPanel();
+            /* The already-running path: the OS delivers the URI here when the activity is top-most. */
+            takeSigninUri(intent);
         }
     }
 
