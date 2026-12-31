@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-28T13:02:19.539Z",
+  "generated": "2026-12-31T16:00:17.467Z",
   "families": {
     "forge": {
       "windows": [
@@ -217,7 +217,9 @@
       "mac-intel": [
         "v"
       ],
-      "android": null,
+      "android": [
+        "majlis-android-v"
+      ],
       "web": null
     },
     "almahdy": {
@@ -589,9 +591,15 @@
       "web": null
     },
     "majlis": {
-      "repo": "aethongroup/majlis-desktop",
+      "repo": {
+        "default": "aethongroup/majlis-desktop",
+        "android": "aethongroup/aethon-desktop"
+      },
       "desk": [
         "v"
+      ],
+      "android": [
+        "majlis-android-v"
       ]
     },
     "almahdy": {
