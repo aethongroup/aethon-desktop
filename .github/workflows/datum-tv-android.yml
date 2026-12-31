@@ -113,6 +113,25 @@ jobs:
           release_version=$(jq -r .version "$GITHUB_WORKSPACE/datum-tv/android/VERSION.json")
           DATUM_BUILD_VERSION="$release_version" node "$GITHUB_WORKSPACE/tools/release/write-build-lease.mjs" begin cut
 
+      - name: The package carries the identity of the build that made it
+        # BEFORE THE PACKAGING STEP, so the document is inside the APK rather than beside it. A file in
+        # src/main/assets that never reached the package looks exactly like one that did, until somebody
+        # unpacks the artefact - which is why the readback below reads the SIGNED APK and not this tree.
+        # AND IT NAMES THE COMMIT THIS RUN BUILT, not the commit the tag points at. Those are the same value
+        # on a good day and different values on exactly the days this matters.
+        run: |
+          set -euo pipefail
+          V=$(jq -r .version datum-tv/android/VERSION.json)
+          B=$(jq -r '.build // empty' datum-tv/web/version.json)
+          test -n "$B" || { echo "FAIL: datum-tv/web/version.json carries no build id, so the identity would name nothing"; exit 1; }
+          mkdir -p datum-tv/android/app/src/main/assets
+          python3 tools/release/android-identity.py write \
+            --product datum-tv --version "$V" --commit "$GITHUB_SHA" --build "$B" \
+            --page-stamp "$(jq -r '.version // empty' datum-tv/web/version.json)" \
+            --cut-at "$(date -u +%FT%TZ)" \
+            --assets datum-tv/android/app/src/main/assets
+          cat datum-tv/android/app/src/main/assets/build-identity.json
+
       - name: Build the gate package (debug, signed with the runner's own debug key)
         # THE FALLBACK PACKAGE, NOT THE ONE THAT PUBLISHES. It is built every run because it is the package a
         # run without the signing secrets can still install and photograph, and because the identity read below
@@ -144,6 +163,19 @@ jobs:
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/datum-tv-release.apk"
           rm -f release.jks keystore.properties
+
+      - name: The signed package carries the identity of the tree it was built from
+        if: steps.key.outputs.present == 'true'
+        # READ OUT OF THE SIGNED APK, which is the only place this can be proved. The verifier that names a
+        # release's commit reads the tag; this reads the binary, and on 2026-12-31 it answered "the asset
+        # carries no assets/build-identity.json" for this product while the tag's commit was perfectly
+        # readable. The document is written before packaging (the step above), and this is the readback.
+        run: |
+          set -euo pipefail
+          V=$(jq -r .version datum-tv/android/VERSION.json)
+          python3 tools/release/android-identity.py verify \
+            --apk "$GITHUB_WORKSPACE/datum-tv-release.apk" \
+            --expect-commit "$GITHUB_SHA" --expect-version "$V" --product datum-tv
 
       - name: The release is signed by the key this lane records
         if: steps.key.outputs.present == 'true'
