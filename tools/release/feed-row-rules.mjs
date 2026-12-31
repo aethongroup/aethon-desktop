@@ -76,7 +76,16 @@ function resolveOne(product, os, skipTags = null) {
   if (retiredWhy) return { ok: false, why: 'retired', message: retiredWhy };
   const prefixes = R.prefixesFor(p, os);
   if (!prefixes) return { ok: false, why: 'no_build', message: `${LABEL[product] || product} does not build for ${OS_LABEL[os] || os}.` };
-  const rels = feeds[p.repo || REPO_DEFAULT];
+  /* A product's packages can live in more than one repository: MAJLIS's desktop packages publish from
+     majlis-desktop and its Android APK from aethon-desktop. Reading `p.repo` alone put an object into feeds[...]
+     and this loop then said "rels is not iterable" (worker deploy run 52981234226). */
+  const repoForOs = (prod, platform) => {
+    const q = PRODUCTS[prod];
+    const r = q && q.repo;
+    if (r && typeof r === 'object') return (platform && r[platform]) || r['default'] || REPO_DEFAULT;
+    return r || REPO_DEFAULT;
+  };
+  const rels = feeds[repoForOs(product, os)];
   for (const rel of rels) {
     if (skipTags && skipTags.has(rel.tag_name)) continue;
     const prefix = prefixes.find((pre) => R.familyMatch(rel.tag_name, pre));
@@ -85,7 +94,7 @@ function resolveOne(product, os, skipTags = null) {
     const best = R.bestAsset(names, os);
     if (!best) continue;
     const asset = rel.assets.find((a) => a.name === best);
-    const repo = p.repo || REPO_DEFAULT;
+    const repo = repoForOs(product, os);
     // The row names the release asset on github.com, not our own /gh route. /gh streams the file
     // through the Worker - a full desktop download is 87MB of Worker traffic per update, and a range
     // request answers 206 out of the Worker - which is the quota the router exists to save. github's
