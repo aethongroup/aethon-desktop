@@ -1812,3 +1812,4 @@
 {"surface":"lucid-aethon","deployment_id":"493ada1b-bb19-4ab9-8f5d-3053fcaa6a9d","commit":"959d9720893a0456f58521c1e1ad7fc54e0038c5","run_id":52824631140,"workflow":"lucid-web-deploy.yml","at":"2026-12-30T19:42:03.246Z"}
 {"surface":"lucid-aethon","deployment_id":"f12177f6-be34-45ca-98ba-9c5a026074eb","commit":"77e7af9061c9ae881eae949cdbced704908a7e68","run_id":52845447247,"workflow":"lucid-web-deploy.yml","at":"2026-12-30T21:48:00.834Z"}
 {"surface":"nur-bpc","deployment_id":"e76c21be-2b2d-4c85-9736-d25b13437d5a","commit":"1956b124bcc900d241a36c708b0042260c0ab166","by":"host-watch","deployed_from":"aethongroup/nur-web","workflow":"heads","at":"2026-12-31T03:14:48.520Z"}
+{"surface":"nur-bpc","deployment_id":"2699b852-cdbd-4b51-b2f0-7c0f02f4fcb2","commit":"b95fe9d85492a65476398fb93d79b8137cf04467","by":"host-watch","deployed_from":"aethongroup/nur-web","workflow":"heads","at":"2026-12-31T11:21:38.212Z"}
