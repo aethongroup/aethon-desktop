@@ -92,9 +92,6 @@ check("a request is a message kind and can be closed", req.body.ok && done.body.
 const st2 = (await get("stats?token=" + A)).body;
 check("the numbers move with the messages", st2.messages === 2 && st2.requests === 1 && st2.resolution === 100, st2);
 
-console.log(`CASES RUN: ${cases}`);
-process.exit(failed ? 1 : 0);
-
 /* THE TWO CASES BELOW SEND, SO THEY RUN LAST: the stats cases above count every message in the object, and a send
    added in the middle of the file moved those numbers - measured 2026-12-31, two stats cases went red for that
    reason and not because anything was wrong with the room. */
@@ -102,3 +99,6 @@ const solo = (await call("group/create", { token: A, title: "solo" })).body.grou
 const quiet = await call("send", { token: A, text: "nobody is listening", group: solo.id });
 check("a stored send with nobody connected is a success, not an error", quiet.body.ok === true && quiet.body.echoed === 0, quiet.body);
 check("the answer names the field for what it counts: echoed, and no delivered", "echoed" in quiet.body && !("delivered" in quiet.body), quiet.body);
+
+console.log(`CASES RUN: ${cases}`);
+process.exit(failed ? 1 : 0);
