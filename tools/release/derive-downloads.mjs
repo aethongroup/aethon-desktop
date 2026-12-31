@@ -2670,6 +2670,34 @@ const githubTarget = (repo, tag, file) =>
 
 const PRODUCTS = R.PRODUCTS;
 
+/* A PRODUCT'S PACKAGES CAN LIVE IN MORE THAN ONE REPOSITORY. The router's table (read out of worker.js) may carry
+ * `repo` as a string, which is what every entry was until MAJLIS, or as an object keyed by platform with a `default`.
+ * MAJLIS is the case that forced it: its desktop packages publish from aethongroup/majlis-desktop under a bare
+ * v-prefix and its Android APK is cut and published by aethon-desktop. Without this the object reached
+ * readReleaseList as "[object Object]" and the whole generation stopped, which is exactly what run 52980317720 did. */
+function repoOf(product, os) {
+  const p = PRODUCTS[product];
+  const r = p && p.repo;
+  if (r && typeof r === 'object') {
+    if (os && r[os]) return r[os];
+    return r['default'] || REPO_DEFAULT;
+  }
+  return r || REPO_DEFAULT;
+}
+
+/* Every repository a product's packages can be read from, so the release list is fetched for all of them. */
+function repoList(product) {
+  const p = PRODUCTS[product];
+  const r = p && p.repo;
+  if (!r) return [REPO_DEFAULT];
+  if (typeof r === 'object') {
+    const all = new Set([r['default'] || REPO_DEFAULT]);
+    for (const v of Object.values(r)) if (typeof v === 'string' && v) all.add(v);
+    return [...all];
+  }
+  return [r];
+}
+
 /* The router's retired-prefix declaration, read out of worker.js as text the same way PRODUCTS is.
  *
  * WHY THIS EXISTS. Retired tag families were declared in two places - the router's family lists and
@@ -3221,7 +3249,7 @@ async function feed(repo, stopBefore = null, cap = 50, allowCapHit = false) {
 }
 
 const repos = new Set([REPO_DEFAULT]);
-for (const p of Object.values(PRODUCTS)) if (p.repo) repos.add(p.repo);
+for (const name of Object.keys(PRODUCTS)) for (const r of repoList(name)) repos.add(r);
 const FEED_CONFIG = join(HERE, 'previous-feed.json');
 const PREVIOUS = String(arg('previous', process.env.DATUM_PREVIOUS_FEED || committedFeed()));
 const NO_PREVIOUS = process.argv.includes('--no-previous');
@@ -3522,7 +3550,7 @@ function everShipped(product, os) {
   const p = PRODUCTS[product];
   const prefixes = R.prefixesFor(p, os);
   if (!prefixes || !prefixes.length) return false;
-  return (feeds[p.repo || REPO_DEFAULT] || []).some((rel) => prefixes.some((pre) => R.familyMatch(rel.tag_name, pre)));
+  return (feeds[repoOf(product, os)] || []).some((rel) => prefixes.some((pre) => R.familyMatch(rel.tag_name, pre)));
 }
 
 /* Does this file answer? The one question that separates a row from a record of a row. */
@@ -3587,7 +3615,7 @@ for (const [oldName, spec] of Object.entries(RETIRED_REDIRECTS)) {
       if (probeAnswers(prev.url)) continue;   // the carry-forward proves it; nothing to read deeper for
       dead.push(`${product}/${os}`);
       DEAD_PREV.add(`${product}/${os}`);
-      deeper.add(PRODUCTS[product].repo || REPO_DEFAULT);
+      deeper.add(repoOf(product, os));
     }
   }
   if (deeper.size) {
@@ -3731,7 +3759,7 @@ async function tagInListing(repo, tag) {
     for (const os of PAGE_PLATFORMS) {
       const r = resolved[product][os];
       if (!r || !r.ok || !r.tag) continue;
-      const repo = (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT;
+      const repo = repoOf(product);
       const exists = await releaseExistsByTag(repo, r.tag);
       if (exists !== false) continue;                       // 200, or a read that could not answer: leave it alone
       const listed = await tagInListing(repo, r.tag);
@@ -4577,7 +4605,7 @@ function productSection(product) {
        because a deb installs without any of this and an instruction it does not need is noise on a row a
        person is already deciding about. Where the release carries the generated unblock text, the sentence
        links it: that link comes from the release's own asset list, so it is present exactly when the file is. */
-    const unblockNote = unblockNoteFor(os, r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT);
+    const unblockNote = unblockNoteFor(os, r, repoOf(product, os));
     // A quarantined row is shown, not hidden: the build is real and downloadable, and the one thing this
     // page must never do is present an unverified row as the newest thing we have.
     const staleNote = r.stale ? `<span class="stale">${esc(staleLine(r.stale))}</span>` : '';
@@ -4608,8 +4636,8 @@ function productSection(product) {
        a release asset, which is fewer than the fleet has platforms" - because a page whose links all go
        through one metered host fails completely when that host does. Both, then: href is ours, the
        fallback is the file itself, and the handler below uses it only when the door does not answer. */
-    const fallback = directHref((PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT, r.tag, r.file, r) || '';
-    return `<li><a href="${esc(doorHref(r, (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT))}"${fallback ? ` data-fallback="${esc(fallback)}"` : ''} rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span>${liveNote}<span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${unblockNote}${staleNote}${heldNote}${behindNote}${statusSlot(os,r)}</li>`;
+    const fallback = directHref(repoOf(product, os), r.tag, r.file, r) || '';
+    return `<li><a href="${esc(doorHref(r, repoOf(product, os)))}"${fallback ? ` data-fallback="${esc(fallback)}"` : ''} rel="noopener"><span class="os">${esc(OS_LABEL[os] || os)}</span><span class="ver">${esc(shown)}</span>${liveNote}<span class="meta" dir="ltr">${esc(meta)}</span><span class="file">${esc(r.file)}</span></a>${unblockNote}${staleNote}${heldNote}${behindNote}${statusSlot(os,r)}</li>`;
   }).join('\n');
   /* THE SENTENCE AND THE REASON, both from the feed.
    *
@@ -5386,7 +5414,7 @@ function carryForwardRows() {
   let carried = 0;
   for (const product of Object.keys(PRODUCTS)) {
     const prevRows = (((previousFeed.products || {})[product] || {}).platforms) || {};
-    const readTags = new Set(((feeds[(PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT]) || []).map((rel) => rel.tag_name));
+    const readTags = new Set(((feeds[repoOf(product)] || []).map((rel) => rel.tag_name)));
     for (const os of PLATFORMS) {
       const r = resolved[product] && resolved[product][os];
       if (!r || r.ok) continue;
@@ -5595,7 +5623,7 @@ for (const product of Object.keys(PRODUCTS)) {
          construction; a row that was carried forward or read from a previous feed does not, and that is exactly
          the row that told a phone to install the 99 MB file. */
       {
-        const relForRow = (feeds[PRODUCTS[product].repo || REPO_DEFAULT] || []).find((x) => x.tag_name === r.tag);
+        const relForRow = (feeds[repoOf(product, os)] || []).find((x) => x.tag_name === r.tag);
         const namesForRow = relForRow ? (relForRow.assets || []).map((a) => a.name) : null;
         const bad = disagreement(product, os, platforms[os], namesForRow, R.bestAsset);
         if (bad) rowDoorDisagreements.push(bad);
@@ -6777,7 +6805,7 @@ console.log(`row urls: ${assetRows} name the release asset (what an updater fetc
 // unreadable visibility answer, why, and that they claim nothing about the repo - rather than a table
 // that was never written, which told a reader nothing about any row.
 for (const product of Object.keys(all)) {
-  const repo = (PRODUCTS[product] && PRODUCTS[product].repo) || REPO_DEFAULT;
+  const repo = repoOf(product);
   if (!visibilityUnknownRepos.has(repo)) continue;
   for (const os of Object.keys(all[product].platforms || {})) {
     all[product].platforms[os].visibility = 'unknown';
@@ -7295,8 +7323,8 @@ for (const product of Object.keys(PRODUCTS)) {
        Function in the path of a click and took the download down with the daily allowance. The budget was
        miscounted (2,000 static redirects, 100 dynamic; the hundred was the dynamic family), so there is no
        reason to leave a person's download to the router. */
-    if (EMIT_PAIR_RULES) lines.push(`/dl/${product}/${os} ${directHref(PRODUCTS[product].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
-    const lt = latestRuleTarget(PRODUCTS[product].repo || REPO_DEFAULT, r);
+    if (EMIT_PAIR_RULES) lines.push(`/dl/${product}/${os} ${directHref(repoOf(product, os), r.tag, r.file, r) || r.url} 302`);
+    const lt = latestRuleTarget(repoOf(product, os), r);
     if (lt && !boundTarget(lt)) throw new Error('refusing to write a /latest rule for ' + product + '/' + os + ': ' + lt + ' does not name the release that carries the file');
     if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${product}/${os} ${lt} 302`);
     /* A redirect, not a 200 rewrite. Pages counts a rewrite against its dynamic-rule allowance, and on
