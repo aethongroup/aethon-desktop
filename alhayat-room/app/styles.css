@@ -1645,7 +1645,13 @@ html[data-theme] [class].ah-tile.new:active:not(:disabled){
 .ah-chip{font-size:10px;font-weight:700;padding:1px 6px;border-radius:16px;border:1px solid var(--line);color:var(--txt-70);cursor:pointer}
 .ah-chip.done{border-color:var(--accent-line);color:var(--accent);cursor:default}
 .ah-kind{display:flex;gap:5px;padding:4px 0 6px}
-.ah-k{flex:1;height:28px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--txt-55);font-family:inherit;font-size:10px;cursor:pointer}
+/* THE CHIPS ARE CONTROLS, NOT LABELS. Measured 2026-12-31 on a phone frame of the room: the four kind chips read as
+   switched off - 10px text at --txt-55 on a transparent ground inside a glass box - and a person looking at that
+   screen decides the composer is unusable instead of choosing a kind. The ink goes to --txt-80, the ground to --s3,
+   the border to --line-2 and the size up a step, so the resting state reads as something to press. A disabled
+   control is the only thing on this screen that may look disabled, and it now says so itself. */
+.ah-k{flex:1;height:30px;border-radius:10px;border:1px solid var(--line-2);background:var(--s3);color:var(--txt-80);font-family:inherit;font-size:11px;cursor:pointer}
+.ah-k:disabled{opacity:.45;cursor:default}
 .ah-k.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);font-weight:800}
 /* THE COMPOSER SITS ABOVE THE BAR, NOT UNDER IT. The dock floats 64px tall, 12px off the bottom, so anything
    laid out at the end of a scrolling screen passes behind it while the thread is being read - measured on the
