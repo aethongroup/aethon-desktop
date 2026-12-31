@@ -622,8 +622,12 @@ jobs:
           say_tap "new account" "حساب جديد" "New account" || true
           if tap "field:name"; then adb shell input text "smoke"; else say "  the name field did not answer"; fi
           if tap "field:pin"; then adb shell input text "1234"; else say "  the PIN field did not answer"; fi
-          adb shell input keyevent 4 >/dev/null 2>&1 || true
-          sleep 1
+          # A BACK PRESS WITH NO KEYBOARD IS A BACK PRESS ON THE SCREEN. This line sent BACK unconditionally, and on
+          # run 52955991673 the fields were never focused (the page's tree was empty), so there was no keyboard to
+          # close: the press left the app, and every row after it read the launcher. The native path already guards
+          # this the same way; the page path now does too.
+          IMS=$(adb shell dumpsys input_method 2>/dev/null || true)
+          if grep -q "mInputShown=true" <<< "$IMS"; then adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 1; fi
           say_tap "enter the room" "ادخل الغرفة" "Enter the room" || true
           sleep 6
           shot 2-rooms
