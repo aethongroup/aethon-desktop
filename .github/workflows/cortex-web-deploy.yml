@@ -55,6 +55,15 @@ on:
         default: ''
         type: string
 
+  # A NIGHTLY RUN THAT ONLY LOOKS. A read-back gate that only runs when somebody pushes cannot catch the
+  # failures it exists for: a host that starts serving other bytes, a rule that swallows a page, an alias
+  # that stops resolving - none of those need a push. So once a day this workflow reads the live site back
+  # against the tree, with the deploy steps gated off by event below, and says what the host is serving.
+  # 03:17 UTC, in the quiet part of the night, and spread from the other products' read-backs so they do
+  # not all fire together.
+  schedule:
+    - cron: '17 3 * * *'
+
 permissions:
   contents: read
 
@@ -302,6 +311,8 @@ jobs:
         # while passing from the same directory in a full local checkout, so running it here would block
         # every deploy behind a check nobody has explained yet. Whoever picks that up: fix the check, then
         # move the build into this workflow, where the pins would come from the bytes being served.
+        # NOT ON THE NIGHTLY READ-BACK: that run looks and never writes.
+        if: github.event_name != 'schedule'
         id: deploy
         shell: bash
         env:
@@ -389,7 +400,7 @@ jobs:
         # It runs after the publish on purpose, and always: a red here is a report about the host, not a
         # reason to pull anything down. Nothing below it publishes, so it cannot block a live site from
         # being live - it can only say what the host is serving.
-        if: always() && steps.deploy.outcome != 'skipped'
+        if: always() && (github.event_name == 'schedule' || steps.deploy.outcome != 'skipped')
         shell: bash
         run: |
           set -uo pipefail
@@ -411,7 +422,7 @@ jobs:
           # "nothing here" rather than a silent green.
           bash tools/release/gate-exit.sh "the files this CORTEX deploy changed" "$RC" /tmp/cortex-served-files.log
       - name: Every secret this run needed was read through the guard
-        if: always()
+        if: always() && github.event_name != 'schedule'
         # The half that survives the next workflow: a run that never called the guard cannot report
         # success, because this step asks for the marker the guard leaves and exits 3 without it.
         run: bash tools/ci/require-secret.sh --assert-guarded CF_API_TOKEN
