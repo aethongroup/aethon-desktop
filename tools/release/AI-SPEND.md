@@ -146,8 +146,13 @@ Both callers above that passed the door were refused by Cloudflare itself:
     "rejected": "account_quota", "source": "cloudflare", "code": 4006,
     "message": "Cloudflare refused this call: Workers AI error 4006..."
 
-That is the account's daily Workers AI allocation, not this worker's caps (its own answers are
-`daily_cap_reached` and `rate_limited`). While it stands, nothing reaches a model through this door at
+That is the account's daily Workers AI allocation, not this worker's own caps.
+
+The list of the door's own words lives in ONE place, `tools/release/door-refusal.mjs`, which both fillers
+import and whose self-test proves each branch. This document does not restate that list. It did until
+2026-12-31, when it named two codes and a run was refused with a third (`product_cap_reached`) that the
+document did not carry - so a reader holding a refusal had to research a word the fleet's own classifier
+already knew. A second list of the door's words is a list that will disagree with the first. While it stands, nothing reaches a model through this door at
 all - so a fill night cannot run, and an i18n drift gate that is red because cells are stale is red for
 this reason rather than because the fill is broken. Read this before reading any such red as a defect.
 

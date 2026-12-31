@@ -442,8 +442,20 @@ async function post(route, body) {
          * answered 429 were retried three times each, which cost about 9,800 neurons and spent half the day's
          * allowance in half an hour. So this stops the run and reports, and it asks nothing further. */
         if (r.status === 429) {
+          /* THE BODY IS KEPT, NOT SUMMARISED. Until 2026-12-31 this read two fields out of a parsed body and
+             threw the rest away, so a refusal that named a period, a reset or a counter we had never seen lost
+             it at the door - and the run's log held a code with nothing behind it, which then had to be
+             researched instead of read. The raw text is kept whole, and the whole of it is what the classifier
+             sees, so resetFrom can find a field this file does not know the name of yet. */
+          let raw = '';
+          try { raw = await r.text(); } catch (e) { raw = ''; }
           let why = 'http 429 with no body';
-          try { const b = await r.json(); why = (b && (b.error || b.code)) || why; if (b && b.message) why += ' - ' + b.message; } catch (e) { /* a 429 with no body is still a 429 */ }
+          if (raw.trim()) why = 'http 429 ' + raw.trim();
+          const hdrs = {};
+          for (const h of ['retry-after', 'ratelimit-reset', 'x-ratelimit-reset', 'x-ratelimit-remaining', 'cf-ray']) {
+            const v = r.headers.get(h); if (v) hdrs[h] = v;
+          }
+          if (Object.keys(hdrs).length) why += ' headers ' + JSON.stringify(hdrs);
           const cause = classifyRefusal(why);
           if (cause.code === 'rate_limited' && !rateRetryUsed) {
             rateRetryUsed = true;
@@ -460,6 +472,8 @@ async function post(route, body) {
              door-refusal.mjs). A driver that says "the account pool" for a rate limiter teaches the lane to wait
              for a window that is not the one it is in. */
           console.error('\nSTOPPED: ' + refusalSentence(why) + ' - not a verdict on a string.');
+          console.error("The door's own words, verbatim, beside the sentence above: " + (raw.trim() || '(the body was empty)'));
+          if (Object.keys(hdrs).length) console.error('The door\'s headers that could carry a window: ' + JSON.stringify(hdrs));
           console.error('Nothing further is asked in this run: a retry through a refusal is charged and cannot succeed.');
           return null;
         }

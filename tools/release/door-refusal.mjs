@@ -37,6 +37,13 @@ export const CAUSES = [
     retry: 'later, with a longer gap than the last attempt, and not by waiting for a pool reset that does not apply',
   },
   {
+    code: 'daily_cap_reached',
+    test: /daily_cap/i,
+    meaning: "this worker's own daily cap is reached, which is not the account's allocation",
+    clears: 'the next UTC day, the same boundary the account allocation uses',
+    retry: 'tomorrow, at the first minute of the UTC day',
+  },
+  {
     code: 'product_cap_reached',
     test: /product_cap/i,
     meaning: "this product's own cap for the period is reached, which is not the account and not the day",
@@ -55,8 +62,22 @@ export const CAUSES = [
 /* A body can name its cause; anything else is the unnamed case. Pure, so the self-test proves each branch. */
 export function classifyRefusal(text) {
   const s = String(text == null ? '' : text);
-  for (const c of CAUSES) if (c.test.test(s)) return { code: c.code, meaning: c.meaning, clears: c.clears, retry: c.retry, named: c.code !== 'http_429' };
-  return { code: 'unrecognised', meaning: 'the door refused in words this file does not know', clears: 'nothing is known: keep the raw text and probe before spending again', retry: 'after a probe answers, not on a guess', named: false };
+  const of = (c) => ({ code: c.code, meaning: c.meaning, clears: c.clears, retry: c.retry, named: true });
+  /* THE CODES THE BODY NAMES ARE TESTED BEFORE THE CATCH-ALL. http_429's test is /http\s*4(29|03)/, which matches
+     every 429 including the ones whose body says exactly what it was - so a body-named code has to be read first
+     or it is never seen. That ordering was measured, not chosen: with the array walked in order, a body carrying
+     {"code":"something_new_cap"} came back as http_429. */
+  for (const c of CAUSES) if (c.code !== 'http_429' && c.test.test(s)) return of(c);
+  /* AN UNKNOWN CODE IS STILL A CODE. Reporting it as "unrecognised" throws away the one word the door chose, and
+     the next reader has to research a refusal the run already held in its hands. Measured 2026-12-31: a run was
+     refused with product_cap_reached, a word AI-SPEND.md did not list, and nothing in the log could say whether
+     the door had said it or this file had guessed it. So the door's own word is kept as the code. */
+  const quoted = s.match(/["']?(?:code|error|rejected|reason)["']?\s*[:=]\s*["']?([a-z][a-z0-9_]{2,40})["']?/i);
+  if (quoted) return { code: quoted[1], meaning: 'a refusal this file has no rule for, named by the door itself as "' + quoted[1] + '"', clears: "nothing is known about this one: the code is the door's own word, and what clears it is not written here", retry: 'after a probe answers, not on a guess', named: true };
+  for (const c of CAUSES) if (c.test.test(s)) return of(c);
+  const bare = s.match(/\b([a-z][a-z0-9]*(?:_[a-z0-9]+){1,3})\b/);
+  if (bare) return { code: bare[1], meaning: 'a refusal this file has no rule for, named by the door itself as "' + bare[1] + '"', clears: "nothing is known about this one: the code is the door's own word, and what clears it is not written here", retry: 'after a probe answers, not on a guess', named: true };
+  return { code: 'unrecognised', meaning: 'the door refused in words this file does not know, and named no code', clears: 'nothing is known: keep the raw text and probe before spending again', retry: 'after a probe answers, not on a guess', named: false };
 }
 
 /* A cap is only as useful as the moment it clears. A refusal that names a reset is worth keeping; one that
@@ -94,6 +115,9 @@ if (process.argv[1] && /door-refusal\.mjs$/.test(process.argv[1]) && process.arg
     ['http 429 rate_limited', 'rate_limited'],
     ['http 429 product_cap_reached', 'product_cap_reached'],
     ['http 429', 'http_429'],
+    ['http 429 daily_cap_reached', 'daily_cap_reached'],
+    ['http 429 {"code":"something_new_cap"}', 'something_new_cap'],
+    ['http 429 {"rejected":"unsupported_language"}', 'unsupported_language'],
     ['http 403', 'http_429'],
     ['something else entirely', 'unrecognised'],
   ];
