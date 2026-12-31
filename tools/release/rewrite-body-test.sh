@@ -44,9 +44,13 @@ export STUB_BODY="$T/body.md"
 # line names another release.
 FIXREPO="$T/fixrepo"; FIXTAG='fixture-v0.1.13'
 mkdir -p "$FIXREPO"
+# TWO COMMITS BEFORE THE TAG, because a case below writes twice with two different commits and both have to be
+# reachable from the tag or the writer refuses for the wrong reason.
 ( cd "$FIXREPO" && git init -q && git config user.email t@t && git config user.name t \
-    && printf 'a\n' > f && git add f && git commit -qm one && git tag "$FIXTAG" ) >/dev/null 2>&1
+    && printf 'a\n' > f && git add f && git commit -qm one \
+    && printf 'b\n' > f && git add f && git commit -qm two && git tag "$FIXTAG" ) >/dev/null 2>&1
 HEAD=$(cd "$FIXREPO" && git rev-parse HEAD 2>/dev/null || true)
+HEAD1=$(cd "$FIXREPO" && git rev-parse HEAD~1 2>/dev/null || true)
 [ -n "$HEAD" ] || { echo "COULD-NOT-RUN: the fixture repository could not be created, so no commit to name could be produced"; exit 3; }
 
 n=0 bad=0; FAILED=()
@@ -140,6 +144,34 @@ case_ "no --commit is refused: a body that names no commit is not written" 2 "wo
   --repo o/r --tag "$FIXTAG" --line 'desktop: FERRY desktop 0.1.13.'
 grep -qF 'provenance:' "$STUB_BODY" && { bad=$((bad+1)); n=$((n+1)); echo "SELF-TEST FAIL: a provenance line was written by a call that gave no commit"; } \
   || echo "PASS self-test: the refused call left the body exactly as it was, with no provenance line"
+
+# 8a. A CALLER'S OWN provenance: LINE IS THE ONLY ONE. Measured 2026-12-31 on lucid-desktop-v1.10.188: the win step
+#     writes "provenance: LUCID for Windows ..." itself and also passes --commit, so the writer added its automatic
+#     "provenance: Built from ..." beside it and the body carried two. The step's own read-back refused it, which is
+#     the check working - the writer was the defect.
+printf 'installed: x\n' > "$STUB_BODY"
+case_ "a caller's own provenance line is the only provenance line" 0 "1 line(s) starting provenance:" \
+  --commit "$HEAD" --repo o/r --tag "$FIXTAG" --line "provenance: LUCID for Windows 1.10.188, built at commit $HEAD on a runner" --line 'installed: twenty installs.'
+k3=$(grep -c '^provenance:' "$STUB_BODY" || true)
+if [ "$k3" = 1 ]; then echo "PASS self-test: exactly one provenance line when the caller writes one"
+else bad=$((bad+1)); FAILED+=("exactly one provenance line when the caller writes one (found $k3)"); echo "SELF-TEST FAIL exactly one provenance line when the caller writes one: found $k3"; fi
+grep -q '^provenance: LUCID for Windows 1.10.188' "$STUB_BODY" \
+  && echo "PASS self-test: and it is the caller's sentence, not the automatic one" \
+  || { bad=$((bad+1)); FAILED+=("the caller's provenance sentence survived"); echo "SELF-TEST FAIL the caller's provenance sentence did not survive"; }
+
+# 8b. TWO WRITES, ONE PROVENANCE LINE. Measured 2026-12-31 on lucid-desktop-v1.10.188: the linux leg wrote the
+#     provenance sentence and the win leg appended a second one, so the win step's own read-back refused the body -
+#     a shared writer costing a three-leg release at midnight. The line this writer generates itself is a line it
+#     owns, so a later write replaces it rather than adding another.
+printf 'installed: x\n' > "$STUB_BODY"
+( cd "$FIXREPO" && bash "$SUT" --commit "$HEAD1" --repo o/r --tag "$FIXTAG" --line 'desktop: first leg.' ) >/dev/null 2>&1
+( cd "$FIXREPO" && bash "$SUT" --commit "$HEAD"  --repo o/r --tag "$FIXTAG" --line 'desktop: second leg.' ) >/dev/null 2>&1
+n=$((n+1)); k=$(grep -c '^provenance:' "$STUB_BODY" || true)
+if [ "$k" = 1 ]; then echo "PASS self-test: two writes leave exactly one provenance line"
+else bad=$((bad+1)); FAILED+=("two writes leave exactly one provenance line (found $k)"); echo "SELF-TEST FAIL two writes leave exactly one provenance line: found $k"; fi
+k2=$(grep -c "^provenance:.*$HEAD\b" "$STUB_BODY" || true)
+if [ "$k2" = 1 ]; then echo "PASS self-test: and it is the second write's sentence"
+else bad=$((bad+1)); FAILED+=("the surviving provenance line is the second write's ($k2)"); echo "SELF-TEST FAIL the surviving provenance line is the second write's: found $k2"; fi
 
 # 9. A COMMIT THE TAG CANNOT REACH IS A CLAIM THE RELEASE REFUTES, and the writer is where it can be caught before
 #    anyone reads it. Two commits in a throwaway repository, the tag on the first, the second offered as the
