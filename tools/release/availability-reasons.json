@@ -451,14 +451,6 @@
      "reason": "MAJLIS is a desktop application. There is no browser build of it; the rooms site is a separate product (majlis-rooms).",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/majlis/web",
      "route_error": "not_available"
-    },
-    "android": {
-     "status": "not_available",
-     "code": "desktop_only",
-     "kind": "product_decision",
-     "reason": "MAJLIS is published for Windows, macOS and Linux from aethongroup/majlis-desktop; its Android app is a separate product (majlis-rooms-android), so this family has no Android row.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/majlis/android",
-     "route_error": "not_available"
     }
    }
   },
