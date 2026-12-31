@@ -25,12 +25,7 @@ on:
         type: string
 
 permissions:
-  # Write, and only for one step: the evidence branch below. The artifact needs an authenticated download
-  # and this lane holds no token, so the log and frames are published to a branch of this public repo where
-  # a raw URL reads them. Nothing else in this workflow writes to the repository, and nothing publishes a
-  # release. Measured 2026-12-31 on run 52966834310: with contents: read the push exited 128 and the run
-  # left no evidence a person without a token could read.
-  contents: write
+  contents: read
 
 concurrency:
   group: lucid-signin-return-${{ inputs.tag }}
@@ -106,29 +101,6 @@ jobs:
             grep -E '^(ORIGIN:|PASS:|FAIL:|COULD-NOT-MEASURE:|SUBJECT:|NOT THIS:|RESULT:|  )' "$D/gate.log" 2>/dev/null | head -90 || echo 'no gate log'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Keep the evidence where it can be read without a token
-        # The artifact needs an authenticated download. This repo is public, so a branch does not: the log and
-        # the frames are readable from a raw URL by anyone reviewing this run, including the lanes that have
-        # no credential. Force-pushed, so the branch always holds the newest run's evidence and nothing else.
-        if: always()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -e
-          D="$GITHUB_WORKSPACE/signin-return-evidence"
-          [ -d "$D" ] || { echo "no evidence directory to publish"; exit 0; }
-          cd "$RUNNER_TEMP" && rm -rf ev && mkdir ev && cd ev
-          cp -a "$D"/. .
-          rm -rf .git
-          git init -q
-          git -c user.name="aethon-ci-agent" -c user.email="ci@aethon.invalid" add -A
-          git -c user.name="aethon-ci-agent" -c user.email="ci@aethon.invalid" \
-              commit -qm "evidence: LUCID sign-in return and cold start, run $GITHUB_RUN_ID on ${{ inputs.tag }}"
-          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-              HEAD:refs/heads/lucid-return-evidence
-          echo "evidence published to branch lucid-return-evidence for run $GITHUB_RUN_ID"
 
       - name: Keep the artifact too
         if: always()
