@@ -744,13 +744,13 @@ if [ "${1:-}" = "--self-test" ]; then
   # a number written into this script would pass the first case and fail this one.
   mkdir -p "$st/feed2/version/eon"
   printf '{"product":"eon","platform":"mac","version":"1.12.9"}\n' > "$st/feed2/version/eon/mac.json"
-  bad=0; n=0
+  bad=0; n=0; FAILED=()
   st_run() { # <name> <feed base> <version> <platform> <expect rc> <expect text> [caller's list]
     local name=$1 base=$2 ver=$3 plat=$4 want_rc=$5 want_text=$6 list=${7:-} out rc
     out=$(FEED_BASE="$base" bash "$0" missing eon "$ver" "$plat" ${list:+"$list"} 2>&1) && rc=0 || rc=$?
     n=$((n+1))
-    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
-    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
     else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
   }
   st_run mac-sentence "file://$st/feed" 1.12.16 mac 0 \
@@ -854,8 +854,8 @@ if [ "${1:-}" = "--self-test" ]; then
     local name=$1 ver=$2 site=$3 want_rc=$4 want_text=$5 out rc
     out=$(bash "$0" site-shell "$ver" "$site" 2>&1) && rc=0 || rc=$?
     n=$((n+1))
-    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
-    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
     else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
   }
   # The four states are HTTP states - 200 with a build, 200 without one, 404, and a site that cannot
@@ -901,9 +901,9 @@ if [ "${1:-}" = "--self-test" ]; then
     local name=$1 ver=$2 site=$3 kind=$4 want_rc=$5 want_out=$6 want_err=$7 out err rc
     err=$(mktemp); out=$(bash "$0" site-shell "$ver" "$site" "$kind" 2>"$err") && rc=0 || rc=$?
     n=$((n+1))
-    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; cat "$err" | sed 's/^/    /'
-    elif [ "$out" != "$want_out" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: stdout '$out', wanted '$want_out'"
-    elif [ -n "$want_err" ] && ! grep -qF "$want_err" "$err"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_err'"; cat "$err" | sed 's/^/    /'
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; cat "$err" | sed 's/^/    /'
+    elif [ "$out" != "$want_out" ]; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: stdout '$out', wanted '$want_out'"
+    elif [ -n "$want_err" ] && ! grep -qF "$want_err" "$err"; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: does not say '$want_err'"; cat "$err" | sed 's/^/    /'
     else echo "PASS self-test: $name -> exit $rc, stdout '$out'"; fi
     rm -f "$err"
   }
@@ -946,7 +946,7 @@ if [ "${1:-}" = "--self-test" ]; then
   seven_out=$(CONTENT_ID_ROOT="$croot" bash "$0" site-shell 1.2.3 "$H/site-seven" content-id fixture-seven 2>"$seven_err") && seven_rc=0 || seven_rc=$?
   n=$((n+1))
   if [ "$seven_rc" = "0" ] && [ "$seven_out" = "vdf3618f" ]; then echo "PASS self-test: site-shell-content-id-uses-the-products-width -> exit 0, stdout 'vdf3618f'"
-  else bad=$((bad+1)); echo "SELF-TEST FAIL site-shell-content-id-uses-the-products-width: exit $seven_rc, stdout '$seven_out'"; fi
+  else bad=$((bad+1)); FAILED+=("site-shell-content-id-uses-the-products-width"); echo "SELF-TEST FAIL site-shell-content-id-uses-the-products-width: exit $seven_rc, stdout '$seven_out'"; fi
   rm -f "$seven_err"; rm -rf "$croot"
   sk_run site-shell-unknown-kind-is-refused 0.5.7 "$H/orion-both" digest 2 '' 'does not know'
   sk_run site-shell-nur-stamp-unchanged 0.1.6 "$H/site-digest" "" 0 'nur-web-v232' ''
@@ -997,8 +997,8 @@ if [ "${1:-}" = "--self-test" ]; then
     local name=$1 file=$2 want_rc=$3 want_text=$4 host=${5:-} out rc
     out=$(bash "$0" stamp "$file" ${host:+"$host"} 2>&1) && rc=0 || rc=$?
     n=$((n+1))
-    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
-    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
     else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
   }
   stamp_run stamp-no-reader-for-this-file "$st/plain.txt" 1 'no reader for'
@@ -1020,8 +1020,8 @@ if [ "${1:-}" = "--self-test" ]; then
     local out rc
     out=$(bash "$0" "$@" 2>&1) && rc=0 || rc=$?
     n=$((n+1))
-    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
-    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: does not say '$want_text'"; printf '%s\n' "$out" | sed 's/^/    /'
     else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
   }
   # A product with no site is a shape, not a missing value: it has to fail by naming what is absent, not by
@@ -1062,8 +1062,8 @@ if [ "${1:-}" = "--self-test" ]; then
     local name=$1 want_rc=$2 want_text=$3 site=$4 bb=${5:-} out rc
     out=$(BUILT_BY="$bb" bash "$0" note-body "Al-Hayat Room" 1.5.73 v93ee64b "$site" 2>&1) && rc=0 || rc=$?
     n=$((n+1))
-    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
-    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text': $out"
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: does not say '$want_text': $out"
     else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
   }
   note_run note-names-the-address 0 'that https://room.example was serving when this package fetched it.' 'https://room.example' ''
@@ -1082,14 +1082,36 @@ if [ "${1:-}" = "--self-test" ]; then
     local out rc
     out=$(BUILT_BY="${BUILT_BY_TEST:-}" bash "$0" "$@" 2>&1) && rc=0 || rc=$?
     n=$((n+1))
-    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
-    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$want_text': $out"
+    if [ "$rc" != "$want_rc" ]; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
+    elif ! printf '%s' "$out" | grep -qF "$want_text"; then bad=$((bad+1)); FAILED+=("$name"); echo "SELF-TEST FAIL $name: does not say '$want_text': $out"
     else echo "PASS self-test: $name -> exit $rc, and it said why"; fi
   }
   cli_run2 site-field-is-one-address 1 'which is more than one address' write t-v1.0.0 eon 1.0.0 'https://eon.example; built by linux 1111111111111111111111111111111111111111' '*.exe'
   BUILT_BY_TEST='linux 1111' cli_run2 built-by-refuses-a-short-commit 1 'every entry in it must be' write t-v1.0.0 eon 1.0.0 'https://eon.example' '*.exe'
   BUILT_BY_TEST='linux 1111111111111111111111111111111111111111; mac' cli_run2 built-by-refuses-a-leg-with-no-commit 1 'every entry in it must be' write t-v1.0.0 eon 1.0.0 'https://eon.example' '*.exe'
-  [ "$bad" -eq 0 ] || { echo "SELF-TEST FAILED: $bad of $n cases did not behave"; exit 1; }
+  # A KNOWN FAILURE IS RECORDED, NOT EXCLUDED. The list below is empty today because this suite is green; it exists
+  # so that the first case that is genuinely known-failing has a place to live that is counted rather than ignored.
+  # The rule is the debt gate's: a failure that is not on the list reds the suite, and an entry on the list that
+  # starts passing is printed as stale and reds it until the entry is removed, so the set may only shrink. An empty
+  # list is printed as "known-failing: 0 named, 0 still failing, 0 now passing" beside the case count, because a
+  # reader should never have to infer from a suite line how much of it is actually being judged.
+  KNOWN_FAILING=""
+  known_total=0; for k in $KNOWN_FAILING; do known_total=$((known_total+1)); done
+  known_hit=0; unknown=0
+  for f in "${FAILED[@]:-}"; do
+    [ -n "$f" ] || continue
+    case " $KNOWN_FAILING " in
+      *" $f "*) known_hit=$((known_hit+1)) ;;
+      *) unknown=$((unknown+1)); echo "SELF-TEST FAIL (not a known failure): $f" ;;
+    esac
+  done
+  stale=$((known_total - known_hit))
+  echo "known-failing: $known_total named, $known_hit still failing, $stale now passing"
+  if [ "$stale" -gt 0 ]; then
+    echo "STALE KNOWN-FAILING: $stale case(s) on the list now pass - remove them from KNOWN_FAILING, so the set may only shrink"
+  fi
+  [ "$unknown" -eq 0 ] || { echo "SELF-TEST FAILED: $unknown of $n cases did not behave and none of them is a known failure"; exit 1; }
+  [ "$stale" -eq 0 ] || exit 1
   echo "SELF-TEST PASS: $n cases - the note's sentence names the address and puts the legs' commits in their own sentence rather than inside the address's (a leg with no commit, or an address with anything appended to it, is refused before a release is read); the stamp reader refuses a file it has no reader for, a package with no app.asar, a page with no build stamp and a page with two, reads the one stamp when there is one, reads a real asar and takes the page as its subject (a placeholder in a doc is named and not counted, two stamps in the page still fail and name the file), and reports a host the payload does not record as zero rather than as a failed read; the macOS sentence names the version the feed is actually serving, a feed that already has this version is refused, an unreadable feed is refused, a platform with no sentence is refused, the feed address is required rather than defaulted, and the site's shell for a version is read once: refused when the site cannot answer, reported with its reason when the site serves a different version (the package carries its own copy of the shell), read from the page's build meta when version.json names no build (which is how a site carrying an app updater's version file and a web stamp in the page is measured), and refused when neither surface names one"
   exit 0
 fi
