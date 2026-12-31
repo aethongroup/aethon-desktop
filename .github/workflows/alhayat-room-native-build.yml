@@ -627,15 +627,37 @@ jobs:
             return 1
           }
           say_tap "new account" "حساب جديد" "New account" || true
-          if tap "field:name"; then adb shell input text "smoke"; else say "  the name field did not answer"; fi
-          if tap "field:pin"; then adb shell input text "1234"; else say "  the PIN field did not answer"; fi
+          # THE PAGE'S FIELDS ARE FIELDS, NOT LABELS. field:name and field:pin are the native EntryScreen's content
+          # descriptions; the page's two inputs arrive in the tree as android.widget.EditText with no text and no
+          # description until something is typed, so a tap by text can never focus them - which is why the walk
+          # stood on the entry screen for a whole run (52960140101) while its dump carried the heading, the action
+          # and the footer. The instrument asks the page where the nth edit field is and taps its own centre, and
+          # then reads the value back out of the same node, so "the text landed" is measured and not assumed.
+          if python3 tools/android/tap-text.py --edit 0 --tap --timeout 12; then
+            adb shell input text "smoke" >/dev/null 2>&1 || true
+            NAMED=$(python3 tools/android/tap-text.py --edit 0 --value --timeout 12 2>/dev/null || true)
+            say "  the name field says: ${NAMED:-<empty>}"
+            [ "$NAMED" = "smoke" ] || { BAD="$BAD name-field"; fail "FAIL: the page's name field did not take the name - it says ${NAMED:-<empty>}"; }
+          else
+            BAD="$BAD name-field"
+            fail "FAIL: the page's first edit field did not answer - the guest is showing: $(texts)"
+          fi
+          if python3 tools/android/tap-text.py --edit 1 --tap --timeout 12; then
+            adb shell input text "1234" >/dev/null 2>&1 || true
+            PINNED=$(python3 tools/android/tap-text.py --edit 1 --value --timeout 12 2>/dev/null || true)
+            say "  the PIN field says: ${PINNED:-<empty>}"
+            [ "$PINNED" = "1234" ] || { BAD="$BAD pin-field"; fail "FAIL: the page's PIN field did not take the PIN - it says ${PINNED:-<empty>}"; }
+          else
+            BAD="$BAD pin-field"
+            fail "FAIL: the page's second edit field did not answer - the guest is showing: $(texts)"
+          fi
           # A BACK PRESS WITH NO KEYBOARD IS A BACK PRESS ON THE SCREEN. This line sent BACK unconditionally, and on
           # run 52955991673 the fields were never focused (the page's tree was empty), so there was no keyboard to
           # close: the press left the app, and every row after it read the launcher. The native path already guards
           # this the same way; the page path now does too.
           IMS=$(adb shell dumpsys input_method 2>/dev/null || true)
           if grep -q "mInputShown=true" <<< "$IMS"; then adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 1; fi
-          say_tap "enter the room" "ادخل الغرفة" "Enter the room" || true
+          say_tap "enter the room" "ادخل" "ادخل الغرفة" "Enter the room" || true
           sleep 6
           shot 2-rooms
           TRC=0; T=$(texts) || TRC=$?
