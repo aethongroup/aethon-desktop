@@ -717,6 +717,7 @@
     "tools/release/route-answer-equal.test.mjs",
     "tools/release/route-sweep.py",
     "tools/release/run-verdict.mjs",
+    "tools/release/say-why-linux-build-failed.sh",
     "tools/release/serve-scheme-line.py",
     "tools/release/served-bytes-truncation.test.mjs",
     "tools/release/served-derives-its-stamp.mjs",
