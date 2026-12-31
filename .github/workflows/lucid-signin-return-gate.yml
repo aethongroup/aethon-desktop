@@ -25,7 +25,12 @@ on:
         type: string
 
 permissions:
-  contents: read
+  # Write, and only for one step: the evidence branch below. The artifact needs an authenticated download
+  # and this lane holds no token, so the log and frames are published to a branch of this public repo where
+  # a raw URL reads them. Nothing else in this workflow writes to the repository, and nothing publishes a
+  # release. Measured 2026-12-31 on run 52966834310: with contents: read the push exited 128 and the run
+  # left no evidence a person without a token could read.
+  contents: write
 
 concurrency:
   group: lucid-signin-return-${{ inputs.tag }}
@@ -98,7 +103,7 @@ jobs:
             echo "Not this: the WebView container that draws the page (the named limit), the provider exchange, and the https callback at /auth."
             echo
             echo '```'
-            grep -E '^(ORIGIN:|PASS:|FAIL:|COULD-NOT-MEASURE:|  am start said|  the intent|  the account for|SUBJECT:|NOT THIS:|RESULT:)' "$D/gate.log" 2>/dev/null | head -60 || echo 'no gate log'
+            grep -E '^(ORIGIN:|PASS:|FAIL:|COULD-NOT-MEASURE:|SUBJECT:|NOT THIS:|RESULT:|  )' "$D/gate.log" 2>/dev/null | head -90 || echo 'no gate log'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
