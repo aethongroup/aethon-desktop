@@ -184,6 +184,23 @@ jobs:
             PID=$(adb shell pidof app.majlis | tr -d '\r')
             test -n "$PID" || { echo "FAIL: app.majlis installed, launched, and its process was not alive eight seconds later"; exit 1; }
             echo "PASS: app.majlis installed, launched, process alive ($PID)"
+            # The screen the app actually draws, not just a live process: a process can be alive behind a blank or a
+            # crash dialog, so the proof is the pixels and they are kept as an artifact.
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-first-screen.png"
+            test -s "$GITHUB_WORKSPACE/majlis-first-screen.png" || { echo "FAIL: the emulator produced no screenshot, so nothing proves what the app drew"; exit 1; }
+            echo "first screen captured: $(stat -c%s "$GITHUB_WORKSPACE/majlis-first-screen.png") bytes"
+            adb logcat -d -s AndroidRuntime:E | tail -20 || true
+
+      - name: Keep the first screen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: majlis-first-screen
+          path: |
+            majlis-first-screen.png
+            MAJLIS-Android-*.apk
+            MAJLIS-Android-*.apk.sha256
+          if-no-files-found: warn
 
       - name: Publish, only from a real key and only when asked
         if: steps.key.outputs.have_key == 'yes' && inputs.publish == 'true'
