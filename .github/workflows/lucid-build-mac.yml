@@ -407,18 +407,27 @@ jobs:
           # against an exhausted API budget, read the 403 as "no such release", and created a SECOND
           # draft carrying the same tag - which then refused the publish ("2 releases carry the tag
           # lucid-desktop-v1.10.16"). A lookup that could not be read is not an absence.
+          # THE LOOKUP GOES THROUGH THE RESOLVER, BECAUSE `gh release view` CANNOT SEE A DRAFT.
+          # `gh release view <tag>` and GET /releases/tags/<tag> both answer 404 for a draft: the tag is a
+          # placeholder (untagged-<hash>) until the release is published. So the rule above - 404 means
+          # absent - was itself the defect it was written against. Measured 2026-12-31 on LUCID 1.10.187:
+          # linux created the draft, mac's lookup answered 404, mac created a SECOND draft with its own
+          # untagged-<hash>, and every read-back that had captured the first object then read one that was
+          # no longer being filled - two legs red at exit 2 with every asset present in the object that
+          # survived. tools/release/resolve-release.sh exists for exactly this (written 2026-12-19 after
+          # two lanes lost a publish to it): it reads the listing as well as the fast path, retries the
+          # eventually-consistent listing, and answers 3 - could not look - rather than 1, so a failed read
+          # can never be mistaken for an absence and become a second draft.
           _exists=unknown
           _err=""
-          for _try in 1 2 3 4 5; do
-            if _err="$(gh release view "$TAG" --repo aethongroup/aethon-desktop 2>&1 >/dev/null)"; then
-              _exists=yes; break
-            fi
-            if printf '%s' "$_err" | grep -qiE 'release not found|HTTP 404|Not Found'; then
-              _exists=no; break
-            fi
-            echo "the release lookup could not be read (attempt $_try/5): $_err"
-            sleep $((_try * 10))
-          done
+          _rc=0
+          _line=$(bash tools/release/resolve-release.sh "$TAG" aethongroup/aethon-desktop 2>/tmp/resolve-err.$$) || _rc=$?
+          _err=$(cat /tmp/resolve-err.$$ 2>/dev/null || true); rm -f /tmp/resolve-err.$$
+          case "$_rc" in
+            0) _exists=yes; echo "release $TAG already exists: $_line" ;;
+            1) _exists=no;  echo "no release carries $TAG, draft or published: $_line" ;;
+            *) _exists=unknown ;;
+          esac
           case "$_exists" in
             yes)
               echo "release $TAG already exists; uploading to it"
