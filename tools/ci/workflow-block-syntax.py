@@ -82,12 +82,20 @@ def syntax_error(body):
 
 
 def prints_pass_then_exits(body):
-    tail = [l for l in body if l.strip()]
-    if not tail or not tail[-1].strip().startswith("exit "):
+    """A PASS printed immediately before a non-zero exit.
+
+    The first version asked only "does the block print PASS anywhere and end on a non-zero exit", and all 16 findings in
+    this tree were the same false positive: a block that runs several checks, prints PASS inside one branch, and ends on
+    `exit 1` after printing FAIL for a different one - which is correct code. The defect is narrower: the PASS line is the
+    statement just before the exit, so nothing failed and the block still exits non-zero.
+    """
+    tail = [l.strip() for l in body if l.strip()]
+    if len(tail) < 2:
         return False
-    if tail[-1].strip() in ("exit 0", "exit 0;"):
+    last, before = tail[-1], tail[-2]
+    if not last.startswith("exit ") or last in ("exit 0", "exit 0;"):
         return False
-    return any("PASS" in l for l in body if l.strip().startswith("echo"))
+    return before.startswith("echo") and "PASS" in before
 
 
 SELF_CASES = [
