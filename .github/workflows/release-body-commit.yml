@@ -197,7 +197,55 @@ jobs:
               echo "FAIL: release-body-commit.mjs exited $rc and printed only whitespace, so the cause of this red is not in its output. Nothing here says a release body is wrong. This is a defect in the reader or in how this step invoked it."
             fi
           fi
+          # THE VERDICT LEAVES THIS STEP IN THREE PLACES, AND ONLY ONE OF THEM NEEDS A BROWSER.
+          # Measured 2026-12-31: a step summary is rendered client-side, so the anonymous run page carries nothing
+          # to read; the log endpoint answers 403 without admin rights; and the only thing that survives to an API
+          # read is an ANNOTATION. A gate that puts its verdict only in the summary is a gate whose verdict is
+          # unreadable to everyone who is not sitting in a browser with the right session - including every future
+          # reader of that run, which is how run 52782014987 stayed unread for a day. So the verdict is an
+          # annotation, the evidence is an uploaded file, and the summary stays as the third copy for a person who
+          # is already looking at the red.
+          EVID="${RUNNER_TEMP:-/tmp}/release-body-verdict.txt"
+          {
+            echo "verdict: $([ "$rc" = 0 ] && echo pass || echo fail) (reader exit $rc)"
+            printf '%s\n' "$out" | grep -E '^(SUMMARY|historical bodies naming no commit|recorded debt set|standing debt|count now|named-commit ancestry)' || true
+            echo "--- every row that is not a pass, verbatim:"
+            printf '%s\n' "$out" | grep -E '^(FAIL|COULD-NOT-LOOK|COULD-NOT-RUN|RECORDED ABSENT|recorded unreachable|recorded absent|STALE LINE|AMENDED|EXCEPTION)' || true
+            echo "--- which world this run ended in:"
+            # ONE LINE THAT ANSWERS THE QUESTION A RED ASKS. A red here has two shapes and they lead to different
+            # work: a body that is wrong (real ancestry evidence, a fact about a release) or a read that could not
+            # measure (the baseline's release count against this run's). Naming the shape is what makes the next
+            # reader able to act without opening the run in a browser.
+            if printf '%s\n' "$out" | grep -q '^standing debt NOT MEASURED'; then
+              echo "world: NOT MEASURED against a recorded baseline - this run read a different release count than the baseline was recorded from, so the standing debt was not measured and nothing here says a body is wrong"
+            elif printf '%s\n' "$out" | grep -qE '^FAIL: .*(cannot reach|does not contain it|does not have it|could not answer)'; then
+              echo "world: real ancestry evidence - the rows above name a commit their tag cannot reach, which is a fact about those releases and not about this read"
+            elif printf '%s\n' "$out" | grep -q '^COULD-NOT-RUN'; then
+              echo "world: could not run - the reader could not look, so nothing here says a body is wrong"
+            elif [ "$rc" = 0 ]; then
+              echo "world: judged and green - every post-cut-off body names its commit, the record covers every tag, and the debt did not grow"
+            else
+              echo "world: judged and red for another reason - read the rows above"
+            fi
+          } > "$EVID" 2>&1
+          cat "$EVID" >&2
+          if [ "$rc" != 0 ]; then
+            echo "::error title=release bodies do not name their commit::$(grep -m1 -E '^(world:|FAIL:|COULD-NOT-RUN|COULD-NOT-LOOK|standing debt NOT MEASURED)' "$EVID" | cut -c1-800)"
+          else
+            echo "::notice title=release bodies name their commit::$(grep -m1 -E '^historical bodies naming no commit' "$EVID" | cut -c1-800)"
+          fi
           exit "$rc"
+      - name: Keep the verdict where an API can read it
+        # AN ARTIFACT IS THE SECOND COPY THAT OUTLIVES THE RUN, and it is the one a later reader can fetch without
+        # a browser: the whole reader output, the baseline number, the number read, and the one line naming which
+        # world the run ended in.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-body-verdict
+          path: ${{ runner.temp }}/release-body-verdict.txt
+          if-no-files-found: warn
+          retention-days: 30
       # THE RUN KEEPS ITS OWN RECORD, AND ONLY ITS OWN RECORD. tools/release/release-body-commit.mjs --record
       # appended one line to tools/release/release-body-commit.history.txt; this commits that file and nothing
       # else. A record that waits for a person is a record that is always behind, and the drift is invisible
