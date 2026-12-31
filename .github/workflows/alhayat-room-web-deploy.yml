@@ -427,6 +427,10 @@ jobs:
         # the length of a build-and-upload, which is not a constant. A reader who takes the stamp for "when
         # this went live" is early by that much, and a reader who compares it against a run's start time is
         # comparing two different things.
+        env:
+          # THE COMMIT THE COMPOSED DOCUMENT WILL NAME. Read from the run, never typed, so the document and
+          # the deploy cannot disagree about which tree shipped.
+          AH_BUILD_COMMIT: ${{ github.sha }}
         run: bash alhayat-room/build.sh
 
       # The bytes guard, as a caller of the one script the other products use. It sits after the build
@@ -770,6 +774,10 @@ jobs:
       # run 50946484316 failed here at exit 2 with nothing dispatched, and the job was reading a file it had
       # never made.
       - name: Build the tree, so the page the cut wraps exists
+        env:
+          # THE COMMIT THE COMPOSED DOCUMENT WILL NAME. Read from the run, never typed, so the document and
+          # the deploy cannot disagree about which tree shipped.
+          AH_BUILD_COMMIT: ${{ github.sha }}
         run: bash alhayat-room/build.sh
       # THE APP FOLLOWS THE PAYLOAD, from here, without anyone remembering.
       #
@@ -963,6 +971,39 @@ jobs:
             exit 1
           fi
           echo "COULD-NOT-RUN: the site could not be read back in six minutes, so whether it serves this build is unknown. Nothing here is evidence about the deploy, and it is not a failure."
+          exit 3
+
+      - name: The served document names the commit that shipped it
+        # THE DEFECT THIS CLOSES: on 2026-12-31 the room deployed and shipped (run 52932117156, head 36106c9ba,
+        # tip guard passed, no hold), and its own /version.json carried a version, a pointer, an APK sha and a
+        # derived content id - and no commit. The only record of which tree the room serves was the CI run,
+        # which ages off the page. An APK that cannot name its build at least travels with a file someone can
+        # hash; a feed that cannot name its commit has no witness at all once the run expires.
+        #
+        # PRESENCE IS THE CHECK. The step above has already established that the served build is this run's or
+        # a later one, and a superseded run's document correctly names the LATER commit, so an inequality is
+        # named rather than failed. What must never happen again is a document that names no commit at all.
+        run: |
+          set -uo pipefail
+          for i in $(seq 1 6); do
+            curl -fsS -H 'cache-control: no-cache' https://alhayat-room.aethongroup.workers.dev/version.json -o /tmp/live-version.json || true
+            C=$(node -e "try{process.stdout.write(String(require('/tmp/live-version.json').source_commit||''))}catch(e){}" 2>/dev/null || true)
+            if [ -n "$C" ]; then
+              if [ "$C" = "$GITHUB_SHA" ]; then
+                echo "served document names source_commit $C, which is the tree this run deployed"
+              else
+                echo "served document names source_commit $C; this run deployed $GITHUB_SHA, so the live document belongs to a later deploy that replaced this one - named, not failed"
+              fi
+              exit 0
+            fi
+            sleep 20
+          done
+          if [ -s /tmp/live-version.json ]; then
+            echo "FAIL: the served /version.json names no source_commit, so the site cannot say which tree it is serving - a reader has to find the CI run, and that expires off the page."
+            echo "-- live version.json says:"; head -c 600 /tmp/live-version.json; echo
+            exit 1
+          fi
+          echo "COULD-NOT-RUN: /version.json could not be read in two minutes, so whether it names its commit is unknown. Nothing here is evidence about the deploy, and it is not a failure."
           exit 3
 
   after:

@@ -89,7 +89,7 @@ node check/chat-ended-page.mjs || { rc=$?; if [ "$rc" = "3" ]; then echo "NOTE: 
 # published as a release with no feed behind it. The host still serves one /version.json, composed here, so a
 # reader sees the same document it always did and neither lane can block the other's push.
 python3 - <<'COMPOSE'
-import json, subprocess, sys
+import json, os, subprocess, sys
 web = json.load(open("app/version.json"))
 ptr = json.load(open("app/apk.json"))
 out = dict(web); out.update(ptr)
@@ -108,6 +108,20 @@ if derived.returncode != 0 or not derived.stdout.strip().startswith("v"):
 out["build"] = derived.stdout.strip()
 out["id"] = derived.stdout.strip()
 out["id_def"] = 4
+# THE COMMIT THOSE BYTES WERE COMMITTED IN, WHICH THE DERIVED ID IS NOT. `id` above answers "is this the
+# same tree", from the tree's own bytes; nothing on the served document answered "which commit is this",
+# and on 2026-12-31 the only witness to that was the CI run that deployed it, which expires off the page.
+# So the room shipped and its own feed could not say what it shipped.
+commit = os.environ.get("AH_BUILD_COMMIT", "").strip()
+if not commit and os.environ.get("CI", "").lower() in ("1", "true"):
+    print("COULD-NOT-RUN: AH_BUILD_COMMIT is not set, so this deploy would publish a version.json that names "
+          "no source_commit and the served page could not say which tree it is", file=sys.stderr)
+    sys.exit(3)
+if commit:
+    if len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
+        print("COULD-NOT-RUN: AH_BUILD_COMMIT is %r, which is not a full 40-character lowercase hex sha" % commit, file=sys.stderr)
+        sys.exit(3)
+    out["source_commit"] = commit
 open("deploy/public/version.json", "w").write(json.dumps(out, ensure_ascii=False, indent=2) + "\n")
 print("composed version.json carries build " + out["build"])
 COMPOSE
