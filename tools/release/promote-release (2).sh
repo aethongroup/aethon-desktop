@@ -1,0 +1,230 @@
+#!/usr/bin/env bash
+# Publish a draft release - and refuse if publishing it would move the product backwards.
+#
+# Every lane that flips a release public should call this instead of `gh release edit --draft=false`. The guard is
+# not advice: on 2026-12-18 cortex-desktop v5.87.3 was published four days after v5.87.4, nothing refused it, and
+# the downloads gate then refused the deploy that followed - a live feed stalled for a product that had done
+# nothing wrong.
+#
+# USAGE, both forms:
+#   promote-release.sh <tag>                            repo defaults to $GITHUB_REPOSITORY or aethongroup/aethon-desktop
+#   promote-release.sh <tag> --repo OWNER/NAME          explicit repo
+#   promote-release.sh <tag> --repo OWNER/NAME <flag>   any further flags are passed through to gh release edit
+#
+# TAG SHAPES assert-version-forward.mjs can read (it strips the version and calls the rest the product):
+#   <product>-v<digits>              cortex-desktop-v5.87.4
+#   <product>-v<digits>-<suffix>     cortex-desktop-v5.87.4-r51, eon-desktop-v1.12.25-mac
+#   <product>-<digits>.<digits>...   alhayat-desktop-2.6.21
+#   <product>-v<build id>            prism-web-vf26f658 - a build id is not a version, so this shape is judged
+#                                    on the version.json inside the zip being published against the one inside
+#                                    the newest published sibling, and a missing version.json is could-not-measure
+# A tag with no readable version is refused with a message naming the tag, because a guard that silently blocks a
+# product with an unusual tag shape is indistinguishable from a broken one.
+#
+# EXIT: 0 published, 1 refused because the version is older than the newest published, 2 could not measure (no
+# readable version in the tag, or the release list could not be read). Nothing is changed on 1 or 2.
+set -euo pipefail
+
+TAG=""
+REPO="${GITHUB_REPOSITORY:-aethongroup/aethon-desktop}"
+DRY=false
+EXTRA=()
+# A platform the DISPATCHER declared missing, forwarded to the platform-set check below. promote-release.sh
+# is the second reader of that fact - it asks publish-platforms.sh --verify-only before it edits anything -
+# and it did not forward the declaration, so a release that publish-platforms.sh had just said it would
+# publish was refused by this script a line later, on the same evidence. Measured in the fixture before it
+# could be measured on ferry-v0.1.20.
+ALLOW_MISSING=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --repo) REPO="${2:?--repo needs OWNER/NAME}"; shift 2 ;;
+    --allow-missing) ALLOW_MISSING="${2:?--allow-missing needs a platform name}"; shift 2 ;;
+    --draft=false) shift ;;                       # implied: this script IS the promote
+    --dry-run) DRY=true; shift ;;                 # run every check, publish nothing
+    *) if [ -z "$TAG" ] && [ "${1#-}" = "$1" ]; then TAG="$1"; else EXTRA+=("$1"); fi; shift ;;
+  esac
+done
+[ -n "$TAG" ] || { echo "usage: promote-release.sh <tag> [--repo OWNER/NAME] [extra gh release edit flags]" >&2; exit 2; }
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+rc=0
+node "$HERE/assert-version-forward.mjs" "$TAG" --repo "$REPO" || rc=$?
+if [ "$rc" -ne 0 ]; then
+  echo "REFUSED: $TAG was not made public."
+  if [ "$rc" -eq 2 ]; then
+    echo "  The reason is above: this check could not read a version from the tag, or could not read the release"
+    echo "  list. That is a problem with the tag's shape or with the API, not a judgement about the version."
+    echo "  Shapes it can read are listed in this script's header. Nothing was changed."
+  fi
+  exit "$rc"
+fi
+# A RELEASE EITHER EXISTS COMPLETE OR DOES NOT EXIST. Until 2026-12-19 this script checked only that the
+# version was moving forward, and that was the whole guard - so a release whose publish job had failed could
+# be finished by hand. Measured that morning: run 50452219716's publish job uploaded Nour.apk at 06:21:01 and
+# failed at 06:21:15 with "publish-platforms refused to publish nur-android-v1.0.14 (exit 3)", and the release
+# went public at 06:24:21 by hand, with no platform set on it and no provenance line in its body, because the
+# step that writes that line lives inside the job that had failed.
+# publish-platforms.sh is the one place that decides whether a release may become public, and it can answer
+# without publishing (--verify-only). So a promote now asks it first: a set that is incomplete, empty, or
+# unreadable is a refusal here rather than a hand edit that bypasses the only reader of that fact.
+rc=0
+bash "$HERE/publish-platforms.sh" "$TAG" --repo "$REPO" --verify-only ${ALLOW_MISSING:+--allow-missing "$ALLOW_MISSING"} || rc=$?
+if [ "$rc" -ne 0 ]; then
+  echo "REFUSED: $TAG was not made public. The platform-set check above said no (exit $rc)."
+  echo "  A release is published when it carries every platform its family builds, or when its own body says"
+  echo "  which one is missing. A draft that a failed publish left half-built is not either of those, and"
+  echo "  promoting it by hand is how an incomplete release becomes permanent."
+  exit "$rc"
+fi
+if [ "$DRY" = true ]; then
+  echo "DRY RUN: every check above passed and nothing was changed. Whether $TAG was already public is what"
+  echo "  publish-platforms said a moment ago; this run neither published nor unpublished anything."
+  exit 0
+fi
+# Published by ID, because the tag cannot address a draft. `gh release edit <tag>` resolves the tag through
+# GET /releases/tags/<tag>, which answers 404 for a draft - the exact state this script exists to leave - so
+# the promote failed with "Not Found" on a release sitting right there. Measured 2026-12-19 on PRISM desktop
+# 1.0.143, run 50444366499: eight installers, ten assets with their identity documents, digests matching, and
+# then "FAIL: the draft could not be published" about release 488767936, which answered 200 by id and 404 by tag.
+RELID=$(gh api "repos/$REPO/releases?per_page=100" --paginate \
+          --jq "[.[] | select(.tag_name == \"$TAG\")][0].id" 2>/dev/null || true)
+# ONE ID, OR NOTHING. `--paginate` asks every page, and a jq that indexes [0] per page prints one answer per page -
+# so a tag that turns up on the second page yields a blank or "null" line and then the id, and every URL built from
+# that value carries a newline. Measured 2026-12-25 on run 51734987261 (ORION android, v0.6.22): the release was
+# already public and complete, and the closing step died with
+#   parse "https://api.github.com/repos/aethongroup/aethon-desktop/releases/\n496716196": net/url: invalid control character in URL
+# The old guard below compared the whole value against ""/null/None, so a two-line answer walked straight past it.
+# The id is now the first line that is only digits, and a value that is not one is refused here, named, rather than
+# handed to gh as a URL.
+RAW_RELID="$RELID"
+RELID=$(printf '%s\n' "$RELID" | grep -E '^[0-9]+$' | head -1 || true)
+case "$RELID" in
+  "")
+    echo "COULD-NOT-MEASURE: $TAG could not be found among $REPO's releases, so nothing was published. That is a"
+    echo "  read that failed, not a refusal: the version check above passed, and a release that exists but cannot"
+    echo "  be located is a problem with this script or with the API."
+    if [ -n "$RAW_RELID" ]; then
+      echo "  the release list answered $(printf '%s' "$RAW_RELID" | tr '\n' '|') - not one id, so it is not a URL path"
+    fi
+    echo "CALLED WRONG (exit 2): the argument this refused is --repo/$REPO and the tag $TAG: a release id was expected from the listing and this got '$(printf '%s' "$RAW_RELID" | head -1)'"
+    exit 2 ;;
+esac
+# The flags the caller passed are translated by api-flags.sh, which has its own cases and refuses a flag
+# it does not know. Inline translation here is what shipped "--latest" to `gh api` and left a green release
+# as a draft on 2026-12-19.
+PATCH_ARGS=(-X PATCH "repos/$REPO/releases/$RELID" -F draft=false)
+if [ "${#EXTRA[@]}" -gt 0 ]; then
+  if ! API_OUT=$(bash "$HERE/api-flags.sh" "${EXTRA[@]}"); then
+    echo "REFUSED: this script will not pass a flag to gh api that api-flags.sh does not know, so nothing was published."
+    exit 2
+  fi
+  if [ -n "$API_OUT" ]; then
+    mapfile -t API_EXTRA <<< "$API_OUT"
+    PATCH_ARGS+=("${API_EXTRA[@]}")
+  fi
+fi
+gh api "${PATCH_ARGS[@]}" > /dev/null
+# Read it back by id as well: `gh release view <tag>` resolves through the same tag endpoint and would report a
+# draft as absent even when it has just been published.
+NOW=$(gh api "repos/$REPO/releases/$RELID" --jq '.draft')
+[ "$NOW" = "false" ] || { echo "FAIL: the edit returned and $TAG still reads draft=$NOW (release $RELID)"; exit 1; }
+echo "PUBLISHED: $TAG is public (release $RELID)"
+
+# TELL THE FEED THE RELEASE EXISTS. A release published by a workflow acting with GITHUB_TOKEN fires no
+# `release: published` event, so a listener on that event cannot hear it. Measured 2026-12-22: PRISM's
+# prism-android-v1.0.154 was published at 05:16:45Z by a promote job holding GITHUB_TOKEN, and no release-event run
+# of any workflow exists for it - the download route kept naming 1.0.153 hours later, so a person clicking download
+# got the previous build from a page nobody had refreshed.
+#
+# An event is a hope that something hears it; a dispatch is a statement. So the publisher says so itself, in the
+# same run that published, and the feed regeneration either succeeds or fails visibly in this run's transcript.
+#
+# ONE DISPATCH IS ENOUGH: a feed run already in progress or queued will read the release list itself, so a burst of
+# promotes does not stack runs behind a lane that takes about twenty-five minutes each.
+# A dispatch is proved by a run, not by an accepted request. `gh workflow run` exits 0 when GitHub takes the
+# request and names no run at all; a run it creates can then be dropped in the pending slot before it ever
+# executes. Measured 2026-12-22: a dispatch of downloads-page.yml at 05:05:03Z on cd20b9e produced run 3169, which
+# was cancelled before it ran, while the step that dispatched it printed "dispatched". That sentence was true about
+# the request and false about the effect - the family this repository keeps killing. So the dispatch is counted
+# only when a run exists for it and has not been cancelled before it started, and anything else is tried once more
+# and then reported as not dispatched.
+# WHAT THE PUBLISH COULD NOT DO HAS TO OUTLIVE THE STEP THAT SAID IT. This script prints COULD-NOT-RUN and carries
+# on, because the release is public and the door check still has work to do. A later step reads this state and fails
+# the run at the end: a deferred red, never a missing one. An unset GITHUB_OUTPUT (a person running this by hand) is
+# not an error - the line is printed either way.
+record_feed_state() {   # $1 = one of: dispatched | ran-<conclusion> | already-in-flight | could-not-read | could-not-run | skipped
+  echo "feed_dispatch=$1" >> "${GITHUB_OUTPUT:-/dev/null}"
+  echo "feed state: $1"
+}
+
+feed_run_since() {   # $1 = UTC timestamp; prints "<id> <status> <conclusion> <url>" for the newest dispatch since it
+  local since="$1" i out
+  for i in $(seq 1 15); do
+    out=$(gh run list --repo "$REPO" --workflow=downloads-page.yml --event=workflow_dispatch --limit 8 \
+            --json databaseId,createdAt,status,conclusion,url \
+            --jq "[.[] | select(.createdAt >= \"$since\")] | sort_by(.createdAt) | last | select(. != null) | \"\(.databaseId) \(.status) \(.conclusion // \"-\") \(.url)\"" 2>/dev/null) || out=""
+    [ -n "$out" ] && { printf '%s' "$out"; return 0; }
+    sleep 3
+  done
+  return 1
+}
+
+if [ "${FEED_DISPATCH:-1}" != "1" ] || [ "${DRY:-false}" = "true" ]; then
+  record_feed_state skipped
+else
+  BUSY=$(gh run list --repo "$REPO" --workflow=downloads-page.yml --limit 10 --json status \
+           --jq '[.[] | select(.status=="in_progress" or .status=="queued" or .status=="pending")] | length' 2>/dev/null || echo unreadable)
+  case "$BUSY" in
+    unreadable)
+      echo "COULD-NOT-RUN: $TAG is public and whether a feed regeneration is already running could not be read, so the feed was not dispatched. The route may keep naming the previous release until a clock fires."
+      record_feed_state could-not-read ;;
+    0)
+      FEED_RUN=""
+      for ATTEMPT in 1 2; do
+        BEFORE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+        # writer=1 IS THE GENERATION PATH, AND THIS CALLER EXPECTS A GENERATION. A bare dispatch is an arrival:
+        # it marks the feed dirty and returns, and since 2026-12-28 it returns RED by name -
+        # "VERDICT: REFUSED-NO-GENERATION - this run never attempted a generation. It is red because the caller
+        # asked for one without writer=1." Measured that night: the PRISM 1.0.159 publish dispatched a bare run
+        # (52380082910), it refused, its nudge to feed-due answered NOT DUE because the document already named the
+        # release - and the release's assets had changed under that same tag, so the feed's three desktop rows kept
+        # the hashes of binaries from a cancelled run. A wrong hash on a download page is the one failure the feed
+        # exists to prevent. tools/release/ask-feed-rebuild.sh passes the same flag for the same reason.
+        if ! gh workflow run downloads-page.yml --repo "$REPO" --ref main -f writer=1; then
+          echo "  feed dispatch attempt $ATTEMPT: the request was refused"
+          continue
+        fi
+        FEED_RUN=$(feed_run_since "$BEFORE" || true)
+        if [ -z "$FEED_RUN" ]; then
+          echo "  feed dispatch attempt $ATTEMPT: the request was accepted and no run exists for it"
+          continue
+        fi
+        RUN_ID=$(printf '%s' "$FEED_RUN" | cut -d' ' -f1)
+        RUN_STATE=$(printf '%s' "$FEED_RUN" | cut -d' ' -f2)
+        RUN_CONCL=$(printf '%s' "$FEED_RUN" | cut -d' ' -f3)
+        RUN_URL=$(printf '%s' "$FEED_RUN" | cut -d' ' -f4)
+        if [ "$RUN_STATE" = "completed" ] && [ "$RUN_CONCL" = "cancelled" ]; then
+          echo "  feed dispatch attempt $ATTEMPT: run $RUN_ID was cancelled before it executed ($RUN_URL)"
+          FEED_RUN=""
+          continue
+        fi
+        break
+      done
+      if [ -n "$FEED_RUN" ]; then
+        if [ "$RUN_STATE" = "completed" ]; then
+          echo "the feed regeneration ran for $TAG and finished $RUN_CONCL: run $RUN_ID $RUN_URL"
+          record_feed_state "ran-$RUN_CONCL"
+        else
+          echo "dispatched the feed regeneration for $TAG: run $RUN_ID $RUN_URL is $RUN_STATE"
+          record_feed_state dispatched
+        fi
+        echo "NOTE: a run is not a regenerated document. tools/release/feed-row-names.mjs --product <p> --os <os> --expect $TAG reads the feed's own row and says FRESH, BEHIND or COULD-NOT-MEASURE; the publish path's door check runs it for this product."
+      else
+        echo "COULD-NOT-RUN: $TAG is public and the feed regeneration was dispatched twice without a run that executed, so the download route may keep naming the previous release until a clock fires. This is not a failed publish; the release is public."
+        record_feed_state could-not-run
+      fi ;;
+    *)
+      echo "a feed regeneration is already in flight ($BUSY run(s) in progress or queued) and it reads the release list itself, so $TAG was not dispatched again"
+      record_feed_state already-in-flight ;;
+  esac
+fi
