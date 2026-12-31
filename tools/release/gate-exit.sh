@@ -44,6 +44,13 @@
 #         product was measured and is wrong", 78 is "the machine would not run the measurement" - the answer
 #         to it is another run, and the run is red until it gets one. A 78 with no log still fails, because
 #         then nobody has said what did not run.
+#   2  -> the step FAILS, and it says CALLED WRONG. 2 is this family's usage code: the tool was called with
+#         an argument it refuses, and the tool's own line names that argument and what it expected. It is not
+#         1 - nothing was measured, so there is no verdict about the product - and it is not 3 - the
+#         instrument was not blind, it was handed something it cannot run on. On 2026-12-31 two legs of the
+#         LUCID 1.10.187 release ended at "Process completed with exit code 2" with nothing else printed,
+#         because the step's last line was a bare call to a helper and the runner reports the code, not the
+#         helper's last sentence. A reader at 2am could not tell a usage refusal from a broken release.
 #   *  -> the step fails, with the code in the message. An exit code nobody planned for is a defect in
 #         the tooling, not a result, and it must never pass quietly through a helper that knows three
 #         numbers.
