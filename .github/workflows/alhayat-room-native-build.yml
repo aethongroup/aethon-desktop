@@ -981,6 +981,12 @@ jobs:
         with:
           app-id: com.alhayat.room
           panel: 720x1280@280
+          # A CEILING ON THE GATE, because this call site had none. Run 52938863717 walked into a devtools
+          # socket that a native build never opens, went quiet, and burned the job's whole 45 minutes to end
+          # with no row named and no picture kept - the job timeout is not a verdict. run-gate.sh already
+          # turns a ceiling into COULD-NOT-RUN with the gate's own last row printed, and 20 minutes is more
+          # than twice the six a green walk takes with the boot's own four-minute bound in front of it.
+          gate-timeout-minutes: 20
           script: bash "$GITHUB_WORKSPACE/smoke.sh"
 
           logcat-declared: none
