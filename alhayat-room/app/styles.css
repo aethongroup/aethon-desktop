@@ -1642,10 +1642,13 @@ html[data-theme] [class].ah-tile.new:active:not(:disabled){
    headless phone viewport: the failed bubble differed from a sent one by a 1px border colour and an 11px line, so
    the only way to tell was to spot the retry control. The tint now covers the whole bubble, the reason is in the
    danger colour behind a mark, and the retry carries the same colour, so the bubble reads as failed at a glance. */
-.ah-failed{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 14%,transparent)}
-.ah-failed .ah-ferr{font-size:11px;color:var(--danger);font-weight:700}
-.ah-failed .ah-ferr::before{content:"\26A0  "}
-.ah-failed .ah-frow .ah-btn{background:var(--danger);color:#1b1b1b;border-color:var(--danger)}
+/* THE SELECTOR HAS TO OUTRANK .ah-m.mine, OR NONE OF THIS DRAWS. Measured 2026-12-31 after the first pass: a bare
+   .ah-failed rule lost the cascade to .ah-m.mine (0,2,0 against 0,1,0), so the failed bubble and a sent one computed
+   the same background and the same border, and only the reason line changed. Every rule below carries the bubble. */
+.ah-m.ah-failed{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 18%,var(--glass))}
+.ah-m.ah-failed .ah-ferr{font-size:11px;color:var(--danger);font-weight:700}
+.ah-m.ah-failed .ah-ferr::before{content:"\26A0  "}
+.ah-m.ah-failed .ah-frow .ah-btn{background:var(--danger);color:#1b1b1b;border-color:var(--danger);flex:0 0 auto;padding:0 12px}
 .ah-frow{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:6px}
 .ah-m p{margin:0;font-size:12px;line-height:1.5;color:var(--txt)}
 .ah-chip{font-size:10px;font-weight:700;padding:1px 6px;border-radius:16px;border:1px solid var(--line);color:var(--txt-70);cursor:pointer}
