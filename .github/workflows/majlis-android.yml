@@ -97,23 +97,46 @@ jobs:
         env:
           MAJLIS_KEYSTORE_B64: ${{ secrets.MAJLIS_KEYSTORE_B64 }}
           MAJLIS_KEYSTORE_PASSWORD: ${{ secrets.MAJLIS_KEYSTORE_PASSWORD }}
+          MAJLIS_KS_PASS: ${{ secrets.MAJLIS_KS_PASS }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p majlis-src/android/keys
+          echo "have_key=no" >> "$GITHUB_OUTPUT"
           if [ -n "${MAJLIS_KEYSTORE_B64:-}" ]; then
             printf '%s' "$MAJLIS_KEYSTORE_B64" | base64 -d > majlis-src/android/keys/majlis-release.jks
-            test -s majlis-src/android/keys/majlis-release.jks || { echo "FAIL: MAJLIS_KEYSTORE_B64 decoded to nothing"; exit 1; }
-            printf '%s' "$MAJLIS_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/ks.pass"
-            echo "have_key=yes" >> "$GITHUB_OUTPUT"
-            echo "signing with the release key from MAJLIS_KEYSTORE_B64"
+            if [ -s majlis-src/android/keys/majlis-release.jks ]; then
+              # Two secrets in this repository hold a majlis password. Rather than trust the name, ask the keystore:
+              # whichever one opens it is the password, and the run says which name that was.
+              for cand in MAJLIS_KEYSTORE_PASSWORD MAJLIS_KS_PASS; do
+                pw="${!cand:-}"
+                [ -n "$pw" ] || continue
+                if keytool -list -keystore majlis-src/android/keys/majlis-release.jks -storetype PKCS12 -storepass "$pw" >/dev/null 2>&1; then
+                  printf '%s' "$pw" > "$RUNNER_TEMP/ks.pass"
+                  ALIASES=$(keytool -list -keystore majlis-src/android/keys/majlis-release.jks -storetype PKCS12 -storepass "$pw" | sed -n 's/^\([^,]*\),.*/\1/p' | tr -d '\r')
+                  echo "secrets.$cand opens the keystore; entries: $(echo "$ALIASES" | tr '\n' ' ')"
+                  if echo "$ALIASES" | grep -qx "majlis"; then
+                    echo "have_key=yes" >> "$GITHUB_OUTPUT"
+                    echo "signing with the release key from MAJLIS_KEYSTORE_B64, alias majlis, password from secrets.$cand"
+                  else
+                    echo "COULD-NOT-RUN signing: the keystore in MAJLIS_KEYSTORE_B64 opens with secrets.$cand but holds no alias 'majlis' (it holds: $(echo "$ALIASES" | tr '\n' ' ')). aethongroup/majlis android/build.sh signs with --ks-key-alias majlis, so this cut cannot be signed without either a key under that alias or a change to the product's script."
+                  fi
+                  break
+                fi
+              done
+            else
+              echo "FAIL: MAJLIS_KEYSTORE_B64 decoded to nothing"
+              exit 1
+            fi
           else
+            echo "MAJLIS_KEYSTORE_B64 is not set in this repository's secrets."
+          fi
+          if [ "$(grep -c 'have_key=yes' "$GITHUB_OUTPUT")" -eq 0 ]; then
             PW=$(head -c 32 /dev/urandom | base64 | tr -d '\n=+/')
             printf '%s' "$PW" > "$RUNNER_TEMP/ks.pass"
             keytool -genkeypair -keystore majlis-src/android/keys/majlis-release.jks -storetype PKCS12 \
               -storepass "$PW" -keypass "$PW" -alias majlis -keyalg RSA -keysize 2048 -validity 1 \
               -dname "CN=throwaway-not-a-release, O=ci" >/dev/null 2>&1
-            echo "have_key=no" >> "$GITHUB_OUTPUT"
-            echo "::warning::MAJLIS_KEYSTORE_B64 is not set in this repository's secrets. Building with a throwaway key: the compile, link and dex are proved, the APK is NOT a release and will not be published."
+            echo "::warning::no usable release key this run. Building with a throwaway key: the compile, link and dex are proved, the APK is NOT a release and will not be published."
           fi
 
       - name: Build the APK with the product's own script
