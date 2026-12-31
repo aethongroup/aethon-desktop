@@ -274,15 +274,31 @@ jobs:
             sleep 12
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-offline-16s.png" || true
             # THE PICTURE IS THE EVIDENCE, BECAUSE A WEBVIEW'S TEXT IS INVISIBLE TO A UI DUMP. The bundled page is a full
-            # field of the app's green with a white retry button on it; the site's own cached error screen is a cream
-            # field with a green header. So the check asks the pixels which one is on the screen.
-            GREEN=$(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-offline-16s.png" 0e7c66 | sed -n 's/.*share=\([0-9.]*\).*/\1/p')
-            WHITE=$(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-offline-16s.png" ffffff | sed -n 's/.*share=\([0-9.]*\).*/\1/p')
-            echo "16s screen: green share $GREEN, white share $WHITE"
-            if python3 -c "import sys; sys.exit(0 if float('$GREEN') > 0.5 and float('$WHITE') > 0.005 else 1)"; then
-              echo "PASS: with no network and no cache, the first screen a reader gets is the bundled offline page - its own green field with its white retry button. This reads the field and the button; it does not read the label, which is in the frame for a person to read."
+            # What the app draws with no network is now its OWN screen: the app's field colour, its own topbar tile, and
+            # a retry button in the app's accent green. There is no bundled page any more - that shape was removed on the
+            # owner's instruction - so this reads the native screen instead of a page's field.
+            #
+            # The two numbers were taken from real frames of run 52988477131 before this check was written:
+            #   loading frame:  field 0.8860, accent 0.0056   (the topbar tile, no button)
+            #   offline frame:  field 0.8681, accent 0.0182   (the tile and the retry button)
+            #   a blank white frame: field 0.0000, accent 0.0000
+            # So the field floor sits well under the offline frame and the accent floor sits between the two states, and
+            # a blank screen fails both. A gate that has never gone red has not been written yet; /tmp/blank.png was this
+            # one's red.
+            FIELD=$(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-offline-16s.png" f3f0e8 12 | sed -n 's/.*share=\([0-9.]*\).*/\1/p')
+            ACCENT=$(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-offline-16s.png" 0c6b4f 12 | sed -n 's/.*share=\([0-9.]*\).*/\1/p')
+            SAME=$(cmp -s "$GITHUB_WORKSPACE/majlis-offline-4s.png" "$GITHUB_WORKSPACE/majlis-offline-16s.png" && echo same || echo differ)
+            echo "16s screen: field share $FIELD, accent share $ACCENT, 4s vs 16s $SAME"
+            if [ -z "$FIELD" ] || [ -z "$ACCENT" ]; then
+              echo "COULD-NOT-RUN: png-colour-share.py printed no share for the offline frame, so nothing was measured. That is the instrument, not the app."
+              exit 1
+            fi
+            if python3 -c "import sys; sys.exit(0 if float('$FIELD') > 0.5 and float('$ACCENT') > 0.012 else 1)"; then
+              echo "PASS: with no network and no cache the app draws its own offline screen - its field (share $FIELD) and its accent (share $ACCENT, which is the topbar tile plus the retry button; a loading frame measures 0.0056 because it has no button). This reads the field and the accent, not the sentence or the button's label: those are in the frame for a person to read."
             else
-              echo "FAIL: with no network and no cache the screen is not the bundled offline page (green $GREEN, white $WHITE). The frames are majlis-offline-4s.png and majlis-offline-16s.png"
+              echo "FAIL: with no network and no cache the screen is not the app's own offline screen (field $FIELD, accent $ACCENT). A blank screen measures 0.0000 and 0.0000. The frames are majlis-offline-4s.png and majlis-offline-16s.png"
+              exit 1
+            fi
               exit 1
             fi
 
