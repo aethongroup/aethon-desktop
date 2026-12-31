@@ -7465,6 +7465,16 @@ for (const product of allKeys()) {
    its tail and the head is what every client uses; and a rule that answers a document is a 302 rather
    than a 200 rewrite, because a rewrite is a hop the host can serve directly. */
 lines.push('/index.html / 301');
+/* DECLARING WHAT THE HOST ALREADY DOES, NOT MAKING IT WORK. Pages answers /404.html with a 308 to /404 by
+   itself and serves the same bytes there - measured 2026-12-31: /404 answered 200 with 798 bytes and sha256
+   08996685eb846a15da7f2c312df019315ed5e67c2e95248a8f0a332b7bc96e39, byte-identical to the 404.html this file
+   writes at the bottom. THIS LINE DOES NOT CREATE THAT REDIRECT and the 404 page does not depend on it: it
+   DECLARES the behaviour in the table, because the deploy read-back refuses any 3xx the tree does not name,
+   and an undeclared one reds every generation with "the tree carries a page at /404.html and names no rule
+   that sends it to /404". Five consecutive runs went red that way and the live feed fell 46 minutes behind a
+   document its run had already deployed. Same platform behaviour as /index.html above and the same shape: a
+   redirect, not a rewrite, so there is one document and one cache entry. */
+lines.push('/404.html /404 308');
 // A redirect, not a 200 rewrite. The rewrite answered /versions by serving versions.json from the edge under
 // the requesting path, which is a second cache entry for one document - and on 2026-12-12 it was served with
 // s-maxage=604800, cf-cache-status HIT, age 11125, from a generation at 08:35 that was already past its own
