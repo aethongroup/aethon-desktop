@@ -116,6 +116,15 @@ if [ "${1:-}" = "--self-test" ]; then
   want 1 "and carries the gate's own sentence" "never came to the front"   -- "a gate" 78 "$T/nr.txt"
   want 1 "and does not read as a failure of the product" "what this is not: a failure of the thing being measured" -- "a gate" 78 "$T/nr.txt"
   want 1 "78 with no log cannot carry a sentence" "needs the gate's log"   -- "a gate" 78
+  # A HEADING THAT ENDS IN A COLON CARRIES ITS LIST, OR SAYS IT CANNOT. Measured 2026-12-31 on run
+  # 52891627146, where the finding was "FAIL: 1 of 353 compared file(s) do not hold:" and the files below
+  # it were the whole finding.
+  printf 'FAIL: 1 of 353 compared file(s) do not hold:\n  index.html  tree 3f2a  served 9c1b\n  build.json  tree aa11  served bb22\n' > "$T/hold.txt"
+  want 1 "a heading ending in a colon carries its list" "index.html" -- "a gate" 1 "$T/hold.txt"
+  out=$(bash "$0" "a gate" 1 "$T/hold.txt" 2>&1); got=$?
+  case "$out" in *"build.json"*) ok "and every line of that list, not only the first";; *) bad "the list after a colon heading lost everything past its first line: $out";; esac
+  printf 'FAIL: 1 of 353 compared file(s) do not hold:\n' > "$T/hold2.txt"
+  want 1 "a heading with no list says so rather than looking complete" "COULD-NOT-NAME" -- "a gate" 1 "$T/hold2.txt"
   printf 'OWED: written to /tmp/owed-generation.json\nOWED-GENERATION: 2026-12-23T19:00:59.822Z has NOT had its documents checked\nBLOCKED-ON-THE-ACCOUNT: /version/alhayat-room/android answered a quota refusal twice in a row, so the other 87 document(s) were not asked\n' > "$T/blk.txt"
   want 1 "a blocked-on-the-account is red, not green" "::error title=BLOCKED ON THE ACCOUNT" -- "a gate" 5 "$T/blk.txt"
   want 1 "and says what was refused"          "answered a quota refusal twice" -- "a gate" 5 "$T/blk.txt"
@@ -153,10 +162,37 @@ case "$CODE" in
     [ -n "${SENT1:-}" ] || SENT1=$(grep -E '^(DRIFT|STALE GAP|STALE|MISSING|UNSERVED|DISAGREE|ERROR|REFUSED|BEHIND)' "$LOG" 2>/dev/null | tail -1)
     [ -n "${SENT1:-}" ] || SENT1=$(grep -v '^[[:space:]]*$' "$LOG" 2>/dev/null | tail -1)
     if [ -n "${SENT1:-}" ]; then
+      # A LINE THAT ENDS IN A COLON IS A HEADING, NOT A FINDING. Measured 2026-12-31, run 52891627146: the
+      # read-back printed "FAIL: 1 of 353 compared file(s) do not hold:" and the files that did not hold,
+      # which is the entire finding, never left the log - the annotation stopped at the colon and the step
+      # printed the line and moved on. A heading whose list is not carried is a refusal that names nothing,
+      # the same shape as a count with no subject. So when the chosen line ends in a colon, the lines after
+      # it are carried: into the annotation as far as it reaches, into the step, and into the step summary
+      # without a limit. If nothing follows, the run says COULD-NOT-NAME rather than showing a heading that
+      # looks complete.
+      DETAIL=""
+      case "$SENT1" in
+        *:)
+          SENT1_AT=$(grep -n -F -- "$SENT1" "$LOG" 2>/dev/null | head -1 | cut -d: -f1)
+          if [ -n "${SENT1_AT:-}" ]; then
+            DETAIL=$(sed -n "$((SENT1_AT + 1)),$((SENT1_AT + 40))p" "$LOG" 2>/dev/null | grep -v '^[[:space:]]*$' | head -20 || true)
+          fi
+          if [ -z "${DETAIL:-}" ]; then
+            DETAIL="COULD-NOT-NAME: the line above ends in a colon and the log carries nothing after it, so what it compared is not in this run - the gate's own log is the artifact this step uploads."
+          fi ;;
+      esac
       ESC1=$(printf '%s' "$SENT1" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/')
+      if [ -n "${DETAIL:-}" ]; then
+        ESC1="$ESC1$(printf '%s\n' "$DETAIL" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/')"
+      fi
       echo "::error title=FAILED - $LABEL::$ESC1"
       echo "FAIL: $LABEL reported a failure (exit 1)"
       echo "  the gate's own last finding line: $SENT1"
+      if [ -n "${DETAIL:-}" ]; then
+        echo "  the lines it points at, every one of them:"
+        printf '%s\n' "$DETAIL" | sed -e 's/^/    /'
+        { echo "### $LABEL - what the gate pointed at"; echo; echo '```'; printf '%s\n' "$DETAIL"; echo '```'; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+      fi
       exit 1
     fi
     echo "FAIL: $LABEL reported a failure (exit 1)"
