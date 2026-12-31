@@ -291,6 +291,26 @@ for SCHEME in lucid aethonlucid; do
 done
 
 # ---------------------------------------------------------------------------------------------------
+echo "== check 3b: a link the page cannot accept must be refused, not dropped"
+# A handler that swallows a bad URI is the same defect in a new place. This fires an auth URI that carries
+# an error rather than a code: an app that handles the scheme must show the person something - the page's
+# own refusal - and an app that does not handle it leaves the screen exactly as it was. On 1.10.184 this
+# is expected to FAIL, and that failure is the evidence the fix is written against.
+BEFORE_R=$(adb_t exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
+adb_t shell am start -a android.intent.action.VIEW -d "lucid://auth?error=access_denied&state=gate-refusal-${RUN_ID}" -p "$PKG" >/dev/null 2>&1
+sleep 8
+shot return-04b-refusal
+AFTER_R=$(adb_t exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
+TOOK=$(adb_t logcat -d 2>/dev/null | grep -c 'signin uri taken' || true)
+echo "  the app's own log lines saying it took the URI: ${TOOK:-0}"
+adb_t logcat -d 2>/dev/null | grep 'signin uri taken' | tail -2 | sed 's/^/  log: /'
+if [ "$BEFORE_R" = "$AFTER_R" ]; then
+  fail "a lucid://auth URI carrying an error reached the app and the screen is identical before and after ($BEFORE_R): the link was delivered and dropped, so a person arriving on a stale sign-in link sees a screen that looks untouched (return-04b-refusal.png)"
+else
+  ok "a lucid://auth URI carrying an error changed the screen ($BEFORE_R -> $AFTER_R): the app did something with the link instead of dropping it"
+fi
+
+# ---------------------------------------------------------------------------------------------------
 echo "== check 4: a cold start"
 adb_t shell am force-stop "$PKG"
 sleep 2
