@@ -1,5 +1,78 @@
-Add a workflow that tags the tree a payload holds
+name: Tag the tree a payload holds
+# A payload and the APK it feeds are two dispatches, and the build refuses a payload whose packed_by_commit
+# is not the tree it checked out. A branch picker takes branches and tags, not a commit sha, so a person who
+# wants to build a payload's tree has nothing to point at once main has moved - which is what happened on
+# 31 Dec 2026: payload lucide-payload-v1.10.186-v67d7fad16e3a held c96423d, main was 12a9aba3 twenty
+# minutes later, and the build refused the pair.
+#
+# This makes the payload's own commit dispatchable: it reads packed_by_commit out of the payload's manifest
+# and creates a tag at that commit. Nothing is typed - the commit comes from the artifact the pack wrote -
+# and an existing tag pointing somewhere else is a refusal rather than a force.
+#
+# It is a separate workflow so the same step can be run against a payload that is already published
+# (backfill) and called by the pack for a new one; the mechanism is one function, not two copies.
+on:
+  workflow_dispatch:
+    inputs:
+      payload_tag:
+        description: 'The payload release whose manifest names the tree, e.g. lucide-payload-v1.10.186-v67d7fad16e3a'
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      payload_tag:
+        required: true
+        type: string
 
-The build takes branches and tags, never a commit sha. A payload packed from c96423d is not buildable once main has moved, which is what happened today: the payload held c96423d, main was 12a9aba3, and the build refused the pair.
+permissions:
+  contents: write
 
-This reads packed_by_commit out of the payload manifest and tags that commit as lucid-tree-<sha7>. Nothing is typed by a person, and an existing tag pointing elsewhere is a refusal rather than a force. It runs as its own workflow so the same step works for a payload already published and can be called by the pack for a new one.
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Read the commit the payload says it holds, and tag that
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          REPO="${{ github.repository }}"
+          TAGIN="${{ inputs.payload_tag }}"
+          mkdir -p "$RUNNER_TEMP/m"
+          gh release download "$TAGIN" --repo "$REPO" --pattern '*manifest.json' --dir "$RUNNER_TEMP/m" \
+            || { echo "REFUSED: $TAGIN has no manifest asset, so which tree it holds is unknown and no tag was made."; exit 1; }
+          MAN=$(ls "$RUNNER_TEMP"/m/*manifest.json | head -1)
+          PACKED=$(jq -r '.packed_by_commit // empty' "$MAN")
+          case "$PACKED" in
+            [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+            *) echo "REFUSED: the manifest of $TAGIN names no 40-character packed_by_commit (got '$PACKED'), so there is no commit to tag and nothing was made."; exit 1 ;;
+          esac
+          echo "payload  $TAGIN"
+          echo "manifest $MAN says packed_by_commit $PACKED"
+          TREE="lucid-tree-${PACKED:0:7}"
+          EXISTING=$(gh api "repos/$REPO/git/ref/tags/$TREE" --jq .object.sha 2>/dev/null || true)
+          if [ -n "$EXISTING" ]; then
+            if [ "$EXISTING" = "$PACKED" ]; then
+              echo "PASS: $TREE already names $PACKED, which is the commit the manifest holds - nothing to do"
+              echo "TREE_TAG=$TREE" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            echo "REFUSED: $TREE already exists at $EXISTING and this payload holds $PACKED. A tag that is moved to make a build pass is a name nobody can trust, so nothing was changed."
+            exit 1
+          fi
+          gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$TREE" -f sha="$PACKED" --jq '.ref' >/dev/null
+          echo "PASS: $TREE now names $PACKED, read from the payload's own manifest and never typed"
+          echo "TREE_TAG=$TREE" >> "$GITHUB_ENV"
+
+      - name: Say what to dispatch next
+        shell: bash
+        run: |
+          {
+            echo "### ${{ inputs.payload_tag }}"
+            echo
+            echo "Tree tag: \`${TREE_TAG:-<none>}\`"
+            echo
+            echo "Dispatch LUCID Android build and publish with **Use workflow from** set to that tag, and the payload named as \`${{ inputs.payload_tag }}\`. The build's guard compares the payload's packed_by_commit with the run's commit, and on that ref they are the same commit by construction."
+          } >> "$GITHUB_STEP_SUMMARY"
