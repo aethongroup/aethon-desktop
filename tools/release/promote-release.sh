@@ -106,6 +106,7 @@ case "$RELID" in
     if [ -n "$RAW_RELID" ]; then
       echo "  the release list answered $(printf '%s' "$RAW_RELID" | tr '\n' '|') - not one id, so it is not a URL path"
     fi
+    echo "CALLED WRONG (exit 2): the argument this refused is --repo/$REPO and the tag $TAG: a release id was expected from the listing and this got '$(printf '%s' "$RAW_RELID" | head -1)'"
     exit 2 ;;
 esac
 # The flags the caller passed are translated by api-flags.sh, which has its own cases and refuses a flag
