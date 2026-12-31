@@ -163,11 +163,22 @@ print(t[i+1] if i >= 0 and i+1 < len(t) else '')
         fi
         # THE MESSAGE. Tap the composer, type, press the drawn send button (its content-desc is the product's
         # own word for it), then read the bubble back out of the hierarchy - a message a reader can see.
-        MSGAT=$(python3 -c 'import xml.etree.ElementTree as ET;r=[n.get("bounds") for n in ET.parse("/tmp/room1.xml").iter() if n.get("class")=="android.widget.EditText"];v=r[0].replace("[","").replace("]","").split(",") if r else None;print((int(v[0])+int(v[2]))//2,(int(v[1])+int(v[3]))//2) if v else None' 2>/dev/null || true)
+        MSGAT=$(python3 -c 'import xml.etree.ElementTree as ET;r=[n.get("bounds") for n in ET.parse("/tmp/room1.xml").iter() if "EditText" in (n.get("class") or "")];v=r[0].replace("[","").replace("]","").split(",") if r else None;print((int(v[0])+int(v[2]))//2,(int(v[1])+int(v[3]))//2) if v else None' 2>/dev/null || true)
         echo "composer at: ${MSGAT:-<none>}"
-        SENDAT=$(python3 -c 'import xml.etree.ElementTree as ET;r=[n.get("bounds") for n in ET.parse("/tmp/room1.xml").iter() if n.get("content-desc")=="Send"];v=r[0].replace("[","").replace("]","").split(",") if r else None;print((int(v[0])+int(v[2]))//2,(int(v[1])+int(v[3]))//2) if v else None' 2>/dev/null || true)
+        SENDAT=$(python3 -c 'import xml.etree.ElementTree as ET;r=[n.get("bounds") for n in ET.parse("/tmp/room1.xml").iter() if "Send" in (n.get("content-desc") or "")];v=r[0].replace("[","").replace("]","").split(",") if r else None;print((int(v[0])+int(v[2]))//2,(int(v[1])+int(v[3]))//2) if v else None' 2>/dev/null || true)
         echo "send button at: ${SENDAT:-<none>}"
         if [ -z "$MSGAT" ] || [ -z "$SENDAT" ]; then
+          echo "the bottom of the room screen, by class, text and bounds - what uiautomator actually called the composer:"
+          python3 -c 'import xml.etree.ElementTree as ET
+root = ET.parse("/tmp/room1.xml").getroot()
+rows = []
+for n in root.iter():
+    b = n.get("bounds") or ""
+    if not b: continue
+    v = b.replace("[", "").replace("]", "").split(",")
+    if int(v[1]) < 1500: continue
+    rows.append((int(v[1]), n.get("class") or "", (n.get("text") or "")[:40], (n.get("content-desc") or "")[:20], b))
+for r in sorted(rows)[:12]: print("   ", r[1], "| text:", r[2], "| desc:", r[3], "|", r[4])' 2>/dev/null || true
           echo "COULD-NOT-RUN: the room drew without a composer or without a send button in the hierarchy, so nothing was typed and nothing was posted."; exit 3
         else
           adb shell input tap $MSGAT >/dev/null 2>&1
