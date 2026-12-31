@@ -305,6 +305,28 @@ jobs:
                 echo "after the join press: $AFTER_TEXTS"
                 echo "- after join: ${AFTER_TEXTS:-<none>}" >> "$GITHUB_STEP_SUMMARY"
                 echo "the app's own join lines: $(adb logcat -d 2>/dev/null | grep -c 'join failed' || true) failure line(s), $(adb logcat -d 2>/dev/null | grep 'majlis' | grep -c 'join' || true) join line(s)"
+                # THE SERVER'S OWN ANSWER, read back rather than inferred from a screen change: open the same room again
+                # and see which gate it draws. A join that landed leaves a request the server remembers, so the gate comes
+                # back as the pending screen (the hourglass), not as "Join this room?". A tap that silently did nothing
+                # would leave the join screen exactly where it was, and that is the difference this reads.
+                adb shell am force-stop app.majlis >/dev/null 2>&1
+                adb shell am start -n app.majlis/.MainActivity >/dev/null 2>&1
+                sleep 7
+                adb shell uiautomator dump /sdcard/home2.xml >/dev/null 2>&1 || true
+                adb pull /sdcard/home2.xml /tmp/home2.xml >/dev/null 2>&1 || true
+                TAP2=$(python3 tools/release/first-room-card-tap.py /tmp/home2.xml "Open rooms" || true)
+                if [ -n "$TAP2" ]; then
+                  adb shell input tap $TAP2 >/dev/null 2>&1
+                  sleep 5
+                  adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-gate-reopened.png" || true
+                  adb shell uiautomator dump /sdcard/gate2.xml >/dev/null 2>&1 || true
+                  adb pull /sdcard/gate2.xml /tmp/gate2.xml >/dev/null 2>&1 || true
+                  REOPEN=$(python3 -c "import re;x=open('/tmp/gate2.xml',encoding='utf-8').read();print(' | '.join(t for t in re.findall(r'text=\"([^\"]+)\"',x)[:6]))" 2>/dev/null || echo '<none>')
+                  echo "the gate reopened as: $REOPEN"
+                  echo "- gate reopened as: ${REOPEN:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+                else
+                  echo "COULD-NOT-RUN: after the join the home held no room card to reopen, so the server's own answer was not read back."
+                fi
               else
                 echo "COULD-NOT-RUN: the gate's Send join request button was not in the hierarchy, so the join was never pressed."
               fi
