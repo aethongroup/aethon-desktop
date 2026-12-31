@@ -270,9 +270,14 @@ ignored, and an undeclared file is named with what to do about it.
 Measured 2026-12-17 on `hub-v1.1.18`, because a person was about to install it and the question was what the
 download surfaces actually serve.
 
-- The APK carries `assets/build-identity.json` inside it: product, version, versionCode, build, commit, builtAt,
-  runId, site. That is the document to read for a phone build, and reading it out of the file is the check -
-  a file named 1.1.18 containing 1.1.17 is exactly the defect this section exists to catch.
+- The APK carries its build identity at the one path the fleet ruled, `assets/version.json`. The field list lives
+  in `tools/release/APK-IDENTITY-SCHEMA.md` and is not restated here - two lists of one schema disagree within a
+  month. Reading it out of the file is the check: a file named 1.1.18 containing 1.1.17 is exactly the defect this
+  section exists to catch.
+  `assets/build-identity.json` is **not** that document. The schema lists it among the paths a reader accepts only
+  to tell "this lane wrote the facts somewhere else" from "this lane wrote no facts". This line said it was the
+  document until 2026-12-31, and a lane that read it built the second document the schema exists to prevent -
+  measured by counting both paths across sixteen published APKs that morning.
 - The desktop payloads carry **no** such document. Unpacked, `resources/app.asar` holds the app's
   `package.json` and the packaged page tree, and nothing else about the build. `desk-identity.mjs` exists to
   write the document a desktop release should publish *beside* its artifacts
