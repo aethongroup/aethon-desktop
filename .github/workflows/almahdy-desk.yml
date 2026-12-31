@@ -14,6 +14,15 @@ on:
         description: Version the packages must carry (for example 1.0.0)
         required: true
         type: string
+      publish:
+        # OFF BY DEFAULT, so a run that only proves the build cannot publish. The fleet's rule, said once:
+        # a proof that publishes is not a proof. This workflow has never had a publish path at all - it built,
+        # proved by opening the window and photographing it, and uploaded artifacts - so a fired run produced a
+        # proven package that nobody could install, which is "exists but is not offered".
+        description: Publish the three packages to a release (the default only builds and proves them)
+        required: false
+        type: boolean
+        default: false
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -260,3 +269,105 @@ jobs:
           path: almahdy-desk-src/dist/*.exe
           compression-level: 0
           retention-days: 7
+
+  publish:
+    name: Publish the three packages to one release
+    # A PUBLISH IS CONDITIONED ON THE INPUT AND ON BOTH BUILDS, SPELLED OUT. GitHub adds an implicit success()
+    # only when a condition carries no status function, so a step conditioned on inputs.publish alone runs on a
+    # job that failed earlier and a proof run would publish. Until now this workflow had no publish path at all:
+    # it built, proved by opening the window and photographing it, and uploaded artifacts - a proven package
+    # nobody could install.
+    if: always() && inputs.publish == true && needs.linux.result == 'success' && needs.windows.result == 'success'
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: almahdy-desktop-packages
+          path: dist-linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: almahdy-desktop-windows-installer
+          path: dist-win
+      - name: The three files this release must carry, named before anything is uploaded
+        shell: bash
+        run: |
+          set -e
+          APP=$(ls dist-linux/*.AppImage 2>/dev/null | head -1)
+          DEB=$(ls dist-linux/*.deb 2>/dev/null | head -1)
+          EXE=$(ls dist-win/*.exe 2>/dev/null | head -1)
+          for f in "$APP" "$DEB" "$EXE"; do
+            [ -n "$f" ] && [ -s "$f" ] || { echo "FAIL: a package this release must carry is missing or empty ('$f'), so the release would be listed without it"; exit 1; }
+          done
+          sha256sum "$APP" "$DEB" "$EXE"
+          {
+            echo "APP=$APP"
+            echo "DEB=$DEB"
+            echo "EXE=$EXE"
+          } >> "$GITHUB_ENV"
+      - name: Publish them to one release
+        # RELEASE_TOKEN, not the run's own token: gh release create reads the tag before it creates anything and
+        # github.token is refused on that read, which reads like a publish failure when it is a token-scope one.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -e
+          # THE TAG IS THE FEED'S OWN CONVENTION, NOT AN INVENTED ONE. eon's desktop release is tagged
+          # eon-desktop-v1.12.38 and the feed serves it at /version/eon/windows with that same tag in the row,
+          # so the family is "<product>-desktop-v<version>" and it is what a feed row is derived from. The
+          # version is the desk payload's own (almahdy-desk-src/package.json), not the phone's: the desk and the
+          # phone are different lines, and a desk package wearing the phone's number would be the first lie in
+          # a record meant to be provable.
+          TAG="almahdy-desktop-v$VERSION"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          NOTES=$(mktemp)
+          {
+            echo "المهدي $VERSION لِـ Linux و Windows."
+            echo ""
+            echo "The yard app as a window around the live store at almahdy-store.pages.dev - nothing bundled, so what it shows is what the store serves."
+            echo ""
+            echo "linux: $(basename "$APP") and $(basename "$DEB")"
+            echo "windows: $(basename "$EXE")"
+            echo ""
+            echo "built from $GITHUB_SHA"
+          } > "$NOTES"
+          gh release create "$TAG" --title "المهدي $VERSION (Linux and Windows)" --notes-file "$NOTES" --draft
+          gh release upload "$TAG" "$APP" "$DEB" "$EXE"
+      - name: Read the release back, and refuse to call it published when a listed asset is missing
+        # The receipt comes from the host, not from the upload's exit code: an upload that succeeded and a
+        # release that carries the three files are different claims, and only the second one is a publish.
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        shell: bash
+        run: |
+          set -e
+          gh release view "$TAG" --json assets,isDraft,tagName > rel.json
+          python3 - <<'PY'
+          import json, os, sys
+          d = json.load(open('rel.json'))
+          want = {os.path.basename(os.environ['APP']), os.path.basename(os.environ['DEB']), os.path.basename(os.environ['EXE'])}
+          have = {a['name']: a.get('size', 0) for a in d.get('assets', [])}
+          bad = []
+          for n in sorted(want):
+              if n not in have:
+                  bad.append('%s is not on the release' % n)
+              elif not have[n]:
+                  bad.append('%s is on the release at 0 bytes' % n)
+          if d.get('tagName') != os.environ['TAG']:
+              bad.append('the release read back is %s, not %s' % (d.get('tagName'), os.environ['TAG']))
+          if bad:
+              sys.exit('NOT PUBLISHED: ' + '; '.join(bad))
+          print('the release carries all three: ' + ', '.join('%s (%d bytes)' % (n, have[n]) for n in sorted(want)))
+          PY
+      - name: Publish the draft, now that its assets are up
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        shell: bash
+        run: |
+          set -e
+          gh release edit "$TAG" --draft=false
+          gh release view "$TAG" --json isDraft,tagName,assets | python3 -c 'import json,sys; d=json.load(sys.stdin); print("published:", d["tagName"], "draft:", d["isDraft"], "assets:", len(d["assets"])); sys.exit(0 if d["isDraft"] is False and len(d["assets"]) == 3 else 1)'
