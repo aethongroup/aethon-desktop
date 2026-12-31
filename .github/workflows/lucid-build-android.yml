@@ -189,6 +189,31 @@ jobs:
             exit 1
           fi
           echo "building $GITHUB_SHA, which is what the run record says"
+      - name: The payload was packed from this tree, or this stops here in one line
+        # WHERE THE REFUSAL BELONGS. On 31 Dec 2026 run 52973162216 spent forty seconds, a checkout, a Java
+        # toolchain and a node install before it said "The payload must be the tree this APK is cut from" -
+        # a true sentence, forty seconds late, attached to a red nobody could read, with two further reds
+        # (icon, provenance) behind it that were only echoes. The payload release writes "Built from <sha>."
+        # into its own body (tools/release/payload-release.mjs, which refuses a body without one), so the
+        # question can be answered before anything is built, in one line, with both numbers on it.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          BODY=$(gh release view "${{ inputs.payload_tag }}" --repo "${{ github.repository }}" --json body --jq .body || true)
+          PACKED=$(printf '%s\n' "$BODY" | grep -oE 'Built from [0-9a-f]{40}' | head -1 | awk '{print $3}' || true)
+          if [ -z "$PACKED" ]; then
+            echo "REFUSED: ${{ inputs.payload_tag }} names no commit in its release body, so which tree it was packed from is unknown, and this build would be cutting an APK from a pair nobody has compared. Nothing was built."
+            exit 1
+          fi
+          echo "payload   ${{ inputs.payload_tag }} packed from $PACKED"
+          echo "this run  is cutting from            $GITHUB_SHA"
+          if [ "$PACKED" != "$GITHUB_SHA" ]; then
+            echo "REFUSED: the payload was packed from $PACKED and this run is cutting from $GITHUB_SHA. Pack a payload from this tree, or dispatch on $PACKED. Nothing was built."
+            exit 1
+          fi
+          echo "PASS: the payload and the tree are the same commit, so the rest of this run is about one thing"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
