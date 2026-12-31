@@ -2617,6 +2617,7 @@ if (process.argv.includes('--self-test')) {
       [true, true, false, 'https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v0.1.21']);
   }
   unblockCases();
+  repoShapeCases();
   process.exit(0);
 }
 
@@ -2675,23 +2676,25 @@ const PRODUCTS = R.PRODUCTS;
  * MAJLIS is the case that forced it: its desktop packages publish from aethongroup/majlis-desktop under a bare
  * v-prefix and its Android APK is cut and published by aethon-desktop. Without this the object reached
  * readReleaseList as "[object Object]" and the whole generation stopped, which is exactly what run 52980317720 did. */
-function repoOf(product, os) {
-  const p = PRODUCTS[product];
+function repoOf(product, os, table, dflt) {
+  const D = dflt || REPO_DEFAULT;
+  const p = (table || PRODUCTS)[product];
   const r = p && p.repo;
   if (r && typeof r === 'object') {
     if (os && r[os]) return r[os];
-    return r['default'] || REPO_DEFAULT;
+    return r['default'] || D;
   }
-  return r || REPO_DEFAULT;
+  return r || D;
 }
 
 /* Every repository a product's packages can be read from, so the release list is fetched for all of them. */
-function repoList(product) {
-  const p = PRODUCTS[product];
+function repoList(product, table, dflt) {
+  const D = dflt || REPO_DEFAULT;
+  const p = (table || PRODUCTS)[product];
   const r = p && p.repo;
-  if (!r) return [REPO_DEFAULT];
+  if (!r) return [D];
   if (typeof r === 'object') {
-    const all = new Set([r['default'] || REPO_DEFAULT]);
+    const all = new Set([r['default'] || D]);
     for (const v of Object.values(r)) if (typeof v === 'string' && v) all.add(v);
     return [...all];
   }
@@ -3129,6 +3132,42 @@ export function unblockNoteFor(os, row, repo) {
     : null;
   const link = href ? ` <a class="unblock" href="${esc(href)}" rel="noopener">unblock steps</a>` : '';
   return `<span class="macfirst" dir="auto">${esc(FIRST_OPEN[key])}</span>${link}`;
+}
+
+/* A PRODUCT'S REPOSITORY CAN BE ONE STRING OR ONE PER PLATFORM. The deploy is where this was learned: worker.js grew
+   the per-platform shape for MAJLIS (its desktop packages publish from majlis-desktop, its Android APK from
+   aethon-desktop) and this file still read `PRODUCTS[product].repo || REPO_DEFAULT` in ten places, so the object
+   reached readReleaseList as "[object Object]" and the generation stopped before the worker was deployed - run
+   52980317720, "the repository \"[object Object]\" is not an owner/name pair". These cases hold the resolver to the
+   shape the router's table actually carries, so the next shape change fails here instead of in a deploy. */
+function repoShapeCases() {
+  /* The table is passed in because this self-test runs at the top of the file, before PRODUCTS exists - the same
+     reason unblockNoteFor takes its repository as an argument. A literal table also makes the case independent of
+     today's fleet: what is being proved is the resolver's behaviour on the shapes the table may carry. */
+  const table = {
+    stringy: { repo: 'o/one', desk: ['v'] },
+    split: { repo: { default: 'o/desk', android: 'o/and' }, desk: ['v'], android: ['a-v'] },
+    none: { desk: ['v'] },
+  };
+  const pass = [];
+  const check = (name, cond) => pass.push([name, !!cond]);
+  check('a per-platform repo is read for the platform that names one',
+        repoOf('split', 'android', table, 'o/default') === 'o/and');
+  check('and the default is read for a platform that does not',
+        repoOf('split', 'windows', table, 'o/default') === 'o/desk' && repoOf('split', undefined, table, 'o/default') === 'o/desk');
+  check('every repository a product can be read from is listed, once each',
+        JSON.stringify(repoList('split', table, 'o/default').slice().sort()) === JSON.stringify(['o/and', 'o/desk']));
+  check('a product whose repo is a plain string is unchanged for every platform',
+        repoOf('stringy', 'android', table, 'o/default') === 'o/one' && repoOf('stringy', 'windows', table, 'o/default') === 'o/one'
+        && JSON.stringify(repoList('stringy', table, 'o/default')) === JSON.stringify(['o/one']));
+  check('a product with no repo at all is the default, and lists as the default',
+        repoOf('none', 'android', table, 'o/default') === 'o/default' && JSON.stringify(repoList('none', table, 'o/default')) === JSON.stringify(['o/default']));
+  check('a product that is not in the table at all is the default',
+        repoOf('nobody-at-all', 'android', table, 'o/default') === 'o/default');
+  const bad = pass.filter(([, ok]) => !ok);
+  for (const [name, ok] of pass) console.log(`${ok ? 'PASS' : 'FAIL'}: ${name}`);
+  if (bad.length) { console.error(`repo shape: ${bad.length}/${pass.length} case(s) failed`); process.exit(1); }
+  console.log(`repo shape: ${pass.length}/${pass.length} cases passed`);
 }
 
 function unblockCases() {
