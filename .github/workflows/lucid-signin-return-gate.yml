@@ -103,9 +103,17 @@ jobs:
             echo
             echo "The frames that carry a claim, downscaled and base64-encoded, so the pictures can be read"
             echo "without a token and without downloading the artifact. Not every frame - only these two."
+            # The runner has no image tool by default: on 31 Dec 2026 the frames went into the summary at
+            # full size (155,000 bytes each, 207KB of base64), which is not readable and not what was asked
+            # for. Install one; if it still is not there, say so and emit nothing rather than a wall of text.
+            if ! command -v convert >/dev/null 2>&1; then
+              (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick) >/dev/null 2>&1 || true
+            fi
+            command -v convert >/dev/null 2>&1 || echo "NOTE: no image tool on this runner, so the frames are NOT in this summary - they are in the artifact only."
             emit_frame() {
               local f="$1" lbl="$2" tmp
               if [ ! -f "$f" ]; then echo "$lbl: <not taken>"; return; fi
+              command -v convert >/dev/null 2>&1 || return 0
               if command -v convert >/dev/null 2>&1; then
                 tmp="$RUNNER_TEMP/$(basename "$f" .png).jpg"
                 convert "$f" -resize 300x -quality 55 "$tmp" 2>/dev/null && f="$tmp"
