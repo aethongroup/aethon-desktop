@@ -29,6 +29,20 @@
 # release is wrong, a loud annotation where the measurement is missing, silence where it is right.
 #
 #   bash tools/release/provenance-step.sh <tag> [--repo o/n] [--asset NAME] [--sidecar NAME] [--identity NAME]
+#
+# THE RULE THIS FILE IS THE LAST STEP OF, and the one a new publish workflow inherits by calling it:
+#
+#   NOTHING BECOMES PUBLIC UNTIL EVERY ASSET IT WILL CARRY IS ON IT AND HAS BEEN READ BACK.
+#
+# A step that flips a draft public and then discovers it cannot check what it published has its two steps
+# the wrong way round: for the length of that step a package nothing verified is downloadable, and the red
+# that follows describes a release that is already out. Measured 2026-12-31 on datum-tv-android-v1.0.10 -
+# created with the APK alone, flipped public, and then asked for a digest that was never on it:
+# "COULD NOT LOOK: the release carries no DATUM-TV-1.0.10.apk.sha256, so the asset has nothing to be
+# checked against". Write every asset the release will carry (the binary, its .sha256, its identity
+# document) onto the draft, read the asset list back, and only then edit --draft=false. This check runs
+# before the flip in every workflow that calls it here, and a workflow that calls it after its own flip
+# has the order this paragraph exists to forbid.
 #   bash tools/release/provenance-step.sh --self-test
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)

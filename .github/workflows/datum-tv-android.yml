@@ -523,16 +523,33 @@ jobs:
           # breaks whoever holds it - so this begins with the next cut and the older rows stay as they are.
           ASSET="DATUM-TV-$V.apk"
           cp datum-tv-release.apk "$ASSET"
-          gh release create "$TAG" "$ASSET" --draft --title "DATUM TV $V" \
+          # THE DIGEST GOES ON THE DRAFT, BESIDE THE APK, BEFORE ANYTHING IS PUBLIC. Measured 2026-12-31:
+          # datum-tv-android-v1.0.10 was created with the APK alone, flipped public, and only then did the
+          # provenance check look for a digest and answer "the release carries no DATUM-TV-1.0.10.apk.sha256,
+          # so the asset has nothing to be checked against". A publish that publishes and then discovers it
+          # cannot check what it published has its two steps the wrong way round: for the length of that step
+          # anybody could download a package nothing had verified. Every cut before this one had the same
+          # shape and nothing noticed, because the check that looks for the digest is newer than they are.
+          sha256sum "$ASSET" | awk '{print $1}' > "$ASSET.sha256"
+          test -s "$ASSET.sha256" || { echo "FAIL: $ASSET.sha256 was not written, so this release would carry an APK with no digest beside it"; exit 1; }
+          gh release create "$TAG" "$ASSET" "$ASSET.sha256" --draft --title "DATUM TV $V" \
             --notes "DATUM TV $V. The shell is CORTEX's updater over this repository's bundled site; the identity document is at assets/version.json. $PROOF"
-          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$ASSET" \
-            || { echo "FAIL: $ASSET is not on draft $TAG, so the release stays a draft"; exit 1; }
+          # EVERY ASSET IT WILL CARRY, READ BACK, BEFORE THE FLIP. One asset checked and one assumed is how
+          # the APK shipped without its digest.
+          for want in "$ASSET" "$ASSET.sha256"; do
+            gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$want" \
+              || { echo "FAIL: $want is not on draft $TAG, so the release stays a draft"; exit 1; }
+          done
+          echo "on the draft, read back: $(gh release view "$TAG" --json assets --jq '[.assets[].name] | join(", ")')"
           # THE BODY GATE, ASKED BEFORE THE FLIP AND ON THE BODY ITSELF. The step above reads the proof's log;
           # this reads what the release actually carries, so a lane that builds the proof and then writes a body
           # without it cannot publish. The version is passed because an upgrade line copied forward from the
           # previous release names the previous version, and that is the failure this catches.
           gh release view "$TAG" --json body --jq .body > /tmp/datum-tv-body.md
           python3 tools/release/check-body-says-install.py --body /tmp/datum-tv-body.md --tag "$TAG" --version "$V"
+          # THE PROVENANCE CHECK RUNS ON THE DRAFT, NOT AFTER THE FLIP. It used to run below, which is the same
+          # ordering defect one step further down: the release was public before anything read its bytes back.
+          bash tools/release/provenance-step.sh "$TAG"
           gh release edit "$TAG" --draft=false
           STATE=$(gh release view "$TAG" --json isDraft --jq .isDraft)
           test "$STATE" = "false" || { echo "FAIL: $TAG is still a draft (isDraft=$STATE) after the publish step"; exit 1; }
@@ -545,7 +562,6 @@ jobs:
           # one script every publisher calls, so it cannot drift lane by lane. $GITHUB_SHA is this run's own
           # checkout - the tree this APK was built from, not the branch tip at some later moment.
           bash tools/release/name-the-commit.sh "$TAG" --commit "$GITHUB_SHA" --soft-3
-          bash tools/release/provenance-step.sh $TAG
 
       - name: Stop this job's build status lease
         if: ${{ always() }}
