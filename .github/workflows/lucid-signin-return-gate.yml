@@ -1,0 +1,135 @@
+name: LUCID sign-in return and cold start
+# The three legs the sign-in gate cannot reach, on the PUBLISHED asset:
+#   1. the origin the page reports, printed with the frame of the sheet
+#   2. the app signs a person in through its own sheet (a throwaway account, made and named by this run)
+#   3. the two schemes the manifest declares, fired at the running app, and what it does with them
+#   4. force-stop, relaunch, still signed in
+#
+# What it does not prove, and prints in its own output: the WebView container that draws the page, the
+# provider exchange (Google/GitHub/Facebook/DATUM), and the https callback the shared component intercepts.
+# Nothing here publishes and nothing here changes a release.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to install from
+        required: true
+        type: string
+      asset:
+        description: The asset name to install
+        required: true
+        type: string
+      sha256:
+        description: The sha256 that asset must have
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lucid-signin-return-${{ inputs.tag }}
+  cancel-in-progress: true
+
+jobs:
+  return:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          # The harness, from this run's own commit: the composite actions take their scripts from the
+          # workspace that called them, and the emulator action refuses a checker it cannot vouch for.
+          ref: ${{ github.sha }}
+          path: harness
+
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+
+      - name: Take the published asset, and refuse anything that is not it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/dl"
+          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" \
+            --pattern "${{ inputs.asset }}" --dir "$RUNNER_TEMP/dl"
+          GOT=$(sha256sum "$RUNNER_TEMP/dl/${{ inputs.asset }}" | cut -d' ' -f1)
+          echo "downloaded ${{ inputs.asset }} from ${{ inputs.tag }}: $(stat -c%s "$RUNNER_TEMP/dl/${{ inputs.asset }}") bytes, sha256 $GOT"
+          test "$GOT" = "${{ inputs.sha256 }}" || {
+            echo "FAIL: the asset is $GOT, not the ${{ inputs.sha256 }} this gate was told to test"; exit 1; }
+          cp "$RUNNER_TEMP/dl/${{ inputs.asset }}" "$GITHUB_WORKSPACE/release.apk"
+
+      - name: The account-control reader still answers the same way
+        # The reader this gate places its taps with. Its self-test runs on fixtures and no device: a reader
+        # that has never been seen to fire is a hope, and this one decides where every tap lands.
+        run: bash lucid-android-src/gate/acct-label-selftest.sh
+
+      - name: Install it, sign in, fire the schemes, kill it, start it again
+        uses: ./.github/actions/android-emu
+        env:
+          APK: ${{ github.workspace }}/release.apk
+          OUT: ${{ github.workspace }}/signin-return-evidence
+        with:
+          target: default
+          script: "set +e; timeout 1200 bash lucid-android-src/gate/signin-return-gate.sh; rc=$?; echo \"GATE_EXIT=$rc\" >> \"$GITHUB_ENV\"; exit \"$rc\""
+          logcat-declared: none
+
+      - name: What this run is evidence of, and nothing more
+        if: always()
+        shell: bash
+        run: |
+          D="$GITHUB_WORKSPACE/signin-return-evidence"
+          {
+            echo "Sign-in return and cold start: exit ${GATE_EXIT:-unknown} on ${{ inputs.tag }}."
+            echo
+            echo "This run is not a publish decision and it does not change the release."
+            echo "Not this: the WebView container that draws the page (the named limit), the provider exchange, and the https callback at /auth."
+            echo
+            echo '```'
+            grep -E '^(ORIGIN:|PASS:|FAIL:|COULD-NOT-MEASURE:|  am start said|  the intent|  the account for|SUBJECT:|NOT THIS:|RESULT:)' "$D/gate.log" 2>/dev/null | head -60 || echo 'no gate log'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the evidence where it can be read without a token
+        # The artifact needs an authenticated download. This repo is public, so a branch does not: the log and
+        # the frames are readable from a raw URL by anyone reviewing this run, including the lanes that have
+        # no credential. Force-pushed, so the branch always holds the newest run's evidence and nothing else.
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          D="$GITHUB_WORKSPACE/signin-return-evidence"
+          [ -d "$D" ] || { echo "no evidence directory to publish"; exit 0; }
+          cd "$RUNNER_TEMP" && rm -rf ev && mkdir ev && cd ev
+          cp -a "$D"/. .
+          rm -rf .git
+          git init -q
+          git -c user.name="aethon-ci-agent" -c user.email="ci@aethon.invalid" add -A
+          git -c user.name="aethon-ci-agent" -c user.email="ci@aethon.invalid" \
+              commit -qm "evidence: LUCID sign-in return and cold start, run $GITHUB_RUN_ID on ${{ inputs.tag }}"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+              HEAD:refs/heads/lucid-return-evidence
+          echo "evidence published to branch lucid-return-evidence for run $GITHUB_RUN_ID"
+
+      - name: Keep the artifact too
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.tag }}-signin-return-evidence
+          path: ${{ github.workspace }}/signin-return-evidence
+          if-no-files-found: warn
+          retention-days: 14
