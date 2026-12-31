@@ -872,7 +872,12 @@ var PRODUCTS = {
   // where no such tag exists, and every MAJLIS route would answer "no build published" while the package sat on
   // a release. It is claimed here on 2026-12-21 because its deb is a package nothing could check while the router
   // did not know it - a row the feed cannot carry is a package the sandbox sweep cannot see.
-  majlis: { repo: "aethongroup/majlis-desktop", desk: ["v"] },
+  majlis: {
+    // desktop from its own repository under a bare v-prefix; the Android APK from the repository that cuts it
+    repo: { default: "aethongroup/majlis-desktop", android: "aethongroup/aethon-desktop" },
+    desk: ["v"],
+    android: ["majlis-android-v"]
+  },
   almahdy: { desk: null, mac: null, android: ["almahdy-android-v"], web: null },
   // STASH is Android only, and its 1.0.0 and 1.0.1 assets were deleted from their tags while 1.0.2
   // stayed. Two links in the user's chat point at the deleted ones, so the family gets a route and
@@ -1282,9 +1287,24 @@ function bestAsset(assets, os) {
   return best;
 }
 
-function repoFor(product) {
+// WHICH REPOSITORY A PRODUCT'S PACKAGES LIVE IN, PER PLATFORM.
+// A product's packages can live in one repository (the common case: the string form, which is what every entry
+// used until now) or in different ones. MAJLIS is the case that forced this: its desktop packages publish from
+// aethongroup/majlis-desktop under a bare v-prefix, and its Android APK is cut and published by aethon-desktop.
+// One repository per product cannot name both, and declaring only the android prefix there would have sent the
+// route looking for a majlis-android-v tag in the desktop repository, where no such tag exists - a 404 that looks
+// exactly like a row that has not generated yet. So repo may be a string, or an object keyed by platform with a
+// `default` for everything not named. This is the same shape PRODUCTS already uses for tag families, not a
+// special case for one product.
+function repoFor(product, os) {
   var p = PRODUCTS[canonical(product)];
-  return (p && p.repo) || REPO_DEFAULT;
+  if (!p) return REPO_DEFAULT;
+  var r = p.repo;
+  if (r && typeof r === "object") {
+    if (os && r[os]) return r[os];
+    return r["default"] || REPO_DEFAULT;
+  }
+  return r || REPO_DEFAULT;
 }
 
 // The one URL a client is sent to for an asset: GitHub's own release download path. It is stable -
@@ -2049,7 +2069,7 @@ async function hashLine(env, product, os, refresh) {
   if (retired) return jsonOut({ error: "no_asset", product: product, os: os, retired: true, message: retired }, 404);
   var prefixes = prefixesFor(p, os);
   if (!prefixes) return jsonOut({ error: "not_available", product: product, os: os, message: noBuildMessage(key, os) }, 404);
-  var repo = repoFor(product);
+  var repo = repoFor(product, os);
   /* THE DIGEST IS ALREADY IN THE DOCUMENT, AND RE-DERIVING IT COST SIXTEEN SECONDS. Measured 2026-12-20:
      /sha256/orion/windows took 16.7 s cold and 0.22 s once the edge cache was warm, while
      /version/orion/windows took 0.098 s - because this route called candidateList, which pages through
@@ -2496,7 +2516,7 @@ async function describe(product, os, env, origin, refresh, memo, light, updateCh
   var preRead = null;
   if (PRODUCTS[key] && !retiredFor(key, os)) {
     preRead = await documentRows(env, false);
-    var withheld = withheldFromRead(preRead, key, os, repoFor(key));
+    var withheld = withheldFromRead(preRead, key, os, repoFor(key, os));
     if (withheld) return jsonOut(withheld, 404);
   }
   return describeFromReleases(product, os, env, origin, refresh, memo, light, updateCheck, preRead);
@@ -2517,11 +2537,11 @@ function describeFromReleases(product, os, env, origin, refresh, memo, light, up
      null one fell into the releases walk, which is why /dl/almahdy/windows answered 502 on a cold cache
      instead of the reason the generation had already recorded for it. */
   if (!prefixes || !prefixes.some(Boolean)) {
-    return withheldFromDocument(env, key, os, repoFor(key)).then(function (body) {
+    return withheldFromDocument(env, key, os, repoFor(key, os)).then(function (body) {
       return jsonOut(body || { error: "not_available", product: product, os: os, message: noBuildMessage(key, os) }, 404);
     });
   }
-  var repo = repoFor(key);
+  var repo = repoFor(key, os);
   // light: resolve from the feed alone, without the per-platform walk that follows a tag out of the
   // feed. The aggregate route asks about seven platforms in one request and the walk is what pushed
   // it past the subrequest ceiling.
@@ -3176,7 +3196,7 @@ async function handle(request, env, sentrixCompat) {
         }
         var docOut = {}, absent = [];
         PLATFORMS.forEach(function (pl) {
-          var row = rowFromDocument(read.doc, product, pl, repoFor(product));
+          var row = rowFromDocument(read.doc, product, pl, repoFor(product, pl));
           if (row && (!sentrixCompat || hasTaggedAsset(row))) docOut[pl] = row; else absent.push(pl);
         });
         var st = documentStaleness(read.doc);
@@ -3314,7 +3334,7 @@ async function handle(request, env, sentrixCompat) {
         }
         var row = {};
         for (var pli = 0; pli < PLATFORMS.length; pli++) {
-          row[PLATFORMS[pli]] = rowFor(origin, repoFor(prod), prod, PLATFORMS[pli], c);
+          row[PLATFORMS[pli]] = rowFor(origin, repoFor(prod, PLATFORMS[pli]), prod, PLATFORMS[pli], c);
         }
         table[prod] = row;
       }
