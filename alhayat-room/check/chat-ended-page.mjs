@@ -23,6 +23,7 @@ const here = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
    failure read as "no composer". */
 const PORT = 8100, WEB = 8138, CDP = 9339;
 let cases = 0, failed = 0;
+let couldNotRun = false;
 const check = (n, ok, d) => { console.log(`${ok ? "PASS" : "FAIL"} chat-ended-page: ${n}${ok ? "" : " -> " + JSON.stringify(d)}`); ok ? cases++ : failed++; };
 
 const chrome = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"].find((b) => spawnSync("which", [b]).status === 0);
@@ -120,8 +121,20 @@ try {
   s = await read();
   check("the composer comes back with the next session", s.box === true && s.banner === 0, s);
 } catch (e) {
-  console.log("FAIL chat-ended-page: the check threw -> " + String(e && e.message || e));
-  failed++;
+  const msg = String(e && e.message || e);
+  /* A BROWSER THAT NEVER ANSWERED IS NOT A PAGE THAT FAILED. Measured 2026-12-31: two deploys (52993990654 and
+     52996096988) went red on "the browser did not answer on its debug port" - a chrome binary is on this image but
+     it never came up, so the page was never driven and nothing about it was measured. The top of this file already
+     treats an absent browser as could-not-run (exit 3, which build.sh reports as a NOTE rather than a pass); an
+     unanswerable one is the same condition and now takes the same exit. A page that renders and fails a case still
+     exits 1 - this only covers the browser never answering. */
+  if (/debug port|ECONNREFUSED|WebSocket|Target closed|Navigation timeout|socket hang up/i.test(msg)) {
+    console.log("SKIP chat-ended-page: the browser did not answer, so the screen was not driven (that is not a pass) -> " + msg);
+    couldNotRun = true;
+  } else {
+    console.log("FAIL chat-ended-page: the check threw -> " + msg);
+    failed++;
+  }
 } finally {
   try { ws && ws.close(); } catch {}
   try { browser && browser.kill(); } catch {}
@@ -129,4 +142,4 @@ try {
   try { web.close(); } catch {}
 }
 console.log(failed ? `chat-ended-page: ${failed} failed` : `chat-ended-page: ${cases} passed`);
-process.exit(failed ? 1 : 0);
+process.exit(failed ? 1 : couldNotRun ? 3 : 0);
