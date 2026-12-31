@@ -1,8 +1,7 @@
-# THIS FILE IS WHAT A CUT CARRIES. The desktop release reads it when the dispatch's version input is
-# empty, which is the normal case, and the resolve job refuses a dispatch value that disagrees with it -
-# so the number here is the number the desktop build stamps, not a copy of one written somewhere else.
+# THIS FILE RECORDS THE NUMBER A CUT CARRIES, so the tree and the release agree on it.
 #
-# The page is downstream of that, not upstream of it. https://orion-2t5.pages.dev/version.json is
-# written from the release this cut produces, and a page key that names a file the release did not
-# produce is the bug - not a source of truth to be copied back into this file.
+# It is not the authority. The page this build packages carries the number - the top-level version in
+# https://orion-2t5.pages.dev/version.json - and the resolve job in .github/workflows/orion-desktop.yml
+# reads it there and hands it to resolve-version, which refuses a dispatch value that disagrees with it.
+# A cut publishes the page's own number unchanged, so this line follows the page rather than deciding it.
 0.6.94
