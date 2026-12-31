@@ -62,7 +62,7 @@ else
     sleep 1
     adb shell uiautomator dump /sdcard/home3.xml >/dev/null 2>&1 || true
     adb pull /sdcard/home3.xml /tmp/home3.xml >/dev/null 2>&1 || true
-    TAP3=$(python3 tools/release/first-room-card-tap.py /tmp/home3.xml --exact "Room screen proof" || true)
+    TAP3=$(python3 tools/release/first-room-card-tap.py /tmp/home3.xml --exact "$NAME" || true)
   done
   echo "the seeded room's card at: ${TAP3:-<none>}"
   if [ -z "$TAP3" ]; then
