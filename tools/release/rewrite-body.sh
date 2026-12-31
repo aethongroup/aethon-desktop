@@ -73,7 +73,15 @@ if [ -n "$COMMIT" ]; then
     Built\ from\ *) : ;;
     *) echo "REFUSING: release-body.mjs answered with something that does not name a commit: $prov" >&2; exit 3 ;;
   esac
-  LINES+=("provenance: $prov")
+  # A CALLER THAT WRITES ITS OWN provenance: LINE OWNS THAT LINE. The automatic sentence and the lane's own carry the
+  # same prefix, so adding both put TWO "provenance:" lines in one body - measured 2026-12-31 on lucid-desktop-v1.10.188:
+  # the win step writes "provenance: LUCID for Windows ..." itself and this writer added "provenance: Built from ...",
+  # so the step's own read-back refused the body and a three-leg release stopped at the last write. The lane's sentence
+  # wins because it names what that lane measured; the automatic one is the fallback for a lane that wrote none.
+  case " ${LINES[*]-} " in
+    *" provenance: "*) echo "note: this call carries its own provenance sentence, so the automatic one was not added" >&2 ;;
+    *) LINES+=("provenance: $prov") ;;
+  esac
   [ -n "$REQUIRE" ] || REQUIRE="$COMMIT"
   # THE TAG MUST BE ABLE TO REACH THE COMMIT, OR THE BODY IS A CLAIM THE RELEASE REFUTES. The gate measures this
   # after publication and fails the row; measuring it here means the sentence is never written in the first place.
