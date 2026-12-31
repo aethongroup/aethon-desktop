@@ -1,0 +1,51 @@
+name: majlis Arabic parity
+
+# One Arabic sentence, two sources. public/app.js carries the Arabic table inline (the site draws from it)
+# and public/i18n/ar.json is the pack the APK is built from, so a sentence corrected in one ships wrong in
+# the other - in the language his students read. Measured 2026-12-31: five keys were in the site's Arabic
+# table and absent from the pack (memberTwo, monthsShort, langNotYet, light, dark), so an Arabic student on
+# the APK saw those five in English and nothing failed.
+#
+# The data lives in the private repository, which cannot run its own jobs, so this runs here and checks the
+# tree out the way the deploy workflows do.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Daily, because nothing here is triggered by a push to the private tree.
+    - cron: '37 4 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/release/majlis-ar-parity.mjs'
+      - '.github/workflows/majlis-ar-parity.yml'
+
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: This repository's tools
+        uses: actions/checkout@v4
+      - name: The site's tree, where both sources of the Arabic sentence live
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/majlis
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: majlis-src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Say which tree is being checked
+        run: echo "majlis@$(git -C majlis-src rev-parse HEAD)"
+      - name: Every Arabic key agrees between the site's table and the pack the APK is built from
+        run: node tools/release/majlis-ar-parity.mjs
+      # A green that cannot go red is decoration: plant each defect the check exists for and require it to
+      # name that defect - a changed value, a key missing on either side, a file it cannot read.
+      - name: The check goes red on a planted disagreement, and names it
+        run: node tools/release/majlis-ar-parity.mjs --self-test

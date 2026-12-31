@@ -53,6 +53,25 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: .tools
+      - name: The read-back this job needs is where the step says it is
+        # The publish step runs with working-directory majlis/, and the read-back scripts live in the second
+        # checkout. Measured 2026-12-31 on run 53037104102: the deploy succeeded and the step then died at exit
+        # 127 on "bash tools/release/deploy-readback.sh: No such file or directory", so the read-back that is
+        # supposed to prove the publish never ran and a real deploy reported red. wrangler3.sh already had this
+        # exact defect and was fixed with $GITHUB_WORKSPACE/.tools/; the two scripts it calls next were not.
+        # This step runs whether or not there is anything to publish, so a path that goes missing again is
+        # named here instead of after a deploy.
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in deploy-readback.sh gate-exit.sh; do
+            p="$GITHUB_WORKSPACE/.tools/tools/release/$f"
+            if [ ! -f "$p" ]; then
+              echo "FAIL: $p does not exist, so this job's read-back cannot run"
+              exit 1
+            fi
+            echo "ok: $p"
+          done
       - name: The page in the tree is the page its version file describes
         id: stamp
         working-directory: majlis
@@ -123,9 +142,9 @@ jobs:
           DEPLOYED_AT=$(grep -oE 'https://[a-z0-9]+\.majlisrooms\.pages\.dev' /tmp/deploy.txt | head -1 || true)
           [ -n "$DEPLOYED_AT" ] || { echo "FAIL: wrangler printed no deployment address, so nothing can be asked what it serves"; exit 1; }
           echo "the deployment this run made: $DEPLOYED_AT"
-          bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /version.json 2>&1 | tee /tmp/readback-majlis.txt
+          bash "$GITHUB_WORKSPACE/.tools/tools/release/deploy-readback.sh" --address "$DEPLOYED_AT" --output /tmp/deploy.txt --expect-functions no --probe /version.json 2>&1 | tee /tmp/readback-majlis.txt
           RB=${PIPESTATUS[0]}
-          bash tools/release/gate-exit.sh "the deployment's /version.json read-back" "$RB" /tmp/readback-majlis.txt
+          bash "$GITHUB_WORKSPACE/.tools/tools/release/gate-exit.sh" "the deployment's /version.json read-back" "$RB" /tmp/readback-majlis.txt
       - name: Ask the host which build it is
         if: github.event_name != 'workflow_dispatch' || inputs.branch == '' || inputs.branch == 'main'
         run: |
