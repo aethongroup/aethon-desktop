@@ -1089,7 +1089,7 @@ export class Room {
       entry.attName = String(body.attName || "").slice(0, 120);
       entry.attSize = Math.max(0, Math.min(9 * 1024 * 1024, Number(body.attSize) || 0));
     }
-    let delivered = 0;
+    let echoed = 0;
     if (g) {
       entry.group = g.id;
       const box = await this.gbox(g.id);
@@ -1097,20 +1097,20 @@ export class Room {
       await this.gboxPut(g.id, this.trimBox(box, MAX_GMSGS));
       /* the channel is the delivery rule: a non-member's connection is not written to at all */
       for (const c of this.clients.values()) {
-        if (c.acc && g.members.indexOf(c.acc) >= 0) { this.send(c, "message", entry); delivered++; }
+        if (c.acc && g.members.indexOf(c.acc) >= 0) { this.send(c, "message", entry); echoed++; }
       }
     } else {
       this.history.push(entry);
       this.history = this.trimBox(this.history, MAX_HISTORY);
       await this.ctx.storage.put("history", this.history);
       this.broadcast("message", entry);
-      delivered = this.clients.size;
+      echoed = this.clients.size;
     }
     /* THE CHAT DOES NOT CARE WHICH PLATFORM A STUDENT IS ON. A group message is handed to the bridge, which
        sends it to the Telegram of every linked member and to nobody else. The hand-off never blocks the send
        and a bridge that is down cannot break the chat: the message is already stored and delivered here. */
     if (g) this.ctx.waitUntil(this.toBridge({ group: g.id, title: g.title, members: g.members, entry }));
-    return new Response(JSON.stringify({ ok: true, id: entry.id, delivered }),
+    return new Response(JSON.stringify({ ok: true, id: entry.id, echoed }),
       { headers: this.cors(json) });
   }
 

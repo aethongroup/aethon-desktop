@@ -53,7 +53,15 @@ const open = async (token) => {
 streams.B = await open(B); streams.C = await open(C);
 await new Promise((r) => setTimeout(r, 50));
 const sent = await call("send", { token: A, text: "hello group", group: g.id });
-check("A may send to the group", sent.body.ok === true && sent.body.delivered === 1, sent.body);
+/* THE FIELD COUNTS CONNECTIONS THAT HEARD THE ECHO, NOT MESSAGES THAT WERE DELIVERED. Measured 2026-12-31: a send the
+   room had stored came back {ok:true, delivered:0} because no stream was open at that instant, and that 0 was read as
+   "the message was lost". It is named for what it counts now, and the two cases after this one pin both halves of the
+   rule: the old name is gone from the answer, and a stored message with nobody connected is still a success. */
+check("A may send to the group, and the one open member stream hears the echo (a connection count, not a delivery)", sent.body.ok === true && sent.body.echoed === 1, sent.body);
+const solo = (await call("group/create", { token: A, title: "solo" })).body.group;
+const quiet = await call("send", { token: A, text: "nobody is listening", group: solo.id });
+check("a stored send with nobody connected is a success, not an error", quiet.body.ok === true && quiet.body.echoed === 0, quiet.body);
+check("the answer names the field for what it counts: echoed, and no delivered", "echoed" in quiet.body && !("delivered" in quiet.body), quiet.body);
 await new Promise((r) => setTimeout(r, 50));
 check("the member's stream received it", streams.B.text.includes("hello group"), streams.B.text.slice(-80));
 check("the non-member's stream received nothing", !streams.C.text.includes("hello group"), streams.C.text.slice(-80));

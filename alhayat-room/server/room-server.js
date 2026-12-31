@@ -337,22 +337,22 @@ const server = http.createServer((req, res) => {
       if (msg.fmt && msg.fmt !== "plain") entry.fmt = String(msg.fmt).slice(0, 8);
       if (msg.ai) entry.ai = true;
       if (g) entry.group = g.id;
-      let delivered = 0;
+      let echoed = 0;
       if (g) {
         const box = gmsgs.get(g.id) || [];
         box.push(entry);
         gmsgs.set(g.id, trimBox(box, MAX_GMSGS));
         for (const c of clients.values()) {
-          if (c.acc && g.members.indexOf(c.acc) >= 0) { send(c.res, "message", entry); delivered++; }
+          if (c.acc && g.members.indexOf(c.acc) >= 0) { send(c.res, "message", entry); echoed++; }
         }
       } else {
         history.push(entry);
         { const kept = trimBox(history, MAX_HISTORY); history.length = 0; history.push(...kept); }
         broadcast("message", entry);
-        delivered = clients.size;
+        echoed = clients.size;
       }
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ ok: true, id: entry.id, delivered }));
+      res.end(JSON.stringify({ ok: true, id: entry.id, echoed }));
     });
     return;
   }
