@@ -667,6 +667,7 @@
     "tools/release/lucid-translate-route.mjs",
     "tools/release/lucid-vision-route.mjs",
     "tools/release/mac-requeue-loop.sh",
+    "tools/release/majlis-ar-parity.mjs",
     "tools/release/manifest-vs-served.py",
     "tools/release/name-the-commit.sh",
     "tools/release/newest-published-tag.sh",
