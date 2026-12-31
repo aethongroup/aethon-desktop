@@ -93,6 +93,8 @@ def cmd_verify(a):
         fail(1, 'the APK says product %s and this cut is %s' % (doc.get('product'), a.product))
     if not str(doc.get('build') or '').strip():
         fail(1, 'the APK names no build id, so what it packages was not measured')
+    if not str(doc.get('version') or '').strip():
+        fail(1, 'the APK names no version, so the document cannot be matched to the release it belongs to')
     print('OK: %s carries %s - version %s, build %s, commit %s' % (a.apk, DOC, doc.get('version'), doc.get('build'), got))
     return 0
 
@@ -172,6 +174,13 @@ def self_test():
     case('an APK whose document names no build id is refused',
          lambda: cmd_verify(argparse.Namespace(apk=nb_apk, expect_commit=good, expect_version=None, product=None)),
          1, 'names no build id')
+
+    # 7. a document with no version
+    nover = dict(doc); nover['version'] = ''
+    nv_apk = os.path.join(T, 'nv.apk'); apk(nv_apk, nover)
+    case('an APK whose document names no version is refused',
+         lambda: cmd_verify(argparse.Namespace(apk=nv_apk, expect_commit=good, expect_version=None, product=None)),
+         1, 'names no version')
 
     print('android-identity self-test: %d cases, %d passed, %d failed' % (ran, ran - bad, bad))
     return 0 if bad == 0 else 1
