@@ -79,7 +79,10 @@ cp -r app deploy/public
 # that directory does not exist until the two lines above have made it - measured 2026-12-30 on run 52790139249, which
 # died with "ENOENT: no such file or directory, scandir .../alhayat-room/deploy/public" from this check at line 40.
 # Exit 3 means no browser here: that is said out loud and is not a pass.
-node check/chat-ended-page.mjs || { rc=$?; if [ "$rc" = "3" ]; then echo "NOTE: chat-ended-page could not run here (no browser) - not a pass"; else exit 1; fi; }
+# THE NOTE GOES WHERE A READER SEES IT. Measured 2026-12-31: an unanswerable browser made this line print NOTE to the step log and
+# nothing else, so a green build read as "the page was checked" to anyone looking at the run summary. A page nobody drove is unmeasured,
+# not verified, and the summary says so in its own words.
+node check/chat-ended-page.mjs || { rc=$?; if [ "$rc" = "3" ]; then NOTE="chat-ended-page could not run here (no browser answered) - the chat-ended screen was NOT measured by this run"; echo "NOTE: $NOTE"; if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '%s\n' "### NOT MEASURED" "" "$NOTE. A green build does not mean the page was checked." >> "$GITHUB_STEP_SUMMARY"; fi; else exit 1; fi; }
 # TWO FILES, TWO WRITERS, ONE SERVED DOCUMENT.
 # app/version.json carries two numbers and the file belongs to neither lane alone: `webVersion` is the page
 # stamp and the bump tool moves it; `version` is the number the APK and the pointer can prove, so it moves only
