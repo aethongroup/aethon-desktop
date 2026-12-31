@@ -100,6 +100,27 @@ jobs:
             echo '```'
             grep -E '^(ORIGIN:|PASS:|FAIL:|COULD-NOT-MEASURE:|SUBJECT:|NOT THIS:|RESULT:|  )' "$D/gate.log" 2>/dev/null | head -90 || echo 'no gate log'
             echo '```'
+            echo
+            echo "The frames that carry a claim, downscaled and base64-encoded, so the pictures can be read"
+            echo "without a token and without downloading the artifact. Not every frame - only these two."
+            emit_frame() {
+              local f="$1" lbl="$2" tmp
+              if [ ! -f "$f" ]; then echo "$lbl: <not taken>"; return; fi
+              if command -v convert >/dev/null 2>&1; then
+                tmp="$RUNNER_TEMP/$(basename "$f" .png).jpg"
+                convert "$f" -resize 300x -quality 55 "$tmp" 2>/dev/null && f="$tmp"
+              fi
+              echo
+              echo "### $lbl"
+              echo "base64 of $(basename "$f"), $(stat -c%s "$f") bytes"
+              echo '```'
+              base64 -w0 "$f"
+              echo
+              echo '```'
+            }
+            emit_frame "$D/return-01-sheet.png" "the sign-in sheet the installed app draws"
+            emit_frame "$D/return-04b-refusal.png" "the screen after lucid://auth?error=access_denied"
+            emit_frame "$D/return-03-after-signin.png" "the screen after the app's own form was submitted"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the artifact too
