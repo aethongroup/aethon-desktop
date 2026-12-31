@@ -139,6 +139,22 @@ jobs:
             echo "::warning::no usable release key this run. Building with a throwaway key: the compile, link and dex are proved, the APK is NOT a release and will not be published."
           fi
 
+      - name: The APK carries the product's own words
+        id: i18n
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC=majlis-src/public/i18n
+          DST=majlis-src/android/assets/i18n
+          test -d "$SRC" || { echo "FAIL: $SRC is not in the checkout. The app reads its words from assets/i18n/<code>.json inside the APK, so without the product's locale files every screen would show key names."; exit 1; }
+          mkdir -p "$DST"
+          rm -f "$DST"/*.json
+          cp "$SRC"/*.json "$DST"/
+          N=$(ls "$DST"/*.json | wc -l)
+          test "$N" -gt 0 || { echo "FAIL: no locale file reached $DST"; exit 1; }
+          test -s "$DST/en.json" || { echo "FAIL: $DST holds $N files and no en.json, which is the fallback Strings falls back to."; exit 1; }
+          echo "copied $N locale files from $SRC into $DST"
+
       - name: Build the APK with the product's own script
         id: build
         shell: bash
@@ -276,11 +292,11 @@ jobs:
         run: |
           set -euo pipefail
           APK="${{ steps.build.outputs.apk }}"
-          TAG="majlis-android-v${{ inputs.version }}"
+          TAG="majlis-rooms-v${{ inputs.version }}"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && { echo "FAIL: release $TAG already exists. A published version is not replaced; cut a new number."; exit 1; }
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
-            --title "MAJLIS ${{ inputs.version }} for Android" \
-            --notes "MAJLIS ${{ inputs.version }} for Android, built from aethongroup/majlis main at $GITHUB_SHA by the product's own android/build.sh." \
+            --title "MAJLIS Rooms ${{ inputs.version }} for Android" \
+            --notes "MAJLIS Rooms ${{ inputs.version }} for Android, built from aethongroup/majlis main at $GITHUB_SHA by the product's own android/build.sh. The app draws its own screens: no WebView, no remote page in the shipped path." \
             "$APK" "$APK.sha256"
           echo "published $TAG"
 
