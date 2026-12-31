@@ -425,6 +425,16 @@ note_body() {
   printf '%s' "$body"
 }
 
+# THE COMMIT THE BYTES CAME FROM, resolved in one place so it can be asked and tested without a release.
+# SOURCE_COMMIT when the lane sets it, HEAD otherwise. It is deliberately NOT derived from GITHUB_SHA: in a
+# release workflow that is the tagged commit, but in a build harness it is the harness commit, and naming the
+# harness as the build is the defect the gate caught on lucid-desktop-v1.10.161.
+source_commit() {
+  local src="${SOURCE_COMMIT:-}"
+  [ -n "$src" ] || src=$(git rev-parse HEAD 2>/dev/null || true)
+  printf '%s' "$src"
+}
+
 cmd_write() {
   local tag product version site; shift 0
   tag="$1"; product="$2"; version="$3"; site="$4"; shift 4
@@ -534,9 +544,19 @@ cmd_write() {
   # otherwise. tools/release/release-body.mjs then composes the sentence and refuses a short sha, a commit that
   # does not resolve here, or a body that would name a tree nobody can look at - so a lane that cannot say which
   # tree it built stops here instead of publishing a note that says nothing.
-  local src="${SOURCE_COMMIT:-}"
-  [ -n "$src" ] || src=$(git rev-parse HEAD 2>/dev/null || true)
+  local src
+  src=$(source_commit)
   [ -n "$src" ] || { echo "FAIL: no source commit (SOURCE_COMMIT is unset and git rev-parse HEAD answered nothing), so the note cannot name the commit these bytes came from"; exit 1; }
+  # AND THE TAG HAS TO BE ABLE TO REACH IT, or the note is a claim the release refutes. Measured after
+  # publication this is a red row; measured here it is a note that is never written. A tag that is not in this
+  # checkout is not measured, and that is said rather than assumed: these lanes build first and tag after.
+  local tagsha
+  tagsha=$(git rev-parse --verify "refs/tags/$tag^{commit}" 2>/dev/null || true)
+  if [ -z "$tagsha" ]; then
+    echo "note: the tag $tag is not in this checkout, so whether its history contains $src was not measured here; the release-body gate measures it after publication"
+  elif [ "$tagsha" != "$src" ] && ! git merge-base --is-ancestor "$src" "$tagsha" 2>/dev/null; then
+    echo "FAIL: $tag points at $tagsha and its history does not contain $src, so this note would name code these bytes were not built from. Fix the commit or the tag; writing the sentence is not a fix."; exit 1
+  fi
   local prov=""
   prov=$(node "$(dirname "${BASH_SOURCE[0]:-$0}")/../tools/release/release-body.mjs" --commit "$src" 2>&1 | head -1) || true
   case "$prov" in
@@ -936,6 +956,22 @@ if [ "${1:-}" = "--self-test" ]; then
   if [ "$rc" != 2 ] || ! printf '%s' "$out" | grep -qF 'FEED_BASE is not set'; then
     bad=$((bad+1)); echo "SELF-TEST FAIL feed-base-required: exit $rc, wanted 2"; printf '%s\n' "$out" | sed 's/^/    /'
   else echo "PASS self-test: feed-base-required -> exit 2, and it said why"; fi
+  # THE COMMIT THE NOTE MUST NAME, and its refusal. This is the half of cmd_write that decides whether a note can
+  # be written at all: without a source commit the note would name no commit, which is the defect that 1608 of the
+  # repository's tags carry today. Proved here, without a release, because a refusal nobody can run is a comment.
+  n=$((n+1)); out=$(SOURCE_COMMIT=abcdef0123456789abcdef0123456789abcdef01 bash "$0" source-commit 2>&1) && rc=0 || rc=$?
+  if [ "$rc" = 0 ] && [ "$out" = "abcdef0123456789abcdef0123456789abcdef01" ]; then
+    echo "PASS self-test: source-commit -> the lane's SOURCE_COMMIT is the commit the note names"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL source-commit: exit $rc, stdout '$out'"
+  fi
+  SELF_ABS=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+  n=$((n+1)); out=$( cd "$st/empty" && env -u SOURCE_COMMIT bash "$SELF_ABS" source-commit 2>&1 ) && rc=0 || rc=$?
+  if [ "$rc" = 1 ] && printf '%s' "$out" | grep -qF 'no source commit'; then
+    echo "PASS self-test: source-commit-refused -> exit 1, so a note that would name no commit is never written"
+  else
+    bad=$((bad+1)); echo "SELF-TEST FAIL source-commit-refused: exit $rc, wanted 1"; printf '%s\n' "$out" | sed 's/^/    /'
+  fi
   # The stamp reader, which is the half of this file that reads the bytes rather than the feed. Every
   # refusal in it was reachable only by shipping a broken archive: a file it has no reader for, a package
   # with no app.asar inside, a page with no build stamp, a page with two. A .deb is the archive this can
@@ -1061,6 +1097,12 @@ fi
 case "${1:-}" in
   stamp) shift; cmd_stamp "$@" ;;
   write) shift; cmd_write "$@" ;;
+  # THE ONE PART OF cmd_write THAT NEEDS NO RELEASE, so its refusal can be proved from a fixture rather than
+  # argued from a read of the code.
+  source-commit)
+    src=$(source_commit)
+    [ -n "$src" ] || { echo "FAIL: no source commit (SOURCE_COMMIT is unset and git rev-parse HEAD answered nothing), so the note cannot name the commit these bytes came from"; exit 1; }
+    printf '%s\n' "$src"; exit 0 ;;
   check) shift; cmd_check "$@" ;;
   missing) shift; cmd_missing "$@" ;;
   body-shell) shift; body_shell_of "${1:-}" ;;
