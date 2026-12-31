@@ -646,7 +646,7 @@
     const failed = (S.failed || []).map((f) => `<div class="ah-m mine ah-failed">
         <div class="ah-mtop"><b>${esc(myName())}</b><i>${when(f.at)}</i></div>
         <p dir="auto">${esc(f.text)}</p>
-        <div class="ah-frow"><span class="ah-ferr">${esc(t(f.why) !== f.why ? t(f.why) : (f.why === "send_failed" ? t("send_failed") : f.why))}</span>
+        <div class="ah-frow"><span class="ah-ferr" data-why="${esc(f.why || "")}">${esc(t(f.why) !== f.why ? t(f.why) : t("send_failed"))}</span>
           <button class="ah-btn" data-chat="retry" data-id="${esc(f.id)}">${t("retry")}</button></div>
       </div>`).join("");
     return `<section class="sect chatsec">
