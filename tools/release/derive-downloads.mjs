@@ -2611,6 +2611,31 @@ if (process.argv.includes('--self-test')) {
        at a github.com release page, and a check that stopped the run for a source it cannot read froze twenty
        products. Both halves are asserted - it does not stop, AND the cell is recorded unchecked with its source
        named - because a fixture that only proves it did not stop would let the silent version pass. */
+    /* A DECLARATION SERVED WITH A 404 IS A DECLARATION, AND NOTHING LESS IS. Driven through the real reader with
+       an injected fetch, both halves: the majlis body the host actually answers must come back as a declaration
+       (so the cell is withheld rather than the run refused), and a 404 carrying nothing, a 404 carrying a partial
+       shape, and a 404 carrying an HTML error page must each still come back unreadable. */
+    const MAJLIS_404 = { error: 'not_available', product: 'majlis', os: 'android', state: 'withheld',
+      code: 'desktop_only', kind: 'product_decision',
+      message: 'MAJLIS is published for Windows, macOS and Linux from aethongroup/majlis-desktop; its Android app is a separate product (majlis-rooms-android), so this family has no Android row.' };
+    const asRes = (ok, body, throwOnJson = false) => async () => ({
+      ok, headers: { get: () => null },
+      json: async () => { if (throwOnJson) throw new Error('not json'); return body; } });
+    const served = await declarationBody('https://aethon-dl.example/version/majlis/android', asRes(false, MAJLIS_404));
+    t('a 404 that carries a complete declaration is read as that declaration',
+      [isCompleteDeclaration(served), served && served.state], [true, 'withheld']);
+    t('and the cell is withheld rather than the run being refused',
+      [declarationVerdict(decl, row, served).withhold, Boolean(declarationVerdict(decl, row, served).couldNotMeasure)],
+      [true, false]);
+    t('a 404 with an empty body is still unreadable',
+      await declarationBody('u', asRes(false, {})), null);
+    t('a 404 with a partial shape missing its message is still unreadable',
+      await declarationBody('u', asRes(false, { error: 'not_available', product: 'majlis', os: 'android', state: 'withheld', kind: 'product_decision' })), null);
+    t('a 404 carrying an HTML error page is still unreadable',
+      await declarationBody('u', asRes(false, null, true)), null);
+    t('a 200 still returns the body whatever shape it is, because a build route is not a declaration',
+      await declarationBody('u', asRes(true, { state: 'build', version: '1.2.3' })), { state: 'build', version: '1.2.3' });
+
     const gh = declarationVerdict({ reason: 'no build when measured',
       reason_source: 'https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v0.1.21' }, row, undefined, false);
     t('a declaration whose source is not one of our routes does not stop the run, and is recorded unchecked with its source named',
@@ -2619,6 +2644,15 @@ if (process.argv.includes('--self-test')) {
   }
   unblockCases();
   repoShapeCases();
+  /* A SELF-TEST THAT PRINTS FAIL AND EXITS 0 IS NOT A CHECK. This block collected `failures` and then exited 0
+     regardless, so every case below the first failing one still ran and the process still reported success -
+     measured 2026-01-01 while adding the 404-declaration cases: two FAIL lines, exit 0. The exit is the answer a
+     gate reads, so the failures are named here and the process fails with them. */
+  if (failures.length) {
+    console.log(`self-test: ${failures.length} case(s) did not behave:`);
+    for (const f of failures) console.log('  - ' + f);
+    process.exit(1);
+  }
   process.exit(0);
 }
 
@@ -2946,6 +2980,31 @@ function declarationBeatsResolved(declared, r) {
    mistake in the other direction. Both exit 3 and write no document.
 
    Pure, so the fixtures drive it without a network. */
+/* A HOST THAT ANSWERS A DECLARATION WITH A 404 IS STILL TELLING US SOMETHING TRUE.
+   Measured 2026-12-31 into 2026-01-01: aethon-dl answered /version/majlis/android with 404 and a complete body -
+   error not_available, product, os, state withheld, kind product_decision, message - and this generation threw that
+   away because it trusted the status code over the body, so every run refused with COULD-NOT-RUN and the feed sat
+   four hours stale while three releases published. The status is a transport fact; the declaration is the answer.
+   THE OTHER HALF IS WHAT MAKES THIS SAFE: only a COMPLETE declaration counts. A 404 with an empty body, an HTML
+   error page, or a partial shape stays unreadable, because a reader that accepts anything on a 404 would publish a
+   cell as withheld on the strength of a typo. Pure, so the fixtures drive both halves without a network. */
+export function isCompleteDeclaration(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return false;
+  return ['error', 'product', 'os', 'state', 'kind', 'message']
+    .every((k) => typeof body[k] === 'string' && body[k].trim() !== '');
+}
+
+/* Read a declaration's own source. `get` is injected so the fixtures can drive a 404 without a network. */
+export async function declarationBody(url, get = fetch) {
+  let res;
+  try { res = await get(url, { signal: AbortSignal.timeout(FETCH_MS), method: 'GET', redirect: 'follow' }); }
+  catch { return null; }
+  let body = null;
+  try { body = await res.json(); } catch { return null; }
+  if (res.ok) return body;
+  return isCompleteDeclaration(body) ? body : null;
+}
+
 export function declarationVerdict(declared, resolved, routeBody, ownRoute = true) {
   if (!declared || !resolved || !resolved.ok) return { withhold: false };
   if (!declared.reason_source) {
@@ -3817,7 +3876,7 @@ for (const [product, reasons] of Object.entries(AVAILABILITY)) {
        changed. Only cells where a build resolved and a declaration withholds them are asked at all, so this is
        one read today, not twenty-one products of reads. */
     const ownRoute = String(decl.reason_source || '').startsWith(PUBLIC_BASE);
-    const routeBody = ownRoute ? await workerBody(String(decl.reason_source)) : undefined;
+    const routeBody = ownRoute ? await declarationBody(String(decl.reason_source)) : undefined;
     const v = declarationVerdict(decl, r, ownRoute ? routeBody : undefined, ownRoute);
     if (v.couldNotMeasure) {
       console.error(`COULD-NOT-RUN: ${product}/${os}: ${v.why}. No document was written.`);
