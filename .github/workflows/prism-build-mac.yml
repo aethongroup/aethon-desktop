@@ -242,7 +242,7 @@ jobs:
           }
           console.log('settled:', JSON.stringify(settled));
           const report = await ev(`(() => {
-            const out = { title: document.title, lang: document.documentElement.lang, nodes: document.querySelectorAll('*').length, ready: document.readyState, bodyKids: document.body ? document.body.children.length : -1, firstChild: document.body && document.body.firstElementChild ? (document.body.firstElementChild.tagName + '#' + (document.body.firstElementChild.id || '')) : null };
+            const out = { title: document.title, lang: document.documentElement.lang, nodes: document.querySelectorAll('*').length, ready: document.readyState, bodyKids: document.body ? document.body.children.length : -1, firstChild: document.body && document.body.firstElementChild ? (document.body.firstElementChild.tagName + '#' + (document.body.firstElementChild.id || '')) : null, metaBuild: ((document.querySelector('meta[name="build"]') || {}).content || '') };
             out.updater = { obj: typeof window.aethonUpdater, check: typeof (window.aethonUpdater||{}).check, apply: typeof (window.aethonUpdater||{}).apply, progress: typeof (window.aethonUpdater||{}).onProgress };
             const bar = document.getElementById('pTb');
             if (!bar) { out.bar = null; return out; }
@@ -259,6 +259,13 @@ jobs:
           console.log(JSON.stringify(report, null, 2));
           if (report && report.__err) { console.error('PROBE FAIL: evaluate threw: ' + report.__err); process.exit(1); }
           const bad = [];
+          // THE BUILD THE ARTEFACT CARRIES, READ OUT OF THE ARTEFACT. The identity document published
+          // beside the dmg is written from the page stamp this run fetched, and a document that names a
+          // build the dmg does not contain is worse than no document: it reads as proof and is false.
+          // So the packaged page is asked what build it is, and the run refuses when that is not the
+          // stamp it is about to write down.
+          if (!report.metaBuild) bad.push('the packaged page carries no <meta name="build">, so the artefact cannot say which build it holds and no identity document can be written for it');
+          else if (report.metaBuild !== process.env.PRISM_SITE_STAMP) bad.push('the packaged page carries build ' + report.metaBuild + ' but this run packaged ' + process.env.PRISM_SITE_STAMP + ', so an identity document naming either one would be false');
           if (!report.title) bad.push('empty document title');
           if (!report.nodes || report.nodes < 50) bad.push('page painted almost nothing (' + report.nodes + ' nodes)');
           if (!report.updater || report.updater.obj !== 'object' || report.updater.check !== 'function' || report.updater.apply !== 'function') bad.push('window.aethonUpdater bridge missing');
@@ -407,6 +414,29 @@ jobs:
             ann "gh release upload failed for $REL_TAG (exit $up)" "$(lastline "$up_out")"
             exit "$up"
           fi
+          # THE DMG NOW SAYS WHICH BUILD IT CARRIES, BECAUSE NOTHING ELSE ON THIS RELEASE DOES.
+          # Measured 2026-12-30 on prism-desktop-v1.0.159: this lane uploaded PRISM-macOS-1.0.159-arm64.dmg,
+          # PRISM-macOS-1.0.159-x64.dmg and PRISM-macOS.sha256 at 13:38:55Z, replacing the dmgs the release
+          # had carried since 28 December - and the release still carries no build-identity-mac.json. The
+          # linux and win documents beside it were written by prism-build-desktop.yml, which writes all
+          # three; this lane wrote none. So the mac row became the only desktop row on the feed whose bytes
+          # state no build, and the desk gate can open neither a dmg nor a run that is gone.
+          # Written HERE, after the upload and before the publish, so the document describes the dmgs that
+          # are actually on the release rather than the ones this run meant to put there.
+          C=mac
+          SRC_SHA="$(git rev-parse HEAD)"
+          node "$GITHUB_WORKSPACE/tools/release/desk-identity.mjs" --product prism --container "$C" \
+            --build "$PRISM_SITE_STAMP" \
+            --version "$VERSION" \
+            --commit "$SRC_SHA" \
+            --harness-commit "$GITHUB_SHA" \
+            --payload "$PAYLOAD_TAG" \
+            --out "build-identity-$C.json"
+          bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$REL_TAG" "build-identity-$C.json"
+          gh release view "$REL_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' \
+            | grep -qx "build-identity-$C.json" \
+            || { ann "The mac identity document is not on $REL_TAG (exit 1)" "FAIL: build-identity-mac.json was written and uploaded but the release does not list it, so this release would go public with no document saying which build its dmgs carry."; exit 1; }
+          echo "identity document on the release: build-identity-mac.json (site build $PRISM_SITE_STAMP)"
           # Public only once the dmgs and the digest are on it. THE FAMILY IS THE PRODUCT, NOT THE WORKFLOW.
           # Measured 2026-12-30, run 52757760271: this step refused with "no release platform set is declared for
           # the family 'prism-mac' in tools/release/products.json" after the build and the launch probe had both
