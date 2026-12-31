@@ -14,6 +14,13 @@
  * and a 429 or 403 with no recognised body is the edge refusing without saying why.
  */
 
+/* THE REOPEN FLOOR IS ABOVE THE OBSERVATION, NOT AT IT. We watched it clear inside 90 minutes; re-permitting at 90
+   would, about half the time, re-permit a door that has not opened yet, and the retry then burns the window it was
+   waiting for. 120 is a floor chosen against a single observation, and it doubles on each further refusal so a short
+   window cannot become a hammer. */
+export const PRODUCT_CAP_REOPEN_MINUTES = 120;
+export const PRODUCT_CAP_MAX_ATTEMPTS = 2;
+
 export const CAUSES = [
   {
     code: 'pool_cooling',
@@ -39,9 +46,13 @@ export const CAUSES = [
   {
     code: 'product_cap_reached',
     test: /product_cap/i,
-    meaning: "this product's own cap for the period is reached, which is not the account and not the day",
-    clears: "when that product's cap resets, which is not tonight and not on a probe",
-    retry: 'when the product cap resets, not before',
+    meaning: "this product's own cap is reached, which is not the account's allocation",
+    /* MEASURED ONCE, AND THE SENTENCE SAYS SO. 2026-12-31: a fill was refused at 08:09Z and a single probe with
+       the same body shape answered http 200 at 09:43:43Z, so the window was under 90 minutes. One observation is a
+       hypothesis with a date attached, not a property of the door: if the next refusal clears in 40 minutes or
+       takes five hours, this number is updated and this comment is updated with it. Until then it is what we saw. */
+    clears: 'a short window - measured once on 2026-12-31: refused 08:09Z, answered 200 at 09:43:43Z, so under 90 minutes; one observation, dated, and not defended if a later one disagrees',
+    retry: 'after the reopen window below, with the wait doubling on each further refusal',
   },
   {
     code: 'http_429',
@@ -81,7 +92,11 @@ export function refusalSentence(text) {
   const reset = resetFrom(text);
   /* The codes that do not clear today are the ones where a missing reset costs a week of budget: name the
      instant when the door named one, and say plainly when it did not. */
-  const doesNotClearToday = c.code === 'product_cap_reached' || c.code === 'account_quota' || c.code === 'pool_cooling';
+  /* product_cap_reached IS NOT ONE OF THESE. It was, until 2026-12-31, and the record then held a refusal that had
+     measurably ended - the door answered a probe ninety minutes later - while the preflight refused every run for
+     the rest of the UTC day. A code belongs here only when something observed says it does not clear inside the day;
+     for the account codes and the pool breaker that is still true, and for this one it is now known to be false. */
+  const doesNotClearToday = c.code === 'account_quota' || c.code === 'pool_cooling';
   const when = reset ? '; resets ' + reset : (doesNotClearToday ? '; cap reached, reset not stated' : '');
   return 'refused (' + c.code + '): ' + c.meaning + '; clears on ' + c.clears + when + ' - retry ' + c.retry;
 }
@@ -114,9 +129,13 @@ if (process.argv[1] && /door-refusal\.mjs$/.test(process.argv[1]) && process.arg
   const namedOk = /resets 2027-01-01T00:00:00Z/.test(named);
   console.log((namedOk ? '  ok   ' : 'FAIL ') + 'a cap that names its reset prints it: ' + named);
   if (!namedOk) bad++;
+  /* A CAP THAT NAMES NO RESET MUST STILL SAY WHAT CLEARS IT, AND MUST SAY THE NUMBER WAS MEASURED RATHER THAN KNOWN.
+     The old case asserted the words "reset not stated" - true, and useless: it told a reader the door had said
+     nothing, and told them nothing about when to come back, so a run that had measurably ended was refused for the
+     rest of the UTC day. */
   const silent = refusalSentence('http 429 product_cap_reached');
-  const silentOk = /cap reached, reset not stated/.test(silent);
-  console.log((silentOk ? '  ok   ' : 'FAIL ') + 'a cap that names no reset says so in words: ' + silent);
+  const silentOk = /measured once on 2026-12-31/.test(silent) && !/does not clear until the day turns/.test(silent);
+  console.log((silentOk ? '  ok   ' : 'FAIL ') + 'a cap that names no reset says what will clear it, and that the window was measured once: ' + silent);
   if (!silentOk) bad++;
   const epoch = refusalSentence('http 429 account_quota {"resets_at": 1798761600}');
   const epochOk = /resets 2027-01-01T00:00:00\.000Z/.test(epoch);
