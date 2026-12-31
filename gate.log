@@ -1,0 +1,90 @@
+== what this run is
+  package: com.aethon.lucid
+  apk: /home/runner/work/aethon-desktop/aethon-desktop/release.apk (7883557 bytes, sha256 1ba593d50f262d6d24ef87a5699e6b8ee10b8e77771920fccb8daaddfada85c8)
+== install
+  attempt 1: the launch said: WaitTime: 873 Complete 
+  the app is in front (Window{5ae5611 u0 com.aethon.lucid/com.aethon.lucid.MainActivity})
+PASS: the app is in front after launch
+  frame return-00-home.png (440688 bytes)
+== check 1: the origin the page reports, and the sheet it draws
+  the account control settled at [651 196 800 291]
+  the WebView is drawing https://lucid-aethon.pages.dev/
+PASS: the page reports its origin as https://lucid-aethon.pages.dev (read from the WebView's devtools)
+ORIGIN: https://lucid-aethon.pages.dev
+PASS: the account control is in the accessibility tree: "Sign in" at [651 196 800 291], tap goes at 725,243
+  the screen is 1080x1920
+  frame return-01-sheet.png (155002 bytes)
+SUBJECT OF THE FRAME return-01-sheet.png: the sign-in sheet the installed app draws when its account control is tapped.
+  the same run read the page's origin as https://lucid-aethon.pages.dev (the WebView's devtools).
+== the account this run tests, and the app's own sign-in
+  account for this run: lucid-ci+52969137620@datumqa.example (the password is generated here, never printed, never written to the evidence)
+PASS: the throwaway account exists (lucid-ci+52969137620@datumqa.example); it is left standing as the record of what this run tested
+  frame return-02-typed.png (136670 bytes)
+  frame return-03-after-signin.png (137331 bytes)
+== check 2: the app signed a person in
+  the labelled nodes before the sign-in:
+    text="LUCID by DATUM" content-desc="" bounds="[0,0][1080,1794]"
+    text="" content-desc="LUCID by DATUM" bounds="[0,0][0,0]"
+    text="LUCID" content-desc="" bounds="[0,0][0,0]"
+    text="by DATUM" content-desc="" bounds="[0,0][0,0]"
+    text="Close" content-desc="" bounds="[0,0][0,0]"
+    text="New chat" content-desc="" bounds="[0,0][0,0]"
+    text="All" content-desc="" bounds="[0,0][0,0]"
+    text="Work" content-desc="" bounds="[0,0][0,0]"
+    text="Study" content-desc="" bounds="[0,0][0,0]"
+    text="+ Folder" content-desc="" bounds="[0,0][0,0]"
+    text="No chats yet. Start one." content-desc="" bounds="[0,0][0,0]"
+    text="Export chat" content-desc="" bounds="[0,0][0,0]"
+    text="English" content-desc="" bounds="[0,0][0,0]"
+    text="Settings" content-desc="" bounds="[0,0][0,0]"
+    text="Menu" content-desc="" bounds="[955,196][1047,291]"
+    text="LUCID" content-desc="" bounds="[105,210][259,278]"
+    text="Online" content-desc="" bounds="[309,220][404,265]"
+    text="Sign in" content-desc="" bounds="[651,196][800,291]"
+    text="Theme" content-desc="" bounds="[821,189][931,299]"
+    text="Hi, I'm Lucid" content-desc="" bounds="[346,721][735,813]"
+  the labelled nodes after it:
+    text="LUCID by DATUM" content-desc="" bounds="[0,0][1080,1794]"
+    text="" content-desc="LUCID by DATUM" bounds="[0,0][0,0]"
+    text="LUCID" content-desc="" bounds="[0,0][0,0]"
+    text="by DATUM" content-desc="" bounds="[0,0][0,0]"
+    text="Close" content-desc="" bounds="[0,0][0,0]"
+    text="New chat" content-desc="" bounds="[0,0][0,0]"
+    text="All" content-desc="" bounds="[0,0][0,0]"
+    text="Work" content-desc="" bounds="[0,0][0,0]"
+    text="Study" content-desc="" bounds="[0,0][0,0]"
+    text="+ Folder" content-desc="" bounds="[0,0][0,0]"
+    text="No chats yet. Start one." content-desc="" bounds="[0,0][0,0]"
+    text="Export chat" content-desc="" bounds="[0,0][0,0]"
+    text="English" content-desc="" bounds="[0,0][0,0]"
+    text="Settings" content-desc="" bounds="[0,0][0,0]"
+    text="Menu" content-desc="" bounds="[955,196][1047,291]"
+    text="LUCID" content-desc="" bounds="[105,210][259,278]"
+    text="Online" content-desc="" bounds="[309,220][404,265]"
+    text="Theme" content-desc="" bounds="[821,189][931,299]"
+    text="Hi, I'm Lucid" content-desc="" bounds="[346,721][735,813]"
+    text="Ask me anything: code, writing, analysis, translation. Or start here." content-desc="" bounds="[141,842][939,966]"
+FAIL: the account control does not carry lucid-ci+52969137620@datumqa.example after the form was submitted, so this run did not see the app signed in (the frames return-02-typed.png and return-03-after-signin.png are the evidence of what it did instead)
+== check 3: the two schemes the manifest declares, fired at the running app
+-- lucid://auth
+  am start said: Starting: Intent { act=android.intent.action.VIEW dat=lucid://auth/... pkg=com.aethon.lucid } Warning: Activity not started, intent has been delivered to currently running top-most instance.
+  frame return-04-scheme-lucid.png (150181 bytes)
+  the system did not deliver it to the app: Starting: Intent { act=android.intent.action.VIEW dat=lucid://auth/... pkg=com.aethon.lucid }
+  log: 12-31 13:03:52.793  2602  2602 D Capacitor: Registering plugin instance: SigninReturn
+  log: 12-31 13:05:29.381   586  1923 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=lucid://auth/... flg=0x10000000 pkg=com.aethon.lucid cmp=com.aethon.lucid/.MainActivity} from uid 2000
+-- aethonlucid://auth
+  am start said: Starting: Intent { act=android.intent.action.VIEW dat=aethonlucid://auth/... pkg=com.aethon.lucid } Warning: Activity not started, intent has been delivered to currently running top-most instance.
+  frame return-04-scheme-aethonlucid.png (150156 bytes)
+  the system did not deliver it to the app: Starting: Intent { act=android.intent.action.VIEW dat=aethonlucid://auth/... pkg=com.aethon.lucid }
+  log: 12-31 13:03:52.793  2602  2602 D Capacitor: Registering plugin instance: SigninReturn
+  log: 12-31 13:05:37.545   586   964 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=aethonlucid://auth/... flg=0x10000000 pkg=com.aethon.lucid cmp=com.aethon.lucid/.MainActivity} from uid 2000
+== check 4: a cold start
+  attempt 1: the launch said: WaitTime: 583 Complete 
+  the app is in front (Window{a8b949e u0 com.aethon.lucid/com.aethon.lucid.MainActivity})
+  frame return-05-cold-start.png (428398 bytes)
+  the labelled nodes after the cold start:
+
+FAIL: after force-stop and relaunch the account control does not carry lucid-ci+52969137620@datumqa.example, so the session did not survive the cold start (return-05-cold-start.png)
+SUBJECT: a sign-in that starts in the LUCID app finishes in it, and the session it creates is still there after the app is killed and started again.
+NOT THIS: the WebView container that draws the page, which stays the named limit; the provider exchange (Google, GitHub, Facebook, DATUM), which needs a provider login and was not attempted; and the https callback the shared component intercepts at /auth, which this run did not reach.
+RESULT: FAIL (2 failure(s))

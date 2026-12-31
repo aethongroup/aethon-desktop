@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.aethon.lucid/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.aethon.lucid/.MainActivity
+TotalTime: 582
+WaitTime: 583
+Complete
