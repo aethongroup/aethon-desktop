@@ -420,7 +420,10 @@ jobs:
           # from, or the read-back is checking the wrong fact.
           SRC="${{ inputs.source_sha }}"
           [ -n "$SRC" ] || { echo "FAIL: this run was given no source_sha, so the body cannot name the commit the installer was built from"; exit 1; }
-          bash tools/release/rewrite-body.sh --repo "$REPO" --tag "$TAG" --require "$SRC" \
+          # --commit, not only --require: the writer refuses a call with no commit since 2026-12-31 13:28Z, and
+          # this lane's write went red in every leg until it was given one. The value is the commit the bytes
+          # were built from, which is the same $SRC the sentence names.
+          bash tools/release/rewrite-body.sh --repo "$REPO" --tag "$TAG" --commit "$SRC" --require "$SRC" \
             --line "provenance: LUCID for Windows $VERSION, built at commit $SRC on a GitHub runner; installer sha256 ${SHA_INST:-not read from the probe log}" \
             --line "installed: this publish installed the installer twenty times on a Windows runner and attached the probe log as $NAME"
 
