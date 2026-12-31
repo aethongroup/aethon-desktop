@@ -205,7 +205,9 @@ LINE="$(sentence "$COMMIT" "$COMMIT_REPO")"
 # rewrite-body.sh owns the write, the read-back and the "exactly once" rule. This script owns the sentence and
 # the refusal to write one that pins nothing.
 rc=0
-bash "$HERE/rewrite-body.sh" --repo "$REPO" --tag "$TAG" --require "$COMMIT" --line "$LINE" || rc=$?
+# --commit as well as --require: the writer refuses a call with no commit since 2026-12-31 13:28Z, and this
+# script's whole subject is that commit, so it is the one to name.
+bash "$HERE/rewrite-body.sh" --repo "$REPO" --tag "$TAG" --commit "$COMMIT" --require "$COMMIT" --line "$LINE" || rc=$?
 # gate-exit-bypass: declared 2026-12-30 - with --soft3 the caller asked for a release body that could not be read to be a warning; the sentence printed says nothing about the bytes was measured here - re-judge when no caller passes --soft3 any more
 if [ "$rc" = 3 ] && [ "$SOFT3" = 1 ]; then
   say "::warning::the body of $TAG was not given its commit sentence because the release or its body could not be read (see above). This is not a finding about the bytes: nothing about them was measured here."
