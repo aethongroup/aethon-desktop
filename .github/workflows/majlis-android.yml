@@ -274,6 +274,52 @@ jobs:
             SET_ACCENT=$(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-home-settled.png" 0c6b4f 12 2>/dev/null | sed -n 's/.*share=\([0-9.]*\).*/\1/p' || true)
             echo "settled home: field share ${SET_FIELD:-<none>}, accent share ${SET_ACCENT:-<none>} (a loading screen is field 0.8860, accent 0.0056; a filled home carries room cards and its accent share is higher)"
             echo "- settled home: field ${SET_FIELD:-<none>}, accent ${SET_ACCENT:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+            # THE WAY IN. A room card with no click listener is a room a person can see and cannot enter, so the cut opens
+            # one the way a person does - a tap on the first clickable thing under the "Open rooms" heading - and keeps the
+            # picture, with the gate's own texts printed beside it.
+            adb shell uiautomator dump /sdcard/home.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/home.xml /tmp/home.xml >/dev/null 2>&1 || true
+            cat > /tmp/tap_first_card.py <<'PY_TAP'
+import re, sys
+try:
+    xml = open('/tmp/home.xml', encoding='utf-8').read()
+except Exception:
+    sys.exit(0)
+nodes = re.findall(r'<node[^>]*>', xml)
+def bounds(n):
+    m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    return tuple(int(x) for x in m.groups()) if m else None
+def text(n):
+    m = re.search(r'text="([^"]*)"', n)
+    return m.group(1) if m else ''
+anchor = None
+for n in nodes:
+    if text(n) == 'Open rooms':
+        anchor = bounds(n)
+        break
+if anchor:
+    for n in nodes:
+        b = bounds(n)
+        if not b or b[1] <= anchor[1]:
+            continue
+        if 'clickable="true"' in n:
+            print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+            break
+PY_TAP
+            TAP=$(python3 /tmp/tap_first_card.py || true)
+            if [ -n "$TAP" ]; then
+              echo "tapping the first room card at $TAP"
+              adb shell input tap $TAP >/dev/null 2>&1
+              sleep 5
+              adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-gate.png" || true
+              adb shell uiautomator dump /sdcard/gate.xml >/dev/null 2>&1 || true
+              adb pull /sdcard/gate.xml /tmp/gate.xml >/dev/null 2>&1 || true
+              GATE_TEXTS=$(python3 -c "import re;x=open('/tmp/gate.xml',encoding='utf-8').read();print(' | '.join(t for t in re.findall(r'text=\"([^\"]+)\"',x)[:8]))" 2>/dev/null || echo '<none>')
+              echo "gate screen texts: $GATE_TEXTS"
+              echo "- gate screen: ${GATE_TEXTS:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "COULD-NOT-RUN: no clickable room card was found under the Open rooms heading in the view hierarchy, so the gate screen was never opened and no frame of it exists."
+            fi
             # THE BOTTOM OF THE LIST. The insets are applied once on NativeRoot, so the scrolling page should end above the
             # navigation bar and the last room should be reachable in full. That is a claim about a scroll position, so it
             # is photographed at the end of the scroll rather than argued from the code.
