@@ -79,7 +79,9 @@ jobs:
         run: |
           set -euo pipefail
           sudo mkdir -p /tmp/android/android-14 /tmp/android/android-34-ext12
-          sudo chmod -R 777 /tmp/android
+          # The runner owns these before anything is copied into them: `cp -a` preserves ownership and timestamps, and
+          # into a root-owned directory it fails with "Operation not permitted" before it copies a single file.
+          sudo chown -R "$(id -u):$(id -g)" /tmp/android
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;34.0.0" "platforms;android-34" >/dev/null
           cp -a "$ANDROID_HOME/build-tools/34.0.0/." /tmp/android/android-14/
           cp "$ANDROID_HOME/platforms/android-34/android.jar" /tmp/android/android-34-ext12/android.jar
