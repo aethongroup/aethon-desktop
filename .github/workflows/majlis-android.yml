@@ -316,6 +316,24 @@ jobs:
             sleep 7
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-ar.png" || true
             echo "arabic frame captured: $(stat -c%s "$GITHUB_WORKSPACE/majlis-ar.png" 2>/dev/null || echo 0) bytes"
+            # THE GATE IN ARABIC. Main asked for the owner line in Arabic, and a line whose direction depends on which
+            # side it starts on cannot be judged from an English frame. Same tap, with the Arabic heading as the anchor,
+            # and the gate's own texts printed so the order is in the log as well as in the picture.
+            adb shell uiautomator dump /sdcard/home-ar.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/home-ar.xml /tmp/home-ar.xml >/dev/null 2>&1 || true
+            TAP_AR=$(python3 tools/release/first-room-card-tap.py /tmp/home-ar.xml "غرف مفتوحة" || true)
+            if [ -n "$TAP_AR" ]; then
+              adb shell input tap $TAP_AR >/dev/null 2>&1
+              sleep 5
+              adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-gate-ar.png" || true
+              adb shell uiautomator dump /sdcard/gate-ar.xml >/dev/null 2>&1 || true
+              adb pull /sdcard/gate-ar.xml /tmp/gate-ar.xml >/dev/null 2>&1 || true
+              GATE_AR_TEXTS=$(python3 -c "import re;x=open('/tmp/gate-ar.xml',encoding='utf-8').read();print(' | '.join(t for t in re.findall(r'text=\"([^\"]+)\"',x)[:9]))" 2>/dev/null || echo '<none>')
+              echo "arabic gate texts: $GATE_AR_TEXTS"
+              echo "- arabic gate: ${GATE_AR_TEXTS:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "COULD-NOT-RUN: no clickable room card was found under the Arabic Open rooms heading, so no Arabic gate frame exists."
+            fi
             if [ ! -s "$GITHUB_WORKSPACE/majlis-first-screen.png" ]; then
               echo "COULD-NOT-RUN: the emulator produced no screenshot, so nothing proves what the app drew"
               exit 3
