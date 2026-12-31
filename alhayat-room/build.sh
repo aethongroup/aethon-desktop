@@ -83,6 +83,13 @@ cp -r app deploy/public
 # nothing else, so a green build read as "the page was checked" to anyone looking at the run summary. A page nobody drove is unmeasured,
 # not verified, and the summary says so in its own words.
 node check/chat-ended-page.mjs || { rc=$?; if [ "$rc" = "3" ]; then NOTE="chat-ended-page could not run here (no browser answered) - the chat-ended screen was NOT measured by this run"; echo "NOTE: $NOTE"; if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then printf '%s\n' "### NOT MEASURED" "" "$NOTE. A green build does not mean the page was checked." >> "$GITHUB_STEP_SUMMARY"; fi; else exit 1; fi; }
+
+# THE GROUPS OBJECT, DRIVEN DIRECTLY, AND NO EXEMPTION FOR NOT STARTING. This check asserts the room's group routes
+# on the object that actually serves them - membership, the isolation of a non-member, the send answer's echoed field -
+# and it sat in the tree doing nothing: its storage stand-in predated the SQL side of the object, so it died before its
+# first case, and nothing ran it. A check that cannot start is not a check, so this line fails the build on any
+# non-zero exit, including the one that means it never got going. Measured 2026-12-31: 17 cases, all passing.
+node check/groups-object.mjs || { rc=$?; echo "FAIL: check/groups-object.mjs exited $rc - the room's group routes are unproven in this build, and a check that cannot start proves nothing"; exit 1; }
 # TWO FILES, TWO WRITERS, ONE SERVED DOCUMENT.
 # app/version.json carries two numbers and the file belongs to neither lane alone: `webVersion` is the page
 # stamp and the bump tool moves it; `version` is the number the APK and the pointer can prove, so it moves only

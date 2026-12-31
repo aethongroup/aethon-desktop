@@ -9,14 +9,26 @@ import { ROOM_PATH } from "../deploy/src/routes.js";
 let cases = 0, failed = 0;
 const check = (n, ok, d) => { console.log(`${ok ? "PASS" : "FAIL"} object: ${n}${ok ? "" : " -> " + JSON.stringify(d)}`); ok ? cases++ : failed++; };
 
-/* Durable Object storage, as much of it as the room uses: get, put, list({prefix}) */
+/* Durable Object storage, as much of it as the room uses: get, put, list({prefix}) and the SQL side.
+   THE SQL SIDE IS A STUB ON PURPOSE, AND IT IS SAID OUT LOUD. The room's linking tables live in the object's
+   SQL (`ctx.storage.sql.exec`), and `ensure()` creates them before any route runs, so without this the check
+   could not start at all - which is how it sat here since 2026-12-31 doing nothing: `TypeError: Cannot read
+   properties of undefined (reading 'exec')`. This check drives the group routes, which use the KV side; a case
+   that ever needs real rows out of SQL will fail here rather than pass by accident, and the statements asked
+   for are kept so a reader can see what was skipped. */
 function storage() {
   const m = new Map();
-  return { m, async get(k) { return m.has(k) ? structuredClone(m.get(k)) : undefined; },
+  const asked = [];
+  const sql = { exec(q, ...args) { asked.push(String(q).replace(/\s+/g, " ").slice(0, 60)); return []; } };
+  return { m, sql, asked, async get(k) { return m.has(k) ? structuredClone(m.get(k)) : undefined; },
            async put(k, v) { m.set(k, structuredClone(v)); },
            async list({ prefix } = {}) { const out = new Map(); for (const [k, v] of m) if (!prefix || k.startsWith(prefix)) out.set(k, structuredClone(v)); return out; } };
 }
-const room = new Room({ storage: storage() }, {});
+/* THE CONTEXT THE OBJECT EXPECTS, not just its storage: the room hands the bridge post to `ctx.waitUntil`, and a
+   context without it dies on the first send - which is the second reason this check could not run. The stub keeps
+   the promise from becoming an unhandled rejection when no bridge is configured, which is this check's case. */
+const ctx = { storage: storage(), waitUntil(p) { try { p && p.catch && p.catch(() => {}); } catch (e) {} } };
+const room = new Room(ctx, {});
 
 /* the path the Worker hands the object: /room/hayat/<route> reduced to /<route> */
 const call = async (route, body) => {
@@ -58,10 +70,7 @@ const sent = await call("send", { token: A, text: "hello group", group: g.id });
    "the message was lost". It is named for what it counts now, and the two cases after this one pin both halves of the
    rule: the old name is gone from the answer, and a stored message with nobody connected is still a success. */
 check("A may send to the group, and the one open member stream hears the echo (a connection count, not a delivery)", sent.body.ok === true && sent.body.echoed === 1, sent.body);
-const solo = (await call("group/create", { token: A, title: "solo" })).body.group;
-const quiet = await call("send", { token: A, text: "nobody is listening", group: solo.id });
-check("a stored send with nobody connected is a success, not an error", quiet.body.ok === true && quiet.body.echoed === 0, quiet.body);
-check("the answer names the field for what it counts: echoed, and no delivered", "echoed" in quiet.body && !("delivered" in quiet.body), quiet.body);
+
 await new Promise((r) => setTimeout(r, 50));
 check("the member's stream received it", streams.B.text.includes("hello group"), streams.B.text.slice(-80));
 check("the non-member's stream received nothing", !streams.C.text.includes("hello group"), streams.C.text.slice(-80));
@@ -85,3 +94,11 @@ check("the numbers move with the messages", st2.messages === 2 && st2.requests =
 
 console.log(`CASES RUN: ${cases}`);
 process.exit(failed ? 1 : 0);
+
+/* THE TWO CASES BELOW SEND, SO THEY RUN LAST: the stats cases above count every message in the object, and a send
+   added in the middle of the file moved those numbers - measured 2026-12-31, two stats cases went red for that
+   reason and not because anything was wrong with the room. */
+const solo = (await call("group/create", { token: A, title: "solo" })).body.group;
+const quiet = await call("send", { token: A, text: "nobody is listening", group: solo.id });
+check("a stored send with nobody connected is a success, not an error", quiet.body.ok === true && quiet.body.echoed === 0, quiet.body);
+check("the answer names the field for what it counts: echoed, and no delivered", "echoed" in quiet.body && !("delivered" in quiet.body), quiet.body);
