@@ -148,6 +148,10 @@ print(t[i+1] if i >= 0 and i+1 < len(t) else '')
         adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-room.png" || true
         adb shell uiautomator dump /sdcard/room1.xml >/dev/null 2>&1 || true
         adb pull /sdcard/room1.xml /tmp/room1.xml >/dev/null 2>&1 || true
+        # THE DUMP ITSELF, SIZED AND KEPT. Three runs of "no composer" turned out to be a lookup bug rather than an empty
+        # dump, and the only reason that took three runs is that the dump was not in the artifact where it could be read.
+        echo "the room dump: $(wc -c < /tmp/room1.xml 2>/dev/null || echo 0) bytes at /tmp/room1.xml"
+        cp /tmp/room1.xml "$GITHUB_WORKSPACE/majlis-room-dump.xml" 2>/dev/null || true
         ROOM1=$(python3 -c "import re;x=open('/tmp/room1.xml',encoding='utf-8').read();print(' | '.join(re.findall(r'text=\"([^\"]+)\"',x)[:10]))" 2>/dev/null || echo '<none>')
         echo "the screen after the accept: $ROOM1"
         echo "- room after accept: ${ROOM1:-<none>}" >> "$GITHUB_STEP_SUMMARY"
@@ -163,40 +167,13 @@ print(t[i+1] if i >= 0 and i+1 < len(t) else '')
         fi
         # THE MESSAGE. Tap the composer, type, press the drawn send button (its content-desc is the product's
         # own word for it), then read the bubble back out of the hierarchy - a message a reader can see.
-        MSGAT=$(python3 -c 'import xml.etree.ElementTree as ET
-root = ET.parse("/tmp/room1.xml").getroot()
-def mid(b):
-    v = b.replace("[", "").replace("]", "").split(",")
-    return str((int(v[0]) + int(v[2])) // 2) + " " + str((int(v[1]) + int(v[3])) // 2)
-best = None
-for n in root.iter():
-    t = (n.get("text") or "").lower()
-    b = n.get("bounds") or ""
-    if not b: continue
-    v = b.replace("[", "").replace("]", "").split(",")
-    if int(v[1]) < 1400: continue
-    if "message" in t or "رسالة" in t or "رساله" in t:
-        best = b; break
-print(mid(best)) if best else None' 2>/dev/null || true)
+        # ONE TOOL, ONE PARSE. Bounds are written "[42,1645][897,1760]"; stripping the brackets and splitting on commas
+        # glues the two pairs into "42,1645897,1760" and the four numbers become three, which is what made three runs of
+        # lookups answer <none> from a dump that held the composer all along.
+        POINTS=$(python3 tools/release/majlis-composer-tap.py /tmp/room1.xml || true)
+        MSGAT=$(printf '%s' "$POINTS" | awk '{print $1" "$2}')
+        SENDAT=$(printf '%s' "$POINTS" | awk '{print $3" "$4}')
         echo "composer at: ${MSGAT:-<none>}"
-        SENDAT=$(python3 -c 'import xml.etree.ElementTree as ET
-root = ET.parse("/tmp/room1.xml").getroot()
-def mid(b):
-    v = b.replace("[", "").replace("]", "").split(",")
-    return str((int(v[0]) + int(v[2])) // 2) + " " + str((int(v[1]) + int(v[3])) // 2)
-cands = []
-for n in root.iter():
-    b = n.get("bounds") or ""
-    d = n.get("content-desc") or ""
-    if not b: continue
-    v = b.replace("[", "").replace("]", "").split(",")
-    if int(v[1]) < 1400: continue
-    if "Send" in d:
-        cands.append((0, b)); continue
-    if (n.get("clickable") or "") == "true":
-        cands.append((1, b))
-cands.sort(key=lambda c: (c[0], -int(c[1].replace("[", "").replace("]", "").split(",")[0])))
-print(mid(cands[0][1])) if cands else None' 2>/dev/null || true)
         echo "send button at: ${SENDAT:-<none>}"
         if [ -z "$MSGAT" ] || [ -z "$SENDAT" ]; then
           echo "the bottom of the room screen, as the dump holds it:"
