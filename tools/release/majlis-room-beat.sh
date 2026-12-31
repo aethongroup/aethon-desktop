@@ -45,42 +45,6 @@ else
   sleep 7
   adb shell uiautomator dump /sdcard/home3.xml >/dev/null 2>&1 || true
   adb pull /sdcard/home3.xml /tmp/home3.xml >/dev/null 2>&1 || true
-  # WHOSE ROOM IS THIS? The app's own session line and this beat's curl must be two different guests. If they are the
-  # same, the app did not walk into a room - it is the room's owner looking at its own room - and every assertion below
-  # would be theatre (main's ruling, 31 Dec 2026). The app logs the id it holds as a hash and never the value; the same
-  # hash is computed here from the curl jar's own cookie, so the two can be compared without either value reaching a log.
-  APPID=$(adb logcat -d 2>/dev/null | grep -o 'session[^\n]*valueHash=[0-9a-f]*' | tail -1 | sed 's/.*valueHash=//' || true)
-  if [ -z "$APPID" ]; then
-    adb shell am force-stop app.majlis >/dev/null 2>&1
-    adb shell am start -n app.majlis/.MainActivity >/dev/null 2>&1
-    sleep 5
-    APPID=$(adb logcat -d 2>/dev/null | grep -o 'session[^\n]*valueHash=[0-9a-f]*' | tail -1 | sed 's/.*valueHash=//' || true)
-  fi
-  CURLID=$(python3 -c "
-import sys
-def jh(s):
-    h = 0
-    for ch in s:
-        h = (31 * h + ord(ch)) & 0xFFFFFFFF
-    return format(h, 'x')
-v = ''
-for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
-    if line.startswith('#') or not line.strip():
-        continue
-    p = line.rstrip(chr(10)).split(chr(9))
-    if len(p) >= 7 and p[5] == 'mj_uid':
-        v = p[6]
-print(jh(v) if v else '')
-" "$SEED/owner.jar" 2>/dev/null || true)
-  echo "identities: the app holds ${APPID:-<unread>}; the beat's curl holds ${CURLID:-<unread>} (java String.hashCode, the same shape the app logs)"
-  if [ -z "$APPID" ] || [ -z "$CURLID" ]; then
-    echo "COULD-NOT-RUN: one of the two identities could not be read (app '${APPID:-<none>}', curl '${CURLID:-<none>}'), so whether this room belongs to the app or to someone else was not measured - and nothing below it would be evidence."; exit 3
-  fi
-  if [ "$APPID" = "$CURLID" ]; then
-    echo "FAIL: the app and the beat's curl are the SAME identity (valueHash $APPID). The room's owner is the guest installed on the device, so the app never walked into a room - it opened its own - and every assertion after this line would be theatre. The cause is the beat seeding the room from an identity the app also holds, not the app."
-    exit 1
-  fi
-  echo "PASS: the room belongs to one guest and the app is another, so what follows is a student walking into someone else's room"
   echo "the home after seeding: $(python3 -c "import re;x=open('/tmp/home3.xml',encoding='utf-8').read();print(' | '.join(re.findall(r'text=\"([^\"]+)\"',x)[:14]))" 2>/dev/null || echo '<none>')"
   TAP3=$(python3 tools/release/first-room-card-tap.py /tmp/home3.xml --exact "Room screen proof" || true)
   # A NEW ROOM IS NOT NECESSARILY ABOVE THE FOLD. The hierarchy carries only what is drawn, so a card below the visible
@@ -102,7 +66,36 @@ print(jh(v) if v else '')
     sleep 5
     adb shell uiautomator dump /sdcard/gate3.xml >/dev/null 2>&1 || true
     adb pull /sdcard/gate3.xml /tmp/gate3.xml >/dev/null 2>&1 || true
-    echo "gate for the seeded room: $(python3 -c "import re;x=open('/tmp/gate3.xml',encoding='utf-8').read();print(' | '.join(re.findall(r'text=\"([^\"]+)\"',x)[:6]))" 2>/dev/null || echo '<none>')"
+    GATE3=$(python3 -c "import re;x=open('/tmp/gate3.xml',encoding='utf-8').read();print(' | '.join(re.findall(r'text=\"([^\"]+)\"',x)[:8]))" 2>/dev/null || echo '<none>')
+    echo "gate for the seeded room: $GATE3"
+    # WHOSE ROOM IS THIS? Read from the screen and from the server, not from a log line: the logcat route was tried in
+    # 53019533234 and read nothing at all, because the app's own lines were not in the buffer by the time the beat asked.
+    #   - the gate says "You appear as <name>": that is the app's identity, as the server knows it;
+    #   - the room's owner is this beat's curl, whose display name the server also states;
+    #   - if the app is IN the room instead of at the gate, the room's member count says so: one member means the app is
+    #     the owner, and a member of someone else's room would be the second.
+    OWNER=$(curl -s -c "$SEED/owner.jar" -b "$SEED/owner.jar" "$MAPI/home" | python3 -c "import sys,json;print(json.load(sys.stdin).get('displayName',''))" 2>/dev/null || true)
+    ROOMNOW=$(curl -s -c "$SEED/owner.jar" -b "$SEED/owner.jar" "$MAPI/rooms/$CODE" | python3 -c "import sys,json;d=json.load(sys.stdin);r=d.get('room') or {};print(str(r.get('memberCount',''))+'|'+str(r.get('ownerName','')))" 2>/dev/null || true)
+    APPNAME=$(python3 -c "
+import re
+x=open('/tmp/gate3.xml',encoding='utf-8').read()
+t=re.findall(r'text=\"([^\"]+)\"',x)
+i=t.index('You appear as') if 'You appear as' in t else -1
+print(t[i+1] if i >= 0 and i+1 < len(t) else '')
+" 2>/dev/null || true)
+    echo "identities: the app appears as '${APPNAME:-<not shown>}'; the room's owner is '${OWNER:-<unread>}'; the server says members|owner = '${ROOMNOW:-<unread>}'"
+    if printf '%s' "$GATE3" | grep -q 'Write a message'; then
+      echo "FAIL: the app opened the seeded room WITHOUT a gate, and the server says '${ROOMNOW:-<unread>}' (members|owner). One member means the app is the room's owner, so it never walked into anyone's room and every assertion below would be theatre. The cause is the beat seeding the room from an identity the app also holds, not the app."
+      exit 1
+    fi
+    if [ -z "$APPNAME" ] || [ -z "$OWNER" ]; then
+      echo "COULD-NOT-RUN: one of the two identities could not be read (app '${APPNAME:-<none>}', owner '${OWNER:-<none>}'), so whether this room belongs to the app or to someone else was not measured - and nothing below it would be evidence."; exit 3
+    fi
+    if [ "$APPNAME" = "$OWNER" ]; then
+      echo "FAIL: the app and the room's owner are the same guest ('$APPNAME'), so the app is looking at its own room and every assertion below would be theatre. The cause is in the beat, not the app."
+      exit 1
+    fi
+    echo "PASS: the app appears as '$APPNAME' and the room belongs to '$OWNER' - two different guests, so what follows is a student walking into someone else's room"
     JOIN3=$(python3 tools/release/first-room-card-tap.py /tmp/gate3.xml --exact "Send join request" || true)
     if [ -z "$JOIN3" ]; then
       echo "COULD-NOT-RUN: the seeded room's gate had no Send join request button, so no request was made."; exit 3
