@@ -733,6 +733,19 @@
   }
 
   /* ---------- actions ---------- */
+  /* YOUR OWN MESSAGE IS IN THE THREAD BEFORE THE SERVER'S ECHO GETS BACK. Measured 2026-12-31 against the live room:
+     a send that the room accepted ({ok:true,id:"m41"}) drew nothing in the sender's own thread until the message list
+     was reloaded, because the only thing that appended it was the stream's echo - and that echo is not guaranteed
+     (the same measurement showed delivered:0). A student who posts and sees nothing concludes it did not send, which
+     is the exact misreading the failed bubble exists to prevent. The room's answer carries the id, so the bubble is
+     drawn from it here, and the echo's own guard (S.msgs.some(x => x.id === m.id)) keeps it from drawing twice. */
+  function addSent(id, text, kind, fmt) {
+    if (!id || S.msgs.some((m) => m.id === id)) return;
+    const m = { id: id, from: myName(), text: text, at: new Date().toISOString() };
+    if (kind && kind !== "msg") { m.kind = kind; m.state = "open"; }
+    if (fmt && fmt !== "plain") m.fmt = fmt;
+    S.msgs = S.msgs.concat([m]);
+  }
   async function send() {
     const inp = document.getElementById("ahMsg");
     if (!inp || !inp.value.trim() || S.busy) return;
@@ -743,7 +756,7 @@
     S.plain = false;
     const d = await api("/send", { token: token(), name: myName(), group: S.open, text: text, kind: kind, fmt: fmt });
     S.busy = false;
-    if (d && d.ok) { S.kind = "msg"; }
+    if (d && d.ok) { S.kind = "msg"; addSent(d.id, text, kind, fmt); }
     /* THE ROOM WRITES THE SENTENCE, SO THE ROOM'S SENTENCE IS WHAT HE READS. A refusal comes back as
        { ok:false, error, say } where `error` is a code for a program and `say` is the line written for the person -
        "This is a test account, so it may not post in a class room", or the one that asks the office to add his name.
@@ -773,7 +786,7 @@
     S.busy = true;
     const d = await api("/send", { token: token(), name: myName(), group: S.open, text: f.text, kind: f.kind, fmt: f.fmt });
     S.busy = false;
-    if (d && d.ok) { S.failed = S.failed.filter((x) => x.id !== id); }
+    if (d && d.ok) { S.failed = S.failed.filter((x) => x.id !== id); addSent(d.id, f.text, f.kind, f.fmt); }
     else {
       const why = d && (d.sayKey && t(d.sayKey) !== d.sayKey ? t(d.sayKey) : d.say || d.error);
       f.why = why || "send_failed";
