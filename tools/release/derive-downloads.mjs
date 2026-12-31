@@ -346,6 +346,7 @@ function rowsNotReadWithin(all, at, maxAgeMs) {
 console.log(`link check: ${CHECK_LINKS ? 'on - every row that names a file is fetched and the bytes hashed' : 'OFF - this generation publishes nothing (--no-check-links with --allow-dropped-fields)'}`);
 if (REHEARSE_WRITER) console.log('rehearsal: --rehearse-writer, so a dropped field the live feed carries refuses this run exactly as it would refuse a writer generation');
 import { carryDisagreement, carriedIsUnmeasured, notMeasuredClears, classifyCarriedLong, carryComparison, staleComparisons, COMPARISON_FIELDS, carriedNote } from './carry-verdict.mjs';
+import { repoOf as repoOfIn, repoList as repoListIn } from './repo-shape.mjs';
 const ASSETS_OUT = arg('assets', null) ? resolve(String(arg('assets', null))) : null;
 /* THIS COMMAND'S OUTPUT WILL BE PUBLISHED. A flag on the command line is the only thing that distinguishes a
  * tree that is about to be deployed from a tree a check built to compare against - both pass --publishes-nothing,
@@ -2671,35 +2672,14 @@ const githubTarget = (repo, tag, file) =>
 
 const PRODUCTS = R.PRODUCTS;
 
-/* A PRODUCT'S PACKAGES CAN LIVE IN MORE THAN ONE REPOSITORY. The router's table (read out of worker.js) may carry
- * `repo` as a string, which is what every entry was until MAJLIS, or as an object keyed by platform with a `default`.
- * MAJLIS is the case that forced it: its desktop packages publish from aethongroup/majlis-desktop under a bare
- * v-prefix and its Android APK is cut and published by aethon-desktop. Without this the object reached
- * readReleaseList as "[object Object]" and the whole generation stopped, which is exactly what run 52980317720 did. */
-function repoOf(product, os, table, dflt) {
-  const D = dflt || REPO_DEFAULT;
-  const p = (table || PRODUCTS)[product];
-  const r = p && p.repo;
-  if (r && typeof r === 'object') {
-    if (os && r[os]) return r[os];
-    return r['default'] || D;
-  }
-  return r || D;
-}
+/* A PRODUCT'S PACKAGES CAN LIVE IN MORE THAN ONE REPOSITORY, and the resolution lives in repo-shape.mjs so
+ * this file and feed-newest-assert.mjs cannot disagree about it. These two names stay here because this file
+ * asks the question in a hundred places with the router's own table and this repository's default implied;
+ * the shape logic itself is imported, not copied. */
+function repoOf(product, os, table, dflt) { return repoOfIn(product, os, table || PRODUCTS, dflt || REPO_DEFAULT); }
 
 /* Every repository a product's packages can be read from, so the release list is fetched for all of them. */
-function repoList(product, table, dflt) {
-  const D = dflt || REPO_DEFAULT;
-  const p = (table || PRODUCTS)[product];
-  const r = p && p.repo;
-  if (!r) return [D];
-  if (typeof r === 'object') {
-    const all = new Set([r['default'] || D]);
-    for (const v of Object.values(r)) if (typeof v === 'string' && v) all.add(v);
-    return [...all];
-  }
-  return [r];
-}
+function repoList(product, table, dflt) { return repoListIn(product, table || PRODUCTS, dflt || REPO_DEFAULT); }
 
 /* The router's retired-prefix declaration, read out of worker.js as text the same way PRODUCTS is.
  *
