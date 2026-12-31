@@ -299,6 +299,19 @@ jobs:
             exit 1
           fi
           say "installed: $(tail -1 /tmp/install.txt)"
+          # A WEBVIEW INPUT TAKES TEXT ONLY THROUGH AN IME. A native EditText handles adb's key events itself, which
+          # is why the native screens type fine; a WebView's input does not, so a guest with no keyboard set takes
+          # the tap, focuses the field, and swallows every key. Run 52970727255 tapped the page's name field at
+          # 360,431, typed, and read back an empty value six times over 76 seconds. So the walk sets the guest's
+          # keyboard and says which one it got, before anything is typed.
+          IME=$(adb shell ime list -s 2>/dev/null | tr -d '\r' | sed -n '1p')
+          if [ -n "$IME" ]; then
+            adb shell ime enable "$IME" >/dev/null 2>&1 || true
+            adb shell ime set "$IME" >/dev/null 2>&1 || true
+            say "  the guest's keyboard: $IME ($(adb shell settings get secure default_input_method 2>/dev/null | tr -d '\r'))"
+          else
+            say "  the guest lists no keyboard at all, so a WebView input cannot be typed into - anything below that types is COULD-NOT-RUN"
+          fi
 
           # What the APK says about itself, read on the device rather than from this workflow: the package,
           # the activities it declares, and the one the launcher resolves.
@@ -656,6 +669,8 @@ jobs:
             # when the keys arrived. So the keys wait a second, and the value is read back until it is the name,
             # bounded, rather than once and assumed.
             sleep 1
+            IMS=$(adb shell dumpsys input_method 2>/dev/null || true)
+            say "  keyboard up after the tap: $(grep -o 'mInputShown=[a-z]*' <<< "$IMS" | head -1)"
             adb shell input text "smoke" >/dev/null 2>&1 || true
             NAMED=""
             for _ in 1 2 3 4 5 6; do
