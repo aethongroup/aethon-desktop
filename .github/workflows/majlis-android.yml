@@ -218,6 +218,16 @@ jobs:
               exit 3
             fi
             echo "first screen captured: $(stat -c%s "$GITHUB_WORKSPACE/majlis-first-screen.png") bytes"
+            # THE SAME SCREEN, LATER, BECAUSE THE FIRST ONE WAS EMPTY. Run 52971339895 proved the install and captured a
+            # screen that was the app's own green and nothing else - no mark, no text, no offline page. A WebView that is
+            # still fetching its first URL and one that has given up look identical at that instant, so the same screen
+            # is taken again after the load has had time to fail, and the logcat that says why is kept beside it.
+            sleep 12
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-screen-12s.png" || true
+            sleep 18
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-screen-30s.png" || true
+            ls -l "$GITHUB_WORKSPACE"/majlis-*.png || true
+            adb logcat -d 2>/dev/null | grep -i -E 'chromium|webview|net::|ERR_|majlis' | tail -40 || true
 
       - name: Keep the first screen
         if: always()
@@ -225,7 +235,7 @@ jobs:
         with:
           name: majlis-first-screen
           path: |
-            majlis-first-screen.png
+            majlis-*.png
             MAJLIS-Android-*.apk
             MAJLIS-Android-*.apk.sha256
           if-no-files-found: warn
