@@ -39,8 +39,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          path: cut
 
       - name: The product's own tree
         id: src
@@ -170,26 +168,47 @@ jobs:
           /tmp/android/android-14/apksigner verify --print-certs "${{ steps.build.outputs.apk }}" | head -3
           sha256sum "${{ steps.build.outputs.apk }}" | tee "${{ steps.build.outputs.apk }}.sha256"
 
-      - name: It installs and it stays open
-        uses: reactivecircus/android-emulator-runner@v2
+      - name: A device takes the APK this run built
+        # THE REPOSITORY'S OWN EMULATOR GATE, not a second one. .github/actions/android-emu is what every other
+        # Android product here proves an install with: it opens /dev/kvm and says whether it opened, starts adb before
+        # the launch, and bounds the boot wait so an emulator that never boots exits 3 in minutes instead of hanging.
+        #
+        # The first four runs of this workflow used reactivecircus/android-emulator-runner with target: google_apis and
+        # hung for nine minutes at a stretch: the runner had no hardware acceleration, the action fell back to
+        # "-accel off", and the emulator refused it outright - "Software CPU emulation (-accel off) is not supported.
+        # A hardware CPU accelerator is required". Meanwhile it polled sys.boot_completed against a device that did not
+        # exist. The AOSP image (target: default) is also the one this repository measured as the one that boots here;
+        # the Google APIs image wedges its own launcher. majlis needs no Play services.
+        uses: ./.github/actions/android-emu
         with:
+          target: default
           api-level: 34
-          target: google_apis
           arch: x86_64
+          app-id: app.majlis
+          gate-timeout-minutes: 20
+          silence-timeout-seconds: 600
+          logcat-declared: none
           script: |
-            set -euo pipefail
-            adb install -r "${{ steps.build.outputs.apk }}" || { echo "FAIL: the APK did not install on the emulator"; exit 1; }
-            adb shell am start -n app.majlis/.MainActivity
-            sleep 8
-            PID=$(adb shell pidof app.majlis | tr -d '\r')
-            test -n "$PID" || { echo "FAIL: app.majlis installed, launched, and its process was not alive eight seconds later"; exit 1; }
-            echo "PASS: app.majlis installed, launched, process alive ($PID)"
-            # The screen the app actually draws, not just a live process: a process can be alive behind a blank or a
-            # crash dialog, so the proof is the pixels and they are kept as an artifact.
+            set -u
+            APK="${{ steps.build.outputs.apk }}"
+            if [ ! -f "$APK" ]; then
+              echo "COULD-NOT-RUN: the APK this run built is not at $APK, so no device was asked to install anything - that is the build step, not the app"
+              exit 3
+            fi
+            ADBSTATE=$(adb get-state 2>/dev/null || true)
+            if [ "$ADBSTATE" != "device" ]; then
+              echo "COULD-NOT-RUN: the emulator is not answering adb, so the APK was never handed to a device - that is the runner, not the app"
+              exit 3
+            fi
+            bash tools/release/apk-install-proof.sh --apk "$APK"
+            # The screen the app actually draws. A live process can sit behind a blank surface or a crash dialog, so
+            # the proof is the pixels, and they are kept as an artifact.
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-first-screen.png"
-            test -s "$GITHUB_WORKSPACE/majlis-first-screen.png" || { echo "FAIL: the emulator produced no screenshot, so nothing proves what the app drew"; exit 1; }
+            if [ ! -s "$GITHUB_WORKSPACE/majlis-first-screen.png" ]; then
+              echo "COULD-NOT-RUN: the emulator produced no screenshot, so nothing proves what the app drew"
+              exit 3
+            fi
             echo "first screen captured: $(stat -c%s "$GITHUB_WORKSPACE/majlis-first-screen.png") bytes"
-            adb logcat -d -s AndroidRuntime:E | tail -20 || true
 
       - name: Keep the first screen
         if: always()
