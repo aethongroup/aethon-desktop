@@ -345,7 +345,11 @@ jobs:
             # THE ROOM BEAT: a student inside a room, posting, and still there after the app is restarted. It lives in
             # tools/release/majlis-room-beat.sh because this step's inline script went past GitHub's 21000-character
             # expression limit when the beat was written here, and the workflow stopped parsing at all.
-            bash tools/release/majlis-room-beat.sh
+            # `|| exit $?` is load bearing: without it a beat that stopped on its own COULD-NOT-RUN left this script
+            # running and the run went green - measured in 53013949026, where the beat exited 3 and the step carried on
+            # into the offline proof. A skip that does not stop the step is the same defect as a check that passes on
+            # a step it never ran.
+            bash tools/release/majlis-room-beat.sh || exit $?
             # THE BOTTOM OF THE LIST. The insets are applied once on NativeRoot, so the scrolling page should end above the
             # navigation bar and the last room should be reachable in full. That is a claim about a scroll position, so it
             # is photographed at the end of the scroll rather than argued from the code.
