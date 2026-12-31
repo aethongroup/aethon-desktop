@@ -16,6 +16,8 @@ set -uo pipefail
 
 TREE_VERSION_FILE=""
 STAMPED_VERSION_FILE=""
+SOURCE_VERSION_FILE=""
+GENERATOR_RAN=""
 SITE_VERSION=""
 WANT_VERSION=""
 SITE_INFO_ONLY=""
@@ -23,6 +25,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --tree-version-file) TREE_VERSION_FILE=${2:-}; shift 2 ;;
     --stamped-version-file) STAMPED_VERSION_FILE=${2:-}; shift 2 ;;
+    --source-version-file) SOURCE_VERSION_FILE=${2:-}; shift 2 ;;
+    --generator-ran)     GENERATOR_RAN=${2:-};    shift 2 ;;
     --site-version)      SITE_VERSION=${2:-};      shift 2 ;;
     --want-version)      WANT_VERSION=${2:-};      shift 2 ;;
     --site-information-only) SITE_INFO_ONLY=1;     shift ;;
@@ -46,7 +50,20 @@ if [ -n "$STAMPED_VERSION_FILE" ] && [ -f "$STAMPED_VERSION_FILE" ]; then
   VERSION_SOURCE="the stamped copy this pack wrote"
 elif [ -n "$TREE_VERSION_FILE" ] && [ -f "$TREE_VERSION_FILE" ]; then
   VERSION_SOURCE="the packed tree"
+elif [ -n "$SOURCE_VERSION_FILE" ] && [ -f "$SOURCE_VERSION_FILE" ] && [ "$GENERATOR_RAN" = "1" ]; then
+  # THE WEAKER SOURCE, AND IT SAYS SO. A product whose version carrier is generated (products.json
+  # web.build.stamped_in_tree with a generator) has no version.json until something builds it. The caller runs
+  # that generator first; if the carrier is still absent afterwards, the product's own version file is the only
+  # number left. Comparing it is a claim about the SOURCE TREE, not about the bytes this payload will ship, and
+  # every message from here says which of the two it made. A weaker claim that reads like the strong one is the
+  # defect this whole file exists to prevent.
+  TREE_VERSION_FILE=$SOURCE_VERSION_FILE
+  VERSION_SOURCE="the product's source version file, because the generator ran and the packed tree still carries no version.json - this compares the SOURCE NUMBER and not the bytes this payload will ship"
 else
+  if [ -n "$SOURCE_VERSION_FILE" ] && [ -f "$SOURCE_VERSION_FILE" ] && [ "$GENERATOR_RAN" != "1" ]; then
+    echo "COULD-NOT-RUN: the packed tree carries no version.json and the generator that would write it was not run ($SOURCE_VERSION_FILE exists and was NOT compared, because the source number is only a fallback after the generator has been tried). Nothing was compared and nothing may be packed."
+    exit 3
+  fi
   echo "COULD-NOT-RUN: neither the stamped copy (${STAMPED_VERSION_FILE:-not given}) nor the packed tree's version file (${TREE_VERSION_FILE:-not given}) exists, so the version this payload would claim cannot be read from the bytes it holds. Nothing was compared and nothing may be packed."
   exit 3
 fi
