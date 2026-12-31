@@ -111,7 +111,9 @@ jobs:
                 pw="${!cand:-}"
                 [ -n "$pw" ] || continue
                 if keytool -list -keystore majlis-src/android/keys/majlis-release.jks -storetype PKCS12 -storepass "$pw" >/dev/null 2>&1; then
-                  printf '%s' "$pw" > "$RUNNER_TEMP/ks.pass"
+                  # apksigner reads one password per line from a file: the store password, then the key password.
+                  # One line only reaches "end of file" on the second read, which is how the third run stopped.
+                  printf '%s\n%s\n' "$pw" "$pw" > "$RUNNER_TEMP/ks.pass"
                   ALIASES=$(keytool -list -keystore majlis-src/android/keys/majlis-release.jks -storetype PKCS12 -storepass "$pw" | sed -n 's/^\([^,]*\),.*/\1/p' | tr -d '\r')
                   echo "secrets.$cand opens the keystore; entries: $(echo "$ALIASES" | tr '\n' ' ')"
                   if echo "$ALIASES" | grep -qx "majlis"; then
@@ -132,7 +134,7 @@ jobs:
           fi
           if [ "$(grep -c 'have_key=yes' "$GITHUB_OUTPUT")" -eq 0 ]; then
             PW=$(head -c 32 /dev/urandom | base64 | tr -d '\n=+/')
-            printf '%s' "$PW" > "$RUNNER_TEMP/ks.pass"
+            printf '%s\n%s\n' "$PW" "$PW" > "$RUNNER_TEMP/ks.pass"
             keytool -genkeypair -keystore majlis-src/android/keys/majlis-release.jks -storetype PKCS12 \
               -storepass "$PW" -keypass "$PW" -alias majlis -keyalg RSA -keysize 2048 -validity 1 \
               -dname "CN=throwaway-not-a-release, O=ci" >/dev/null 2>&1
