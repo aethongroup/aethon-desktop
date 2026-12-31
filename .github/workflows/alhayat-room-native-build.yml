@@ -717,8 +717,33 @@ jobs:
           # this the same way; the page path now does too.
           IMS=$(adb shell dumpsys input_method 2>/dev/null || true)
           if grep -q "mInputShown=true" <<< "$IMS"; then adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 1; fi
+          # THE KEYS ARE A RACE, SO THE ENTRY IS TRIED MORE THAN ONCE. Run 52974357361 typed into the page's fields
+          # with the keyboard up and got in - the frame after ادخل is the rooms screen with smoke on it. Run
+          # 52982032429 did the same thing with the same keyboard state and stayed on the entry screen, showing the
+          # page's own validation. Nothing in the instrument could tell the two apart, so the entry is attempted
+          # three times and the room's own greeting is what ends the attempts.
           say_tap "enter the room" "ادخل" "ادخل الغرفة" "Enter the room" || true
           sleep 6
+          ATTEMPT=1
+          while [ "$ATTEMPT" -lt 3 ]; do
+            TRY=$(texts)
+            case "$TRY" in
+              *"في الغرفة"*|*"دروس الغرفة"*|*"افتح الغرفة"*) break ;;
+            esac
+            ATTEMPT=$((ATTEMPT + 1))
+            say "  the room did not open on attempt $((ATTEMPT - 1)); trying the entry again"
+            python3 tools/android/tap-text.py --edit 0 --tap --timeout 12 >/dev/null 2>&1 || true
+            sleep 1
+            adb shell input text "smoke" >/dev/null 2>&1 || true
+            python3 tools/android/tap-text.py --edit 1 --tap --timeout 12 >/dev/null 2>&1 || true
+            sleep 1
+            adb shell input text "1234" >/dev/null 2>&1 || true
+            IMS=$(adb shell dumpsys input_method 2>/dev/null || true)
+            if grep -q "mInputShown=true" <<< "$IMS"; then adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 1; fi
+            say_tap "enter the room" "ادخل" "ادخل الغرفة" "Enter the room" || true
+            sleep 6
+          done
+          say "  entry attempts: $ATTEMPT"
           shot 2-rooms
           TRC=0; T=$(texts) || TRC=$?
           [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether this row's screen was up was not measured"
