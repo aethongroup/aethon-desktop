@@ -174,14 +174,28 @@ jobs:
           test -n "$STAMPED" || { echo "FAIL: the stamped page carries no build stamp"; exit 1; }
           echo "stamped page: $STAMPED"
           printf 'shell_stamp=%s\n' "$STAMPED" >> "$GITHUB_OUTPUT"
+          # THE DOCUMENT NAMES THE BUILD ID, NOT THE WHOLE STAMP. Measured 2026-12-31 on run 52930903112: this
+          # leg handed the writer "sentrix-desktop/2.2.102/ef915dd3393c", which carries slashes, and the writer
+          # refused it in its own words - "is not a build id - it looks like a version or a path, and a document
+          # naming a version as its build would compare a version against a build forever" - so the run died at
+          # "FAIL: the identity document for mac could not be written" after the dmgs had already been built.
+          # The Linux leg of ident-desktop-release.yml has taken the last segment for exactly this reason since
+          # 2026-12-23; this is the same rule, in the leg that never got it. The stamp keeps its shape: the
+          # segment is the 12 hex of the page's own bytes, which is what desk-behind-fleet.sh compares.
+          case "$STAMPED" in
+            "sentrix-desktop/$WANT/"*) ;;
+            *) echo "FAIL: the stamp $STAMPED does not name $WANT, and a document built from it would name a page of another version"; exit 1 ;;
+          esac
+          BUILD_ID=${STAMPED##*/}
           # THE DOCUMENT IS WRITTEN WHERE THE PAGE WAS MEASURED, AND IT RIDES WITH THE ARTIFACT. It used to be
           # written in the publish job from this job's output, and that shape only works when one run both
           # builds and publishes: on a carry publish the output is empty and the publish job wrote nothing at
           # all - forge-desktop-v1.0.59 published that way on 2026-12-23, which is the state the document
           # exists to prevent. Written here, a carry publish inherits a document instead of an empty field.
           node "$GITHUB_WORKSPACE/tools/release/desk-identity.mjs" --product ident --container mac \
-            --build "$STAMPED" --version "$WANT" --commit "$GITHUB_SHA" --harness-commit "$GITHUB_SHA" \
+            --build "$BUILD_ID" --version "$WANT" --commit "$GITHUB_SHA" --harness-commit "$GITHUB_SHA" \
             --payload "ident-mac-payload-$WANT" --out "$GITHUB_WORKSPACE/build-identity-mac.json" \
+            --note "Written by the macOS leg of ident-mac-release.yml, from the build stamp stamp-build.js wrote into the page this package serves (sentrix-desktop/<version>/<hash of the page's own bytes>); the build id is the stamp's last segment. Read by tools/release/desk-behind-fleet.sh, which compares build with the build the site serves." \
             || { echo "FAIL: the identity document for mac could not be written"; exit 1; }
           cat "$GITHUB_WORKSPACE/build-identity-mac.json"
           npm install
