@@ -3267,6 +3267,17 @@ jobs:
           if [ -n "${MAC_UNRUN_NOTE:-}" ] && [ "${MAC_UNRUN_NOTE}" != "${sent:-}" ]; then
             extra="${extra:+$extra }${MAC_UNRUN_NOTE}"
           fi
+          # THE COMMIT THESE SENTENCES NAME. This step has no commit in scope and the writer now requires one, so
+          # it is read from the tag's own ref through the API rather than assumed: a harness commit here would name
+          # code these bytes were not built from, which is the exact sentence the writer refuses. An annotated tag
+          # points at a tag object, so it is peeled once.
+          BODY_COMMIT=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || true)
+          BODY_TYPE=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.type 2>/dev/null || true)
+          if [ "${BODY_TYPE:-}" = "tag" ] && [ -n "${BODY_COMMIT:-}" ]; then
+            BODY_COMMIT=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$BODY_COMMIT" --jq .object.sha 2>/dev/null || true)
+          fi
+          [ -n "${BODY_COMMIT:-}" ] || { echo "FAIL: $TAG's ref could not be read, so the sentence these notes need cannot name the commit the bytes were built from. Nothing is written."; exit 1; }
+          echo "the body's sentences name $TAG -> $BODY_COMMIT"
           if [ -n "$extra" ]; then
             body=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
             [ -n "$body" ] || { echo "FAIL: $TAG carries no body to add the sentence to, and a note written here would be the only thing it says"; exit 1; }
@@ -3276,7 +3287,7 @@ jobs:
                    # The same writer as the note itself, so this sentence cannot undo it: an append to the body
                    # this step just read would put back the whole-body write the mode exists to stop, and two
                    # runs of it would stack the sentence.
-                   bash tools/release/rewrite-body.sh --repo "$GITHUB_REPOSITORY" --tag "$TAG" --require-evidence \
+                   bash tools/release/rewrite-body.sh --repo "$GITHUB_REPOSITORY" --tag "$TAG" --commit "$BODY_COMMIT" --require-evidence \
                      --line "platforms: $extra evidence=run:${GITHUB_RUN_ID:-unknown}" \
                      || { echo "FAIL: the platform sentence could not be written through the line-owning writer, so $TAG's note does not say which platform is missing"; exit 1; }
                  else
@@ -3292,7 +3303,7 @@ jobs:
           # that step has already exited 3 when it could not read the package, so a cut never reaches here
           # with a claim it did not measure.
           if [ -s "$RUNNER_TEMP/serve-scheme.txt" ]; then
-            bash tools/release/rewrite-body.sh --repo "$GITHUB_REPOSITORY" --tag "$TAG" --require-evidence \
+            bash tools/release/rewrite-body.sh --repo "$GITHUB_REPOSITORY" --tag "$TAG" --commit "$BODY_COMMIT" --require-evidence \
               --line "$(cat "$RUNNER_TEMP/serve-scheme.txt") evidence=run:${GITHUB_RUN_ID:-unknown}" \
               || { echo "FAIL: the serve-scheme sentence could not be written through the line-owning writer, so $TAG's note does not say how its package serves the page"; exit 1; }
             echo "serveScheme line written; the note now reads:"; gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body | grep -i serveScheme || true
