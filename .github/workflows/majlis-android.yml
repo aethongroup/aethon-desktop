@@ -293,7 +293,12 @@ jobs:
               # THE JOIN ITSELF. The gate's primary asks the live server for a place in the room the cut tapped, which is
               # seeded demo data (the home says so in its own banner). The room and its owner are printed before the press,
               # so the report can name exactly which room this changed.
-              echo "join proof: room = $(python3 -c "import re;x=open('/tmp/gate.xml',encoding='utf-8').read();t=re.findall(r'text=\"([^\"]+)\"',x);print(t[1] if len(t)>1 else '<none>')")"
+              # WHICH ROOM THIS RUN CHANGED, named from the gate's own hierarchy. The gate's first text node is the room
+              # title; the second is the heading "Join this room?", which the earlier version printed as though it were the
+              # room - a report describing something other than what happened. The first three nodes are printed beside it
+              # so the reading can be checked rather than trusted.
+              echo "join proof: room (the gate's first text node) = $(python3 -c "import re;x=open('/tmp/gate.xml',encoding='utf-8').read();t=re.findall(r'text=\"([^\"]+)\"',x);print(t[0] if t else '<none>')")"
+              echo "join proof: the gate's first three texts = $(python3 -c "import re;x=open('/tmp/gate.xml',encoding='utf-8').read();t=re.findall(r'text=\"([^\"]+)\"',x);print(' | '.join(t[:3]) if t else '<none>')")"
               JOIN=$(python3 tools/release/first-room-card-tap.py /tmp/gate.xml --exact "Send join request" || true)
               if [ -n "$JOIN" ]; then
                 adb shell input tap $JOIN >/dev/null 2>&1
