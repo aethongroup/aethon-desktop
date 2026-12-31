@@ -487,6 +487,71 @@ jobs:
           echo "WEBDIR=$OUT" >> "$GITHUB_ENV"
           echo "the served tree was built from $WEBDIR into $OUT, the way the deploy builds it, so the payload carries the bytes the site will serve and no copy of them is committed"
 
+      - name: The packed tree is built the way the deploy builds it
+        shell: bash
+        # A PRODUCT WHOSE VERSION CARRIER IS GENERATED HAS NO CARRIER UNTIL SOMETHING BUILDS IT. products.json
+        # says which products those are (web.build.stamped_in_tree) and, for one of them, how to build it
+        # (web.build.generator). Measured 2026-12-31 on cortex: the pack ran, the check below looked for
+        # cortex/site-src/public/version.json in the packed tree, and it was not there - because that file is
+        # gitignored and only `cd cortex/site-src && node build.mjs` writes it, which the DEPLOY runs and the
+        # pack never did. The check said COULD-NOT-RUN and was right; the pack was the thing missing a step.
+        #
+        # SO THE PACK RUNS THE GENERATOR THE DEPLOY RUNS, before the check reads anything. A failure here is
+        # honest and loud: a pack that cannot produce the bytes cannot claim a version for them.
+        #
+        # AND THE OTHER FIVE. Six products declare stamped_in_tree and exactly one declares a generator
+        # (cortex). For the rest there is nothing to run, so GENERATOR_RAN=0 is recorded and the check below
+        # falls back to the product's own source version file, saying in its own words that it compared the
+        # SOURCE NUMBER rather than the bytes the payload will ship. That weaker path is the rule for five of
+        # six products today; it is named in this run's log so nobody reads a green cortex pack as proof that
+        # the others are strong. The follow-up is products.json: a carrier declared as generated with no
+        # generator declared beside it is an incomplete declaration, not a fallback case.
+        run: |
+          set -uo pipefail
+          echo "GENERATOR_RAN=0" >> "$GITHUB_ENV"
+          GEN=$(jq -r --arg p "$PRODUCT" '.[$p].web.build.generator // empty' tools/release/products.json)
+          if [ -z "$GEN" ]; then
+            echo "no generator is declared for $PRODUCT, so there is nothing to build here. If the packed tree carries no version.json the version check will read the product's source version file and say that it did."
+            exit 0
+          fi
+          GEN_CWD=$(printf '%s' "$GEN" | sed -n 's/^cd \([^ ]*\) &&.*/\1/p')
+          ROOT=${WEBDIR}
+          if [ -n "$GEN_CWD" ]; then
+            ROOT=${WEBDIR%/$GEN_CWD*}
+          fi
+          if [ -z "$ROOT" ] || [ "$ROOT" = "$WEBDIR" ]; then
+            echo "FAIL: $PRODUCT declares the generator \"$GEN\" but the packed tree $WEBDIR is not under that generator's directory, so the bytes this payload ships cannot be built the way the deploy builds them. Nothing was packed into a release."
+            exit 1
+          fi
+          if [ ! -d "$ROOT/$GEN_CWD" ] && [ -n "$GEN_CWD" ]; then
+            echo "FAIL: the packed tree $ROOT carries no $GEN_CWD, so the generator \"$GEN\" cannot be run against it."
+            exit 1
+          fi
+          # THE DEPLOY INSTALLS BEFORE IT BUILDS, AND SO DOES THIS. Measured on the first run of this step:
+          # `node build.mjs` in a clean checkout dies with ERR_MODULE_NOT_FOUND, because the tree's build imports
+          # a dependency that lives in node_modules and nothing had installed it. cortex-web-deploy.yml does
+          # `pip install pillow` then `npm ci --no-audit --no-fund` in cortex/site-src before the same build, so
+          # the pack does exactly that, in the generator's own directory, and says which of the two failed.
+          if [ -n "$GEN_CWD" ] && [ -f "$ROOT/$GEN_CWD/package.json" ]; then
+            ( cd "$ROOT/$GEN_CWD" \
+              && python3 -m pip install --quiet --disable-pip-version-check pillow \
+              && npm ci --no-audit --no-fund >/tmp/gen-npm.log 2>&1 ) || {
+              echo "FAIL: the dependencies the declared generator needs could not be installed in $ROOT/$GEN_CWD, so the bytes this payload would ship were never built:"
+              tail -5 /tmp/gen-npm.log 2>/dev/null | sed 's/^/  /'
+              exit 1; }
+            echo "installed the generator's dependencies in $GEN_CWD (npm ci, and pillow for the open-mark check the build runs)"
+          fi
+          echo "building the packed tree the way the deploy does: $GEN (in $ROOT)"
+          ( cd "$ROOT" && eval "$GEN" ) || {
+            echo "FAIL: the declared generator \"$GEN\" failed on the packed tree $ROOT, so the bytes this payload would ship were never produced and its version cannot be read from them."
+            exit 1; }
+          echo "GENERATOR_RAN=1" >> "$GITHUB_ENV"
+          if [ -s "$WEBDIR/version.json" ]; then
+            echo "the packed tree now carries $WEBDIR/version.json: version $(jq -r '.version // "?"' "$WEBDIR/version.json")"
+          else
+            echo "the generator ran and the packed tree still carries no $WEBDIR/version.json; the version check will fall back to the source number and will say that it did"
+          fi
+
       - name: The packed tree is the version this payload will claim
         shell: bash
         # THE COMPARISON HAS TO HAPPEN BEFORE THE RELEASE EXISTS, AND IT READS THE NUMBER THE PACK WROTE.
@@ -516,9 +581,12 @@ jobs:
           # the packed tree's own version.json otherwise, both missing is a refusal naming both - lives in
           # tools/release/payload-version-check.sh, so every product calls one implementation rather than a
           # variant of it.
+          SOURCE_VERSION_FILE=$(jq -r --arg p "$PRODUCT" '.[$p].version_from // empty' tools/release/products.json)
           bash tools/release/payload-version-check.sh \
             --stamped-version-file "$RUNNER_TEMP/served/version.json" \
             --tree-version-file "$WEBDIR/version.json" \
+            --source-version-file "${SOURCE_VERSION_FILE:+$GITHUB_WORKSPACE/$SOURCE_VERSION_FILE}" \
+            --generator-ran "${GENERATOR_RAN:-0}" \
             --site-version "${SERVED_VERSION:-}" \
             --want-version "${{ inputs.version }}" $INFO
 
