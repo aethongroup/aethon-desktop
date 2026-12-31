@@ -342,6 +342,130 @@ jobs:
             else
               echo "COULD-NOT-RUN: no clickable room card was found under the Open rooms heading in the view hierarchy, so the gate screen was never opened and no frame of it exists."
             fi
+            # THE ROOM ITSELF: a student inside a room, posting, and still there after the app is restarted.
+            #
+            # The gate above stops at "request sent", because the room it taps is by approval and its owner is a seeded
+            # demo account nobody is behind. So this beat seeds its own room through the product's own route
+            # (app.js:1321, POST /rooms), joins it from the app, accepts the request from the owner's session, and reads
+            # what the app then draws. Every part of it is the demo server's test data, which the app's own banner says it
+            # is; no real person's room is touched.
+            SEED="$RUNNER_TEMP/room-seed"; mkdir -p "$SEED"
+            MAPI=https://majlis-rooms-live.aethongroup.workers.dev/api
+            curl -s -c "$SEED/owner.jar" -b "$SEED/owner.jar" "$MAPI/home" -o /dev/null
+            CODE=$(curl -s -c "$SEED/owner.jar" -b "$SEED/owner.jar" -X POST -H 'Content-Type: application/json' \
+              -d '{"name":"Room screen proof","subject":"proof","joinMode":"request"}' "$MAPI/rooms" \
+              | python3 -c "import sys,json;print(json.load(sys.stdin).get('room',{}).get('code',''))" 2>/dev/null || true)
+            echo "seeded room for this beat: ${CODE:-<none>}"
+            if [ -z "$CODE" ]; then
+              echo "COULD-NOT-RUN: the demo server did not answer the create-room call, so this run had no room to enter and nothing here is evidence about the room screen."
+            else
+              adb shell am force-stop app.majlis >/dev/null 2>&1
+              adb shell am start -n app.majlis/.MainActivity >/dev/null 2>&1
+              sleep 7
+              adb shell uiautomator dump /sdcard/home3.xml >/dev/null 2>&1 || true
+              adb pull /sdcard/home3.xml /tmp/home3.xml >/dev/null 2>&1 || true
+              TAP3=$(python3 tools/release/first-room-card-tap.py /tmp/home3.xml --exact "Room screen proof" || true)
+              if [ -z "$TAP3" ]; then
+                echo "COULD-NOT-RUN: the seeded room's card was not in the home hierarchy, so the room screen was never opened."
+              else
+                adb shell input tap $TAP3 >/dev/null 2>&1
+                sleep 5
+                adb shell uiautomator dump /sdcard/gate3.xml >/dev/null 2>&1 || true
+                adb pull /sdcard/gate3.xml /tmp/gate3.xml >/dev/null 2>&1 || true
+                echo "gate for the seeded room: $(python3 -c "import re;x=open('/tmp/gate3.xml',encoding='utf-8').read();print(' | '.join(re.findall(r'text=\"([^\"]+)\"',x)[:6]))" 2>/dev/null || echo '<none>')"
+                JOIN3=$(python3 tools/release/first-room-card-tap.py /tmp/gate3.xml --exact "Send join request" || true)
+                if [ -z "$JOIN3" ]; then
+                  echo "COULD-NOT-RUN: the seeded room's gate had no Send join request button, so no request was made."
+                else
+                  adb shell input tap $JOIN3 >/dev/null 2>&1
+                  sleep 6
+                  # THE OWNER'S SESSION, driven here because the seeded owner is a demo account and the only way to prove
+                  # a student posting in a room they were let into is to let them in. app.js:1180, POST
+                  # /rooms/<code>/requests/<id> with {action}.
+                  REQ=$(curl -s -c "$SEED/owner.jar" -b "$SEED/owner.jar" "$MAPI/rooms/$CODE" \
+                    | python3 -c "import sys,json;d=json.load(sys.stdin);r=[q for q in (d.get('requests') or []) if q.get('status')=='pending'];print(r[0]['id'] if r else '')" 2>/dev/null || true)
+                  echo "the owner's pending request: ${REQ:-<none>}"
+                  if [ -z "$REQ" ]; then
+                    echo "COULD-NOT-RUN: the student's join never reached the owner's request list, so there was nothing to accept."
+                  else
+                    curl -s -c "$SEED/owner.jar" -b "$SEED/owner.jar" -X POST -H 'Content-Type: application/json' \
+                      -d '{"action":"accept"}' "$MAPI/rooms/$CODE/requests/$REQ" >/dev/null
+                    echo "the owner accepted; the gate's own poll should now carry the student into the room"
+                    sleep 5
+                    adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-room.png" || true
+                    adb shell uiautomator dump /sdcard/room1.xml >/dev/null 2>&1 || true
+                    adb pull /sdcard/room1.xml /tmp/room1.xml >/dev/null 2>&1 || true
+                    ROOM1=$(python3 -c "import re;x=open('/tmp/room1.xml',encoding='utf-8').read();print(' | '.join(re.findall(r'text=\"([^\"]+)\"',x)[:10]))" 2>/dev/null || echo '<none>')
+                    echo "the screen after the accept: $ROOM1"
+                    echo "- room after accept: ${ROOM1:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+                    if printf '%s' "$ROOM1" | grep -q 'Send a request to the room owner\|Join this room?'; then
+                      echo "FAIL: the owner accepted and the app is still drawing the join gate, so either the gate is not polling or the room did not open. The frame is majlis-room.png"
+                      exit 1
+                    fi
+                    if printf '%s' "$ROOM1" | grep -q 'Room screen proof'; then
+                      echo "PASS: the room opened under the student after the owner's accept, without the student leaving the screen - the gate polled and the room screen drew."
+                    else
+                      echo "FAIL: the screen after the accept is neither the gate nor the room: $ROOM1"
+                      exit 1
+                    fi
+                    # THE MESSAGE. Tap the composer, type, press the drawn send button (its content-desc is the product's
+                    # own word for it), then read the bubble back out of the hierarchy - a message a reader can see.
+                    MSGAT=$(python3 -c 'import xml.etree.ElementTree as ET;r=[n.get("bounds") for n in ET.parse("/tmp/room1.xml").iter() if n.get("class")=="android.widget.EditText"];v=r[0].replace("[","").replace("]","").split(",") if r else None;print((int(v[0])+int(v[2]))//2,(int(v[1])+int(v[3]))//2) if v else None' 2>/dev/null || true)
+                    echo "composer at: ${MSGAT:-<none>}"
+                    SENDAT=$(python3 -c 'import xml.etree.ElementTree as ET;r=[n.get("bounds") for n in ET.parse("/tmp/room1.xml").iter() if n.get("content-desc")=="Send"];v=r[0].replace("[","").replace("]","").split(",") if r else None;print((int(v[0])+int(v[2]))//2,(int(v[1])+int(v[3]))//2) if v else None' 2>/dev/null || true)
+                    echo "send button at: ${SENDAT:-<none>}"
+                    if [ -z "$MSGAT" ] || [ -z "$SENDAT" ]; then
+                      echo "COULD-NOT-RUN: the room drew without a composer or without a send button in the hierarchy, so nothing was typed and nothing was posted."
+                    else
+                      adb shell input tap $MSGAT >/dev/null 2>&1
+                      sleep 1
+                      adb shell input text "first%smessage%sfrom%sthe%sstudent" >/dev/null 2>&1
+                      sleep 1
+                      adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-room-typed.png" || true
+                      adb shell input tap $SENDAT >/dev/null 2>&1
+                      sleep 4
+                      adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-room-posted.png" || true
+                      adb shell uiautomator dump /sdcard/room2.xml >/dev/null 2>&1 || true
+                      adb pull /sdcard/room2.xml /tmp/room2.xml >/dev/null 2>&1 || true
+                      ROOM2=$(python3 -c "import re;x=open('/tmp/room2.xml',encoding='utf-8').read();print(' | '.join(re.findall(r'text=\"([^\"]+)\"',x)[:12]))" 2>/dev/null || echo '<none>')
+                      echo "the screen after the send: $ROOM2"
+                      echo "- room after send: ${ROOM2:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+                      if printf '%s' "$ROOM2" | grep -q 'first message from the student'; then
+                        echo "PASS: the message a person typed is on the screen as a bubble - read out of the hierarchy, not inferred from the tap."
+                      else
+                        echo "FAIL: the composer was tapped and the send button pressed, and no bubble with the text is in the hierarchy. The frames are majlis-room-typed.png and majlis-room-posted.png"
+                        exit 1
+                      fi
+                      # AND IT IS STILL THERE AFTER A RESTART, in a room the same guest is still in.
+                      adb shell am force-stop app.majlis >/dev/null 2>&1
+                      adb shell am start -n app.majlis/.MainActivity >/dev/null 2>&1
+                      sleep 7
+                      adb shell uiautomator dump /sdcard/home4.xml >/dev/null 2>&1 || true
+                      adb pull /sdcard/home4.xml /tmp/home4.xml >/dev/null 2>&1 || true
+                      TAP4=$(python3 tools/release/first-room-card-tap.py /tmp/home4.xml --exact "Room screen proof" || true)
+                      if [ -z "$TAP4" ]; then
+                        echo "COULD-NOT-RUN: after the restart the seeded room's card was not on the home, so the room was not reopened."
+                      else
+                        adb shell input tap $TAP4 >/dev/null 2>&1
+                        sleep 5
+                        adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-room-after-restart.png" || true
+                        adb shell uiautomator dump /sdcard/room3.xml >/dev/null 2>&1 || true
+                        adb pull /sdcard/room3.xml /tmp/room3.xml >/dev/null 2>&1 || true
+                        ROOM3=$(python3 -c "import re;x=open('/tmp/room3.xml',encoding='utf-8').read();print(' | '.join(re.findall(r'text=\"([^\"]+)\"',x)[:12]))" 2>/dev/null || echo '<none>')
+                        echo "the room after a force-stop and relaunch: $ROOM3"
+                        echo "- room after restart: ${ROOM3:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+                        if printf '%s' "$ROOM3" | grep -q 'first message from the student'; then
+                          echo "PASS: after the app was killed and started again, the room opened straight into the chat and the student's own message was still in it - the same guest, the same room, the same message."
+                        else
+                          echo "FAIL: after the restart the room either did not open or did not hold the message: $ROOM3"
+                          exit 1
+                        fi
+                      fi
+                    fi
+                  fi
+                fi
+              fi
+            fi
             # THE BOTTOM OF THE LIST. The insets are applied once on NativeRoot, so the scrolling page should end above the
             # navigation bar and the last room should be reachable in full. That is a claim about a scroll position, so it
             # is photographed at the end of the scroll rather than argued from the code.
