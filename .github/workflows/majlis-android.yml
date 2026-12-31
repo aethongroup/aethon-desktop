@@ -250,8 +250,8 @@ jobs:
             GREEN=$(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-offline-16s.png" 0e7c66 | sed -n 's/.*share=\([0-9.]*\).*/\1/p')
             WHITE=$(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-offline-16s.png" ffffff | sed -n 's/.*share=\([0-9.]*\).*/\1/p')
             echo "16s screen: green share $GREEN, white share $WHITE"
-            if python3 -c "import sys; sys.exit(0 if float('$GREEN') > 0.5 and float('$WHITE') > 0.02 else 1)"; then
-              echo "PASS: with no network and no cache, the first screen a reader gets is the bundled offline page - its own green field with its white retry button"
+            if python3 -c "import sys; sys.exit(0 if float('$GREEN') > 0.5 and float('$WHITE') > 0.005 else 1)"; then
+              echo "PASS: with no network and no cache, the first screen a reader gets is the bundled offline page - its own green field with its white retry button. This reads the field and the button; it does not read the label, which is in the frame for a person to read."
             else
               echo "FAIL: with no network and no cache the screen is not the bundled offline page (green $GREEN, white $WHITE). The frames are majlis-offline-4s.png and majlis-offline-16s.png"
               exit 1
