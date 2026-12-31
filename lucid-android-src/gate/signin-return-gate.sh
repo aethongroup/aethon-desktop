@@ -213,11 +213,18 @@ fi
 ok "the throwaway account exists ($EMAIL); it is left standing as the record of what this run tested"
 
 # THE APP'S OWN FORM, typed into. The sheet is drawn in an iframe, which uiautomator does not label, so the
-# fields are placed by fraction of the frame the gate itself took (return-01-sheet.png, measured on
-# 1.10.184 at 1080x1920) and the form's own Enter handler submits: the modal listens for Enter in an input
-# and posts the same body this gate would.
+# fields are placed by fraction of the frame this gate itself took, and the form's own Enter handler
+# submits: the modal listens for Enter in an input and posts the same body this gate would.
+#
+# THESE NUMBERS WERE WRONG ONCE, AND THE FRAME SAID SO. Run 52968079348 typed into a sheet that had moved:
+# the email field came back empty and the password field held five characters, because the fractions had
+# been taken from an older sheet that carried no Google or GitHub buttons. This build's sheet is taller -
+# "Continue with Google" and "Continue with GitHub" sit below the DATUM button - so every field is higher.
+# The numbers below are read off return-02-typed.png of that run (804x1429 for a 1080x1920 screen): the email
+# input's centre is at 400,330 of the frame, which is 498 and 233 per thousand. A fraction that is not
+# re-read from a frame of the build under test is a guess with a decimal point.
 tap_frac() { adb_t shell input tap "$(( W * $1 / 1000 ))" "$(( H * $2 / 1000 ))"; }
-tap_frac 498 308
+tap_frac 498 233
 sleep 2
 adb_t shell input text "$EMAIL"
 sleep 1
