@@ -382,10 +382,6 @@ jobs:
               echo "FAIL: with no network the screen is not the app's own field (share $FIELD, expected over 0.5). The frame is majlis-offline-16s.png"
               exit 1
             fi
-              exit 1
-            fi
-              exit 1
-            fi
 
       - name: Keep the first screen
         if: always()
