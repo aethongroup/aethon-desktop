@@ -474,7 +474,13 @@ jobs:
                 # The option is taken from the frame's own tree - the first button wholly on the glass - and never
                 # from a coordinate written here: a coordinate that moves when a font moves is a harness that
                 # passes until the font changes.
-                XY=$(python3 - "$EX_XML" <<'PY' 2>/dev/null || true
+                # THE OPTIONS SIT BELOW THE HEADER, and the loop above stops the moment the header is on the
+                # glass, so that frame can still have every option off the bottom of the screen: run 52953896648
+                # scrolled the header to y=961 and not one Button was wholly on the screen. So the walk swipes on
+                # until a Button is wholly on the glass, bounded, and presses the first one it finds.
+                XY=""
+                for _ in 1 2 3 4; do
+                  XY=$(python3 - "$EX_XML" <<'PY' 2>/dev/null || true
           import re, sys, xml.etree.ElementTree as ET
           # THE HEADER'S WAY OUT IS A BUTTON TOO, and it is the first one on the glass: pressing it would leave
           # the lesson and read the next screen's text as if it were the answer. So it is skipped by its own word.
@@ -491,7 +497,12 @@ jobs:
               if y1 < 0 or y2 > 1280 or y2 <= y1: continue
               print((x1 + x2) // 2, (y1 + y2) // 2); raise SystemExit(0)
           PY
-                )
+                  )
+                  [ -n "$XY" ] && break
+                  adb shell input swipe 360 1000 360 380 260 >/dev/null 2>&1 || true
+                  sleep 1
+                  shot 2d2-room-lesson-ex-ar
+                done
                 if [ -n "$XY" ]; then
                   say "  the first option on the glass is at: $XY"
                   adb shell input tap $XY >/dev/null 2>&1 || true
