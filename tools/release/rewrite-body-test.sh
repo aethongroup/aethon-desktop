@@ -35,19 +35,28 @@ export PATH="$T/bin:$PATH"
 export STUB_BODY="$T/body.md"
 
 # EVERY CASE THAT EXPECTS A WRITE NOW PASSES --commit, because the script refuses to write a body that names no
-# commit. HEAD of the checkout is the honest stand-in for "the tree these bytes were built from": release-body.mjs
-# resolves it in this checkout, which is the only thing it asks of a commit.
-HEAD=$(git rev-parse HEAD 2>/dev/null || true)
-[ -n "$HEAD" ] || { echo "COULD-NOT-RUN: no HEAD in this checkout, so a commit to name could not be produced"; exit 3; }
+# commit. AND THE FIXTURE OWNS THE TAG AND THE COMMIT IT NAMES. It used to use ferry-v0.1.13 - a tag another lane
+# controls - against the checkout's HEAD, which moves whenever main moves. Once HEAD left that tag's history, every
+# case that expects a write got exit 5, and this file sat red on main from 13:28Z until it was read: eight cases
+# failing for a reason that had nothing to do with the script. A tag the fixture creates, on a commit the fixture
+# creates, cannot drift when somebody re-tags, force-pushes or lands on main. Its name keeps the '-v0.1.13'
+# shape the cases below talk about, because the writer reads the version out of the tag to decide whether a
+# line names another release.
+FIXREPO="$T/fixrepo"; FIXTAG='fixture-v0.1.13'
+mkdir -p "$FIXREPO"
+( cd "$FIXREPO" && git init -q && git config user.email t@t && git config user.name t \
+    && printf 'a\n' > f && git add f && git commit -qm one && git tag "$FIXTAG" ) >/dev/null 2>&1
+HEAD=$(cd "$FIXREPO" && git rev-parse HEAD 2>/dev/null || true)
+[ -n "$HEAD" ] || { echo "COULD-NOT-RUN: the fixture repository could not be created, so no commit to name could be produced"; exit 3; }
 
-n=0 bad=0
+n=0 bad=0; FAILED=()
 case_() { # <name> <want rc> <must contain> <lines...>
   local name=$1 want=$2 must=$3; shift 3
   local out rc
-  out=$(bash "$SUT" "$@" 2>&1) && rc=0 || rc=$?
+  out=$(cd "$FIXREPO" && bash "$SUT" "$@" 2>&1) && rc=0 || rc=$?
   n=$((n+1))
-  if [ "$rc" != "$want" ]; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want"; printf '%s\n' "$out" | sed 's/^/    /'
-  elif ! printf '%s' "$out" | grep -qF -- "$must"; then bad=$((bad+1)); echo "SELF-TEST FAIL $name: does not say '$must'"; printf '%s\n' "$out" | sed 's/^/    /'
+  if [ "$rc" != "$want" ]; then bad=$((bad+1)); FAILED+=("$name (exit $rc, wanted $want)"); echo "SELF-TEST FAIL $name: exit $rc, wanted $want"; printf '%s\n' "$out" | sed 's/^/    /'
+  elif ! printf '%s' "$out" | grep -qF -- "$must"; then bad=$((bad+1)); FAILED+=("$name (does not say '$must')"); echo "SELF-TEST FAIL $name: does not say '$must'"; printf '%s\n' "$out" | sed 's/^/    /'
   else echo "PASS self-test: $name -> exit $rc: $(printf '%s' "$out" | tail -1 | cut -c1-100)"; fi
 }
 
@@ -55,14 +64,14 @@ case_() { # <name> <want rc> <must contain> <lines...>
 #    install line was there and the desktop write removed it.
 printf 'installed: this publish installed these bytes on an Android emulator and read versionName 0.1.13 back.\nFERRY desktop 0.1.12, built from the shell v7393a06.\n' > "$STUB_BODY"
 case_ "another lane's line survives the write" 0 "kept: all 2 line(s)" \
-  --commit "$HEAD" --repo o/r --tag ferry-v0.1.13 --line 'desktop: FERRY desktop 0.1.13, built from the shell v7393a06.'
+  --commit "$HEAD" --repo o/r --tag "$FIXTAG" --line 'desktop: FERRY desktop 0.1.13, built from the shell v7393a06.'
 grep -qF 'installed: this publish installed these bytes' "$STUB_BODY" \
   && echo "PASS self-test: the install line is still in the body after the write" \
   || { bad=$((bad+1)); n=$((n+1)); echo "SELF-TEST FAIL: the install line was removed by the write"; }
 
 # 2. a re-publish replaces this lane's line instead of stacking a second one.
 case_ "a re-publish replaces the line, it does not stack" 0 "1 line(s) starting desktop:" \
-  --commit "$HEAD" --repo o/r --tag ferry-v0.1.13 --line 'desktop: FERRY desktop 0.1.13, built from the shell v7393a06.'
+  --commit "$HEAD" --repo o/r --tag "$FIXTAG" --line 'desktop: FERRY desktop 0.1.13, built from the shell v7393a06.'
 k=$(grep -cF 'desktop: FERRY desktop' "$STUB_BODY" || true)
 if [ "$k" = 1 ]; then echo "PASS self-test: one desktop line after two writes"; else bad=$((bad+1)); n=$((n+1)); echo "SELF-TEST FAIL: $k desktop lines after two writes"; fi
 n=$((n+1))
@@ -90,7 +99,7 @@ case_ "a body that does not name the required commit fails" 1 "does not name" \
 #     downstream, in a message about the wrong thing. It must fail here instead, naming the line.
 printf 'FERRY desktop 0.1.13, built from the shell v7393a06 that https://ferry.example was serving.\n' > "$STUB_BODY"
 case_ "a shell sentence with no evidence is refused, not dropped" 4 "REFUSING" \
-  --commit "$HEAD" --repo o/r --tag ferry-v0.1.13 --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
+  --commit "$HEAD" --repo o/r --tag "$FIXTAG" --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
 n=$((n+1))
 grep -qF 'built from the shell v7393a06' "$STUB_BODY" \
   && echo "PASS self-test: the refused body was left exactly as it was" \
@@ -107,7 +116,7 @@ case_ "a call with a commit and no --line writes the provenance line" 0 "1 line(
 #    in one body, and only one of them was measured for this release.
 printf 'installed: these bytes were installed on an emulator. evidence=run:49488542318\nsomebody typed this sentence by hand.\n' > "$STUB_BODY"
 case_ "the evidence rule drops an inherited line that names no run" 0 "dropped: names no evidence" \
-  --commit "$HEAD" --repo o/r --tag ferry-v0.1.13 --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
+  --commit "$HEAD" --repo o/r --tag "$FIXTAG" --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
 grep -qF 'evidence=run:49488542318' "$STUB_BODY" \
   && echo "PASS self-test: the line that carries its own run survived" \
   || { bad=$((bad+1)); n=$((n+1)); echo "SELF-TEST FAIL: the evidenced line was dropped too"; }
@@ -119,7 +128,7 @@ grep -qF 'somebody typed this sentence by hand' "$STUB_BODY" \
 # 8. the evidence rule does not keep a line that names another release even when it carries evidence.
 printf 'installed: for 0.1.12 only. evidence=run:49488542318\n' > "$STUB_BODY"
 case_ "a line naming another release is dropped even with evidence" 0 "names another release" \
-  --commit "$HEAD" --repo o/r --tag ferry-v0.1.13 --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
+  --commit "$HEAD" --repo o/r --tag "$FIXTAG" --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
 
 # 9. without the flag, today's behaviour is unchanged: an unmarked line is still kept. That is what makes the
 #    rule a migration rather than a change to every lane at once.
@@ -128,7 +137,7 @@ printf 'FERRY desktop 0.1.12, built from the shell v7393a06.\n' > "$STUB_BODY"
 #    required now, so this asks the script to do the thing it used to do happily and expects a refusal.
 printf 'installed: x\n' > "$STUB_BODY"
 case_ "no --commit is refused: a body that names no commit is not written" 2 "would write a body that names no commit" \
-  --repo o/r --tag ferry-v0.1.13 --line 'desktop: FERRY desktop 0.1.13.'
+  --repo o/r --tag "$FIXTAG" --line 'desktop: FERRY desktop 0.1.13.'
 grep -qF 'provenance:' "$STUB_BODY" && { bad=$((bad+1)); n=$((n+1)); echo "SELF-TEST FAIL: a provenance line was written by a call that gave no commit"; } \
   || echo "PASS self-test: the refused call left the body exactly as it was, with no provenance line"
 
@@ -157,11 +166,14 @@ grep -qF 'provenance:' "$STUB_BODY" && { bad=$((bad+1)); n=$((n+1)); echo "SELF-
 rm -rf "$GITDIR"
 
 case_ "without the flag an unmarked line is still kept" 0 "kept: all 1 line(s)" \
-  --commit "$HEAD" --repo o/r --tag ferry-v0.1.13 --line 'desktop: FERRY desktop 0.1.13.'
+  --commit "$HEAD" --repo o/r --tag "$FIXTAG" --line 'desktop: FERRY desktop 0.1.13.'
 
 if [ "$bad" = 0 ]; then
   echo "SELF-TEST PASS: $n cases - another lane's line survives, a re-publish replaces instead of stacking, a line lost by the write is caught by the read-back, an unreadable body is could-not-run, a missing required commit fails, an empty write is refused, and the opt-in evidence rule keeps only lines that carry their own run for this release"
   exit 0
 fi
-echo "SELF-TEST FAILED: $bad of $n cases did not behave"
+# A COUNT IS NOT A DIAGNOSIS. "8 of 16" is the sentence that made this file invisible for four hours: it tells a
+# reader a number and nothing they can act on. The failing cases are named, with the expectation each missed.
+echo "SELF-TEST FAILED: $bad of $n cases did not behave:"
+for f in "${FAILED[@]}"; do echo "  - $f"; done
 exit 1
