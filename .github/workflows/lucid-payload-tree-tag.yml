@@ -52,8 +52,11 @@ jobs:
           echo "payload  $TAGIN"
           echo "manifest $MAN says packed_by_commit $PACKED"
           TREE="lucid-tree-${PACKED:0:7}"
-          EXISTING=$(gh api "repos/$REPO/git/ref/tags/$TREE" --jq .object.sha 2>/dev/null || true)
-          if [ -n "$EXISTING" ]; then
+          # The existence test is the command's exit status, not its output. Reading the body and testing it
+          # for a value counted a 404 as a tag that already exists and refused on the first run (31 Dec,
+          # run 52982795030): the error body arrived on stdout and became the "existing" sha.
+          if gh api "repos/$REPO/git/ref/tags/$TREE" >/dev/null 2>&1; then
+            EXISTING=$(gh api "repos/$REPO/git/ref/tags/$TREE" --jq .object.sha)
             if [ "$EXISTING" = "$PACKED" ]; then
               echo "PASS: $TREE already names $PACKED, which is the commit the manifest holds - nothing to do"
               echo "TREE_TAG=$TREE" >> "$GITHUB_ENV"
