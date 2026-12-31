@@ -62,8 +62,9 @@ if [ "${1:-}" = "--self-test" ]; then
   row "and it does not claim the tree has no version" 3 "not a fact about the product" derived 1.0.155
   printf 'x\n' > "$ST/none.gradle"
   row "a missing file is could-not-run, not a verdict" 3 "does not exist" none2 1.0.0
-  if [ "$bad" -ne 0 ]; then echo "SELF-TEST FAILED: $bad of $n case(s)"; exit 1; fi
-  echo "self-test: $n/$n - each of the three branches answers from its own fixture, and the two refusals say different things"
+  # The caption is a count, not a literal: it has to be able to disagree with itself on a run where a case failed.
+  echo "self-test: $((n-bad))/$n cases passed - each branch answers from its own fixture, and the two refusals say different things"
+  if [ "$bad" -ne 0 ]; then exit 1; fi
   exit 0
 fi
 
