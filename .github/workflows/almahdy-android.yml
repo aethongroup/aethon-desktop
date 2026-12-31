@@ -325,6 +325,11 @@ jobs:
           # load-bearing rather than files: verdict-arms proves each arm of the ladder, rows-count proves the
           # sentence beside the verdict is derived from the rows. A test nobody runs is a claim nobody checks.
           bash almahdy-android-src/gate/tests/verdict-arms-test.sh
+          # The writer survives a variable nobody set: measured on run 52623306778, the gate answered and then died
+          # inside its own report with "STORE_KIND: unbound variable", leaving the verdict truncated at store=. This
+          # fixture runs the writer with STORE_KIND unset and asserts a written verdict, then puts the old line back
+          # and asserts it dies, so a green here cannot come from a fixture that cannot fail.
+          bash almahdy-android-src/gate/tests/verdict-unset-store-kind-test.sh
           bash almahdy-android-src/gate/tests/rows-count-test.sh
           # The APK embeds the same worker the gate store deploys, so the snapshot's storage format must hold in
           # the tree that ships and not only in the tree that deploys. Same check, same commit, both trees.
