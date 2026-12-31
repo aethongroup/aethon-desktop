@@ -38,6 +38,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
 import { tagIsInFamily, doubledPrefix } from './tag-family.mjs';
+import { repoOf, repoList } from './repo-shape.mjs';
 import { readRepoReleases as readReleaseList, readRepoReleasesUntil } from './release-list.mjs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
@@ -164,9 +165,14 @@ export function check(feed, releasesByRepo, families, sources = {}, defaultRepo 
   const generated = Date.parse(feed.generated || '') || null;
   const byRepo = Array.isArray(releasesByRepo) ? { [defaultRepo]: releasesByRepo } : releasesByRepo;
   for (const [product, body] of Object.entries(feed.products || {})) {
-    const repo = sources[product]?.repo || defaultRepo;
-    const published = (byRepo[repo] || []).filter((r) => !r.draft && (r.published_at || r.created_at));
     for (const [platform, row] of Object.entries(body.platforms || {})) {
+      /* THE REPOSITORY IS THE ROW'S OWN, NOT THE PRODUCT'S. A product whose packages are split across two
+         repositories - MAJLIS, whose Android APK publishes from aethon-desktop while its five desktop rows
+         publish from majlis-desktop - has no single list that can judge all of its rows. Asking per product
+         here read the desktop list for the Android row, and once the record carried the split shape the
+         object reached this comparison and refused the whole tree (run 4745). */
+      const repo = repoOf(product, platform, sources, defaultRepo);
+      const published = (byRepo[repo] || []).filter((r) => !r.draft && (r.published_at || r.created_at));
       const serves = SERVES[platform];
       // A NULL PREFIX IS NOT A FAMILY. The record writes orbit's windows/linux/linux-deb entries as [null]
       // rather than [] - the router declares no family for them - and a list holding one null has length 1,
@@ -477,6 +483,35 @@ async function selfTest() {
   ok(r.failures.length === 1 && r.failures[0].newest === next.tag_name, 'a newer serving release in the recorded REDLINE repository does make its row stale');
   r = check(redline, { [REPO]: [base] }, rf, sources);
   ok(r.unseen.length === 1 && r.failures.length === 0, 'an unread REDLINE repository leaves the row unjudged even if another repository has its tag');
+  /* A PRODUCT WHOSE PACKAGES LIVE IN TWO REPOSITORIES, which is MAJLIS: its Android APK is cut and published by
+     aethon-desktop while its five desktop rows publish from majlis-desktop. The gate read one repository per
+     product until 2026-12-31, when the record was regenerated carrying the split shape and the object reached
+     readRepoReleases as "[object Object]" - the deploy gate refused the whole tree and a green generation
+     never published (run 4745, step 16). These cases hold the resolution to the row. */
+  const splitFeed = { products: { majlis: { platforms: {
+    windows: { tag: 'v1.1.1', file: 'MAJLIS-Setup-1.1.1.exe', published: '2026-12-31T00:00:00Z' },
+    android: { tag: 'majlis-android-v1.1.0', file: 'MAJLIS-Android-1.1.0-release.apk', published: '2026-12-31T14:07:31Z' } } } } };
+  const splitFamilies = { majlis: { windows: ['v'], android: ['majlis-android-v'] } };
+  const splitSources = { majlis: { repo: { default: 'example/majlis-desktop', android: REPO } } };
+  const deskList = [rel('v1.1.1', '2026-12-31T00:00:00Z', ['MAJLIS-Setup-1.1.1.exe'])];
+  const androidList = [rel('majlis-android-v1.1.0', '2026-12-31T14:07:31Z', ['MAJLIS-Android-1.1.0-release.apk'])];
+  r = check(splitFeed, { 'example/majlis-desktop': deskList, [REPO]: androidList }, splitFamilies, splitSources);
+  ok(r.failures.length === 0 && r.unseen.length === 0 && r.skipped.length === 0,
+    'a product split across two repositories is judged against each row\'s own repository (majlis: desktop rows from majlis-desktop, the APK row from aethon-desktop)');
+  r = check(splitFeed, { 'example/majlis-desktop': [...deskList, ...androidList], [REPO]: [] }, splitFamilies, splitSources);
+  ok(r.unseen.length === 1 && /majlis\/android/.test(r.unseen[0]) && r.failures.length === 0,
+    'and the Android row is unjudged when only the desktop repository was read, rather than passed by the wrong list');
+  r = check(splitFeed, { 'example/majlis-desktop': [...deskList, rel('majlis-android-v1.2.0', '2026-12-31T16:00:00Z', ['MAJLIS-Android-1.2.0-release.apk'])], [REPO]: androidList }, splitFamilies, splitSources);
+  ok(r.failures.length === 0,
+    'a newer APK-family release sitting in the DESKTOP repository does not make the APK row behind - the row is judged against its own repository, which is the case a per-product reading gets wrong');
+  /* The three shapes the router's table can carry, asked directly, so a fourth shape fails here rather than in a deploy. */
+  const shapes = { stringy: { repo: 'o/one' }, split: { repo: { default: 'o/desk', android: 'o/and' } }, none: {} };
+  ok(repoOf('stringy', 'android', shapes, 'o/default') === 'o/one' && repoOf('none', 'android', shapes, 'o/default') === 'o/default',
+    'a string repository and an absent one resolve as they always did');
+  ok(repoOf('split', 'android', shapes, 'o/default') === 'o/and' && repoOf('split', 'windows', shapes, 'o/default') === 'o/desk',
+    'a split repository resolves the platform it names and the default for the platforms it does not');
+  ok(JSON.stringify(repoList('split', shapes, 'o/default').slice().sort()) === JSON.stringify(['o/and', 'o/desk']) && repoList('none', shapes, 'o/default')[0] === 'o/default',
+    'every repository a split product can be read from is listed once, and a product with none is the default');
   // 2026-12-18: a tag whose id already carries the prefix letter does not belong to the family, and the
   // assertion has to ask the router's question rather than a string prefix - this is the case that redded
   // every page deploy for four hours while the row could not move.
@@ -733,18 +768,26 @@ try {
   if (RELEASES_JSON) {
     releases = readInput(resolve(RELEASES_JSON), 'releases');
   } else {
-    const repos = new Set(Object.keys(feed.products).map((product) => record.raw?.[product]?.repo || REPO));
-    /* THE TAGS THE FEED NAMES, PER REPOSITORY. A row carries the tag it points at; the repository is the one
-       the product's family record names, or this repository when it names none. */
-    const wantByRepo = new Map([...repos].map((repo) => [repo, new Set()]));
-    for (const [product, pd] of Object.entries(feed.products || {})) {
-      const repo = record.raw?.[product]?.repo || REPO;
+    /* THE TAGS THE FEED NAMES, PER REPOSITORY, RESOLVED PER ROW. A row carries the tag it points at and the
+       platform it belongs to, and the repository is the one THAT PLATFORM names - one string for most products,
+       one per platform for a product like MAJLIS whose Android APK publishes from aethon-desktop while its
+       desktop rows publish from majlis-desktop. Reading one repository per product was the shape that refused
+       the whole tree on 2026-12-31 once the record carried the split (run 4745, "invalid recorded repository:
+       [object Object]"); it would also have compared an Android row with the desktop list if the object had
+       been stringified instead of thrown. Every repository a product can be read from is still listed, so a
+       product with no rows on one of its platforms is read rather than skipped. */
+    const wantByRepo = new Map();
+    const addWant = (repo, tag) => {
       if (!wantByRepo.has(repo)) wantByRepo.set(repo, new Set());
-      for (const row of Object.values((pd && pd.platforms) || {})) {
-        if (row && typeof row === 'object' && row.tag) wantByRepo.get(repo).add(row.tag);
+      if (tag) wantByRepo.get(repo).add(tag);
+    };
+    for (const product of Object.keys(feed.products || {})) {
+      for (const repo of repoList(product, record.raw, REPO)) addWant(repo);
+      for (const [platform, row] of Object.entries((feed.products[product] && feed.products[product].platforms) || {})) {
+        addWant(repoOf(product, platform, record.raw, REPO), row && typeof row === 'object' ? row.tag : null);
       }
     }
-    releases = Object.fromEntries(await Promise.all([...repos].map(async (repo) => [repo, await readRepoReleasesBounded(repo, wantByRepo.get(repo))])));
+    releases = Object.fromEntries(await Promise.all([...wantByRepo].map(async ([repo, want]) => [repo, await readRepoReleasesBounded(repo, want)])));
   }
 } catch (e) {
   console.error(`COULD-NOT-RUN: ${e.message}. No feed row was compared with a release.`);
