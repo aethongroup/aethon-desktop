@@ -323,6 +323,10 @@ jobs:
                   adb pull /sdcard/gate2.xml /tmp/gate2.xml >/dev/null 2>&1 || true
                   REOPEN=$(python3 -c "import re;x=open('/tmp/gate2.xml',encoding='utf-8').read();print(' | '.join(t for t in re.findall(r'text=\"([^\"]+)\"',x)[:6]))" 2>/dev/null || echo '<none>')
                   echo "the gate reopened as: $REOPEN"
+                  # WHAT THE TRANSPORT ACTUALLY DID, from the app's own log: whether the server sent Set-Cookie, and what
+                  # the jar held at startup and after each answer (names and domains only - the app never logs a value).
+                  echo "--- the app's own lines about the session:"
+                  adb logcat -d 2>/dev/null | grep -E 'majlis.*(set-cookie|jar |cookie)' | tail -20 || true
                   echo "- gate reopened as: ${REOPEN:-<none>}" >> "$GITHUB_STEP_SUMMARY"
                 else
                   echo "COULD-NOT-RUN: after the join the home held no room card to reopen, so the server's own answer was not read back."
