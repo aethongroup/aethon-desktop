@@ -7439,8 +7439,8 @@ for (const [alias, target] of RENAMED) {
        that does not know why it is there, and a rule whose comment says the product used to be called
        Sentrix cannot. Measured before this changed: all seven /dl/sentrix/<os> paths were answered by the
        Worker's catch-all, so each click cost an invocation and the route watch reported them as unrouted. */
-    lines.push(`/dl/${alias}/${os} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
-    const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
+    lines.push(`/dl/${alias}/${os} ${directHref(repoOf(target, os), r.tag, r.file, r) || r.url} 302`);
+    const lt = latestRuleTarget(repoOf(target, os), r);
     if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${alias}/${os} ${lt} 302`);
   }  /* An updater that shipped before a rename asks /version/<old name>/<os>, and this tree only ever wrote
      the canonical documents. Measured 2026-12-14 15:46: datum-dl.pages.dev/version/sentrix/android answered
@@ -7494,9 +7494,9 @@ for (const product of allKeys()) {
     const r = resolved[target] && resolved[target][os];
     if (!r || !r.ok) continue;
     if (HELD_DL_PATHS.has(`${product}/${oldOs}`)) {
-      lines.push(`/dl/${product}/${oldOs} ${directHref(PRODUCTS[target].repo || REPO_DEFAULT, r.tag, r.file, r) || r.url} 302`);
+      lines.push(`/dl/${product}/${oldOs} ${directHref(repoOf(target, oldOs), r.tag, r.file, r) || r.url} 302`);
     }
-    const lt = latestRuleTarget(PRODUCTS[target].repo || REPO_DEFAULT, r);
+    const lt = latestRuleTarget(repoOf(target, os), r);
     if (EMIT_PER_PRODUCT_LATEST && lt) lines.push(`/latest/${product}/${oldOs} ${lt} 302`);
   }
 }
@@ -8429,7 +8429,7 @@ if (EMIT_PAIR_RULES) {
       const row = platforms[os];
       if (!row || typeof row !== 'object' || !row.tag || !row.url) continue;
       if (haveRule.has(`${product}/${os}`)) continue;
-      const href = directHref(PRODUCTS[product].repo || REPO_DEFAULT, row.tag, row.file, row) || row.url;
+      const href = directHref(repoOf(product), row.tag, row.file, row) || row.url;
       if (!boundTarget(href)) {
         console.log(`/dl/${product}/${os}: the served row names no address that carries the file (${href}), so this pair keeps the catch-all and gets no rule`);
         continue;
