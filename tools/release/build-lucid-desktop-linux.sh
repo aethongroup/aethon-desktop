@@ -11,6 +11,23 @@ set -e
 # used everywhere, so the class cannot come back one call site at a time.
 jqr() { jq -r "$@" | tr -d '\r'; }
 
+# THE BUILD WRITES ITS OWN LOG, AND RE-EXECS ITSELF ONCE SO THE LOG IS THE WHOLE BUILD. The service keeps only a
+# tail of a job's output - the panel that reads it showed the last ~5.5k characters - so a failure that happens
+# before that window is gone by the time anyone looks, which is how two causes in a row were guessed wrong. A log
+# this script names is on the runner whether the service kept the output or not. The re-exec is what makes it
+# complete: it starts at the top of the real work, so the lines bash prints when this dies are in the file too.
+# If the log cannot be written the build runs anyway and says so: a log is evidence, not a precondition.
+if [ -z "${LUCID_BUILD_LOG:-}" ]; then
+  export LUCID_BUILD_LOG="${RUNNER_TEMP:-/tmp}/lucid-build-linux.log"
+  if : > "$LUCID_BUILD_LOG" 2>/dev/null; then
+    echo "build log: $LUCID_BUILD_LOG (this run records its whole output there)"
+    bash -c 'set -o pipefail; bash "$0" "$@" 2>&1 | tee -a "$LUCID_BUILD_LOG"; exit "${PIPESTATUS[0]}"' "$0" "$@"
+    exit $?
+  else
+    echo "COULD-NOT-RUN: cannot write the build log at $LUCID_BUILD_LOG, so this run's output exists only where the service keeps it"
+  fi
+fi
+
 # The rename check, as a function so its two refusals can be driven from a fixture instead of only from a
 # real package. A checker that cannot fail must stop the build before its verdict is trusted - the one that
 # lived on gate-lucid-v58-desktop could not fail, because its allow-list was compiled case-insensitively and
