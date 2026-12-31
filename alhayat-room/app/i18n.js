@@ -584,19 +584,22 @@ window.I18N = {
    the singular accusative (درسًا), one is singular, two is the dual, and a hundred and above is singular again.
    Above a hundred the noun agrees with the last two digits, which is why 101 is singular and 102 is the dual.
    ZERO IS THE SIXTH POINT: «0 دروس» is a numeral beside a plural, which Arabic does not write, so zero takes the
-   singular. English and French only split at one. The sets are the app's own words, not a transliteration of an
-   English plural. */
+   singular. English and French only split at one.
+   THE REGISTER IS THE APP'S OWN, AND THE APP SPEAKS EGYPTIAN. Its strings say «مش عارف أحفظ الاسم»، «اتأكد من النت»،
+   «خلصت تمارين الدرس»، so the nouns here are Egyptian too: دقايق and رسايل and أعضاء, and above ten the bare
+   singular - «70 درس» - not the fusha accusative «70 درسًا». A table half in fusha and half in colloquial is the
+   mixed register main caught on 2026-12-31 (a student read «3 دروس» beside «3 دقايق» on one screen). */
 const NUM = {
   ar: {
-    lesson:   { one: 'درس',     two: 'درسين',     few: 'دروس',   many: 'درسًا' },
-    exercise: { one: 'تمرين',   two: 'تمرينين',   few: 'تمارين', many: 'تمرينًا' },
-    minute:   { one: 'دقيقة',   two: 'دقيقتين',   few: 'دقايق',  many: 'دقيقةً' },
-    member:   { one: 'عضو',     two: 'عضوين',     few: 'أعضاء',  many: 'عضوًا' },
-    subject:  { one: 'مادة',    two: 'مادتين',    few: 'مواد',   many: 'مادةً' },
-    message:  { one: 'رسالة',   two: 'رسالتين',   few: 'رسايل',  many: 'رسالةً' },
-    word:     { one: 'كلمة',    two: 'كلمتين',    few: 'كلمات',  many: 'كلمةً' },
-    step:     { one: 'خطوة',    two: 'خطوتين',    few: 'خطوات',  many: 'خطوةً' },
-    answer:   { one: 'إجابة',   two: 'إجابتين',   few: 'إجابات', many: 'إجابةً' }
+    lesson:   { one: 'درس',     two: 'درسين',     few: 'دروس',   many: 'درس' },
+    exercise: { one: 'تمرين',   two: 'تمرينين',   few: 'تمارين', many: 'تمرين' },
+    minute:   { one: 'دقيقة',   two: 'دقيقتين',   few: 'دقايق',  many: 'دقيقة' },
+    member:   { one: 'عضو',     two: 'عضوين',     few: 'أعضاء',  many: 'عضو' },
+    subject:  { one: 'مادة',    two: 'مادتين',    few: 'مواد',   many: 'مادة' },
+    message:  { one: 'رسالة',   two: 'رسالتين',   few: 'رسايل',  many: 'رسالة' },
+    word:     { one: 'كلمة',    two: 'كلمتين',    few: 'كلمات',  many: 'كلمة' },
+    step:     { one: 'خطوة',    two: 'خطوتين',    few: 'خطوات',  many: 'خطوة' },
+    answer:   { one: 'إجابة',   two: 'إجابتين',   few: 'إجابات', many: 'إجابة' }
   },
   en: {
     lesson: { one: 'lesson', two: 'lessons', few: 'lessons', many: 'lessons' },
