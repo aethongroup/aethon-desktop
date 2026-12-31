@@ -1,0 +1,5 @@
+Add a workflow that tags the tree a payload holds
+
+The build takes branches and tags, never a commit sha. A payload packed from c96423d is not buildable once main has moved, which is what happened today: the payload held c96423d, main was 12a9aba3, and the build refused the pair.
+
+This reads packed_by_commit out of the payload manifest and tags that commit as lucid-tree-<sha7>. Nothing is typed by a person, and an existing tag pointing elsewhere is a refusal rather than a force. It runs as its own workflow so the same step works for a payload already published and can be called by the pack for a new one.
