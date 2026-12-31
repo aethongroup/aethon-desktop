@@ -15,7 +15,7 @@
 #   4. it sits before the last build step in the job, or after the first publish/upload step that
 #      follows that build - either way the check would be looking at nothing, or too late.
 set -u
-cd "$(dirname "$0")/../.." || exit 2
+cd "$(dirname "$0")/../.." || { echo "CALLED WRONG (exit 2): this script could not reach the repo root from $(dirname "$0"), so no path it holds means anything" >&2; exit 2; }
 DOC=tools/release/signing-identity.md
 FAIL=0
 # A GATE THAT DOES NOT KNOW AN INSTRUMENT IS NOT REPORTING A DEFECT. Until 2026-12-25 this counter did not exist and
