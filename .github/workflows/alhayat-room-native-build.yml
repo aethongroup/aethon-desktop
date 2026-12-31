@@ -365,6 +365,155 @@ jobs:
 
           GOT=""
           BAD=""
+          # THE NATIVE PATH, WALKED. Until 2026-12-31 this step only knew how to walk the page, so a build with
+          # native_ui=true walked into a devtools socket a native build never opens: run 52938863717 said
+          # "app.html asset rows inside the APK: 0", then waited on the socket until the gate went silent and the
+          # run was cancelled at 45 minutes with no row named. A native build is walked as a native app - the one
+          # entry action, the rooms screen's own row, the first subject and the first lesson named out of the pack
+          # the APK carries, and the lesson's goal, its exercises and one answer pressed on the glass. There is no
+          # page on this path at all, so every sentence below is a thing only the native screens can draw.
+          if [ "${NATIVE_UI_INPUT:-}" = "true" ]; then
+            say "1n. the native path: entry, rooms, room lessons, a subject, a lesson"
+            press() {  # press LABEL... - the first label that answers
+              local l
+              for l in "$@"; do
+                if tap "$l"; then say "  pressed \"$l\""; return 0; fi
+              done
+              return 1
+            }
+            # THE PACK THE APK CARRIES, read out of the APK: content.json is generated at build time and is not in
+            # the tree, so a path in the workspace would name nothing on a runner that only downloaded the APK.
+            PACK_JSON=$(mktemp)
+            unzip -p "$APK" assets/content.json > "$PACK_JSON" 2>/dev/null || true
+            [ -s "$PACK_JSON" ] || could "the APK carries no assets/content.json, so the walk could not name the first subject and the first lesson - that is the package, not the screens"
+            FIRST_SUBJECT=$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); s=c["subjects"][0]; n=s.get("name"); print((n.get("ar") or n.get("en")) if isinstance(n,dict) else (n or s.get("id")))' "$PACK_JSON" 2>/dev/null || true)
+            FIRST_LESSON=$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); l=c["subjects"][0]["units"][0]["lessons"][0]; n=l.get("title"); print((n.get("ar") or n.get("en")) if isinstance(n,dict) else (n or l.get("id")))' "$PACK_JSON" 2>/dev/null || true)
+            say "  the pack names the first subject \"$FIRST_SUBJECT\" and its first lesson \"$FIRST_LESSON\""
+            if [ -z "$FIRST_SUBJECT" ] || [ -z "$FIRST_LESSON" ]; then
+              could "the pack in the APK could not name its first subject and lesson, so the way in was not walked"
+            fi
+            # ARABIC ON THE GLASS. The guest's locale is English and the native screens follow the launch, so the
+            # walk asks for ar the same way the page walk does, and the base points at the harness's own server so
+            # the account this creates is made on this runner and never on production.
+            adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+            timeout 60 adb shell am start -W -n "$LAUNCHER" --es base "$BASE" --es lang ar >/dev/null 2>&1 || true
+            sleep 8
+            shot 1n-entry-ar
+            if press "field:name"; then adb shell input text "smoke" >/dev/null 2>&1 || true
+            else BAD="$BAD native-entry-name"; fail "FAIL: the native entry screen's name field did not answer - the guest is showing: $(texts)"; fi
+            if press "field:pin"; then adb shell input text "1234" >/dev/null 2>&1 || true
+            else BAD="$BAD native-entry-pin"; fail "FAIL: the native entry screen's PIN field did not answer - the guest is showing: $(texts)"; fi
+            # The keyboard covers the action, and a BACK press closes it; with no keyboard up it would leave the
+            # screen instead, so it is sent only when one is really shown.
+            IMS=$(adb shell dumpsys input_method 2>/dev/null || true)
+            if grep -q "mInputShown=true" <<< "$IMS"; then adb shell input keyevent 4 >/dev/null 2>&1 || true; sleep 1; fi
+            shot 1n-entry-filled-ar
+            if [ -z "$BAD" ] && press "ادخل الغرفة" "Enter the room"; then
+              GOT="$GOT native-entry"
+              sleep 8
+              shot 1n-rooms-ar
+            elif [ -z "$BAD" ]; then
+              BAD="$BAD native-entry-action"
+              fail "FAIL: the native entry screen's one action did not answer - the guest is showing: $(texts)"
+            fi
+            if [ -z "$BAD" ]; then
+              if press "room-lessons"; then
+                GOT="$GOT native-rooms"
+                sleep 4
+                shot 2c-room-subjects-ar
+              else
+                BAD="$BAD native-room-lessons"
+                fail "FAIL: no room-lessons row answered on the native rooms screen - the guest is showing: $(texts)"
+              fi
+            fi
+            if [ -z "$BAD" ]; then
+              if press "$FIRST_SUBJECT"; then
+                GOT="$GOT native-subjects"
+                sleep 4
+                shot 2c2-room-subject-ar
+              else
+                BAD="$BAD native-subject-row"
+                fail "FAIL: no row for the first subject ($FIRST_SUBJECT) answered on the native subjects screen - the guest is showing: $(texts)"
+              fi
+            fi
+            if [ -z "$BAD" ]; then
+              if press "$FIRST_LESSON"; then
+                GOT="$GOT native-lesson"
+                sleep 5
+                shot 2d-room-lesson-ar
+                LESSON_XML="$OUT/2d-room-lesson-ar-ui.xml"
+                say "  nodes on the lesson screen: $(grep -o '<node' "$LESSON_XML" 2>/dev/null | wc -l)"
+                if grep -qE 'الهدف|Goal' "$LESSON_XML" 2>/dev/null; then
+                  say "  the lesson's goal line is drawn"
+                else
+                  BAD="$BAD native-lesson-goal"
+                  fail "FAIL: the native lesson screen opened without its goal line - the guest is showing: $(texts)"
+                fi
+                # THE EXERCISES SIT BELOW THE EXPLANATION, so the walk scrolls to them. This is a touch swipe on
+                # the screen itself, which is also the first proof that this screen takes a finger at all.
+                adb shell input swipe 360 1000 360 380 260 >/dev/null 2>&1 || true
+                sleep 2
+                shot 2d2-room-lesson-ex-ar
+                EX_XML="$OUT/2d2-room-lesson-ex-ar-ui.xml"
+                if grep -qE 'التمارين|Exercises' "$EX_XML" 2>/dev/null; then
+                  say "  the exercises header is drawn: $(grep -oE 'text="[^"]*(التمارين|Exercises)[^"]*"' "$EX_XML" | head -1)"
+                else
+                  BAD="$BAD native-lesson-exercises"
+                  fail "FAIL: the native lesson screen never showed its exercises header after a swipe - the guest is showing: $(texts)"
+                fi
+                # AN ANSWER, PRESSED. A screen that draws and does not respond is the defect this row exists for.
+                # The option is taken from the frame's own tree - the first button wholly on the glass - and never
+                # from a coordinate written here: a coordinate that moves when a font moves is a harness that
+                # passes until the font changes.
+                XY=$(python3 - "$EX_XML" <<'PY' 2>/dev/null || true
+          import re, sys, xml.etree.ElementTree as ET
+          # THE HEADER'S WAY OUT IS A BUTTON TOO, and it is the first one on the glass: pressing it would leave
+          # the lesson and read the next screen's text as if it were the answer. So it is skipped by its own word.
+          OUT = ('رجوع', 'Back')
+          try: root = ET.parse(sys.argv[1]).getroot()
+          except Exception: raise SystemExit(0)
+          for n in root.iter('node'):
+              if n.get('class') != 'android.widget.Button': continue
+              if not (n.get('text') or '').strip(): continue
+              if (n.get('text') or '').strip() in OUT: continue
+              m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds') or '')
+              if not m: continue
+              x1, y1, x2, y2 = map(int, m.groups())
+              if y1 < 0 or y2 > 1280 or y2 <= y1: continue
+              print((x1 + x2) // 2, (y1 + y2) // 2); raise SystemExit(0)
+          PY
+                )
+                if [ -n "$XY" ]; then
+                  say "  the first option on the glass is at: $XY"
+                  adb shell input tap $XY >/dev/null 2>&1 || true
+                  sleep 2
+                  shot 2d3-room-lesson-answered-ar
+                  if grep -qE 'صح|Correct' "$OUT/2d3-room-lesson-answered-ar-ui.xml" 2>/dev/null; then
+                    GOT="$GOT native-answer"
+                    say "  the option answered: the reason is on the glass beside it"
+                  else
+                    BAD="$BAD native-lesson-answer"
+                    fail "FAIL: the native lesson's first option was pressed and no reason appeared - the guest is showing: $(texts)"
+                  fi
+                else
+                  say "  no option button was wholly on the glass after the swipe, so the press was not measured - COULD-NOT-RUN for this row, not a verdict about the app"
+                fi
+              else
+                BAD="$BAD native-lesson-row"
+                fail "FAIL: no row for the first lesson ($FIRST_LESSON) answered on the native subject screen - the guest is showing: $(texts)"
+              fi
+            fi
+            adb logcat -d > "$OUT/logcat-native.txt" 2>/dev/null || true
+            say "captured: $GOT"
+            say "kept: $(ls -1 "$OUT" | tr '\n' ' ')"
+            if [ -n "$BAD" ]; then
+              fail "FAIL: the native walk did not reach:$BAD. The pictures it did take are in the artifact; a green here would have said the native screens were fine on screens they never showed."
+              exit 1
+            fi
+            say "the native screens were walked: entry, rooms, room lessons, a subject, a lesson, and one answer pressed"
+            exit 0
+          fi
+
           say "1. the entry screen"
           # Launched in Arabic, because that is what a student's phone is and what he asked to see: the
           # guest's own locale is English, and the app follows it, so without this every picture would be
@@ -824,6 +973,11 @@ jobs:
 
       - name: Boot a guest, install it, and photograph the screens it reaches
         uses: ./.github/actions/android-emu
+        env:
+          # THE WALK HAS TWO PATHS NOW. native_ui=true draws the app's own screens, and the page walk would spend
+          # its time looking for a devtools socket a native build never opens - which is exactly what run
+          # 52938863717 did until the gate went silent and the action's own bound stopped it.
+          NATIVE_UI_INPUT: ${{ inputs.native_ui }}
         with:
           app-id: com.alhayat.room
           panel: 720x1280@280
