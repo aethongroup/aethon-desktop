@@ -59,7 +59,7 @@ if [ "${1:-}" = "--self-test" ]; then
 #!/bin/sh
 out=""
 while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; *) shift ;; esac; done
-[ -n "$out" ] || exit 2
+[ -n "$out" ] || { echo "CALLED WRONG (exit 2): the curl stub was given no -o <path>, and a fixture copy needs one" >&2; exit 2; }
 cp "$CURL_FIXTURE" "$out"
 CURLSTUB
   chmod +x "$ST/bin/curl"
