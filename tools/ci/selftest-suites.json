@@ -524,6 +524,7 @@
     "tools/ci/vault-file-check.sh",
     "tools/ci/verdict-ledger.sh",
     "tools/ci/version-literal-defaults.test.sh",
+    "tools/ci/workflow-block-syntax.py",
     "tools/ci/workflow-checkout-guard.sh",
     "tools/ci/workflow-env-reads.py",
     "tools/ci/workflow-exit-tail.py",
