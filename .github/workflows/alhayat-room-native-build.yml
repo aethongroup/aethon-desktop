@@ -651,8 +651,18 @@ jobs:
           # and the footer. The instrument asks the page where the nth edit field is and taps its own centre, and
           # then reads the value back out of the same node, so "the text landed" is measured and not assumed.
           if python3 tools/android/tap-text.py --edit 0 --tap --timeout 12; then
+            # THE FIELD TAKES FOCUS BEFORE IT TAKES TEXT. Run 52967077255 tapped the field, typed at once, and read
+            # an empty value back while the dump showed the field focused - the page had not finished with the tap
+            # when the keys arrived. So the keys wait a second, and the value is read back until it is the name,
+            # bounded, rather than once and assumed.
+            sleep 1
             adb shell input text "smoke" >/dev/null 2>&1 || true
-            NAMED=$(python3 tools/android/tap-text.py --edit 0 --value --timeout 12 2>/dev/null || true)
+            NAMED=""
+            for _ in 1 2 3 4 5 6; do
+              NAMED=$(python3 tools/android/tap-text.py --edit 0 --value --timeout 12 2>/dev/null || true)
+              [ "$NAMED" = "smoke" ] && break
+              sleep 1
+            done
             say "  the name field says: ${NAMED:-<empty>}"
             [ "$NAMED" = "smoke" ] || { BAD="$BAD name-field"; fail "FAIL: the page's name field did not take the name - it says ${NAMED:-<empty>}"; }
           else
@@ -660,8 +670,14 @@ jobs:
             fail "FAIL: the page's first edit field did not answer - the guest is showing: $(texts)"
           fi
           if python3 tools/android/tap-text.py --edit 1 --tap --timeout 12; then
+            sleep 1
             adb shell input text "1234" >/dev/null 2>&1 || true
-            PINNED=$(python3 tools/android/tap-text.py --edit 1 --value --timeout 12 2>/dev/null || true)
+            PINNED=""
+            for _ in 1 2 3 4 5 6; do
+              PINNED=$(python3 tools/android/tap-text.py --edit 1 --value --timeout 12 2>/dev/null || true)
+              [ "$PINNED" = "1234" ] && break
+              sleep 1
+            done
             say "  the PIN field says: ${PINNED:-<empty>}"
             [ "$PINNED" = "1234" ] || { BAD="$BAD pin-field"; fail "FAIL: the page's PIN field did not take the PIN - it says ${PINNED:-<empty>}"; }
           else
