@@ -42,6 +42,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { cellVerdict } from './i18n-cell-rules.mjs';
+import { bundlePath, readBundle } from './i18n-bundle.mjs';
 
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 const opt = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
@@ -90,15 +91,49 @@ export function readPacks(dir) {
       if (j && typeof j === 'object' && !Array.isArray(j)) packs[code] = j; else skipped.push(f);
     } catch { skipped.push(f); }
   }
-  return { packs, found, skipped };
+  /* A BUNDLE IS ONE FILE THAT HOLDS EVERY LOCALE, and its filename is not a locale code, so the loop above skips it.
+     sentrix-desk-src/src/ui is that shape: i18n-all.json, 96 locales and 35,928 cells in one document. Until this, the
+     queue for that product could not be counted at all - the preflight printed "no readable pack here" and the run fell
+     back to the narrower "value still equals its key" set, so two runs could look like progress on the same narrow set
+     while the real backlog was never measured (run 53014921336: 20 cells filled, 36 locales never asked). Read through
+     the module the tree check already uses, so two tools cannot disagree about what the bundle says. */
+  let bundle = false;
+  if (!Object.keys(packs).length) {
+    const bp = bundlePath(dir);
+    if (bp) {
+      /* The loop above already counted this file and named it "not a locale pack". It is one now, so the two statements
+         stop contradicting each other: read 96 pack(s), 1 pack file found, nothing skipped. */
+      const at = skipped.indexOf(path.basename(bp));
+      if (at >= 0) skipped.splice(at, 1);
+      try {
+        const { parsed } = readBundle(bp);
+        for (const [code, pack] of Object.entries(parsed)) {
+          if (META(code) || !pack || typeof pack !== 'object' || Array.isArray(pack)) continue;
+          packs[code] = pack;
+        }
+        bundle = Object.keys(packs).length > 0;
+      } catch (e) {
+        skipped.push(path.basename(bp) + ' (unreadable: ' + e.message + ')');
+      }
+    }
+  }
+  return { packs, found, skipped, bundle };
 }
 
 /* The source list: what the product actually asks for. An asked-for file is the narrower, more honest list (it is
    what the shell calls for, not what a pack happens to contain), so when it is given it wins, intersected with the
    English pack because a key the English pack does not carry cannot be written from it. */
-export function slotsFor({ packs, asked, echo = true, wrong = true, cats = null }) {
+export function slotsFor({ packs, asked, echo = true, wrong = true, cats = null, bundle = false }) {
   const en = packs.en || {};
-  const enKeys = Object.keys(en).filter((k) => !META(k));
+  /* A BUNDLE WITH NO en SECTION. This product's keys ARE the English sentences (" failed in 24h", " or press New for an
+     empty workflow."), so the bundle has no source section to point at and its own keys are the statement of what it
+     asks for. The union across the locales it carries, sorted, so the list is the same on every run. */
+  const bundleKeys = () => {
+    const seen = new Set();
+    for (const pack of Object.values(packs)) for (const k of Object.keys(pack)) if (!META(k)) seen.add(k);
+    return [...seen].sort();
+  };
+  const enKeys = (bundle && !Object.keys(en).length) ? bundleKeys() : Object.keys(en).filter((k) => !META(k));
   const askedKeys = asked && Array.isArray(asked.keys) ? asked.keys.filter((k) => typeof k === 'string' && !META(k)) : null;
   /* THE KEY SPACE IS THE EN PACK, NOT A DERIVED LIST OF IT. Measured 2026-12-24: the asked-for list named 1,146 of
      ORBIT's keys and the en pack defined 1,257, and the keys the list did not name included the three surf labels -
@@ -148,7 +183,7 @@ export function slotsFor({ packs, asked, echo = true, wrong = true, cats = null 
     stat.missing += missing; stat.carriedEnglish += carried;
     if (keys.length) out[code] = keys;
   }
-  return { slots: out, source, sourceKind: askedKeys ? 'the asked-for list' : 'the en pack', stat };
+  return { slots: out, source, sourceKind: askedKeys ? 'the asked-for list' : (bundle && !Object.keys(en).length) ? "the bundle's own keys (it carries no en section)" : 'the en pack', stat };
 }
 
 function main() {
@@ -156,13 +191,16 @@ function main() {
   const out = opt('out');
   if (!tree) { console.error('COULD-NOT-RUN: --tree <pack directory> is required'); process.exit(3); }
   if (!fs.existsSync(tree)) { console.error(`COULD-NOT-RUN: ${tree} does not exist, so nothing was read`); process.exit(3); }
-  const { packs, found, skipped } = readPacks(tree);
+  const { packs, found, skipped, bundle } = readPacks(tree);
   const codes = Object.keys(packs);
   /* HOW MANY IT READ BESIDE HOW MANY IT FOUND. A tool that read nothing and a tool that read everything and found
      nothing are different facts, and a count alone cannot tell them apart. */
   console.log(`read ${codes.length} pack(s) in ${tree}, ${found} pack file(s) found` + (skipped.length ? `, ${skipped.length} skipped (not a locale pack: ${skipped.slice(0, 5).join(' ')})` : ''));
   if (!codes.length) { console.error('COULD-NOT-RUN: no readable pack here, so no slot list was written'); process.exit(3); }
-  if (!packs.en) { console.error('COULD-NOT-RUN: no en pack in this tree, so there is no statement of what the product asks for'); process.exit(3); }
+  /* A BUNDLE CARRIES ITS OWN KEY SPACE, so the missing en section is not a missing statement of what the product asks
+     for: it is a different way of saying the same thing. A directory of per-locale packs still needs its en pack, and
+     still refuses without one. */
+  if (!packs.en && !bundle) { console.error('COULD-NOT-RUN: no en pack in this tree, so there is no statement of what the product asks for'); process.exit(3); }
   let asked = null;
   const askedFile = opt('asked');
   if (askedFile) {
@@ -175,12 +213,14 @@ function main() {
   let cats = null;
   try { cats = JSON.parse(fs.readFileSync(path.join(path.dirname(path.resolve(tree)), 'tools', 'plural-categories.json'), 'utf8')).locales || null; }
   catch (e) { cats = null; }
-  const { slots, source, sourceKind, stat } = slotsFor({ packs, asked, echo: echoOn, cats });
+  const { slots, source, sourceKind, stat } = slotsFor({ packs, asked, echo: echoOn, cats, bundle });
   const locales = Object.keys(slots).length;
+  /* A bundle has no en pack to leave out, so the total it is compared against is every code it read, not that minus one. */
+  const localeTotal = codes.filter((c) => c !== 'en').length;
   const cells = Object.values(slots).reduce((n, a) => n + a.length, 0);
   console.log(`source: ${source.length} key(s) from ${sourceKind}` + (stat.askedNotInSource || stat.sourceNotAsked ? ` - the asked-for list names ${stat.askedNotInSource} key(s) the pack does not define and misses ${stat.sourceNotAsked} the pack does; the pack wins` : ''));
   if (stat.notApplicable) console.log(`left out: ${stat.notApplicable} plural form(s) a locale does not have, so no fill is asked to buy a form that language will never draw`);
-  console.log(`slots: ${cells} cell(s) across ${locales} of ${codes.length - 1} locale(s) - ${stat.missing} key(s) the pack does not carry, ${stat.echo} cell(s) whose value still equals its key, ${stat.wrong} cell(s) whose value cannot be an answer to its English source` + (stat.wrong ? ` (${Object.entries(stat.wrongWhy).map(([k, n]) => k + ' ' + n).join(', ')})` : '') + (echoOn ? '' : ' (the echoed cells are counted and left out of the list: --echo off)'));
+  console.log(`slots: ${cells} cell(s) across ${locales} of ${localeTotal} locale(s) - ${stat.missing} cell(s) on a key the pack does not carry, ${stat.echo} cell(s) whose value still equals its key, ${stat.wrong} cell(s) whose value cannot be an answer to its English source` + (stat.wrong ? ` (${Object.entries(stat.wrongWhy).map(([k, n]) => k + ' ' + n).join(', ')})` : '') + (echoOn ? '' : ' (the echoed cells are counted and left out of the list: --echo off)'));
   if (stat.noSource) console.log(`limit: ${stat.noSource} cell(s) sit on a key the en pack carries no value for, so no fill can write them; that is the product's debt, not this queue's`);
   /* STATED, NOT HIDDEN: what this list does not carry. */
   console.log(`limit: ${stat.carriedEnglish} cell(s) carry the English text in a pack whose keys are ids; they are the survivors gate's debt and are not in this list`);
@@ -215,6 +255,23 @@ function selftest() {
   fs.unlinkSync(path.join(dir, 'en.json'));
   const r3 = run([]);
   ok(r3.status === 3 && /COULD-NOT-RUN/.test(r3.stderr), 'a tree with no en pack exits 3 and says why');
+  /* A BUNDLE WITH NO en SECTION: the shape sentrix-desk-src/src/ui has. The keys are the English sentences, so the
+     bundle's own keys are the source, and the queue is the cell that still equals its key plus the key a locale does
+     not carry at all. Before this the same tree exited 3 with "no readable pack here". */
+  const bdir = fs.mkdtempSync(path.join(os.tmpdir(), 'slotlist-bundle-'));
+  fs.writeFileSync(path.join(bdir, 'i18n-all.json'), JSON.stringify({
+    nl: { 'Hello there': 'Hallo daar', Save: 'Save', Open: 'Openen' },
+    la: { 'Hello there': 'Salve', Open: 'Aperi' },
+  }));
+  const bOut = path.join(bdir, 'slots.json');
+  const rb = spawnSync(process.execPath, [process.argv[1], '--tree', bdir, '--out', bOut], { encoding: 'utf8' });
+  ok(rb.status === 0 && /read 2 pack\(s\)/.test(rb.stdout), 'a bundle with no en pack is read as packs, not skipped as a file nobody meant');
+  const sb = JSON.parse(fs.readFileSync(bOut, 'utf8'));
+  ok(JSON.stringify(sb.nl) === JSON.stringify(['Save']), "a bundle's queue carries the cell that still equals its key");
+  ok(JSON.stringify(sb.la) === JSON.stringify(['Save']), "and the key a locale does not carry at all, taken from the bundle's own key space");
+  ok(/the bundle's own keys/.test(rb.stdout), 'and it says which key space it used rather than calling it an en pack');
+  fs.rmSync(bdir, { recursive: true, force: true });
+
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'slotlist-empty-'));
   const r4 = spawnSync(process.execPath, [process.argv[1], '--tree', empty, '--out', outFile], { encoding: 'utf8' });
   ok(r4.status === 3 && /read 0 pack\(s\) .*, 0 pack file\(s\) found/.test(r4.stdout), 'a tree with nothing in it exits 3 and says it read nothing');
