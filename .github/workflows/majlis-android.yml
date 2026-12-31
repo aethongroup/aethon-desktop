@@ -251,6 +251,13 @@ jobs:
             SET_ACCENT=$(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-home-settled.png" 0c6b4f 12 2>/dev/null | sed -n 's/.*share=\([0-9.]*\).*/\1/p' || true)
             echo "settled home: field share ${SET_FIELD:-<none>}, accent share ${SET_ACCENT:-<none>} (a loading screen is field 0.8860, accent 0.0056; a filled home carries room cards and its accent share is higher)"
             echo "- settled home: field ${SET_FIELD:-<none>}, accent ${SET_ACCENT:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+            # THE BOTTOM OF THE LIST. The insets are applied once on NativeRoot, so the scrolling page should end above the
+            # navigation bar and the last room should be reachable in full. That is a claim about a scroll position, so it
+            # is photographed at the end of the scroll rather than argued from the code.
+            for i in 1 2 3 4 5 6; do adb shell input swipe 540 1400 540 500 120 >/dev/null 2>&1; done
+            sleep 2
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-home-bottom.png" || true
+            echo "bottom frame captured: $(stat -c%s "$GITHUB_WORKSPACE/majlis-home-bottom.png" 2>/dev/null || echo 0) bytes"
             # Two more states, captured while the network is still up so the screen has content to show. These are
             # evidence frames, not gates: a wrong theme or a wrong direction is something a person reads off the picture,
             # and this step says what it asked for and what it got rather than inventing a colour floor for it.
