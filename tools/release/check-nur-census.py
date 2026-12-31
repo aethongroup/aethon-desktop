@@ -56,7 +56,19 @@ import sys
 import tempfile
 
 META = lambda k: k.startswith('_')
-SKIP = ('census', 'chrome-keys', 'index')
+# Files in i18n/ that are documents ABOUT the packs rather than packs: the census itself, the asked-key
+# list, the language index, and coverage.json - a three-cell report derived from the census, which app.js
+# reads to show how much of the chrome each language answers. Measured: run 53015972100 on 2026-12-31 read
+# 95 packs of 98 JSON files and refused the package with "coverage: the pack is in the package and the census
+# has no row for it", naming a derived report as an untranslated language.
+#
+# This list is now belt to the index's braces, not the only guard: read_packs() asks the same question the
+# census writer asks - is this code one the app offers as a language - so a document cannot become a language
+# whatever it is called. The names stay because they cost nothing and because a tree with no index.json falls
+# back to the shape rule, where a name is still the only thing that can tell a three-cell report from a pack.
+# A skip list nobody can explain is how the next person adds a fifth entry for a real pack: if you add one,
+# say here what the file is and why it is not a language.
+SKIP = ('census', 'chrome-keys', 'index', 'coverage')
 # English is the key space, not a translation: en.json is 327 cells that each echo their own key, so a row
 # for it would read "0 of 327 translated" and be true and useless at once. It is named `source` in the table
 # and never counted as a gap, because the census counts translations and English is the thing translated from.
@@ -77,7 +89,26 @@ def is_pack(d):
 
 
 def read_packs(i18n):
+    """Which files in i18n/ are packs, and which rule decided it.
+
+    The census writer - `node census_lang.js` in nur-web - never globs: it reads i18n/index.json and iterates
+    the language list there, so it cannot row a document by mistake. This verifier used to ask a different
+    question - does this file look like strings - and on 2026-12-31 it read i18n/coverage.json, a report
+    derived from the census, as a language with no row and refused the package. Naming that one file fixes
+    the case; asking the writer's question fixes the class. The shape rule stays as the fallback for a tree
+    that carries no index.json, and the caller prints which rule answered, because a tree verified by one
+    rule and a tree verified by the other must not read the same.
+    """
     found = sorted(glob.glob(os.path.join(i18n, '*.json')))
+    listed, rule = None, 'shape (no i18n/index.json in this tree, so a pack is whatever looks like one)'
+    try:
+        idx = load(os.path.join(i18n, 'index.json'))
+        codes = [L.get('code') for L in (idx.get('languages') or []) if isinstance(L, dict) and L.get('code')]
+        if codes:
+            listed = set(codes)
+            rule = 'index (i18n/index.json lists %d language(s))' % len(codes)
+    except (OSError, ValueError):
+        pass
     packs = {}
     for path in found:
         code = os.path.basename(path)[:-5]
@@ -87,9 +118,13 @@ def read_packs(i18n):
             d = load(path)
         except (OSError, ValueError):
             continue
-        if is_pack(d):
-            packs[code] = d
-    return packs, found
+        if listed is not None:
+            if code not in listed:
+                continue
+        elif not is_pack(d):
+            continue
+        packs[code] = d
+    return packs, found, rule
 
 
 def counts(d, chrome):
@@ -182,12 +217,15 @@ def self_test():
             {'code': 'yy', 'path': 'i18n/yy.json', 'keys': 3, 'prose': 0, 'chrome_covered': 3},
             {'code': 'zz', 'path': None, 'keys': 0, 'unfilled': True},
         ]})
-        packs, _ = read_packs(i18n)
+        packs, _, rule = read_packs(i18n)
         chrome = load(os.path.join(i18n, 'chrome-keys.json'))['keys']
         census = load(os.path.join(i18n, 'census.json'))
         fails = []
 
+        counted = [0]
+
         def want(label, got, expected):
+            counted[0] += 1
             if got != expected:
                 fails.append('%s: expected %r, got %r' % (label, expected, got))
 
@@ -214,19 +252,55 @@ def self_test():
 
         # And the shape that made this file worth writing: a pack holding the English key in every cell reads 0.
         w('zz.json', {k: k for k in keys})
-        packs, _ = read_packs(i18n)
+        packs, _, rule = read_packs(i18n)
         row_for(census['packs'], 'zz')['chrome_covered'] = 3
         echo_findings = compare(packs, census['packs'], chrome)
         want('a pack that echoes English is refused twice: its cell count and its coverage', len(echo_findings), 2)
         want('and the coverage finding says it answers 0', any('answers 0' in f for f in echo_findings), True)
 
+        # The shape that failed a real run: a derived document sitting among the packs. coverage.json is three
+        # cells derived from the census, and a verifier that reads it as a language refuses every package.
+        w('coverage.json', {'note': 'derived from the census', 'generated_from': '2026-12-31',
+                            'languages': {'xx': {'covered': 3}}})
+        packs, _, rule = read_packs(i18n)
+        want('a derived document among the packs is not read as a pack', 'coverage' in packs, False)
+        # the fixture's zz pack is the echo case from the assertion above; bring its row back in line so the
+        # only thing left to disagree about is the document that is not a pack
+        zrow = row_for(census['packs'], 'zz')
+        zrow.update({'path': 'i18n/zz.json', 'keys': 3, 'prose': 0, 'chrome_covered': 0, 'unfilled': False})
+        want('and the check passes on a tree whose only extra file is that document',
+             compare(packs, census['packs'], chrome), [])
+        # The other direction of the same fix: a real pack with no row must still be refused, or the skip list
+        # above would be a way to silence the check rather than a way to name what is not a pack.
+        census['packs'] = [r for r in census['packs'] if r.get('code') != 'xx']
+        norow = compare(packs, census['packs'], chrome)
+        want('a real pack with no row is still refused', any(f.startswith('xx') and 'no row' in f for f in norow), True)
+
+        # The rule that chose the packs is reported, and the two rules must not read the same: a tree checked by
+        # the index and a tree checked by shape are different claims about what was verified.
+        want('a tree with no index.json reports the shape rule', rule.startswith('shape'), True)
+        w('big.json', {'Key number %d' % i: 'x' for i in range(300)})
+        shape_packs, _, _ = read_packs(i18n)
+        want('under the shape rule a 300-cell file is a pack', 'big' in shape_packs, True)
+        w('index.json', {'version': 1, 'note': 'the codes the app offers', 'languages': [
+            {'code': c} for c in ('en', 'xx', 'yy', 'zz')]})
+        index_packs, _, index_rule = read_packs(i18n)
+        want('a tree with index.json reports the index rule', index_rule.startswith('index'), True)
+        want('and a 300-cell file the app does not offer is not a pack', 'big' in index_packs, False)
+        want('while a listed code with a pack still is', 'xx' in index_packs, True)
+
         if fails:
             for line in fails:
                 print('SELFTEST FAIL: ' + line)
             return 1
-        print('SELFTEST OK: 11 assertions - the table names a pack with no file and a pack with no row instead of '
+        # The count is read from the assertions that ran, not typed: a sentence naming a number is wrong the
+        # first time someone adds a case and forgets the sentence.
+        print('SELFTEST OK: %d assertions - the table names a pack with no file and a pack with no row instead of '
               'counting them as zero, English is named as the source rather than a 0, a wrong census is refused '
-              'with each finding naming its pack, a correct one passes, and a pack that echoes the English reads 0')
+              'with each finding naming its pack, a correct one passes, a pack that echoes the English reads 0, '
+              'a derived document among the packs is not read as a language, an unlisted 300-cell file is not one '
+              'either when the index is there, a real pack with no row is still refused, and the rule that chose '
+              'the packs is named in the output' % counted[0])
         return 0
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -251,8 +325,8 @@ def main():
             print('COULD-NOT-RUN: %s is not in the package, so no row was compared' % path)
             return 3
 
-    packs, found = read_packs(i18n)
-    print('read %d pack(s) of %d JSON file(s) in %s' % (len(packs), len(found), i18n))
+    packs, found, rule = read_packs(i18n)
+    print('read %d pack(s) of %d JSON file(s) in %s - packs chosen by %s' % (len(packs), len(found), i18n, rule))
     if not packs:
         print('COULD-NOT-RUN: no pack in %s, so nothing was compared' % i18n)
         return 3
