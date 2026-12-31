@@ -709,6 +709,7 @@
     "tools/release/release-artifacts.mjs",
     "tools/release/release-body.mjs",
     "tools/release/replaced-asset-exemptions.test.mjs",
+    "tools/release/rewrite-body-callers.mjs",
     "tools/release/rollback-reason.sh",
     "tools/release/room-deploy-hold.test.mjs",
     "tools/release/room-parity-check.mjs",
