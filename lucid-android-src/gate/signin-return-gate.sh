@@ -224,14 +224,26 @@ ok "the throwaway account exists ($EMAIL); it is left standing as the record of 
 # input's centre is at 400,330 of the frame, which is 498 and 233 per thousand. A fraction that is not
 # re-read from a frame of the build under test is a guess with a decimal point.
 tap_frac() { adb_t shell input tap "$(( W * $1 / 1000 ))" "$(( H * $2 / 1000 ))"; }
+# TYPING TAKES TIME, AND A SHORT SLEEP EATS THE TEXT. Run 52969137620 typed 38 characters of email and the
+# field held "luc"; the password field held one character. Nothing was wrong with the field: `input text`
+# sends one event per character, and the TAB a second later cut the rest off. So the text goes in short
+# chunks with a pause after each, and the field is given time to finish before the next key.
+type_into() {  # type_into <text>
+  local rest=$1 chunk
+  while [ -n "$rest" ]; do
+    chunk=${rest:0:8}
+    adb_t shell input text "$chunk"
+    rest=${rest:8}
+    sleep 2
+  done
+  sleep 4
+}
 tap_frac 498 233
-sleep 2
-adb_t shell input text "$EMAIL"
-sleep 1
+sleep 3
+type_into "$EMAIL"
 adb_t shell input keyevent 61     # TAB: the next field, without a tap that the keyboard would have moved
-sleep 1
-adb_t shell input text "$PW"
-sleep 1
+sleep 3
+type_into "$PW"
 shot return-02-typed
 adb_t shell input keyevent 66     # ENTER: the modal's own submit
 sleep 10
