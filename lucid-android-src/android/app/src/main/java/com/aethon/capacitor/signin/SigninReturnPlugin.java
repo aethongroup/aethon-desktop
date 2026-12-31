@@ -86,6 +86,50 @@ public class SigninReturnPlugin extends Plugin {
         return callbackShipped.booleanValue();
     }
 
+    /** The app's own auth schemes. lucid://auth and aethonlucid://auth are declared for VIEW in the
+     *  manifest, so the OS hands them to MainActivity; before 31 Dec 2026 nothing read them.
+     */
+    public static boolean isAuthUri(Uri url) {
+        if (url == null) return false;
+        String scheme = url.getScheme();
+        String host = url.getHost();
+        if (scheme == null || host == null) return false;
+        boolean schemeOk = "lucid".equals(scheme) || "aethonlucid".equals(scheme);
+        return schemeOk && "auth".equals(host);
+    }
+
+    /** Hand a custom-scheme URI to the page's own handler - the same entry the https callback uses, so
+     *  both arrivals end in window.DatumOAuth and the page keeps one story about what happened.
+     *
+     *  A URI with neither a code nor an error is delivered as a REFUSAL, not dropped: a person who taps a
+     *  stale sign-in link must see that it did not work. Measured on 1.10.184 (run 52968079348): both
+     *  schemes reached the running app and the screen was byte-identical afterwards - delivered and
+     *  silently dropped. That is the defect this method closes.
+     */
+    public static boolean deliverSchemeUri(com.getcapacitor.Bridge b, Uri url) {
+        if (b == null || b.getWebView() == null || url == null) return false;
+        String code = url.getQueryParameter("code");
+        String state = url.getQueryParameter("state");
+        String error = url.getQueryParameter("error");
+        final String js;
+        if (error != null && !error.isEmpty()) {
+            JSObject detail = new JSObject();
+            detail.put("error", error);
+            js = "window.DatumOAuth&&window.DatumOAuth.finishFailed&&window.DatumOAuth.finishFailed(" + detail.toString() + ")";
+        } else if (code != null && !code.isEmpty()) {
+            js = "window.DatumOAuth&&window.DatumOAuth.finishCode(" + JSObject.quote(code) + "," + JSObject.quote(state == null ? "" : state) + ")";
+        } else {
+            JSObject detail = new JSObject();
+            detail.put("error", "nothing_to_finish");
+            js = "window.DatumOAuth&&window.DatumOAuth.finishFailed&&window.DatumOAuth.finishFailed(" + detail.toString() + ")";
+        }
+        final android.webkit.WebView web = b.getWebView();
+        web.post(new Runnable() {
+            @Override public void run() { web.evaluateJavascript(js, null); }
+        });
+        return true;
+    }
+
     @Override
     public Boolean shouldOverrideLoad(Uri url) {
         if (redirectHost.isEmpty() || url == null) return null;
