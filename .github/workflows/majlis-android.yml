@@ -251,6 +251,22 @@ jobs:
             SET_ACCENT=$(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-home-settled.png" 0c6b4f 12 2>/dev/null | sed -n 's/.*share=\([0-9.]*\).*/\1/p' || true)
             echo "settled home: field share ${SET_FIELD:-<none>}, accent share ${SET_ACCENT:-<none>} (a loading screen is field 0.8860, accent 0.0056; a filled home carries room cards and its accent share is higher)"
             echo "- settled home: field ${SET_FIELD:-<none>}, accent ${SET_ACCENT:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+            # Two more states, captured while the network is still up so the screen has content to show. These are
+            # evidence frames, not gates: a wrong theme or a wrong direction is something a person reads off the picture,
+            # and this step says what it asked for and what it got rather than inventing a colour floor for it.
+            adb shell cmd uimode night yes >/dev/null 2>&1 || echo "COULD-NOT-RUN dark: cmd uimode refused on this image, so the dark frame is the light one and says so"
+            adb shell am force-stop app.majlis >/dev/null 2>&1
+            adb shell am start -n app.majlis/.MainActivity >/dev/null 2>&1
+            sleep 7
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-dark.png" || true
+            echo "dark frame: field share $(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-dark.png" f3f0e8 12 2>/dev/null | sed -n 's/.*share=\([0-9.]*\).*/\1/p' || echo '<none>') of the light field (a light screen reads ~0.87, a dark one reads near 0)"
+            adb shell cmd uimode night no >/dev/null 2>&1 || true
+            adb shell cmd locale set-app-locales app.majlis --locales ar >/dev/null 2>&1 || echo "COULD-NOT-RUN arabic: cmd locale refused to set an app locale on this image"
+            adb shell am force-stop app.majlis >/dev/null 2>&1
+            adb shell am start -n app.majlis/.MainActivity >/dev/null 2>&1
+            sleep 7
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-ar.png" || true
+            echo "arabic frame captured: $(stat -c%s "$GITHUB_WORKSPACE/majlis-ar.png" 2>/dev/null || echo 0) bytes"
             if [ ! -s "$GITHUB_WORKSPACE/majlis-first-screen.png" ]; then
               echo "COULD-NOT-RUN: the emulator produced no screenshot, so nothing proves what the app drew"
               exit 3
@@ -306,8 +322,6 @@ jobs:
               echo "PASS: with no network and no cache the app draws its own offline screen - its field (share $FIELD) and its accent (share $ACCENT, which is the topbar tile plus the retry button; a loading frame measures 0.0056 because it has no button). This reads the field and the accent, not the sentence or the button's label: those are in the frame for a person to read."
             else
               echo "FAIL: with no network and no cache the screen is not the app's own offline screen (field $FIELD, accent $ACCENT). A blank screen measures 0.0000 and 0.0000. The frames are majlis-offline-4s.png and majlis-offline-16s.png"
-              exit 1
-            fi
               exit 1
             fi
 
