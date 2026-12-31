@@ -4849,7 +4849,19 @@ jobs:
         env:
           SITE: ${{ env.SITE }}
           TAG: ${{ steps.rel.outputs.tag }}
-          BOUND_SECONDS: "1200"
+          # THE BOUND IS RAISED AND THE WRITER IS NAMED. 1200s was shorter than the writer's own latency:
+          # measured 2026-12-31, downloads-page run 52931897528 took 11 minutes and then went red on its
+          # readback, so a bound of 20 minutes times out on a healthy day and gets ignored on a bad one.
+          # BOUND_SECONDS is when the wait stops being patient; the hard bound is the ceiling it will not
+          # pass while a writer run is actually in flight.
+          BOUND_SECONDS: "1800"
+          HARD_BOUND_SECONDS: "3600"
+          # The writer is asked, by name, what it was doing when the wait gives up. Without this the sentence
+          # blamed "the writer has not published a generation" in the one case where the writer had run and
+          # failed, which sends a reader to wait for work that is already finished.
+          WAIT_REPO: ${{ github.repository }}
+          WAIT_WRITER: downloads-page.yml
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # THE LOOP IS A SCRIPT WITH A FIXTURE, NOT INLINE BASH. A bounded wait that lives only inside a
         # workflow cannot be tested without a runner, and the case that matters most - an unreadable feed
         # must never read as a feed that names the tag - is exactly the one nobody would notice failing.
@@ -4875,7 +4887,14 @@ jobs:
           # and publishes. The release's servability is asked by assert-published.yml, on dispatch with the tag.
           # The warning and the job summary name both, so a reader is not left holding a tag with no next step.
           rc=0
-          bash tools/release/wait-for-feed-name.sh --tag "$TAG" --site "$SITE" --bound "$BOUND_SECONDS" || rc=$?
+          bash tools/release/wait-for-feed-name.sh --tag "$TAG" --site "$SITE" --bound "$BOUND_SECONDS" \
+            --repo "$WAIT_REPO" --writer-workflow "$WAIT_WRITER" --hard-bound "$HARD_BOUND_SECONDS" \
+            2>/tmp/wait-sentence.txt || rc=$?
+          # THE SCRIPT'S OWN SENTENCE, KEPT. It is the one thing that says whether nobody has written a
+          # generation yet or the writer ran and went red, and the warning below used to assert the first of
+          # those unconditionally.
+          WAIT_SAID=$(tail -1 /tmp/wait-sentence.txt 2>/dev/null || true)
+          echo "the wait's own sentence: ${WAIT_SAID:-none}"
           case "$rc" in
             0) echo "the live feed names $TAG, so the rows below are judged against a feed that carries this release" ;;
             3)
@@ -4891,11 +4910,11 @@ jobs:
                 printf 'COULD-NOT-RUN: the feed at %s could not be read after the wait ended, so whether it names %s was never measured. A wait that could not look is neither a release that failed nor a feed that is behind.\n' "$SITE" "$TAG" > /tmp/feed-name-verdict.txt
                 bash tools/release/gate-exit.sh "whether the live feed names $TAG" 3 /tmp/feed-name-verdict.txt
               fi
-              echo "::warning title=the feed does not name $TAG yet::the wait for the live feed to name $TAG ended without a measurement (the ${BOUND_SECONDS}s bound passed, or the feed could not be read), so whether the feed carries this release was not measured. Nothing about $TAG is wrong here: the writer had not run since the release was published. Asked again by the next 'Update feeds stay fresh' run, whose behind check reds and publishes when the live feed lacks a release's row; for the release's own bytes, dispatch assert-published.yml with tag=$TAG."
+              echo "::warning title=the feed does not name $TAG yet::the wait for the live feed to name $TAG ended without a measurement (the ${BOUND_SECONDS}s bound passed, or the feed could not be read), so whether the feed carries this release was not measured. Nothing about $TAG is wrong here. What the writer was doing: ${WAIT_SAID:-the wait said nothing about the writer}. Asked again by the next 'Update feeds stay fresh' run, whose behind check reds and publishes when the live feed lacks a release's row; for the release's own bytes, dispatch assert-published.yml with tag=$TAG."
               {
                 echo "### the feed does not name $TAG yet"
                 echo ""
-                echo "The live feed did not name \`$TAG\` within ${BOUND_SECONDS}s, or could not be read, so this run did not measure whether the feed carries it. That is not a verdict about the release: the writer had not run since the release was published."
+                echo "The live feed did not name \`$TAG\` within ${BOUND_SECONDS}s, or could not be read, so this run did not measure whether the feed carries it. That is not a verdict about the release. What the writer was doing when the wait gave up: ${WAIT_SAID:-the wait said nothing about the writer}."
                 echo ""
                 echo "Nothing automatic re-runs this job for this tag. The next **Update feeds stay fresh** run asks the feed-side question again, and **assert-published** answers whether the release's own bytes are servable, on dispatch with \`tag=$TAG\`."
               } >> "$GITHUB_STEP_SUMMARY"
