@@ -449,12 +449,21 @@ jobs:
                   BAD="$BAD native-lesson-goal"
                   fail "FAIL: the native lesson screen opened without its goal line - the guest is showing: $(texts)"
                 fi
-                # THE EXERCISES SIT BELOW THE EXPLANATION, so the walk scrolls to them. This is a touch swipe on
-                # the screen itself, which is also the first proof that this screen takes a finger at all.
-                adb shell input swipe 360 1000 360 380 260 >/dev/null 2>&1 || true
-                sleep 2
-                shot 2d2-room-lesson-ex-ar
+                # THE EXERCISES SIT BELOW THE EXPLANATION, and how far below depends on the lesson: run 52946510098
+                # swiped once and stopped short of the header, so the row read as the screen not drawing its
+                # exercises when the truth was that the walk had not scrolled to them. So it scrolls until the
+                # header is on the glass, bounded, and says how many swipes that took. Each swipe is a touch on
+                # the screen itself, which is also the proof that this screen takes a finger at all.
                 EX_XML="$OUT/2d2-room-lesson-ex-ar-ui.xml"
+                SWIPES=0
+                while [ "$SWIPES" -lt 8 ]; do
+                  if grep -qE 'التمارين|Exercises' "$EX_XML" 2>/dev/null; then break; fi
+                  adb shell input swipe 360 1000 360 380 260 >/dev/null 2>&1 || true
+                  SWIPES=$((SWIPES + 1))
+                  sleep 1
+                  shot 2d2-room-lesson-ex-ar
+                done
+                say "  swipes to the exercises header: $SWIPES"
                 if grep -qE 'التمارين|Exercises' "$EX_XML" 2>/dev/null; then
                   say "  the exercises header is drawn: $(grep -oE 'text="[^"]*(التمارين|Exercises)[^"]*"' "$EX_XML" | head -1)"
                 else
@@ -504,6 +513,12 @@ jobs:
               fi
             fi
             adb logcat -d > "$OUT/logcat-native.txt" 2>/dev/null || true
+            # THE FEED SERVER THIS STEP STARTED IS KILLED BEFORE THE VERDICT. Run 52946510098 printed its last row
+            # at 10:23:36 and its FAIL annotation landed, and the step still sat open until the job's 45-minute
+            # ceiling: the background server outlived the gate and kept the step's pipe open, which reads exactly
+            # like a walk that hung. The page path already kills it for this reason; this path exits before that
+            # line, so it kills it here.
+            pkill -f "http.server 8099" >/dev/null 2>&1 || true
             say "captured: $GOT"
             say "kept: $(ls -1 "$OUT" | tr '\n' ' ')"
             if [ -n "$BAD" ]; then
