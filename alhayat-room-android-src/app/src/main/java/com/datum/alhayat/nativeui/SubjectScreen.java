@@ -189,6 +189,20 @@ final class SubjectScreen implements NativeRoot.Screen {
                 tx.addView(mm);
                 row.addView(tx, new LinearLayout.LayoutParams(0,
                         LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+                /* A ROW THAT OPENS ITS LESSON. Until now these rows said what a lesson was and did nothing
+                   when pressed - the screen's own note called the lesson body "the next slice". It is this:
+                   the same row, now a way in, and the lesson drawn natively behind it. */
+                final JSONObject open = l;
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        root.go(new LessonScreen(root, subject, open, progress));
+                    }
+                });
+                row.setClickable(true);
+                /* the row says what it opens, for a screen reader and for anything reading the glass:
+                   the lesson's own title, never an internal id */
+                row.setContentDescription(Course.text(l, "title", lang));
             }
         }
         addReference(col, r);

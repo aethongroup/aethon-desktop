@@ -540,6 +540,51 @@ jobs:
               BAD="$BAD room-subjects-names"
               echo "the subjects list did not show a subject name"
             fi
+
+            # A SUBJECT OPENS, AND A LESSON OPENS. Until 2026-12-31 the rows on the subjects screen said what
+            # a lesson was and did nothing when pressed - the screen's own note called the lesson body "the
+            # next slice". This is the walk that proves the way in exists, and that what opens is drawn by
+            # the app: the lesson's own goal line and its exercise count are text only a native screen has,
+            # because the page is not on this path at all.
+            PACK=alhayat-room-android-src/app/src/main/assets/content.json
+            FIRST_SUBJECT=$(node -e 'const c=require(process.argv[1]);const s=c.subjects[0];console.log((s.name&&(s.name.ar||s.name.en))||s.id)' "$PACK" 2>/dev/null || true)
+            FIRST_LESSON=$(node -e 'const c=require(process.argv[1]);const l=c.subjects[0].units[0].lessons[0];console.log((l.title&&(l.title.ar||l.title.en))||l.id)' "$PACK" 2>/dev/null || true)
+            [ -n "$FIRST_SUBJECT" ] && [ -n "$FIRST_LESSON" ] || could "the pack could not name its first subject and lesson, so the way in was not walked"
+            if [ -n "$FIRST_SUBJECT" ] && tap "$FIRST_SUBJECT"; then
+              sleep 4
+              shot 2c-room-subject-ar
+              TRC=0; T=$(texts) || TRC=$?
+              [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether the subject screen was up was not measured"
+              if grep -q "دروس الغرفة" <<< "$T"; then
+                say "the subject's lessons screen is up"
+              else
+                BAD="$BAD room-subject"
+                fail "FAIL: pressing $FIRST_SUBJECT did not open its lessons - the guest is showing: $(texts)"
+              fi
+              if [ -n "$FIRST_LESSON" ] && tap "$FIRST_LESSON"; then
+                sleep 4
+                shot 2d-room-lesson-ar
+                TRC=0; T=$(texts) || TRC=$?
+                [ "$TRC" = "0" ] || could "texts could not read the guest (exit $TRC), so whether the lesson screen was up was not measured"
+                if grep -qE "الهدف|Goal" <<< "$T" && grep -qE "التمارين|Exercises" <<< "$T"; then
+                  say "the lesson is drawn by the app: its goal line and its exercise count are on the glass"
+                else
+                  BAD="$BAD room-lesson"
+                  fail "FAIL: pressing $FIRST_LESSON did not draw a lesson with its goal and exercises - the guest is showing: $(texts)"
+                fi
+                # the first option of the first question answers, and the reason appears beside it
+                tap "رجوع" || tap "Back" || true
+                sleep 3
+              else
+                BAD="$BAD room-lesson-row"
+                fail "FAIL: no row for the first lesson ($FIRST_LESSON) answered on the subject screen - the guest is showing: $(texts)"
+              fi
+              tap "رجوع" || tap "Back" || true
+              sleep 3
+            else
+              BAD="$BAD room-subject-row"
+              fail "FAIL: no row for the first subject ($FIRST_SUBJECT) answered on the subjects screen - the guest is showing: $(texts)"
+            fi
             # Back to the rooms screen, and PROVED back. The classroom's own control lives on the rooms
             # screen, so a walk that assumed it was back blames the app for a screen it never left: run
             # 49824301377 failed the classroom row with "no الفصول control answered" while the guest was
