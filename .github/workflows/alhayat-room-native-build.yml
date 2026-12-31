@@ -115,6 +115,26 @@ jobs:
           test -s alhayat-room-android-src/app/src/main/assets/content.json || { echo "FAIL: no content.json was generated"; exit 1; }
           test -s alhayat-room-android-src/app/src/main/assets/i18n.json || { echo "FAIL: no i18n.json was generated"; exit 1; }
 
+      - name: The page this package carries, composed the same way the publish path composes it
+        # A BUILD WITH NO PAGE IS A BUILD WHOSE FLAG-OFF STATE CANNOT BE PHOTOGRAPHED. Measured 2026-12-31 on
+        # run 52932156053: this workflow generated content.json and i18n.json and never composed app.html, so
+        # the page path opened on the WebView's own error - "The webpage at http://127.0.0.1:8731/ could not be
+        # loaded because: net::ERR_HTTP_RESPONSE_CODE_FAILURE" - and every row after it read as the app failing
+        # to draw a screen it never had. The composition is the publish path's own command, from the shell's
+        # own tree, so the page in a build-check artifact is the page a release would carry.
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHELL_V=$(node -p "(require('./alhayat-room/app/version.json').webVersion) || (require('./alhayat-room/app/version.json').version)")
+          echo "the shell this tree builds: alhayat-room-web-$SHELL_V"
+          python3 alhayat-room-android-src/bundle-page.py \
+            --src alhayat-room/app \
+            --out alhayat-room-android-src/app/src/main/assets/app.html \
+            --room-base https://alhayat-room.aethongroup.workers.dev/room/hayat \
+            --version "$SHELL_V"
+          test -s alhayat-room-android-src/app/src/main/assets/app.html || { echo "FAIL: the page was composed and is empty, so the flag-off state of this build cannot be photographed"; exit 1; }
+          echo "packaged page: $(wc -c < alhayat-room-android-src/app/src/main/assets/app.html) bytes, sha256 $(sha256sum alhayat-room-android-src/app/src/main/assets/app.html | cut -d' ' -f1)"
+
       - name: The classroom is not in this package, by the product's own decision
         shell: bash
         run: |
