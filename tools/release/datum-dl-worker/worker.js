@@ -876,7 +876,12 @@ var PRODUCTS = {
     // desktop from its own repository under a bare v-prefix; the Android APK from the repository that cuts it
     repo: { default: "aethongroup/majlis-desktop", android: "aethongroup/aethon-desktop" },
     desk: ["v"],
-    android: ["majlis-android-v"]
+    // TWO PREFIXES BECAUSE THE ANDROID LANE RENAMED ITS TAGS AND A PUBLISHED TAG IS NEVER MOVED. The first APK
+    // shipped under majlis-android-v1.1.0; the release workflow cuts majlis-rooms-v<version> now, and
+    // majlis-rooms-v1.2.0 and -v1.2.1 carry the APK under that name. With only the old prefix the family resolved
+    // nothing newer than 1.1.0, and the downloads page showed majlis Android as a family with no Android row while
+    // a published APK sat on a release. Both prefixes stay: an old tag is still the right answer for an old route.
+    android: ["majlis-android-v", "majlis-rooms-v"]
   },
   almahdy: { desk: null, mac: null, android: ["almahdy-android-v"], web: null },
   // STASH is Android only, and its 1.0.0 and 1.0.1 assets were deleted from their tags while 1.0.2

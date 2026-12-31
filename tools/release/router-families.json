@@ -218,7 +218,8 @@
         "v"
       ],
       "android": [
-        "majlis-android-v"
+        "majlis-android-v",
+        "majlis-rooms-v"
       ],
       "web": null
     },
@@ -599,7 +600,8 @@
         "v"
       ],
       "android": [
-        "majlis-android-v"
+        "majlis-android-v",
+        "majlis-rooms-v"
       ]
     },
     "almahdy": {
