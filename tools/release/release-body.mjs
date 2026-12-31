@@ -73,7 +73,15 @@ function build({ commit, product, version, audit, handUploaded, extra, pkg }) {
   catch { throw new Error(`the commit ${commit} does not resolve in this checkout, so this body would name a tree nobody can look at`); }
   if (resolved !== commit) throw new Error(`the commit ${commit} resolves to ${resolved}, so the body would name a different tree`);
   return [
-    `Built from ${commit}, audited before publication: ${list(audit)}.`,
+    // THE LINE NAMES A BUILD, SO IT CARRIES THE EVIDENCE FOR THAT CLAIM. rewrite-body.sh keeps or drops a
+    // body line by whether it carries evidence=(run:N|sha256:hex|commit:hex), and this sentence named a
+    // commit without one - so on 2026-12-31 the writer refused alhayat-room-desktop-v1.5.348's whole body:
+    // "REFUSED: this line names a build and carries no evidence=, so it was neither kept nor dropped: Built
+    // from adb881d9b..., audited before publication: nothing recorded, which is itself a finding." The rule
+    // is right - a sentence naming a tree with nothing behind it is the shape it exists to stop - and the
+    // sentence was the thing that did not comply. The commit IS the evidence here: it is checked to resolve
+    // to itself in this checkout three lines above.
+    `Built from ${commit}, audited before publication: ${list(audit)}. evidence=commit:${commit}`,
     '',
     serveSchemeSentence(pkg),
     ...(extra ? ['', extra] : []),
@@ -115,6 +123,23 @@ function selfTest() {
   const head = execFileSync('git', ['rev-parse', 'HEAD'], { stdio: 'pipe' }).toString().trim();
   t('a full sha with audits is written', () => build({ commit: head, product: 'x', version: '1', audit: ['no cleartext traffic', 'the signing certificate checked'] }), (s) => s.startsWith(`Built from ${head}, audited before publication: no cleartext traffic, and the signing certificate checked.`));
   t('a short sha is refused', () => build({ commit: head.slice(0, 7), product: 'x', version: '1', audit: [] }), 'not a full 40-hex sha');
+  // THE LINE NAMES A BUILD, SO THE LINE-OWNING WRITER MUST BE ABLE TO KEEP IT. rewrite-body.sh drops or keeps a
+  // body line by evidence=(run:N|sha256:hex|commit:hex); a body whose build sentence carries none is refused
+  // whole, which is what happened to alhayat-room-desktop-v1.5.348 on 2026-12-31. This case fails by name
+  // without the evidence= token and passes with it, and it reads the same pattern the writer reads.
+  const WRITER_EVID = /evidence=(run:[0-9]+|sha256:[0-9a-f]{12,}|commit:[0-9a-f]{7,})/;
+  t('the line that names the build carries the evidence the body writer requires',
+    () => build({ commit: head, product: 'x', version: '1', audit: [] }),
+    (s) => String(s).split('\n').filter((l) => l.includes('Built from')).every((l) => WRITER_EVID.test(l))
+      && String(s).includes('evidence=commit:' + head));
+  t('and the evidence it carries is the commit the body names, not another',
+    () => build({ commit: head, product: 'x', version: '1', audit: ['no cleartext traffic'] }),
+    (s) => {
+      const line = String(s).split('\n').find((l) => l.includes('Built from'));
+      const m = line.match(WRITER_EVID);
+      return Boolean(m) && m[0] === 'evidence=commit:' + head;
+    });
+
   t('a commit that does not resolve is refused', () => build({ commit: 'f'.repeat(40), product: 'x', version: '1', audit: [] }), 'does not resolve');
   t('no commit at all is refused', () => build({ commit: '', product: 'x', version: '1', audit: [] }), 'cannot state its commit');
   t('a hand upload says so', () => build({ handUploaded: true, product: 'cortex', version: '5.162.23', audit: [] }), 'uploaded by hand');
