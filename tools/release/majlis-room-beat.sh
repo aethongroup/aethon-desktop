@@ -128,6 +128,18 @@ print(t[i+1] if i >= 0 and i+1 < len(t) else '')
         adb shell uiautomator dump /sdcard/home5.xml >/dev/null 2>&1 || true
         adb pull /sdcard/home5.xml /tmp/home5.xml >/dev/null 2>&1 || true
         TAP5=$(python3 tools/release/first-room-card-tap.py /tmp/home5.xml --exact "$NAME" || true)
+        # A ROOM A STUDENT IS IN IS NO LONGER AN OPEN ROOM: it moves out of "Open rooms" into "My rooms", and the hierarchy
+        # only carries what is drawn, so the card can be off the visible page. Scroll the way a person would before saying
+        # it is not there. Measured in 53025035832: the beat looked once, found nothing, and stopped.
+        for i in 1 2 3 4 5; do
+          if [ -n "$TAP5" ]; then break; fi
+          adb shell input swipe 540 1400 540 500 120 >/dev/null 2>&1
+          sleep 1
+          adb shell uiautomator dump /sdcard/home5.xml >/dev/null 2>&1 || true
+          adb pull /sdcard/home5.xml /tmp/home5.xml >/dev/null 2>&1 || true
+          TAP5=$(python3 tools/release/first-room-card-tap.py /tmp/home5.xml --exact "$NAME" || true)
+        done
+        echo "the room's card after the accept, at: ${TAP5:-<none>}"
         if [ -z "$TAP5" ]; then
           echo "COULD-NOT-RUN: after the accept the home held no card named '$NAME', so the room was not reopened and nothing below it was measured."; exit 3
         fi
