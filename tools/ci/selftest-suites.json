@@ -546,6 +546,7 @@
     "tools/release/ai-day-total.mjs",
     "tools/release/amend-release-body.test.sh",
     "tools/release/ancestry-of-named-commits.sh",
+    "tools/release/android-identity.py",
     "tools/release/android-screen-text.py",
     "tools/release/apk-cut-scope.mjs",
     "tools/release/apk-icon-pixels.py",
