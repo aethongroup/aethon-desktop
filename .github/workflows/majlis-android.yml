@@ -290,6 +290,24 @@ jobs:
               GATE_TEXTS=$(python3 -c "import re;x=open('/tmp/gate.xml',encoding='utf-8').read();print(' | '.join(t for t in re.findall(r'text=\"([^\"]+)\"',x)[:8]))" 2>/dev/null || echo '<none>')
               echo "gate screen texts: $GATE_TEXTS"
               echo "- gate screen: ${GATE_TEXTS:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+              # THE JOIN ITSELF. The gate's primary asks the live server for a place in the room the cut tapped, which is
+              # seeded demo data (the home says so in its own banner). The room and its owner are printed before the press,
+              # so the report can name exactly which room this changed.
+              echo "join proof: room = $(python3 -c "import re;x=open('/tmp/gate.xml',encoding='utf-8').read();t=re.findall(r'text=\"([^\"]+)\"',x);print(t[1] if len(t)>1 else '<none>')")"
+              JOIN=$(python3 tools/release/first-room-card-tap.py /tmp/gate.xml --exact "Send join request" || true)
+              if [ -n "$JOIN" ]; then
+                adb shell input tap $JOIN >/dev/null 2>&1
+                sleep 7
+                adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-gate-after-join.png" || true
+                adb shell uiautomator dump /sdcard/after.xml >/dev/null 2>&1 || true
+                adb pull /sdcard/after.xml /tmp/after.xml >/dev/null 2>&1 || true
+                AFTER_TEXTS=$(python3 -c "import re;x=open('/tmp/after.xml',encoding='utf-8').read();print(' | '.join(t for t in re.findall(r'text=\"([^\"]+)\"',x)[:9]))" 2>/dev/null || echo '<none>')
+                echo "after the join press: $AFTER_TEXTS"
+                echo "- after join: ${AFTER_TEXTS:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+                echo "the app's own join lines: $(adb logcat -d 2>/dev/null | grep -c 'join failed' || true) failure line(s), $(adb logcat -d 2>/dev/null | grep 'majlis' | grep -c 'join' || true) join line(s)"
+              else
+                echo "COULD-NOT-RUN: the gate's Send join request button was not in the hierarchy, so the join was never pressed."
+              fi
             else
               echo "COULD-NOT-RUN: no clickable room card was found under the Open rooms heading in the view hierarchy, so the gate screen was never opened and no frame of it exists."
             fi
