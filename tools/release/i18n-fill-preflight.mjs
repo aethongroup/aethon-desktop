@@ -45,7 +45,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 import { defaultRecordPath } from './i18n-fill-report.mjs';
-import { classifyRefusal } from './door-refusal.mjs';
+import { classifyRefusal, PRODUCT_CAP_REOPEN_MINUTES, PRODUCT_CAP_MAX_ATTEMPTS } from './door-refusal.mjs';
 const opt = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
 const has = (k) => process.argv.includes('--' + k);
 const TODAY = opt('today', new Date().toISOString().slice(0, 10));
@@ -53,7 +53,13 @@ const NOW = opt('now', new Date().toISOString());
 
 /* Codes whose refusal does not clear until the day turns. The same list the fill's own record reads, so the
    preflight cannot refuse a run the fill would have attempted, or pass one it would have stopped on. */
-const DOES_NOT_CLEAR_TODAY = ['product_cap_reached', 'account_quota', '4006'];
+const DOES_NOT_CLEAR_TODAY = ['account_quota', '4006'];
+/* product_cap_reached WAS on this list until 2026-12-31, and it held a lane against a door that had opened: a fill
+   was refused at 08:09Z, a probe with the same body shape answered http 200 at 09:43:43Z, and the next dispatch was
+   refused at 09:47Z by THIS list - "1 cell group(s) were refused with a code that does not clear today - km on
+   2026-12-31 with product_cap_reached". Nothing was spent, and nothing could be until the UTC day turned. A code
+   belongs on this list only when something observed says it survives the day; for the account codes it does, and
+   for this one it is known not to. */
 
 /* A code is a language, optionally a region. The same shape the slot list and the drift gate use: a file nobody
    meant to be a pack is counted and named, not parsed as one that failed. */
@@ -430,15 +436,28 @@ export function checkRepeat(ctx) {
   const cause = classifyRefusal(String(last.code || ''));
   if (RE_PERMITTING.has(cause.code)) {
     const named = last.retry_at || last.reset_at || last.reset || '';
+    /* A WINDOW THE DOOR DID NOT NAME, TAKEN FROM ONE WE MEASURED. product_cap_reached arrives with no reset at all,
+       so before this every such refusal waited out the day. The floor is ABOVE the observation (120 minutes against
+       a single 90-minute observation), it doubles on each further refusal, and the sentence says it is assumed and
+       where the number came from - so a reader can disagree with it instead of inheriting it. */
+    let assumed = NaN, run = 0;
+    if (!named && cause.code === 'product_cap_reached') {
+      for (let i = mine.length - 1; i >= 0 && !mine[i].ok && classifyRefusal(String(mine[i].code || '')).code === 'product_cap_reached'; i--) run++;
+      if (run >= PRODUCT_CAP_MAX_ATTEMPTS) {
+        return { ok: false, code: 'repeat', line: `${ctx.product} has been refused with ${cause.code} ${run} time(s) in a row, so this is not a window to wait for but a cap that has not moved: the wait doubles each time and this rule stops permitting attempts until something else changes - dispatch with override_reason saying what did` };
+      }
+      assumed = Date.parse(last.at) + PRODUCT_CAP_REOPEN_MINUTES * Math.pow(2, Math.max(0, run - 1)) * 60e3;
+    }
     const windowEnd = named
       ? Date.parse(named)
-      : (Number.isFinite(Number(last.retry_after)) ? Date.parse(last.at) + Number(last.retry_after) * 1000 : NaN);
+      : (Number.isFinite(Number(last.retry_after)) ? Date.parse(last.at) + Number(last.retry_after) * 1000 : assumed);
     const endedAt = Number.isFinite(windowEnd) ? new Date(windowEnd).toISOString() : '';
     if (endedAt && Date.parse(NOW) >= windowEnd) {
-      return { ok: true, code: 'repeat', line: `the last run of ${ctx.product} was refused with ${cause.code} ${ageH.toFixed(1)}h ago, which clears on ${cause.clears}; that window ended at ${endedAt}, so this is one permitted attempt at the window the door named, not a repetition - and if it is refused the same way, this rule holds the next one again` };
+      return { ok: true, code: 'repeat', line: `the last run of ${ctx.product} was refused with ${cause.code} ${ageH.toFixed(1)}h ago, which clears on ${cause.clears}; that window ended at ${endedAt}${Number.isFinite(assumed) && !named ? ' (assumed, from the one measurement on 2026-12-31)' : ''}, so this is one permitted attempt, not a repetition - and if it is refused the same way, the wait doubles and this rule holds the next one again` };
     }
     const comeBack = endedAt || new Date(Date.parse(last.at) + 12 * 36e5).toISOString();
-    return { ok: false, code: 'repeat', line: `${ctx.product} was refused with ${cause.code} ${ageH.toFixed(1)}h ago in run ${last.run || '?'}, which clears on ${cause.clears}${endedAt ? ` and whose window ends at ${endedAt}` : ' and whose reset time this run did not record'}; this is a wait, not a fix - retry after ${comeBack}, not before` };
+    const assumedNote = Number.isFinite(assumed) ? ` (this run assumed ${PRODUCT_CAP_REOPEN_MINUTES}-minute window, doubling, from the one measurement on 2026-12-31: refused 08:09Z, answered 200 at 09:43:43Z)` : '';
+    return { ok: false, code: 'repeat', line: `${ctx.product} was refused with ${cause.code} ${ageH.toFixed(1)}h ago in run ${last.run || '?'}, which clears on ${cause.clears}${endedAt ? ` and whose window ends at ${endedAt}` : ' and whose reset time this run did not record'}${assumedNote}; this is a wait, not a fix - retry after ${comeBack}, not before` };
   }
   return { ok: false, code: 'repeat', line: `${ctx.product} failed ${ageH.toFixed(1)}h ago in run ${last.run || '?'} with "${last.code}" and nothing has succeeded since, so this dispatch would repeat it at the same price; fix the cause, or dispatch again with override_reason saying what changed` };
 }
@@ -678,7 +697,13 @@ function selfTest() {
      different files and the run keeps no memory */
   const c12b = checkRecord({ dir: path.join(tmp, 'rec-prod', 'i18n') });
   t('with no record named, the check looks where the fill writes', c12b.ok === null && c12b.line.includes('rec-prod/i18n-fill-record.json'), JSON.stringify(c12b));
-  t('a cap reached today refuses the fill', c12.ok === false && c12.code === 'record', JSON.stringify(c12));
+  /* IT USED TO REFUSE, AND THAT REFUSAL WAS WRONG ON THE FIRST DAY IT FIRED. 2026-12-31: the door refused at 08:09Z
+     with product_cap_reached, answered a probe at 09:43:43Z, and the 09:47Z dispatch was stopped by this check
+     alone - nothing spent, nothing possible until the UTC day turned. A product cap is a window; checkRepeat owns
+     when to come back, and this check no longer pretends to know the day. */
+  t('a product cap recorded today does NOT refuse the fill - it is a window, and the repeat check owns it', c12.ok === true && /no cell in the record/.test(c12.line), JSON.stringify(c12));
+  const recAcct = mk('rec-acct/i18n-fill-record.json', JSON.stringify({ de: { Hello: { source: 'refused', code: 'account_quota', at: TODAY } } }));
+  t('the account allocation from today still refuses the fill, because that one does not clear inside the day', checkRecord({ recordFile: recAcct }).ok === false, 'let an account allocation through');
   const rec2 = mk('rec2/i18n-fill-record.json', JSON.stringify({ de: { Hello: { source: 'refused', code: 'product_cap_reached', at: '2020-01-01' } } }));
   t('a cap reached on another day does not refuse today', checkRecord({ recordFile: rec2 }).ok === true, 'refused a stale day');
   const rec3 = mk('rec3/i18n-fill-record.json', JSON.stringify({ de: { Hello: { source: 'machine', route: 'm2m', at: TODAY } } }));
@@ -696,7 +721,15 @@ function selfTest() {
          is a defect. Before this, both were held by the same sentence, and a cap held the lane forever. */
   const capSt = mk('state2/fill-state.json', JSON.stringify({ entries: [{ product: 'nur', code: 'http 429 product_cap_reached', at: new Date(Date.parse(NOW) - 0.4 * 36e5).toISOString(), run: '52227412841', ok: false }] }));
   const d15 = checkRepeat({ product: 'nur', stateFile: capSt });
-  t('a cap with no recorded reset time refuses as a wait, and names when to come back', d15.ok === false && /wait, not a fix/.test(d15.line) && /retry after /.test(d15.line) && !/fix the cause/.test(d15.line), JSON.stringify(d15));
+  t('a cap with no recorded reset refuses as a wait, names when to come back, and says the window was assumed from a dated measurement', d15.ok === false && /wait, not a fix/.test(d15.line) && /retry after /.test(d15.line) && /assumed 120-minute window/.test(d15.line) && /2026-12-31/.test(d15.line) && !/fix the cause/.test(d15.line), JSON.stringify(d15));
+  /* TWO REFUSALS IN A ROW IS NOT A WINDOW, IT IS A CAP THAT HAS NOT MOVED. The wait doubles and the rule stops
+     permitting attempts, so a short-window rule cannot become a hammer on a shared door. */
+  const capTwice = mk('state2b/fill-state.json', JSON.stringify({ entries: [
+    { product: 'nur', code: 'http 429 product_cap_reached', at: new Date(Date.parse(NOW) - 5 * 36e5).toISOString(), run: '1', ok: false },
+    { product: 'nur', code: 'http 429 product_cap_reached', at: new Date(Date.parse(NOW) - 3 * 36e5).toISOString(), run: '2', ok: false },
+  ] }));
+  const dTwice = checkRepeat({ product: 'nur', stateFile: capTwice });
+  t('two product-cap refusals in a row stop permitting attempts, naming the run count', dTwice.ok === false && /2 time\(s\) in a row/.test(dTwice.line) && /has not moved/.test(dTwice.line), JSON.stringify(dTwice));
   const capOpen = mk('state3/fill-state.json', JSON.stringify({ entries: [{ product: 'nur', code: 'http 429 product_cap_reached', retry_at: new Date(Date.parse(NOW) - 60e3).toISOString(), at: new Date(Date.parse(NOW) - 3 * 36e5).toISOString(), run: '1', ok: false }] }));
   const d16 = checkRepeat({ product: 'nur', stateFile: capOpen });
   t('a cap whose named window has passed permits one attempt', d16.ok === true && /one permitted attempt/.test(d16.line), JSON.stringify(d16));
@@ -779,11 +812,11 @@ function selfTest() {
     } },
   }));
   const sxA = checkRecord({ product: 'ident', dir: 'statecells/ident-web/i18n', stateFile: stCells, recordFile: 'statecells/ident-web/i18n/i18n-fill-record.json' });
-  t('a cap recorded on the state branch is read and refused, naming the locale', sxA.ok === false && /ku/.test(sxA.line) && /product_cap_reached/.test(sxA.line), JSON.stringify(sxA));
+  t('a product cap recorded on the state branch no longer refuses the run, and the check says the day-turning list is empty', sxA.ok !== false && /none was refused with a code that does not clear until the day turns/.test(sxA.line), JSON.stringify(sxA));
   mk('stateold/ident-web/i18n/keep.json', '{}');
   const stOld = mk('stateold/i18n-fill-state.json', JSON.stringify({ entries: [], cells: { ident: { ku: { codes: ['product_cap_reached'], at: '2020-01-01' } } } }));
   const sxB = checkRecord({ product: 'ident', dir: 'stateold/ident-web/i18n', stateFile: stOld, recordFile: 'stateold/ident-web/i18n/i18n-fill-record.json' });
-  t('a cap from another day is named and does not refuse the run', sxB.ok === null && /2020-01-01/.test(sxB.line) && /none of them today/.test(sxB.line), JSON.stringify(sxB));
+  t('a product cap from another day is not a refusal either, and nothing claims it is', sxB.ok !== false && /none was refused with a code that does not clear until the day turns/.test(sxB.line), JSON.stringify(sxB));
   /* A BUNDLE IS A PACK THIS FILL CAN READ - the shape ident ships - and a bundle that is not an object of
      locales is read-nothing by name, not a pass. */
   mk('bundle/ui/i18n-all.json', JSON.stringify({ en: { a: 'A', b: 'B' }, de: { a: 'A' }, _meta: { x: 1 } }));
@@ -792,7 +825,7 @@ function selfTest() {
   mk('bundlebad/ui/i18n-all.json', JSON.stringify(['not', 'an', 'object']));
   const bb = checkTree({ dir: path.join(tmp, 'bundlebad/ui'), kind: 'json' });
   t('a bundle that is not an object of locales is read-nothing, by name', bb.ok === false && bb.code === 'read-nothing' && /not the object of locales/.test(bb.line), JSON.stringify(bb));
-  console.log(`self-test passed: ${ran} cases - a missing tree, a tree with no packs, packs counted against what is there, m2m refusing a set it cannot carry, auto splitting, a stale tree of this fill refused and a stale tree elsewhere left alone, an unmeasured invariant, a red gate refused and a green one named and a missing one never a pass, a cap from today refused and one from another day not, a fill read as a fill, a repeat refused and released by a reason and by a success and by the window, a self fill with nowhere to push, a named repository with no checkout, a missing vocabulary refused by name, a check that throws refused as a refusal and not a pass, the queue count, a locale claimed by two pack files refused with both named, and a scheduled run refusing a narrowed scope while a dispatch may name one, and a scope read off the tree rather than a literal in this file`);
+  console.log(`self-test passed: ${ran} cases - a missing tree, a tree with no packs, packs counted against what is there, m2m refusing a set it cannot carry, auto splitting, a stale tree of this fill refused and a stale tree elsewhere left alone, an unmeasured invariant, a red gate refused and a green one named and a missing one never a pass, a product cap no longer treated as a day-long wall while an account allocation still is, a fill read as a fill, a repeat refused and released by a reason and by a success and by the window, a self fill with nowhere to push, a named repository with no checkout, a missing vocabulary refused by name, a check that throws refused as a refusal and not a pass, the queue count, a locale claimed by two pack files refused with both named, and a scheduled run refusing a narrowed scope while a dispatch may name one, and a scope read off the tree rather than a literal in this file`);
   return 0;
 }
 
