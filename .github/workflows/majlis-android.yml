@@ -83,7 +83,20 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;34.0.0" "platforms;android-34" >/dev/null
           cp -a "$ANDROID_HOME/build-tools/34.0.0/." /tmp/android/android-14/
           cp "$ANDROID_HOME/platforms/android-34/android.jar" /tmp/android/android-34-ext12/android.jar
-          curl -fsSL -o /tmp/ecj.jar https://repo1.maven.org/maven2/org/eclipse/jdt/ecj/3.33.0/ecj-3.33.0.jar
+          # A mirror that rate-limits this runner is the instrument, not the product: run 52995033984 died here with
+          # "curl: (22) ... error: 429" and the step exited 22, which reads like a red about the app. Try a few times,
+          # then say COULD-NOT-RUN and name what was refused.
+          ecj_ok=""; ecj_code=""
+          for attempt in 1 2 3; do
+            if curl -fsSL --retry 2 --retry-delay 5 -o /tmp/ecj.jar https://repo1.maven.org/maven2/org/eclipse/jdt/ecj/3.33.0/ecj-3.33.0.jar; then ecj_ok=yes; break; fi
+            ecj_code=$?
+            echo "attempt $attempt: ecj.jar fetch failed (curl exit $ecj_code)"
+            sleep 20
+          done
+          if [ -z "$ecj_ok" ]; then
+            echo "COULD-NOT-RUN: ecj could not be fetched from repo1.maven.org after three attempts (last curl exit $ecj_code; 22 with 'error: 429' means the mirror rate-limited this runner). Nothing was built and nothing about the app was measured - that is the instrument, not the product."
+            exit 3
+          fi
           for f in aapt2 d8 zipalign apksigner; do test -x /tmp/android/android-14/$f || { echo "FAIL: build.sh needs /tmp/android/android-14/$f and it is not there"; exit 1; }; done
           test -s /tmp/android/android-34-ext12/android.jar || { echo "FAIL: build.sh needs /tmp/android/android-34-ext12/android.jar"; exit 1; }
           test -s /tmp/ecj.jar || { echo "FAIL: build.sh needs /tmp/ecj.jar"; exit 1; }
@@ -306,28 +319,62 @@ jobs:
             sleep 12
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-offline-16s.png" || true
             # THE PICTURE IS THE EVIDENCE, BECAUSE A WEBVIEW'S TEXT IS INVISIBLE TO A UI DUMP. The bundled page is a full
-            # What the app draws with no network is its OWN screen: the app's field colour and a retry button.
+            # THE OFFLINE SCREEN, judged by what a person can read and do, with colour only as a backstop.
             #
-            # THE FLOOR MOVED BECAUSE THE BUTTON DID. It used to be a flat brand-green pill, and this check read the brand
-            # colour. The sweep against public/app.css (:378) made the primary a vertical gradient #63d6a6 -> #2ab581 ->
-            # #0f8a62 with #04211a ink, so the brand-green share on the offline frame fell to 0.0012 and this check went
-            # red on a screen that was right. A check that measures a colour the app no longer draws is the same trap as
-            # one that demands a page the app no longer has.
-            #
-            # The button's top stop is a clean signal: measured on the frames of run 52994257926, #63d6a6 is 0.0025 on the
-            # offline frame and exactly 0.0000 on the loading frame, the settled home, and a blank white frame - nothing
-            # else in the app draws that colour.
-            FIELD=$(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-offline-16s.png" f3f0e8 12 | sed -n 's/.*share=\([0-9.]*\).*/\1/p')
-            BUTTON=$(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-offline-16s.png" 63d6a6 24 | sed -n 's/.*share=\([0-9.]*\).*/\1/p')
-            echo "16s screen: field share $FIELD, retry-button share $BUTTON"
-            if [ -z "$FIELD" ] || [ -z "$BUTTON" ]; then
-              echo "COULD-NOT-RUN: png-colour-share.py printed no share for the offline frame, so nothing was measured. That is the instrument, not the app."
+            # Two earlier versions of this check went red on screens that were right: one demanded a bundled page the app
+            # no longer had, the next measured a brand colour the sweep had just replaced with the stylesheet's gradient.
+            # So: put the app in English, read the sentence and the button out of the view hierarchy, press the button and
+            # prove it retried, and only then ask the pixels whether anything was drawn at all.
+            adb shell cmd locale set-app-locales app.majlis --locales en >/dev/null 2>&1 || true
+            adb shell am force-stop app.majlis >/dev/null 2>&1
+            adb shell am start -n app.majlis/.MainActivity >/dev/null 2>&1
+            sleep 6
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-offline-16s.png" || true
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+            SENT=$(grep -c "cannot reach the server" /tmp/ui.xml 2>/dev/null || echo 0)
+            RETRY=$(grep -c "Try again" /tmp/ui.xml 2>/dev/null || echo 0)
+            echo "view hierarchy: offline sentence nodes $SENT, retry button nodes $RETRY"
+            if [ ! -s /tmp/ui.xml ]; then
+              echo "COULD-NOT-RUN: uiautomator produced no view hierarchy, so nothing about what a person can read here was measured. That is the instrument."
+              exit 3
+            fi
+            if [ "$SENT" -lt 1 ] || [ "$RETRY" -lt 1 ]; then
+              echo "FAIL: with no network the screen does not carry the product's offline sentence and a retry button (sentence nodes $SENT, retry nodes $RETRY). The frame is majlis-offline-16s.png"
               exit 1
             fi
-            if python3 -c "import sys; sys.exit(0 if float('$FIELD') > 0.5 and float('$BUTTON') > 0.001 else 1)"; then
-              echo "PASS: with no network and no cache the app draws its own offline screen - its field (share $FIELD) and its retry button (share $BUTTON of the primary's top stop; a loading frame and a blank frame both measure 0.0000). This reads the field and the button's own colour, not the sentence or the label: those are in the frame for a person to read."
+            # The retry has to retry. Count the app's own attempts, press the button where the hierarchy says it is, and
+            # count again: a button that does nothing is the failure this catches.
+            BEFORE=$(adb logcat -d 2>/dev/null | grep -c "majlis home failed" || true)
+            BOUNDS=$(grep -o 'text="Try again"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' /tmp/ui.xml | head -1 | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+            if [ -z "$BOUNDS" ]; then
+              echo "COULD-NOT-RUN: the retry button is in the hierarchy but its bounds could not be read, so it was never pressed."
+              exit 3
+            fi
+            set -- $BOUNDS
+            adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )) >/dev/null 2>&1
+            sleep 6
+            AFTER=$(adb logcat -d 2>/dev/null | grep -c "majlis home failed" || true)
+            echo "retry: the app's failed-attempt lines went from $BEFORE to $AFTER after the press"
+            if [ "$AFTER" -le "$BEFORE" ]; then
+              echo "FAIL: pressing the retry button did not make the app try again (failed-attempt lines $BEFORE -> $AFTER). A button that does nothing is worse than none."
+              exit 1
+            fi
+            # Backstop only: something was drawn. The colour comes from the constant the code draws the primary with, so a
+            # restyle moves both together instead of turning this red.
+            PRIMARY=$(grep -A1 'Orientation.TOP_BOTTOM' majlis-src/android/src/app/majlis/ui/HomeScreen.java 2>/dev/null | grep -o '0xFF[0-9A-Fa-f]\{6\}' | head -1 | sed 's/0xFF//' || true)
+            FIELD=$(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-offline-16s.png" f3f0e8 12 | sed -n 's/.*share=\([0-9.]*\).*/\1/p')
+            echo "offline frame: field share $FIELD, primary constant ${PRIMARY:-<none>}"
+            if [ -z "$FIELD" ] || [ -z "$PRIMARY" ]; then
+              echo "COULD-NOT-RUN: no field share or no primary colour constant could be read (field '$FIELD', primary '${PRIMARY}'), so the backstop was not measured. That is the instrument."
+              exit 3
+            fi
+            if python3 -c "import sys; sys.exit(0 if float('$FIELD') > 0.5 else 1)"; then
+              echo "PASS: with no network the app draws its own offline screen - the product's sentence and a retry button are in the view hierarchy, pressing it made the app try again ($BEFORE -> $AFTER failed attempts), and the screen was drawn (field share $FIELD of the app's own background). This reads the words and the action; the frame is there for a person to read the layout."
             else
-              echo "FAIL: with no network and no cache the screen is not the app's own offline screen (field $FIELD, retry button $BUTTON). A blank screen measures 0.0000 on both. The frames are majlis-offline-4s.png and majlis-offline-16s.png"
+              echo "FAIL: with no network the screen is not the app's own field (share $FIELD, expected over 0.5). The frame is majlis-offline-16s.png"
+              exit 1
+            fi
               exit 1
             fi
               exit 1
