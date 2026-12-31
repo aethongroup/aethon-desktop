@@ -149,11 +149,24 @@ jobs:
           test -d "$SRC" || { echo "FAIL: $SRC is not in the checkout. The app reads its words from assets/i18n/<code>.json inside the APK, so without the product's locale files every screen would show key names."; exit 1; }
           mkdir -p "$DST"
           rm -f "$DST"/*.json
-          cp "$SRC"/*.json "$DST"/
+          # The pack directory also holds the site's own index, key list, glossary, readiness table and tier table.
+          # They are not dictionaries and the app must not read one as a language.
+          for f in "$SRC"/*.json; do
+            case "$(basename "$f")" in
+              index.json|keys.json|glossary.json|ready.json|tiers.json) continue;;
+            esac
+            cp "$f" "$DST"/
+          done
           N=$(ls "$DST"/*.json | wc -l)
           test "$N" -gt 0 || { echo "FAIL: no locale file reached $DST"; exit 1; }
-          test -s "$DST/en.json" || { echo "FAIL: $DST holds $N files and no en.json, which is the fallback Strings falls back to."; exit 1; }
-          echo "copied $N locale files from $SRC into $DST"
+          echo "copied $N locale packs from $SRC into $DST"
+          # English and Arabic are not in the pack directory: they are inline in the product's app.js. Take them from
+          # there rather than inventing them, and let it fail loudly if the literal is not what it expects.
+          node tools/release/i18n-inline.mjs majlis-src/public/app.js "$DST"
+          test -s "$DST/en.json" || { echo "FAIL: $DST still has no en.json after reading the product's own I18N literal. English is the dictionary every other language falls back to."; exit 1; }
+          EN=$(node -e "console.log(Object.keys(require('/proc/self/cwd/$DST/en.json')).length)")
+          test "$EN" -ge 50 || { echo "FAIL: $DST/en.json holds $EN keys, too few to be the app's words"; exit 1; }
+          echo "assets/i18n now holds $(ls "$DST"/*.json | wc -l) dictionaries; en.json has $EN keys"
 
       - name: Build the APK with the product's own script
         id: build
