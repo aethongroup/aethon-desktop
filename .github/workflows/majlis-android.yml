@@ -1,0 +1,181 @@
+name: MAJLIS Android - build, prove and publish
+
+# MAJLIS carried windows, linux, linux-deb, mac and mac-intel and no Android row at all, while the rule for every
+# product is Windows, Android and Linux. The source was there the whole time: aethongroup/majlis (private) carries
+# android/ with AndroidManifest.xml, res, src, assets, and a build.sh doing aapt2 -> ecj -> d8 -> zip -> zipalign ->
+# apksigner. The sentence that said otherwise was true of the desktop directory and was being repeated as a fact about
+# the repository.
+#
+# THE BUILD IS MAJLIS'S OWN. build.sh hardcodes its toolchain at /tmp/android/android-14, /tmp/android/android-34-ext12/
+# android.jar and /tmp/ecj.jar, writes to /tmp/apkbuild and signs keys/majlis-release.jks with alias majlis and
+# passwords from ${KSPASS}/${KEYPASS} as `file:` paths. This workflow puts those three things where the script already
+# looks and runs the script. A cut that rewrites the product's build builds something nobody else builds.
+#
+# THE KEY IS NEVER IN THE TREE. It arrives from MAJLIS_KEYSTORE_B64, is written only under the checked-out product,
+# and the tree is thrown away at the end of the job. When the secret is absent the run says so by name, builds with a
+# throwaway key so compile/link/dex are still proved, calls that APK what it is, and cannot publish.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to cut. aethongroup/majlis android/AndroidManifest.xml must already carry it.'
+        required: true
+      publish:
+        description: 'Publish when every gate passes. false builds and gates only.'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: majlis-android-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: cut
+
+      - name: The product's own tree
+        id: src
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/majlis
+          ref: main
+          path: majlis-src
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - name: If that checkout failed, say which credential failed
+        if: steps.src.outcome != 'success'
+        shell: bash
+        run: |
+          echo "FAIL: aethongroup/majlis could not be checked out (outcome '${{ steps.src.outcome }}'). That is the credential, not the source: secrets.RELEASE_TOKEN is what reads the other private org repositories here (aethongroup/bench-alhayat is read the same way), so it either lacks access to aethongroup/majlis or is empty."
+          exit 1
+
+      - name: The version this cut names is the version the manifest carries
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAN=majlis-src/android/AndroidManifest.xml
+          test -f "$MAN" || { echo "FAIL: aethongroup/majlis carries no android/AndroidManifest.xml"; exit 1; }
+          VN=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$MAN" | head -1)
+          VC=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' "$MAN" | head -1)
+          test -n "$VN" || { echo "FAIL: $MAN names no versionName"; exit 1; }
+          if [ "$VN" != "${{ inputs.version }}" ]; then
+            echo "FAIL: this dispatch asks for ${{ inputs.version }} and the manifest says $VN. The number a cut names must be the number the product carries."
+            exit 1
+          fi
+          echo "manifest says versionName=$VN versionCode=$VC"
+
+      - name: The toolchain build.sh expects, at the paths it expects
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /tmp/android/android-14 /tmp/android/android-34-ext12
+          sudo chmod -R 777 /tmp/android
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;34.0.0" "platforms;android-34" >/dev/null
+          cp -a "$ANDROID_HOME/build-tools/34.0.0/." /tmp/android/android-14/
+          cp "$ANDROID_HOME/platforms/android-34/android.jar" /tmp/android/android-34-ext12/android.jar
+          curl -fsSL -o /tmp/ecj.jar https://repo1.maven.org/maven2/org/eclipse/jdt/ecj/3.33.0/ecj-3.33.0.jar
+          for f in aapt2 d8 zipalign apksigner; do test -x /tmp/android/android-14/$f || { echo "FAIL: build.sh needs /tmp/android/android-14/$f and it is not there"; exit 1; }; done
+          test -s /tmp/android/android-34-ext12/android.jar || { echo "FAIL: build.sh needs /tmp/android/android-34-ext12/android.jar"; exit 1; }
+          test -s /tmp/ecj.jar || { echo "FAIL: build.sh needs /tmp/ecj.jar"; exit 1; }
+          echo "toolchain in place at the three hardcoded paths"
+
+      - name: The signing key, or an honest word about not having it
+        id: key
+        shell: bash
+        env:
+          MAJLIS_KEYSTORE_B64: ${{ secrets.MAJLIS_KEYSTORE_B64 }}
+          MAJLIS_KEYSTORE_PASSWORD: ${{ secrets.MAJLIS_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p majlis-src/android/keys
+          if [ -n "${MAJLIS_KEYSTORE_B64:-}" ]; then
+            printf '%s' "$MAJLIS_KEYSTORE_B64" | base64 -d > majlis-src/android/keys/majlis-release.jks
+            test -s majlis-src/android/keys/majlis-release.jks || { echo "FAIL: MAJLIS_KEYSTORE_B64 decoded to nothing"; exit 1; }
+            printf '%s' "$MAJLIS_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/ks.pass"
+            echo "have_key=yes" >> "$GITHUB_OUTPUT"
+            echo "signing with the release key from MAJLIS_KEYSTORE_B64"
+          else
+            PW=$(head -c 32 /dev/urandom | base64 | tr -d '\n=+/')
+            printf '%s' "$PW" > "$RUNNER_TEMP/ks.pass"
+            keytool -genkeypair -keystore majlis-src/android/keys/majlis-release.jks -storetype PKCS12 \
+              -storepass "$PW" -keypass "$PW" -alias majlis -keyalg RSA -keysize 2048 -validity 1 \
+              -dname "CN=throwaway-not-a-release, O=ci" >/dev/null 2>&1
+            echo "have_key=no" >> "$GITHUB_OUTPUT"
+            echo "::warning::MAJLIS_KEYSTORE_B64 is not set in this repository's secrets. Building with a throwaway key: the compile, link and dex are proved, the APK is NOT a release and will not be published."
+          fi
+
+      - name: Build the APK with the product's own script
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          export KSPASS="$RUNNER_TEMP/ks.pass" KEYPASS="$RUNNER_TEMP/ks.pass"
+          ( cd majlis-src/android && sh build.sh ) 2>&1 | tee /tmp/build.log
+          APK="/tmp/apkbuild/majlis-${{ inputs.version }}.apk"
+          test -f "$APK" || { echo "FAIL: build.sh finished and $APK is not there. It writes /tmp/apkbuild/majlis-<versionName>.apk; what it printed is above."; exit 1; }
+          if [ "${{ steps.key.outputs.have_key }}" = "yes" ]; then
+            OUT="$GITHUB_WORKSPACE/MAJLIS-Android-${{ inputs.version }}-release.apk"
+          else
+            OUT="$GITHUB_WORKSPACE/MAJLIS-Android-${{ inputs.version }}-UNSIGNED-THROWAWAY.apk"
+          fi
+          cp "$APK" "$OUT"
+          echo "apk=$OUT" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$(basename "$OUT")" >> "$GITHUB_OUTPUT"
+
+      - name: The APK says which package and version it is
+        shell: bash
+        run: |
+          set -euo pipefail
+          BADGING=$(/tmp/android/android-14/aapt2 dump badging "${{ steps.build.outputs.apk }}")
+          echo "$BADGING" | head -2
+          echo "$BADGING" | grep -q "package: name='app.majlis' versionCode='[0-9]*' versionName='${{ inputs.version }}'" \
+            || { echo "FAIL: the APK's own badging does not say app.majlis at version ${{ inputs.version }}"; exit 1; }
+          /tmp/android/android-14/apksigner verify --print-certs "${{ steps.build.outputs.apk }}" | head -3
+          sha256sum "${{ steps.build.outputs.apk }}" | tee "${{ steps.build.outputs.apk }}.sha256"
+
+      - name: It installs and it stays open
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: |
+            set -euo pipefail
+            adb install -r "${{ steps.build.outputs.apk }}" || { echo "FAIL: the APK did not install on the emulator"; exit 1; }
+            adb shell am start -n app.majlis/.MainActivity
+            sleep 8
+            PID=$(adb shell pidof app.majlis | tr -d '\r')
+            test -n "$PID" || { echo "FAIL: app.majlis installed, launched, and its process was not alive eight seconds later"; exit 1; }
+            echo "PASS: app.majlis installed, launched, process alive ($PID)"
+
+      - name: Publish, only from a real key and only when asked
+        if: steps.key.outputs.have_key == 'yes' && inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK="${{ steps.build.outputs.apk }}"
+          TAG="majlis-android-v${{ inputs.version }}"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && { echo "FAIL: release $TAG already exists. A published version is not replaced; cut a new number."; exit 1; }
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --title "MAJLIS ${{ inputs.version }} for Android" \
+            --notes "MAJLIS ${{ inputs.version }} for Android, built from aethongroup/majlis main at $GITHUB_SHA by the product's own android/build.sh." \
+            "$APK" "$APK.sha256"
+          echo "published $TAG"
+
+      - name: A throwaway key cannot publish
+        if: steps.key.outputs.have_key != 'yes' && inputs.publish == 'true'
+        shell: bash
+        run: |
+          echo "COULD-NOT-RUN publish: this run was built with a throwaway key because MAJLIS_KEYSTORE_B64 is not set. The build and the install proof above are real; the release is not made. Add MAJLIS_KEYSTORE_B64 and MAJLIS_KEYSTORE_PASSWORD, then dispatch again with publish=true."
