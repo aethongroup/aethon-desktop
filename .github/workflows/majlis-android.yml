@@ -218,6 +218,38 @@ jobs:
               exit 3
             fi
             echo "first screen captured: $(stat -c%s "$GITHUB_WORKSPACE/majlis-first-screen.png") bytes"
+            # THE PROOF THAT MATTERS FOR THE EMPTY SCREEN IS WITH THE RADIO OFF. A first screen that is fine while the
+            # network is up proves nothing about the case that produced the blank green field. So the device is cut off,
+            # the app is restarted cold, and what it draws is read back both as pixels and as text: uiautomator's dump
+            # carries the offline page's own words, which is a claim the picture alone cannot make.
+            echo "--- cutting the device off the network"
+            adb root >/dev/null 2>&1 || true
+            sleep 2
+            adb shell svc wifi disable >/dev/null 2>&1 || true
+            adb shell svc data disable >/dev/null 2>&1 || true
+            adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
+            adb shell 'ip link set eth0 down' >/dev/null 2>&1 || echo "could not take eth0 down; the radio is the only cut this run has"
+            NET=$(adb shell 'ping -c1 -W2 1.1.1.1 >/dev/null 2>&1 && echo up || echo down' | tr -d '\r')
+            echo "network after the cut: $NET"
+            if [ "$NET" = "up" ]; then
+              echo "COULD-NOT-RUN: the device still reaches the internet after the cut, so an offline screen taken here would not be evidence"
+              exit 3
+            fi
+            adb shell am force-stop app.majlis
+            adb shell am start -n app.majlis/.MainActivity >/dev/null
+            sleep 4
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-offline-first-screen.png" || true
+            sleep 12
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-offline-16s.png" || true
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            adb shell cat /sdcard/ui.xml > "$GITHUB_WORKSPACE/majlis-offline-ui.xml" 2>/dev/null || true
+            if grep -q "You need the internet" "$GITHUB_WORKSPACE/majlis-offline-ui.xml" 2>/dev/null; then
+              echo "PASS: with the network off, the app's screen is the bundled offline page (its own words are in the dump)"
+            else
+              echo "FAIL: with the network off the app did not show the bundled offline page; the dump has no offline text. What it showed is in majlis-offline-first-screen.png and majlis-offline-16s.png"
+              head -c 400 "$GITHUB_WORKSPACE/majlis-offline-ui.xml" || true
+              exit 1
+            fi
             # THE SAME SCREEN, LATER, BECAUSE THE FIRST ONE WAS EMPTY. Run 52971339895 proved the install and captured a
             # screen that was the app's own green and nothing else - no mark, no text, no offline page. A WebView that is
             # still fetching its first URL and one that has given up look identical at that instant, so the same screen
@@ -236,6 +268,7 @@ jobs:
           name: majlis-first-screen
           path: |
             majlis-*.png
+            majlis-offline-ui.xml
             MAJLIS-Android-*.apk
             MAJLIS-Android-*.apk.sha256
           if-no-files-found: warn
