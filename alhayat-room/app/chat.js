@@ -30,6 +30,8 @@
   const ROOM = LSGET("ah.room", null) || (location.protocol === "https:" ? location.origin + "/room/hayat" : location.protocol === "http:" ? "http://127.0.0.1:8100" : HOSTED_ROOM + "/room/hayat");
   const token = () => LSGET("ah.token", null);
   const myName = () => LSGET("ah.name", null) || "";
+  /* the count phrase, from the one table in i18n.js - see the note there */
+  const cnt = (n, noun) => window.AH_NUM.count(n, noun, langOf());
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   /* THE SECTION READS THE LANGUAGE THE PAGE DECLARES, AND ASKS WHICH ONE IT IS. It used to ask "does it start with
      en", which made every language that is neither Arabic nor English read as Arabic - French included, the moment
@@ -219,7 +221,7 @@
     const tiles = gs.map((g) => `<button class="ah-tile" data-chat="open" data-id="${esc(g.id)}" style="--c:hsl(${hue(g.title)} 62% 58%)">
         <span class="ah-av">${esc(initials(g.title))}</span>
         <b dir="auto">${esc(g.title || t("unnamed"))}</b>
-        <i>${g.state === "waiting" ? t("waiting") : (g.members || []).length + " " + t("members")}</i>
+        <i>${g.state === "waiting" ? t("waiting") : cnt((g.members || []).length, "member")}</i>
         ${g.count ? `<em class="ah-badge">${g.count}</em>` : ""}
       </button>`).join("");
     return `<section class="sect chatsec">
@@ -277,7 +279,7 @@
       <div class="cont-h"><span class="lbl">${t("all")} · ${S.groups.length}</span><button class="ah-x" data-chat="sheet">✕</button></div>
       ${S.groups.map((g) => `<button class="ah-srow" data-chat="open" data-id="${esc(g.id)}">
         <span class="ah-av sm" style="--c:hsl(${hue(g.title)} 62% 58%)">${esc(initials(g.title))}</span>
-        <span class="ah-smain"><b>${esc(g.title)}</b><i>${g.state === "waiting" ? t("waiting") : (g.members || []).length + " " + t("members")}${g.last ? " · " + esc(g.last.text || "").slice(0, 40) : ""}</i></span>
+        <span class="ah-smain"><b>${esc(g.title)}</b><i>${g.state === "waiting" ? t("waiting") : cnt((g.members || []).length, "member")}${g.last ? " · " + esc(g.last.text || "").slice(0, 40) : ""}</i></span>
         ${g.count ? `<b class="ah-badge">${g.count}</b>` : ""}
       </button>`).join("")}
     </div>`;

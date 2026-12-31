@@ -578,3 +578,64 @@ window.I18N = {
     rec_failed: 'L’enregistrement n’a pas pu démarrer sur cet appareil.',
   }
 };
+
+/* ARABIC COUNTS A NOUN BY THE NUMBER IN FRONT OF IT, AND IT CHANGES ITS MIND SIX TIMES. Measured 2026-12-31 on the
+   live room: the subject rows read «0 من 70 دروس». Three to ten take the plural (دروس), eleven to ninety-nine take
+   the singular accusative (درسًا), one is singular, two is the dual, and a hundred and above is singular again.
+   Above a hundred the noun agrees with the last two digits, which is why 101 is singular and 102 is the dual.
+   ZERO IS THE SIXTH POINT: «0 دروس» is a numeral beside a plural, which Arabic does not write, so zero takes the
+   singular. English and French only split at one. The sets are the app's own words, not a transliteration of an
+   English plural. */
+const NUM = {
+  ar: {
+    lesson:   { one: 'درس',     two: 'درسين',     few: 'دروس',   many: 'درسًا' },
+    exercise: { one: 'تمرين',   two: 'تمرينين',   few: 'تمارين', many: 'تمرينًا' },
+    minute:   { one: 'دقيقة',   two: 'دقيقتين',   few: 'دقايق',  many: 'دقيقةً' },
+    member:   { one: 'عضو',     two: 'عضوين',     few: 'أعضاء',  many: 'عضوًا' },
+    subject:  { one: 'مادة',    two: 'مادتين',    few: 'مواد',   many: 'مادةً' },
+    message:  { one: 'رسالة',   two: 'رسالتين',   few: 'رسايل',  many: 'رسالةً' },
+    word:     { one: 'كلمة',    two: 'كلمتين',    few: 'كلمات',  many: 'كلمةً' },
+    step:     { one: 'خطوة',    two: 'خطوتين',    few: 'خطوات',  many: 'خطوةً' },
+    answer:   { one: 'إجابة',   two: 'إجابتين',   few: 'إجابات', many: 'إجابةً' }
+  },
+  en: {
+    lesson: { one: 'lesson', two: 'lessons', few: 'lessons', many: 'lessons' },
+    exercise: { one: 'exercise', two: 'exercises', few: 'exercises', many: 'exercises' },
+    minute: { one: 'minute', two: 'minutes', few: 'minutes', many: 'minutes' },
+    member: { one: 'member', two: 'members', few: 'members', many: 'members' },
+    subject: { one: 'subject', two: 'subjects', few: 'subjects', many: 'subjects' },
+    message: { one: 'message', two: 'messages', few: 'messages', many: 'messages' },
+    word: { one: 'word', two: 'words', few: 'words', many: 'words' },
+    step: { one: 'step', two: 'steps', few: 'steps', many: 'steps' },
+    answer: { one: 'answer', two: 'answers', few: 'answers', many: 'answers' }
+  },
+  fr: {
+    lesson: { one: 'leçon', two: 'leçons', few: 'leçons', many: 'leçons' },
+    exercise: { one: 'exercice', two: 'exercices', few: 'exercices', many: 'exercices' },
+    minute: { one: 'minute', two: 'minutes', few: 'minutes', many: 'minutes' },
+    member: { one: 'membre', two: 'membres', few: 'membres', many: 'membres' },
+    subject: { one: 'matière', two: 'matières', few: 'matières', many: 'matières' },
+    message: { one: 'message', two: 'messages', few: 'messages', many: 'messages' },
+    word: { one: 'mot', two: 'mots', few: 'mots', many: 'mots' },
+    step: { one: 'étape', two: 'étapes', few: 'étapes', many: 'étapes' },
+    answer: { one: 'réponse', two: 'réponses', few: 'réponses', many: 'réponses' }
+  }
+};
+function numForm(n, noun, lang) {
+  const set = (NUM[lang] || NUM.ar)[noun] || (NUM[lang] || NUM.ar).lesson;
+  const x = Math.abs(Math.trunc(Number(n) || 0));
+  /* English splits at one; French takes the singular for zero as well («0 minute»), which is why it is not folded in. */
+  if (lang === 'fr') return x <= 1 ? set.one : set.many;
+  if (lang !== 'ar') return x === 1 ? set.one : set.many;
+  const last = x % 100;
+  if (last === 0) return set.one;        /* 0, 100, 200 - a numeral beside a plural is not Arabic */
+  if (last === 1) return set.one;        /* 1, 101 */
+  if (last === 2) return set.two;        /* 2, 102 */
+  if (last <= 10) return set.few;        /* 3..10 */
+  return set.many;                        /* 11..99 */
+}
+window.AH_NUM = {
+  form: numForm,
+  unit: (n, noun, lang) => numForm(n, noun, lang),
+  count: (n, noun, lang) => (Number(n) || 0) + ' ' + numForm(n, noun, lang)
+};

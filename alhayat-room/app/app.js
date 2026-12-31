@@ -250,6 +250,11 @@ const state = {
   updateState: "idle"                            // idle | checking | ready | applying | blocked
 };
 const t = (k) => (window.I18N[state.lang] || window.I18N.ar)[k] || k;
+/* EVERY COUNT IN THE APP GOES THROUGH THESE TWO, so a number cannot be put beside a noun that does not agree with it -
+   which is how «0 من 70 دروس» got onto the live screen. `cnt` is the number and its noun; `unit` is the noun alone,
+   for a label that already shows the number beside it. */
+const cnt = (n, noun) => window.AH_NUM.count(n, noun, state.lang);
+const unit = (n, noun) => window.AH_NUM.form(n, noun, state.lang);
 /* Latin runs inside Arabic text get isolated so punctuation does not jump */
 const LATIN = /([A-Za-z][A-Za-z0-9'\u2019]*(?:[ \t]+[A-Za-z][A-Za-z0-9'\u2019]*)*)/g;
 /* COPY THE EXACT BYTES. His words, 2026-12-23: «لما ادوس على حاجة اقدر انسخ اي كود». Every code block on every screen
@@ -601,7 +606,7 @@ function resumeTarget() {
 function lessonLine(l) {
   const p = state.progress[l.id] || { ex: {} };
   const got = Object.keys(p.ex || {}).length;
-  return `${got} ${t("of")} ${l.ex.length} ${t("exercises")}`;
+  return `${got} ${t("of")} ${cnt(l.ex.length, "exercise")}`;
 }
 function statStrip() {
   const o = overall();
@@ -1497,7 +1502,7 @@ function nextAction() {
   }
   if (target) {
     return { k: "الدرس الجاي · " + tt(target.subject.name), t: "كمّل درس " + tt(target.subject.name),
-             m: tt(target.lesson.title) + " · " + lessonLine(target.lesson) + " · " + target.lesson.mins + " " + t("minutes"),
+             m: tt(target.lesson.title) + " · " + lessonLine(target.lesson) + " · " + cnt(target.lesson.mins, "minute"),
              a: "كمّل الدرس", go: "lesson/" + target.lesson.id };
   }
   const first = window.CONTENT && window.CONTENT.subjects && window.CONTENT.subjects[0];
@@ -1524,7 +1529,7 @@ function subjectsAction() {
        is: which lesson, how far in, how long left. The button lives in one place, on the block. */
     return { k: t("next_lesson") + " · " + tt(target.subject.name),
              t: tt(target.lesson.title),
-             m: ex + " " + t("of") + " " + target.lesson.ex.length + " " + t("exercises") + " · " + target.lesson.mins + " " + t("minutes"),
+             m: ex + " " + t("of") + " " + cnt(target.lesson.ex.length, "exercise") + " · " + cnt(target.lesson.mins, "minute"),
              a: t("resume"), go: "lesson/" + target.lesson.id };
   }
   const first = window.CONTENT && window.CONTENT.subjects && window.CONTENT.subjects[0];
@@ -1665,7 +1670,7 @@ ${window.CHAT ? window.CHAT.section() : ""}
         <span class="ic p${s.id}">${window.APPICON(s.id, 28) || s.code}</span>
         <div class="tx">
           <b dir="auto">${tt(s.name)}</b>
-          <small dir="${state.lang === "ar" ? "rtl" : "ltr"}">${st.done} ${t("of")} ${st.total} ${t("lessons")} · ${t("next_lesson")}: <span dir="auto">${tt(st.next.title)}</span></small>
+          <small dir="${state.lang === "ar" ? "rtl" : "ltr"}">${st.done} ${t("of")} ${cnt(st.total, "lesson")} · ${t("next_lesson")}: <span dir="auto">${tt(st.next.title)}</span></small>
         </div>
         <span class="pct">${st.pct}%</span>
         <span class="srow-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 5 L8 12 L15 19"/></svg></span>
@@ -1689,7 +1694,7 @@ function viewSubjects() {
   /* NO HEADER BUTTON HERE. The headline under this header IS the action - «كمّل درس الانجليزي» is the biggest thing
      on the screen and it is the same instruction the header button repeated in a smaller box. One action means one,
      and the biggest thing on the page is already it. The header says which screen this is and nothing else. */
-  return `<div class="hd"><div><h1>${t("subjects")}</h1><span class="lic">${o.total} ${t("lessons")} · ${o.exTotal} ${t("exercises")} · ${window.CONTENT.subjects.length} ${t("subjects")}</span></div></div>
+  return `<div class="hd"><div><h1>${t("subjects")}</h1><span class="lic">${cnt(o.total, "lesson")} · ${cnt(o.exTotal, "exercise")} · ${cnt(window.CONTENT.subjects.length, "subject")}</span></div></div>
   ${subjectsHero()}
   <div class="second one">
   <section class="sect srows lead">
@@ -1704,7 +1709,7 @@ function viewSubjects() {
       <span class="ic p${s.id}">${window.APPICON(s.id, 28) || s.code}</span>
       <div class="tx">
         <b dir="auto">${tt(s.name)}</b>
-        <small dir="${state.lang === "ar" ? "rtl" : "ltr"}">${d.done} ${t("of")} ${d.total} ${t("lessons")} · ${d.exDone} ${t("of")} ${d.exTotal} ${t("exercises")}${d.minsLeft ? " · " + d.minsLeft + " " + t("minutes") : ""}</small>
+        <small dir="${state.lang === "ar" ? "rtl" : "ltr"}">${d.done} ${t("of")} ${cnt(d.total, "lesson")} · ${d.exDone} ${t("of")} ${cnt(d.exTotal, "exercise")}${d.minsLeft ? " · " + cnt(d.minsLeft, "minute") : ""}</small>
         <em dir="${state.lang === "ar" ? "rtl" : "ltr"}">${d.next ? t("next_lesson") + ": " + `<span dir="auto">${tt(d.next.title)}</span>` : t("all_done")}</em>
       </div>
       <span class="pct">${d.pct}%</span>
@@ -1793,7 +1798,7 @@ window.ahRefFilter = function (q) {
     <div class="hero-main">
       <div class="hero-k">${st.done}/${st.total}</div>
       <h2 class="hero-t">${nextDone > 0 ? t("continue_lesson") : t("start_lesson")}</h2>
-      <div class="hero-m" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><span dir="auto">${tt(next.title)}</span> · ${next.ex.length} ${t("exercises")} · ${next.mins} ${t("minutes")}</div>
+      <div class="hero-m" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><span dir="auto">${tt(next.title)}</span> · ${cnt(next.ex.length, "exercise")} · ${cnt(next.mins, "minute")}</div>
       <div class="hero-act"><button class="hero-btn" data-go="lesson/${next.id}">${nextDone > 0 ? t("resume") : t("start")}</button></div>
     </div>
     <aside class="hero-side">
@@ -1813,7 +1818,7 @@ window.ahRefFilter = function (q) {
       const got = Object.keys((state.progress[l.id] || {}).ex || {}).length;
       return `<button class="les ${d === 1 ? "done" : ""}" data-go="lesson/${l.id}">
         ${d === 1 ? `<span class="no">✓</span>` : ""}
-        <span class="tt"><b dir="auto">${tt(l.title)}</b><small>${l.ex.length} ${t("exercises")} · ${l.mins} ${t("minutes")}${got ? " · " + got + " " + t("answered") : ""}</small>
+        <span class="tt"><b dir="auto">${tt(l.title)}</b><small>${cnt(l.ex.length, "exercise")} · ${cnt(l.mins, "minute")}${got ? " · " + got + " " + t("answered") : ""}</small>
           <span class="bar" style="height:3px;margin-top:6px"><i style="width:${Math.round(d * 100)}%"></i></span></span>
         <span class="go">${fwdArrow()}</span></button>`;
     }).join("")}</div>`).join("")}
@@ -1842,7 +1847,7 @@ function lessonAction(l, p) {
   const next = at >= 0 ? list[at + 1] : null;
   if (next) {
     return { k: t("lesson_done") + " · " + tt(l.title), t: tt(next.title),
-             m: next.mins + " " + t("minutes") + " · " + next.ex.length + " " + t("exercises"),
+             m: cnt(next.mins, "minute") + " · " + cnt(next.ex.length, "exercise"),
              a: t("next_lesson"), go: "lesson/" + next.id };
   }
   return { k: t("lesson_done"), t: tt(l.title), m: t("all_done"), a: t("back"), go: "subject/" + l.subject };
@@ -1858,7 +1863,7 @@ function lessonHero(l, p) {
     </div>
     <aside class="hero-side">
       <div class="hs"><b>${Object.keys(p.ex || {}).length}<span>/${l.ex.length}</span></b><small>${t("ex_solved")}</small></div>
-      <div class="hs"><b>${l.mins}</b><small>${t("minutes")}</small></div>
+      <div class="hs"><b>${l.mins}</b><small>${unit(l.mins, "minute")}</small></div>
     </aside>
   </section>
   <div class="fold"><span>${t("under_rule_lesson")}</span></div>`;
@@ -1878,7 +1883,7 @@ function viewLesson(id) {
   ${lessonHero(l, p)}
   <div class="second one">
   <div class="les-hd"><h2 dir="auto">${tt(l.title)}</h2>
-    <div class="meta"><span class="chip">${l.mins} ${t("minutes")}</span><span class="chip">${l.ex.length} ${t("exercises")}</span></div>
+    <div class="meta"><span class="chip">${cnt(l.mins, "minute")}</span><span class="chip">${cnt(l.ex.length, "exercise")}</span></div>
     <div class="goal"><b>${t("goal")}:</b> ${tt(l.goal)}</div>
   </div>
   <div class="lgrid"><div class="lbody">
@@ -1952,7 +1957,7 @@ function viewProgress() {
     <div class="hero-main">
       <div class="hero-k">${escH(t("progress_hint"))}</div>
       <h2 class="hero-t">${pct}%</h2>
-      <div class="hero-m" dir="${state.lang === "ar" ? "rtl" : "ltr"}">${o.done} ${t("of")} ${o.total} ${t("lessons")} · ${o.exDone} ${t("of")} ${o.exTotal} ${t("exercises")}</div>
+      <div class="hero-m" dir="${state.lang === "ar" ? "rtl" : "ltr"}">${o.done} ${t("of")} ${cnt(o.total, "lesson")} · ${o.exDone} ${t("of")} ${cnt(o.exTotal, "exercise")}</div>
     </div>
     <aside class="hero-side">
       <div class="hs"><b>${o.minsLeft}</b><small>${t("mins_left")}</small></div>
@@ -1979,7 +1984,7 @@ function viewProgress() {
       <span class="ic p${s.id}">${window.APPICON(s.id, 28) || s.code}</span>
       <div class="tx">
         <b dir="auto">${tt(s.name)}</b>
-        <small dir="${state.lang === "ar" ? "rtl" : "ltr"}">${d.done} ${t("of")} ${d.total} ${t("lessons")} · ${d.exDone} ${t("of")} ${d.exTotal} ${t("exercises")}</small>
+        <small dir="${state.lang === "ar" ? "rtl" : "ltr"}">${d.done} ${t("of")} ${cnt(d.total, "lesson")} · ${d.exDone} ${t("of")} ${cnt(d.exTotal, "exercise")}</small>
         <em dir="${state.lang === "ar" ? "rtl" : "ltr"}">${d.next ? t("next_lesson") + ": " + `<span dir="auto">${tt(d.next.title)}</span>` : t("all_done")}</em>
       </div>
       <span class="pct">${d.pct}%</span>
@@ -1990,7 +1995,7 @@ function viewProgress() {
     <div class="srows plain">
     ${doneAll.length ? doneAll.map((l) => `<div class="srow" data-go="lesson/${l.id}">
       <span class="ic done-ic" aria-hidden="true">✓</span>
-      <div class="tx"><b dir="auto">${tt(l.title)}</b><small>${l.ex.length} ${t("exercises")} · ${l.mins} ${t("minutes")}</small></div>
+      <div class="tx"><b dir="auto">${tt(l.title)}</b><small>${cnt(l.ex.length, "exercise")} · ${cnt(l.mins, "minute")}</small></div>
       <span class="srow-go" aria-hidden="true">${CHEV}</span>
     </div>`).join("")
       : `<div class="srow" style="cursor:default"><div class="tx"><b style="font-weight:600;color:var(--txt-55)">${t("nothing_done")}</b><small>${t("nothing_done_hint")}</small></div></div>`}
