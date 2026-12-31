@@ -119,7 +119,19 @@ print(t[i+1] if i >= 0 and i+1 < len(t) else '')
       else
         curl -s -c "$SEED/owner.jar" -b "$SEED/owner.jar" -X POST -H 'Content-Type: application/json' \
           -d '{"action":"accept"}' "$MAPI/rooms/$CODE/requests/$REQ" >/dev/null
-        echo "the owner accepted; the gate's own poll should now carry the student into the room"
+        echo "the owner accepted"
+        sleep 4
+        # THE JOIN LEAVES THE GATE. A successful join POST returns to the home (GateScreen's own sendRequest), so after the
+        # accept the app is on the home and the room is the student's to open - which is what a person does, and what the
+        # beat now does instead of waiting on a screen that is no longer there. Measured in 53024262898: the beat expected
+        # the gate to flip in place and found the home.
+        adb shell uiautomator dump /sdcard/home5.xml >/dev/null 2>&1 || true
+        adb pull /sdcard/home5.xml /tmp/home5.xml >/dev/null 2>&1 || true
+        TAP5=$(python3 tools/release/first-room-card-tap.py /tmp/home5.xml --exact "$NAME" || true)
+        if [ -z "$TAP5" ]; then
+          echo "COULD-NOT-RUN: after the accept the home held no card named '$NAME', so the room was not reopened and nothing below it was measured."; exit 3
+        fi
+        adb shell input tap $TAP5 >/dev/null 2>&1
         sleep 5
         adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-room.png" || true
         adb shell uiautomator dump /sdcard/room1.xml >/dev/null 2>&1 || true
@@ -132,7 +144,7 @@ print(t[i+1] if i >= 0 and i+1 < len(t) else '')
           exit 1
         fi
         if printf '%s' "$ROOM1" | grep -q 'Room screen proof'; then
-          echo "PASS: the room opened under the student after the owner's accept, without the student leaving the screen - the gate polled and the room screen drew."
+          echo "PASS: after the owner accepted, the student opened the room from the home and it opened as a member - the gate's question was answered by the server and the room screen drew."
         else
           echo "FAIL: the screen after the accept is neither the gate nor the room: $ROOM1"
           exit 1
