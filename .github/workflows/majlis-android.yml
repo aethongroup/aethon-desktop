@@ -279,34 +279,7 @@ jobs:
             # picture, with the gate's own texts printed beside it.
             adb shell uiautomator dump /sdcard/home.xml >/dev/null 2>&1 || true
             adb pull /sdcard/home.xml /tmp/home.xml >/dev/null 2>&1 || true
-            cat > /tmp/tap_first_card.py <<'PY_TAP'
-import re, sys
-try:
-    xml = open('/tmp/home.xml', encoding='utf-8').read()
-except Exception:
-    sys.exit(0)
-nodes = re.findall(r'<node[^>]*>', xml)
-def bounds(n):
-    m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    return tuple(int(x) for x in m.groups()) if m else None
-def text(n):
-    m = re.search(r'text="([^"]*)"', n)
-    return m.group(1) if m else ''
-anchor = None
-for n in nodes:
-    if text(n) == 'Open rooms':
-        anchor = bounds(n)
-        break
-if anchor:
-    for n in nodes:
-        b = bounds(n)
-        if not b or b[1] <= anchor[1]:
-            continue
-        if 'clickable="true"' in n:
-            print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
-            break
-PY_TAP
-            TAP=$(python3 /tmp/tap_first_card.py || true)
+            TAP=$(python3 tools/release/first-room-card-tap.py /tmp/home.xml "Open rooms" || true)
             if [ -n "$TAP" ]; then
               echo "tapping the first room card at $TAP"
               adb shell input tap $TAP >/dev/null 2>&1
