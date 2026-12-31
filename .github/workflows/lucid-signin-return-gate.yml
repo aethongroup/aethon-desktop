@@ -116,7 +116,7 @@ jobs:
               command -v convert >/dev/null 2>&1 || return 0
               if command -v convert >/dev/null 2>&1; then
                 tmp="$RUNNER_TEMP/$(basename "$f" .png).jpg"
-                convert "$f" -resize 300x -quality 55 "$tmp" 2>/dev/null && f="$tmp"
+                convert "$f" -resize 540x -quality 60 "$tmp" 2>/dev/null && f="$tmp"
               fi
               echo
               echo "### $lbl"
