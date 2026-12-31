@@ -494,6 +494,11 @@ jobs:
           name: majlis-first-screen
           path: |
             majlis-*.png
+            # THE ROOM SCREEN'S OWN HIERARCHY, because a frame shows what a screen looks like and not what the app
+            # built. The beat already writes majlis-room-dump.xml into the workspace (majlis-room-beat.sh: the dump is
+            # sized and kept for exactly this reason); without this line it stayed on the runner and the next person
+            # proving a tab strip had a picture to argue about instead of bounds to read.
+            majlis-*.xml
             MAJLIS-Android-*.apk
             MAJLIS-Android-*.apk.sha256
           if-no-files-found: warn
