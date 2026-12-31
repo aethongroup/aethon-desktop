@@ -27,6 +27,8 @@ export function setCloudAccessToken(token) {
   accessToken = token; record('session-established'); return { ok: true };
 }
 export function clearCloudSession() { accessToken = null; record('session-cleared'); return { ok: true }; }
+// The settings sync asks who is signed in without owning the session: one accessor, read only.
+export function getCloudAccessToken() { return accessToken; }
 async function request(path, options = {}) {
   const base = config().baseUrl;
   if (!base) throw new Error('cloud-not-configured');

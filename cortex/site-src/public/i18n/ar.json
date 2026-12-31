@@ -1169,5 +1169,15 @@
  "Turn on CORTEX in Notification access. If it is greyed out, open App info first: the three dots, then Allow restricted settings. Until then CORTEX shows only its own notifications.": "فعّل CORTEX في الوصول إلى الإشعارات. إذا كان الخيار غير متاح، افتح معلومات التطبيق أولًا: النقاط الثلاث، ثم السماح بالإعدادات المقيّدة. حتى ذلك الحين يعرض CORTEX إشعاراته فقط.",
  "Turn on phone notifications - two screens": "تشغيل إشعارات الهاتف - شاشتان",
  "this space": "هذه المساحة",
- "This app could not be opened. Close it and try again.": "تعذّر فتح هذا التطبيق. أغلقه وحاول مرة أخرى."
+ "This app could not be opened. Close it and try again.": "تعذّر فتح هذا التطبيق. أغلقه وحاول مرة أخرى.",
+ "Settings follow the account. Files and notes stay on the device.": "الإعدادات بتتبع الحساب، والملفات والملاحظات بتفضل على الجهاز",
+ "Sync settings now": "مزامنة الإعدادات الآن",
+ "This device and the account both changed settings. Nothing was overwritten.": "الجهاز والحساب اتغير فيهم الإعدادات. مفيش حاجة اتكتبت فوق التانية.",
+ "The account could not be reached. Your settings are unchanged.": "مقدرناش نوصل للحساب. إعداداتك زي ما هي.",
+ "The settings on this device are older than the account's. Take the account's?": "الإعدادات اللي على الجهاز أقدم من اللي على الحساب. تاخد إعدادات الحساب؟",
+ "Take the account's": "هات من الحساب",
+ "Keep mine": "سيب اللي عندي",
+ "The account's settings are on this device now.": "إعدادات الحساب بقت على الجهاز ده.",
+ "This device's settings are the account's now.": "إعدادات الجهاز بقت هي إعدادات الحساب.",
+ "Someone else changed the settings at the same time. Choose again.": "حد تاني غيّر الإعدادات في نفس الوقت. اختار تاني."
 }
