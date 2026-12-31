@@ -1,0 +1,59 @@
+name: Shell blocks that do not parse
+
+# REPORT-ONLY, AND ITS OWN FILE ON PURPOSE. A signal added to a workflow that is already red on most pushes inherits the
+# red and nobody learns anything from it. This one never fails the run: it prints what it measured, and the day it should
+# start failing is a decision made with the number in front of it.
+#
+# Why it exists: on 31 Dec 2026 the majlis cut went red twice because a check was replaced by slicing the workflow text
+# from its first FAIL line, leaving the old block's trailing `exit 1` and `fi` under the new one. The step printed PASS
+# and exited 1. A textual detector for that shape reported 47 findings and almost all were correct code; `bash -n` on the
+# block is the instrument, because a leftover tail does not parse.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - 'tools/ci/workflow-block-syntax.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The checker's own cases, including a block with a leftover tail
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/workflow-block-syntax.py --self-test
+
+      - name: Every shell block in .github/workflows parses
+        shell: bash
+        run: |
+          set -uo pipefail
+          # Report-only: the exit code is recorded and printed, never propagated. A checker that reds on its first night
+          # gets switched off, and then the number stops being visible.
+          set +e
+          python3 tools/ci/workflow-block-syntax.py .github/workflows/*.yml > /tmp/blocks.txt 2>&1
+          rc=$?
+          set -e
+          cat /tmp/blocks.txt
+          {
+            echo "### Shell blocks in .github/workflows"
+            echo ""
+            echo '```'
+            tail -1 /tmp/blocks.txt
+            echo '```'
+            echo ""
+            echo "checker exit code: $rc (report-only: this job stays green either way)"
+            grep '^FAIL: \|^REVIEW: ' /tmp/blocks.txt | head -40 || true
+            echo ""
+            echo "Blocks whose step declares another shell (pwsh, python, cmd) are skipped rather than parsed as bash: a"
+            echo "PowerShell step read by bash produces a syntax error about PowerShell existing, not about a broken workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "report-only: the checker answered $rc"
