@@ -219,6 +219,16 @@ jobs:
           ref: ${{ github.sha }}
           path: harness
 
+      - name: No verdict in the gate script is overridden by a leftover exit
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Two reds on 31 Dec came from replacing a check by its first FAIL line and leaving the old block's trailing
+          # `exit 1` and `fi` under the new one: the script printed PASS and exited 1. The checker below reads this file's
+          # own script block and refuses that shape, and its self-test plants the shape so the checker itself is proved.
+          python3 tools/ci/workflow-exit-tail.py --self-test
+          python3 tools/ci/workflow-exit-tail.py .github/workflows/majlis-android.yml
+
       - name: A device takes the APK this run built
         # THE REPOSITORY'S OWN EMULATOR GATE, not a second one. .github/actions/android-emu is what every other
         # Android product here proves an install with: it opens /dev/kvm and says whether it opened, starts adb before
