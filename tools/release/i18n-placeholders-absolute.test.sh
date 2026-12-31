@@ -8,7 +8,7 @@
 # exist and reported "no packs at /tmp/..." about a directory sitting right there. These cases pin the rule that
 # an absolute path is used as it is, and that a directory that is genuinely missing still says so.
 set -uo pipefail
-cd "$(dirname "$0")/../.." || exit 2
+cd "$(dirname "$0")/../.." || { echo "CALLED WRONG (exit 2): this script could not reach the repo root from $(dirname "$0"), so no path it holds means anything" >&2; exit 2; }
 TOOL=tools/release/i18n-placeholders.mjs
 pass=0; fail=0
 ok() { pass=$((pass + 1)); echo "PASS: $*"; }
