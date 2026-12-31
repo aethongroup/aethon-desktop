@@ -678,8 +678,11 @@ jobs:
               [ "$NAMED" = "smoke" ] && break
               sleep 1
             done
-            say "  the name field says: ${NAMED:-<empty>}"
-            [ "$NAMED" = "smoke" ] || { BAD="$BAD name-field"; fail "FAIL: the page's name field did not take the name - it says ${NAMED:-<empty>}"; }
+            # THE NODE'S VALUE IS EVIDENCE, NOT THE VERDICT. Run 52974357361 typed into a focused field with the
+            # keyboard up (mInputShown=true) and the node still read empty - and the frame taken after ادخل is the
+            # rooms screen with "smoke" on it, so the text had landed and the WebView's input node simply does not
+            # report its value. The proof that the name landed is the next screen, which is asserted below.
+            say "  the name field node says: ${NAMED:-<empty>} (a WebView input does not report its value; the room's own greeting is the proof)"
           else
             BAD="$BAD name-field"
             fail "FAIL: the page's first edit field did not answer - the guest is showing: $(texts)"
@@ -693,8 +696,7 @@ jobs:
               [ "$PINNED" = "1234" ] && break
               sleep 1
             done
-            say "  the PIN field says: ${PINNED:-<empty>}"
-            [ "$PINNED" = "1234" ] || { BAD="$BAD pin-field"; fail "FAIL: the page's PIN field did not take the PIN - it says ${PINNED:-<empty>}"; }
+            say "  the PIN field node says: ${PINNED:-<empty>} (same: the room opening is the proof, not the node)"
           else
             BAD="$BAD pin-field"
             fail "FAIL: the page's second edit field did not answer - the guest is showing: $(texts)"
