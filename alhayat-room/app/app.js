@@ -1551,7 +1551,7 @@ function subjectsHero() {
     <div class="hero-main">
       <div class="hero-k">${n.k}</div>
       <h2 class="hero-t" dir="auto">${n.t}</h2>
-      ${n.m ? `<div class="hero-m" dir="auto">${n.m}</div>` : ""}
+      ${n.m ? `<div class="hero-m" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><span dir="auto">${n.m}</span></div>` : ""}
     </div>
     <aside class="hero-side">
       <div class="hs"><b>${o.done}<span>/${o.total}</span></b><small>${t("stat_lessons")}</small></div>
@@ -1571,7 +1571,7 @@ function heroHTML() {
   return `<section class="hero">
     <div class="hero-k">${n.k}</div>
     <h2 class="hero-t" dir="auto">${n.t}</h2>
-    ${n.m ? `<div class="hero-m" dir="auto">${n.m}</div>` : ""}
+    ${n.m ? `<div class="hero-m" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><span dir="auto">${n.m}</span></div>` : ""}
     <div class="hero-act"><button class="hero-btn" data-go="${n.go}">${n.a}</button></div>
   </section>
   <div class="fold"><span>تحت الخط ده · كل حاجة تانية</span></div>`;
@@ -1665,7 +1665,7 @@ ${window.CHAT ? window.CHAT.section() : ""}
         <span class="ic p${s.id}">${window.APPICON(s.id, 28) || s.code}</span>
         <div class="tx">
           <b dir="auto">${tt(s.name)}</b>
-          <small dir="auto">${st.done} ${t("of")} ${st.total} ${t("lessons")} · ${t("next_lesson")}: ${tt(st.next.title)}</small>
+          <small dir="${state.lang === "ar" ? "rtl" : "ltr"}">${st.done} ${t("of")} ${st.total} ${t("lessons")} · ${t("next_lesson")}: <span dir="auto">${tt(st.next.title)}</span></small>
         </div>
         <span class="pct">${st.pct}%</span>
         <span class="srow-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 5 L8 12 L15 19"/></svg></span>
@@ -1704,8 +1704,8 @@ function viewSubjects() {
       <span class="ic p${s.id}">${window.APPICON(s.id, 28) || s.code}</span>
       <div class="tx">
         <b dir="auto">${tt(s.name)}</b>
-        <small dir="auto">${d.done} ${t("of")} ${d.total} ${t("lessons")} · ${d.exDone} ${t("of")} ${d.exTotal} ${t("exercises")}${d.minsLeft ? " · " + d.minsLeft + " " + t("minutes") : ""}</small>
-        <em dir="auto">${d.next ? t("next_lesson") + ": " + tt(d.next.title) : t("all_done")}</em>
+        <small dir="${state.lang === "ar" ? "rtl" : "ltr"}">${d.done} ${t("of")} ${d.total} ${t("lessons")} · ${d.exDone} ${t("of")} ${d.exTotal} ${t("exercises")}${d.minsLeft ? " · " + d.minsLeft + " " + t("minutes") : ""}</small>
+        <em dir="${state.lang === "ar" ? "rtl" : "ltr"}">${d.next ? t("next_lesson") + ": " + `<span dir="auto">${tt(d.next.title)}</span>` : t("all_done")}</em>
       </div>
       <span class="pct">${d.pct}%</span>
       <span class="srow-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 5 L8 12 L15 19"/></svg></span>
@@ -1793,7 +1793,7 @@ window.ahRefFilter = function (q) {
     <div class="hero-main">
       <div class="hero-k">${st.done}/${st.total}</div>
       <h2 class="hero-t">${nextDone > 0 ? t("continue_lesson") : t("start_lesson")}</h2>
-      <div class="hero-m"><span dir="auto">${tt(next.title)}</span> · ${next.ex.length} ${t("exercises")} · ${next.mins} ${t("minutes")}</div>
+      <div class="hero-m" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><span dir="auto">${tt(next.title)}</span> · ${next.ex.length} ${t("exercises")} · ${next.mins} ${t("minutes")}</div>
       <div class="hero-act"><button class="hero-btn" data-go="lesson/${next.id}">${nextDone > 0 ? t("resume") : t("start")}</button></div>
     </div>
     <aside class="hero-side">
@@ -1853,7 +1853,7 @@ function lessonHero(l, p) {
     <div class="hero-main">
       <div class="hero-k">${n.k}</div>
       <h2 class="hero-t" dir="auto">${n.t}</h2>
-      ${n.m ? `<div class="hero-m" dir="auto">${n.m}</div>` : ""}
+      ${n.m ? `<div class="hero-m" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><span dir="auto">${n.m}</span></div>` : ""}
       <div class="hero-act"><button class="hero-btn" ${n.jump !== undefined ? `data-jump="${n.jump}"` : `data-go="${n.go}"`}>${n.a}</button></div>
     </div>
     <aside class="hero-side">
@@ -1952,7 +1952,7 @@ function viewProgress() {
     <div class="hero-main">
       <div class="hero-k">${escH(t("progress_hint"))}</div>
       <h2 class="hero-t">${pct}%</h2>
-      <div class="hero-m">${o.done} ${t("of")} ${o.total} ${t("lessons")} · ${o.exDone} ${t("of")} ${o.exTotal} ${t("exercises")}</div>
+      <div class="hero-m" dir="${state.lang === "ar" ? "rtl" : "ltr"}">${o.done} ${t("of")} ${o.total} ${t("lessons")} · ${o.exDone} ${t("of")} ${o.exTotal} ${t("exercises")}</div>
     </div>
     <aside class="hero-side">
       <div class="hs"><b>${o.minsLeft}</b><small>${t("mins_left")}</small></div>
@@ -1979,8 +1979,8 @@ function viewProgress() {
       <span class="ic p${s.id}">${window.APPICON(s.id, 28) || s.code}</span>
       <div class="tx">
         <b dir="auto">${tt(s.name)}</b>
-        <small dir="auto">${d.done} ${t("of")} ${d.total} ${t("lessons")} · ${d.exDone} ${t("of")} ${d.exTotal} ${t("exercises")}</small>
-        <em dir="auto">${d.next ? t("next_lesson") + ": " + tt(d.next.title) : t("all_done")}</em>
+        <small dir="${state.lang === "ar" ? "rtl" : "ltr"}">${d.done} ${t("of")} ${d.total} ${t("lessons")} · ${d.exDone} ${t("of")} ${d.exTotal} ${t("exercises")}</small>
+        <em dir="${state.lang === "ar" ? "rtl" : "ltr"}">${d.next ? t("next_lesson") + ": " + `<span dir="auto">${tt(d.next.title)}</span>` : t("all_done")}</em>
       </div>
       <span class="pct">${d.pct}%</span>
       <span class="srow-go" aria-hidden="true">${CHEV}</span>
