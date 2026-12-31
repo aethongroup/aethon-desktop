@@ -100,6 +100,7 @@ def self_test():
     good = 'a' * 40
     other = 'b' * 40
     bad = 0
+    ran = 0
     T = tempfile.mkdtemp()
 
     def apk(path, doc=None, extra=None):
@@ -111,7 +112,8 @@ def self_test():
                 z.writestr(k, v)
 
     def case(name, fn, want_code, want_text):
-        nonlocal bad
+        nonlocal bad, ran
+        ran += 1
         import contextlib, io
         out, err = io.StringIO(), io.StringIO()
         code = 0
@@ -171,7 +173,7 @@ def self_test():
          lambda: cmd_verify(argparse.Namespace(apk=nb_apk, expect_commit=good, expect_version=None, product=None)),
          1, 'names no build id')
 
-    print('android-identity self-test: %d passed, %d failed' % (6 - bad, bad))
+    print('android-identity self-test: %d cases, %d passed, %d failed' % (ran, ran - bad, bad))
     return 0 if bad == 0 else 1
 
 def main():
