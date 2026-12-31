@@ -242,6 +242,15 @@ jobs:
             # The screen the app actually draws. A live process can sit behind a blank surface or a crash dialog, so
             # the proof is the pixels, and they are kept as an artifact.
             adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-first-screen.png"
+            # The frame that matters is the one AFTER the fetch settles: a first frame taken while the request is still in
+            # flight looks the same whether /home answers with rooms or dies silently, so it settles nothing. This waits,
+            # then records what the list became and says which of the two it saw.
+            sleep 8
+            adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-home-settled.png" || true
+            SET_FIELD=$(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-home-settled.png" f3f0e8 12 2>/dev/null | sed -n 's/.*share=\([0-9.]*\).*/\1/p' || true)
+            SET_ACCENT=$(python3 tools/release/png-colour-share.py "$GITHUB_WORKSPACE/majlis-home-settled.png" 0c6b4f 12 2>/dev/null | sed -n 's/.*share=\([0-9.]*\).*/\1/p' || true)
+            echo "settled home: field share ${SET_FIELD:-<none>}, accent share ${SET_ACCENT:-<none>} (a loading screen is field 0.8860, accent 0.0056; a filled home carries room cards and its accent share is higher)"
+            echo "- settled home: field ${SET_FIELD:-<none>}, accent ${SET_ACCENT:-<none>}" >> "$GITHUB_STEP_SUMMARY"
             if [ ! -s "$GITHUB_WORKSPACE/majlis-first-screen.png" ]; then
               echo "COULD-NOT-RUN: the emulator produced no screenshot, so nothing proves what the app drew"
               exit 3
