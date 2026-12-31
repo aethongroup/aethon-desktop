@@ -168,6 +168,15 @@ jobs:
           /tmp/android/android-14/apksigner verify --print-certs "${{ steps.build.outputs.apk }}" | head -3
           sha256sum "${{ steps.build.outputs.apk }}" | tee "${{ steps.build.outputs.apk }}.sha256"
 
+      # THE HARNESS, FROM THIS RUN'S OWN COMMIT. .github/actions/android-emu copies harness/tools over tools/ and
+      # refuses to run a checker it cannot vouch for, so the workspace that calls it has to carry harness/tools. Without
+      # this the gate stops before it measures anything: run 52970960191 failed at the action's first line with
+      # "this workspace has no harness/tools" and every step after it was skipped.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
       - name: A device takes the APK this run built
         # THE REPOSITORY'S OWN EMULATOR GATE, not a second one. .github/actions/android-emu is what every other
         # Android product here proves an install with: it opens /dev/kvm and says whether it opened, starts adb before
