@@ -7,7 +7,8 @@ import { Room } from "../deploy/src/room.js";
 import { ROOM_PATH } from "../deploy/src/routes.js";
 
 let cases = 0, failed = 0;
-const check = (n, ok, d) => { console.log(`${ok ? "PASS" : "FAIL"} object: ${n}${ok ? "" : " -> " + JSON.stringify(d)}`); ok ? cases++ : failed++; };
+const ranNames = [];
+const check = (n, ok, d) => { ranNames.push(n); console.log(`${ok ? "PASS" : "FAIL"} object: ${n}${ok ? "" : " -> " + JSON.stringify(d)}`); ok ? cases++ : failed++; };
 
 /* Durable Object storage, as much of it as the room uses: get, put, list({prefix}) and the SQL side.
    THE SQL SIDE IS A STUB ON PURPOSE, AND IT IS SAID OUT LOUD. The room's linking tables live in the object's
@@ -40,6 +41,27 @@ const call = async (route, body) => {
 };
 const get = (route) => call(route);
 
+const PLANNED = [
+  "the Worker pattern matches every group route",
+  "three accounts created",
+  "A creates a group",
+  "B does not see it before being added",
+  "A adds B",
+  "B sees it after being added",
+  "C, not a member, does not see it",
+  "A may send to the group, and the one open member stream hears the echo (a connection count, not a delivery)",
+  "the member's stream received it",
+  "the non-member's stream received nothing",
+  "B gets the group history",
+  "C is refused the history",
+  "C cannot post into it",
+  "a direct message is a two-person group",
+  "stats count the messages that exist",
+  "a request is a message kind and can be closed",
+  "the numbers move with the messages",
+  "a stored send with nobody connected is a success, not an error",
+  "the answer names the field for what it counts: echoed, and no delivered",
+];
 check("the Worker pattern matches every group route", ["groups", "dm", "stats", "group/create", "group/join", "group/add", "group/leave", "group/msgs", "msg/state"].every((r) => ROOM_PATH.test("/room/hayat/" + r)), ROOM_PATH.source);
 
 const acct = async (name) => (await call("account", { name, pin: "1234", mode: "create" })).body.token;
@@ -99,6 +121,14 @@ const solo = (await call("group/create", { token: A, title: "solo" })).body.grou
 const quiet = await call("send", { token: A, text: "nobody is listening", group: solo.id });
 check("a stored send with nobody connected is a success, not an error", quiet.body.ok === true && quiet.body.echoed === 0, quiet.body);
 check("the answer names the field for what it counts: echoed, and no delivered", "echoed" in quiet.body && !("delivered" in quiet.body), quiet.body);
+
+/* A CASE THAT IS IN THE FILE AND NEVER RAN LOOKS LIKE COVERAGE. Measured 2026-12-31: two cases sat below `process.exit`
+   and the build log read CASES RUN: 17 with neither of them in it - the file had them, the run did not. The list above
+   is what this check promises to run, every case pushes its name as it runs, and the two are compared before the exit,
+   so a case that never executes fails the build instead of quietly counting as covered. */
+const missing = PLANNED.filter((n) => !ranNames.includes(n));
+if (missing.length) { console.log("FAIL object: planned and never ran -> " + missing.join(" | ")); failed++; }
+if (ranNames.length !== PLANNED.length) { console.log("FAIL object: " + ranNames.length + " ran, " + PLANNED.length + " planned - a case is missing from one list or the other"); failed++; }
 
 console.log(`CASES RUN: ${cases}`);
 process.exit(failed ? 1 : 0);
