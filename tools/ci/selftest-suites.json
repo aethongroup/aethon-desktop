@@ -602,6 +602,7 @@
     "tools/release/door-retry.test.mjs",
     "tools/release/door-url.mjs",
     "tools/release/embedded-page-is-the-tree-page.py",
+    "tools/release/exit-2-says-why.sh",
     "tools/release/expected-line.py",
     "tools/release/feed-carries-cut.mjs",
     "tools/release/feed-clear-condition.py",
