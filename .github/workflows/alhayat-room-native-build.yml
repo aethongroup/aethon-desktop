@@ -316,16 +316,33 @@ jobs:
           # empty tree had no reason: run 52955991673 read 0 bytes from a page that was drawn, and the walk could
           # only say "the dump was empty". The app's own log says the tree was published 800ms after a client
           # arrived, so the question is what the dump answered, and this is where that answer lands.
+          # A WEBVIEW PUBLISHES ITS PAGE LATE, AND A DUMP TAKEN BEFORE IT PUBLISHES IS A SHALLOW TREE, NOT AN EMPTY
+          # SCREEN. Run 52963649266 read FrameLayout -> LinearLayout -> WebView with no children under the WebView,
+          # with the app in front the whole time, and uiautomator's own answer was "ERROR: could not get idle state";
+          # run 52960140101 read the same page's 13 TextViews, 2 EditTexts and Button twenty minutes earlier. So the
+          # dump is retried until the WebView has children, bounded, and a tree that never fills in is named as what
+          # it is: the page's nodes were never published, with uiautomator's sentence beside it.
+          dump_ui() {  # dump_ui FILE - retry until the tree carries page nodes; 0 when it does
+            local f="$1" i=0
+            while [ "$i" -lt 8 ]; do
+              timeout 30 adb shell uiautomator dump /sdcard/ui.xml > "$OUT/uiautomator-said.txt" 2>&1
+              timeout 30 adb shell cat /sdcard/ui.xml > "$f" 2>/dev/null
+              if [ -s "$f" ] && grep -q 'class="android.widget.TextView"\|class="android.widget.EditText"\|class="android.widget.Button"' "$f"; then
+                return 0
+              fi
+              i=$((i + 1))
+              sleep 1
+            done
+            return 1
+          }
           texts() {
-            timeout 30 adb shell uiautomator dump /sdcard/ui.xml > "$OUT/uiautomator-said.txt" 2>&1
-            timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | sed -n '1,40p' | tr '\n' '|'
+            dump_ui /tmp/texts-ui.xml || true
+            tr '>' '\n' < /tmp/texts-ui.xml 2>/dev/null | sed -n 's/.*text="\([^"]\{1,\}\)".*/\1/p' | grep -v '^$' | sort -u | sed -n '1,40p' | tr '\n' '|'
           }
           shot() {
             timeout 40 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null
-            timeout 30 adb shell uiautomator dump /sdcard/ui.xml > "$OUT/uiautomator-said.txt" 2>&1
-            timeout 30 adb shell cat /sdcard/ui.xml > "$OUT/$1-ui.xml" 2>/dev/null
-            if [ ! -s "$OUT/$1-ui.xml" ]; then
-              echo "  $1: the tree came back empty; uiautomator said: $(tr '\n' ' ' < "$OUT/uiautomator-said.txt" 2>/dev/null | cut -c1-300)"
+            if ! dump_ui "$OUT/$1-ui.xml"; then
+              echo "  $1: the WebView published no page nodes after 8 dumps; uiautomator said: $(tr '\n' ' ' < "$OUT/uiautomator-said.txt" 2>/dev/null | cut -c1-300)"
             fi
             echo "  $1: $(stat -c%s "$OUT/$1.png" 2>/dev/null || echo 0) bytes | focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')"
             echo "  $1 on screen: $(texts)"
