@@ -43,7 +43,7 @@
   const S = { groups: [], open: null, msgs: [], failed: [], sheet: false, creating: false, adding: false, stats: null, kind: "msg", busy: false, err: "", tg: null,
               self: [], selfOpen: false, selfErr: "", selfBusy: false, selfCopied: "", selfLoaded: false, selfQ: "" };
   const T = {
-    ar: { unnamed: "جروب بلا اسم", chat: "الشات", groups: "جروبات", members: "أعضاء", messages: "رسايل", newg: "جروب جديد", all: "كل الجروبات",
+    ar: { unnamed: "جروب بلا اسم", chat: "الشات", groups: "جروبات", members: "أعضاء", messages: "رسايل", kind_msg: "كلام", newg: "جروب جديد", all: "كل الجروبات",
           class_ended: "الحصة خلصت، فالرسالة ما اتبعتتش. الشات بيفتح تاني لما المدرس يبدأ الحصة اللي بعدها.", not_staff: "بدء الحصة أو إنهاءها للمدرس بس.",
           retry: "جرّب تاني", send_failed: "الرسالة ما اتبعتتش",
           nums: "الأرقام", back: "رجوع", add: "إضافة", send: "إرسال", empty: "مفيش جروبات لسه. اعمل جروب وابدأ.",
@@ -65,7 +65,7 @@
           self_save: "احفظ", self_empty: "لسه مفيش حاجة. أي حاجة تكتبها هنا تفضل محفوظة وترجع تلاقيها.",
           self_copy: "نسخ", self_copied: "تم النسخ", self_del: "مسح", self_fail: "مش قادر أحفظ دلوقتي، جرب تاني",
           self_copy_fail: "مش قادر أنسخ، اختار الكلام وانسخه بنفسك", self_count: "محفوظ", self_search: "دوّر في اللي كتبته", self_nomatch: "مفيش حاجة فيها الكلمة دي", self_plain: "الجهاز ده مش بيدعم التشفير، فالنوتس محفوظة هنا من غير تشفير" },
-    en: { unnamed: "Unnamed group", chat: "Chat", groups: "groups", members: "members", messages: "messages", newg: "New group", all: "All groups",
+    en: { unnamed: "Unnamed group", chat: "Chat", groups: "groups", members: "members", messages: "messages", kind_msg: "Chat", newg: "New group", all: "All groups",
           class_ended: "This class has ended, so the message was not posted. It opens again when the teacher starts the next one.", not_staff: "Only the teacher can start or end a class.",
           retry: "Try again", send_failed: "This message did not send",
           nums: "Numbers", back: "Back", add: "Add", send: "Send", empty: "No groups yet. Make one and start.",
@@ -87,7 +87,7 @@
           self_save: "Save", self_empty: "Nothing here yet. Anything you write stays, and is here when you come back.",
           self_copy: "Copy", self_copied: "Copied", self_del: "Delete", self_fail: "Could not save right now, try again",
           self_copy_fail: "Could not copy, select the text and copy it yourself", self_count: "saved", self_search: "Search your notes", self_nomatch: "Nothing here matches that", self_plain: "This device cannot encrypt, so these notes are stored here unencrypted" },
-    fr: { unnamed: "Groupe sans nom", chat: "Discussion", groups: "groupes", members: "membres", messages: "messages", newg: "Nouveau groupe", all: "Tous les groupes", nums: "Chiffres", back: "Retour", add: "Ajouter", send: "Envoyer", empty: "Aucun groupe pour l’instant. Créez-en un et commencez.", att_file: "Fichier", att_image: "Photo", att_cam: "Appareil photo", att_voice: "Note vocale", att_big: "La limite est de 25 Mo. Ce fichier est plus gros.", att_bad: "Ce type n’est pas autorisé. Images, sons, vidéos, PDF et texte simple uniquement.",
+    fr: { unnamed: "Groupe sans nom", chat: "Discussion", groups: "groupes", members: "membres", messages: "messages", kind_msg: "Discussion", newg: "Nouveau groupe", all: "Tous les groupes", nums: "Chiffres", back: "Retour", add: "Ajouter", send: "Envoyer", empty: "Aucun groupe pour l’instant. Créez-en un et commencez.", att_file: "Fichier", att_image: "Photo", att_cam: "Appareil photo", att_voice: "Note vocale", att_big: "La limite est de 25 Mo. Ce fichier est plus gros.", att_bad: "Ce type n’est pas autorisé. Images, sons, vidéos, PDF et texte simple uniquement.",
           fmt_code: "code", fmt_link: "lien", fmt_table: "tableau", fmt_number: "nombre", fmt_date: "date", fmt_image: "image",
           sending_as: "envoyé comme", as_plain: "en texte simple", use_type: "comme son type", name_ph: "Nom du groupe", create: "Créer", msg_ph: "Écrivez un message", no_msgs: "Aucun message dans ce groupe", nobody: "Personne dans la salle en ce moment, écrivez le nom ci-dessus", who_ph: "Nom du compte", request: "demande", ask: "question", task: "devoir", issue: "problème", done: "fait", open: "ouvert", dm: "Message privé", signin: "Connectez-vous d’abord pour les groupes", you: "vous", replies: "messages", first: "première réponse", resolved: "résolus", requests: "demandes", aishare: "réponses auto", last7: "7 derniers jours", load: "par personne", kind: "type", no_num: "pas encore de chiffres", tg: "Telegram", tg_hint: "Envoyez ce code au bot sur Telegram et il se lie à votre compte. Le code dure 10 minutes.", tg_fail: "Impossible de créer un code pour l’instant, réessayez", link_ph: "Le lien du groupe WhatsApp ou Telegram", link_hint: "Collez le lien du groupe. Les membres viennent de ce groupe, pas d’une liste ici.", bad_title: "Un nom de groupe demande au moins deux lettres", bad_link: "Ce n’est pas un lien de groupe WhatsApp ou Telegram", create_fail: "Impossible de créer le groupe pour l’instant, réessayez", waiting: "en attente du lien",
           self: "Notes personnelles", self_sub: "privé · vous seul le voyez", self_ph: "Écrivez-vous… un lien, un prompt, une idée",
@@ -666,7 +666,7 @@
         </div>` : ""}
         <div class="ah-msgs">${msgs || (failed ? "" : `<div class="pn">${t("no_msgs")}</div>`)}${failed}</div>
         <div class="ah-kind">
-          ${["msg", "ask", "task", "issue"].map((k) => `<button class="ah-k ${S.kind === k ? "on" : ""}" data-chat="kind" data-kind="${k}">${k === "msg" ? t("messages") : t(k)}</button>`).join("")}
+          ${["msg", "ask", "task", "issue"].map((k) => `<button class="ah-k ${S.kind === k ? "on" : ""}" data-chat="kind" data-kind="${k}">${k === "msg" ? t("kind_msg") : t(k)}</button>`).join("")}
         </div>
         ${S.ended && !S.staff ? `<div class="ah-ended" role="status">${esc(t("class_ended"))}</div>` : ""}
         <div class="ah-comp"${S.ended && !S.staff ? " hidden" : ""}>
@@ -716,7 +716,7 @@
       <div class="card"><div class="cont-h"><span class="lbl">${t("last7")}</span><span class="chip">${t("messages")} / ${t("requests")}</span></div>
         <div class="ah-chart">${bars}</div></div>
       <div class="card"><div class="cont-h"><span class="lbl">${t("kind")}</span></div>
-        ${a.byKind.map((k) => `<div class="ah-krow"><span class="ah-krow-k">${k.kind === "msg" ? t("messages") : t(k.kind)}</span><span class="bar"><i style="width:${Math.round((k.count / kindTotal) * 100)}%"></i></span><b>${k.count}</b></div>`).join("") || `<div class="pn">${t("no_num")}</div>`}
+        ${a.byKind.map((k) => `<div class="ah-krow"><span class="ah-krow-k">${k.kind === "msg" ? t("kind_msg") : t(k.kind)}</span><span class="bar"><i style="width:${Math.round((k.count / kindTotal) * 100)}%"></i></span><b>${k.count}</b></div>`).join("") || `<div class="pn">${t("no_num")}</div>`}
         <div class="ah-krow"><span class="ah-krow-k">${t("aishare")}</span><span class="bar"><i style="width:${a.share}%"></i></span><b>${a.share}%</b></div>
       </div>
       <div class="card"><div class="cont-h"><span class="lbl">${t("load")}</span></div>
