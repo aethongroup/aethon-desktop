@@ -254,6 +254,20 @@ jobs:
           python3 tools/release/package-identity.py write \
             --assets cortex-android-src/app/src/main/assets \
             --name "$APPID" --version-name "$VERSION" --version-code "$VCODE" --edition "$EDITION"
+          # THE SECOND DOCUMENT ANSWERS A DIFFERENT QUESTION. package-identity names the package and the tree's
+          # version; this one names the BUILD - the commit this run compiled and the web build it packed - so the
+          # APK can say which build it is once it has left this runner. Written here, before gradle packs assets/,
+          # and read back out of the signed APK further down, so a document that never reached the package is a
+          # failure rather than an assumption.
+          STAMP=$(sed -nE 's/.*<meta name="build" content="([^"]*)".*/\1/p' cortex-android-src/app/src/main/assets/index.html | head -1)
+          if [ -z "$STAMP" ]; then
+            echo "COULD-NOT-RUN: the payload's index.html carries no <meta name=\"build\">, so this cut cannot name the web build it packages"
+            exit 3
+          fi
+          PROD=cortex; [ "$EDITION" = "full" ] && PROD=cortex-full
+          python3 tools/release/android-identity.py write \
+            --product "$PROD" --version "$VERSION" --commit "$GITHUB_SHA" --build "$STAMP" \
+            --assets cortex-android-src/app/src/main/assets
 
       - name: Every language the site promises is a file in this payload
         # cortex-datum asked for /i18n/en-us.json and got a 404 on 2026-12-09. The payload was fine - it
@@ -490,6 +504,10 @@ jobs:
           ./gradlew --no-daemon ":app:assemble${CAP}Release" $FEED_ARGS
           APK=$(ls app/build/outputs/apk/"$EDITION"/release/*.apk | head -1)
           test -f "$APK" || { echo "FAIL: no APK for edition $EDITION"; exit 1; }
+          # READ BACK OUT OF THE SIGNED PACKAGE, not out of the tree it was built from.
+          PROD=cortex; [ "$EDITION" = "full" ] && PROD=cortex-full
+          python3 "$GITHUB_WORKSPACE/tools/release/android-identity.py" verify --apk "$APK" \
+            --expect-commit "$GITHUB_SHA" --expect-version "$VERSION" --product "$PROD"
           if [ "$EDITION" = "full" ]; then
             OUT="$GITHUB_WORKSPACE/CORTEX-Full-Android-$VERSION-release.apk"
           else
