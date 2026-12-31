@@ -183,7 +183,20 @@ print(t[i+1] if i >= 0 and i+1 < len(t) else '')
           adb shell input tap $MSGAT >/dev/null 2>&1
           sleep 1
           adb shell input text "first%smessage%sfrom%sthe%sstudent" >/dev/null 2>&1
-          sleep 1
+          sleep 2
+          # THE KEYBOARD MOVES THE COMPOSER. Typing opens the IME and the composer row is pushed up with it, so the send
+          # point measured before typing is stale - in 53031573231 the tap at (978,1703) landed on the keyboard, no POST
+          # was ever sent, and the text was still sitting in the field afterwards. Re-read the row from a fresh dump and
+          # tap the point that dump gives.
+          adb shell uiautomator dump /sdcard/room1b.xml >/dev/null 2>&1 || true
+          adb pull /sdcard/room1b.xml /tmp/room1b.xml >/dev/null 2>&1 || true
+          POINTS2=$(python3 tools/release/majlis-composer-tap.py /tmp/room1b.xml || true)
+          SENDAT2=$(printf '%s' "$POINTS2" | awk '{print $3" "$4}')
+          echo "send button after typing, at: ${SENDAT2:-<none>}"
+          if [ -z "$SENDAT2" ]; then
+            echo "COULD-NOT-RUN: the composer row could not be read after typing, so the send button was never pressed."; exit 3
+          fi
+          SENDAT="$SENDAT2"
           adb exec-out screencap -p > "$GITHUB_WORKSPACE/majlis-room-typed.png" || true
           adb shell input tap $SENDAT >/dev/null 2>&1
           sleep 4
@@ -193,6 +206,16 @@ print(t[i+1] if i >= 0 and i+1 < len(t) else '')
           ROOM2=$(python3 -c "import re;x=open('/tmp/room2.xml',encoding='utf-8').read();print(' | '.join(re.findall(r'text=\"([^\"]+)\"',x)[:12]))" 2>/dev/null || echo '<none>')
           echo "the screen after the send: $ROOM2"
           echo "- room after send: ${ROOM2:-<none>}" >> "$GITHUB_STEP_SUMMARY"
+          SENT=$(adb logcat -d 2>/dev/null | grep -c 'request POST /rooms/.*/messages' || true)
+          echo "the app's own message requests: ${SENT:-0}"
+          if [ "${SENT:-0}" = "0" ]; then
+            echo "FAIL: no POST to /rooms/<code>/messages is in the app's own log, so the send button was never pressed - whatever the screen shows is the text still sitting in the composer."
+            exit 1
+          fi
+          if printf '%s' "$ROOM2" | grep -q 'No messages yet'; then
+            echo "FAIL: the app posted a message but the room still draws its empty state: $ROOM2"
+            exit 1
+          fi
           if printf '%s' "$ROOM2" | grep -q 'first message from the student'; then
             echo "PASS: the message a person typed is on the screen as a bubble - read out of the hierarchy, not inferred from the tap."
           else
