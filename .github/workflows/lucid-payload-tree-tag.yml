@@ -37,7 +37,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
+          set -euxo pipefail
+          echo "step start: payload_tag=${{ inputs.payload_tag }} repo=${{ github.repository }}"
           REPO="${{ github.repository }}"
           TAGIN="${{ inputs.payload_tag }}"
           mkdir -p "$RUNNER_TEMP/m"
