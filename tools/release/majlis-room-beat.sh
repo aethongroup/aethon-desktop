@@ -25,8 +25,14 @@ set -u
 SEED="$RUNNER_TEMP/room-seed"; mkdir -p "$SEED"
 MAPI=https://majlis-rooms-live.aethongroup.workers.dev/api
 curl -s -c "$SEED/owner.jar" -b "$SEED/owner.jar" "$MAPI/home" -o /dev/null
+# THE ROOM'S NAME CARRIES THE RUN, so a card can never be mistaken for a leftover. Measured in 53020152541: the beat
+# created room 2SLWA5 for this run, and the tap opened a room from an earlier run with the same name - the app showed
+# "1 member - guest 977" while the server said this run's room was owned by guest 985. Every room this beat makes used to
+# be called "Room screen proof", the hierarchy only carries what is drawn, and the tap matched the first card with that
+# text. A unique name makes the card the beat taps the card the beat made.
+NAME="Room screen proof ${GITHUB_RUN_ID:-local}"
 CODE=$(curl -s -c "$SEED/owner.jar" -b "$SEED/owner.jar" -X POST -H 'Content-Type: application/json' \
-  -d '{"name":"Room screen proof","subject":"proof","joinMode":"request"}' "$MAPI/rooms" \
+  -d "{\"name\":\"$NAME\",\"subject\":\"proof\",\"joinMode\":\"request\"}" "$MAPI/rooms" \
   | python3 -c "import sys,json;print(json.load(sys.stdin).get('room',{}).get('code',''))" 2>/dev/null || true)
 echo "seeded room for this beat: ${CODE:-<none>}"
 # THE ROOM THIS BEAT MADE IS DELETED WHEN THE BEAT ENDS, however it ends. Main's ruling is that the room list is the
@@ -46,7 +52,7 @@ else
   adb shell uiautomator dump /sdcard/home3.xml >/dev/null 2>&1 || true
   adb pull /sdcard/home3.xml /tmp/home3.xml >/dev/null 2>&1 || true
   echo "the home after seeding: $(python3 -c "import re;x=open('/tmp/home3.xml',encoding='utf-8').read();print(' | '.join(re.findall(r'text=\"([^\"]+)\"',x)[:14]))" 2>/dev/null || echo '<none>')"
-  TAP3=$(python3 tools/release/first-room-card-tap.py /tmp/home3.xml --exact "Room screen proof" || true)
+  TAP3=$(python3 tools/release/first-room-card-tap.py /tmp/home3.xml --exact "$NAME" || true)
   # A NEW ROOM IS NOT NECESSARILY ABOVE THE FOLD. The hierarchy carries only what is drawn, so a card below the visible
   # list is absent from it - which is not the same as a room that is not there. Scroll the way a person would, and look
   # again before saying the room was never opened.
@@ -165,7 +171,7 @@ print(t[i+1] if i >= 0 and i+1 < len(t) else '')
           sleep 7
           adb shell uiautomator dump /sdcard/home4.xml >/dev/null 2>&1 || true
           adb pull /sdcard/home4.xml /tmp/home4.xml >/dev/null 2>&1 || true
-          TAP4=$(python3 tools/release/first-room-card-tap.py /tmp/home4.xml --exact "Room screen proof" || true)
+          TAP4=$(python3 tools/release/first-room-card-tap.py /tmp/home4.xml --exact "$NAME" || true)
           if [ -z "$TAP4" ]; then
             echo "COULD-NOT-RUN: after the restart the seeded room's card was not on the home, so the room was not reopened."; exit 3
           else
