@@ -362,24 +362,61 @@ else
     echo "feed: the run that writes the feed finished: $FEED_RUN"
   fi
   FEED_BOUND=120
-  FEED_READ=0
-  node "$HERE/feed-carries-cut.mjs" --product "$FEED_PRODUCT" --version "$FEED_VERSION" \
-    --platform "$FEED_PLATFORM" ${FEED_MATCH:+"$FEED_MATCH"} --timeout "$FEED_BOUND" --interval 20 > /tmp/feed-check.txt 2>&1 || FEED_READ=$?
-  cat /tmp/feed-check.txt
-  if [ "$FEED_READ" = "0" ]; then
-    echo "feed: the feed carries $FEED_PRODUCT $FEED_PLATFORM $FEED_VERSION"
-  elif grep -q 'does not carry it after' /tmp/feed-check.txt; then
+  # THE FEED HAS NO "desktop" ROUTE, AND ASKING FOR ONE IS NOT A CHECK. Measured 2027-01-01, run 53167130396:
+  # the alhayat-room desktop cut published alhayat-room-desktop-v1.5.352 at 16:51:24Z, then this read
+  # /version/alhayat-room/desktop - a route that answers 404 for every product, because the feed's routes are
+  # per platform (windows, linux, mac, android, web). The publish had already happened; the run died on a URL
+  # that cannot exist, and the caller printed it as "the release stays a draft". So the row is read per
+  # platform the release actually carries, and a platform the family's set names but the assets lack is
+  # skipped by the same declaration that let the release publish without it (ALLOW_MISSING, checked above).
+  if [ "$FEED_PLATFORM" = "desktop" ]; then
+    # A GREP WITH NO PATTERN IS AN ERROR, NOT AN EMPTY LIST: when nothing is missing there is nothing to
+    # filter, and `grep -vx` with an empty pattern exits 2 and would take the whole publish with it.
+    if [ -n "${MISSING:-}" ]; then
+      FEED_PLATFORMS=$(printf '%s\n' $EXPECTED | grep -vx "$MISSING" | tr '\n' ' ') || FEED_PLATFORMS="$EXPECTED"
+    else
+      FEED_PLATFORMS="$EXPECTED"
+    fi
+    [ -n "${FEED_PLATFORMS// /}" ] || FEED_PLATFORMS="$EXPECTED"
+  else
+    FEED_PLATFORMS="$FEED_PLATFORM"
+  fi
+  echo "feed: reading the row for:$FEED_PLATFORMS (each platform the release carries)"
+  FEED_BAD=0
+  FEED_LATE=''
+  for FEED_ONE in $FEED_PLATFORMS; do
+    FEED_READ=0
+    node "$HERE/feed-carries-cut.mjs" --product "$FEED_PRODUCT" --version "$FEED_VERSION" \
+      --platform "$FEED_ONE" ${FEED_MATCH:+"$FEED_MATCH"} --timeout "$FEED_BOUND" --interval 20 > /tmp/feed-check.txt 2>&1 || FEED_READ=$?
+    cat /tmp/feed-check.txt
+    case "$FEED_READ" in
+      0) echo "feed: the feed carries $FEED_PRODUCT $FEED_ONE $FEED_VERSION" ;;
+      3) echo "::error title=the feed could not be read::the route for $FEED_PRODUCT $FEED_ONE could not be read at all, so whether the feed carries $FEED_VERSION was not measured - an inability to look is never a pass"
+         FEED_BAD=1 ;;
+      *) if grep -q 'does not carry it after' /tmp/feed-check.txt; then
+           echo "::warning title=Feed had not caught up at publish time::$TAG is published and the feed did not carry $FEED_PRODUCT $FEED_ONE $FEED_VERSION when this run looked. The asset is live; the row is a downstream record and this run does not fail for it."
+           FEED_LATE="$FEED_LATE $FEED_ONE"
+         else
+           echo "::error title=the feed names another build for $FEED_ONE::the route for $FEED_PRODUCT $FEED_ONE was expected to name $FEED_VERSION and did not - what it read is printed above this line. A feed that is wrong about which build is current is worse than a feed that is late, so this stops."
+           FEED_BAD=1
+         fi ;;
+    esac
+  done
+  if [ "$FEED_BAD" != "0" ]; then
+    exit 1
+  fi
+  if [ -n "$FEED_LATE" ]; then
     LOOKED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-    echo "::warning title=Feed had not caught up at publish time::$TAG is published and the feed did not carry $FEED_PRODUCT $FEED_PLATFORM $FEED_VERSION when this run looked at $LOOKED. The feed-writing run was ${FEED_RUN:-not seen}. The asset is live; the row is a downstream record and this run does not fail for it."
     BODY=$(gh release view "$TAG" --repo "$REPO" --json body --jq .body)
-    printf '%s\n\nThe feed had not caught up at publish time: this release was public at %s and datum-dl did not yet carry %s %s. The asset above is the published one; the row is a record that follows it.\n' \
-      "$BODY" "$LOOKED" "$FEED_PRODUCT" "$FEED_PLATFORM" > /tmp/feed-note.md
+    printf '%s\n\nThe feed had not caught up at publish time: this release was public at %s and datum-dl did not yet carry %s%s. The asset above is the published one; the row is a record that follows it.\n' \
+      "$BODY" "$LOOKED" "$FEED_PRODUCT" "$FEED_LATE" > /tmp/feed-note.md
     gh release edit "$TAG" --repo "$REPO" --notes-file /tmp/feed-note.md >/dev/null \
       && echo "feed: the release body now says the feed had not caught up at $LOOKED" \
       || echo "feed: the body could not be updated to say the feed had not caught up (the publish stands)"
-    [ -n "${GITHUB_STEP_SUMMARY:-}" ] && { echo ""; echo "**Feed had not caught up at publish time** ($LOOKED): $TAG is public and the feed did not yet carry $FEED_PRODUCT $FEED_PLATFORM $FEED_VERSION."; } >> "$GITHUB_STEP_SUMMARY"
-  else
-    echo "FAIL: the feed carries $FEED_PRODUCT $FEED_PLATFORM at a version that is not $FEED_VERSION, so the feed is wrong about which build is current. That is worse than a feed that is late, so this stops."
-    exit 1
+    # IF, NOT `[ ... ] && {...}`: the last command in the block sets the script's exit status, and a bare test
+    # that is false on a runner with no step summary makes a publish that succeeded exit 1.
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+      { echo ""; echo "**Feed had not caught up at publish time** ($LOOKED): $TAG is public and the feed did not yet carry $FEED_PRODUCT$FEED_LATE."; } >> "$GITHUB_STEP_SUMMARY"
+    fi
   fi
 fi

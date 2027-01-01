@@ -99,6 +99,34 @@ STUB
 chmod +x "$st/bin/gh"
 export PATH="$st/bin:$PATH"
 
+# THE FEED READ IS STUBBED, AND THAT IS THE POINT OF THESE CASES. Until 2027-01-01 the feed block ran the real
+# node tool against the live host, so every case paid a network wait and no case could say which platform was
+# asked for. Measured 2027-01-01 in run 53167130396: a desktop family was asked for /version/<product>/desktop,
+# a route that answers 404 for every product, after the release had already published. These cases hold the row
+# to the platforms the release carries and to nothing else.
+REAL_NODE=$(command -v node) || { echo "SELF-TEST: no node on PATH, so the feed cases cannot run"; exit 3; }
+cat > "$st/bin/node" <<'NODESTUB'
+#!/usr/bin/env bash
+set -u
+# ONLY THE FEED TOOL IS STUBBED. Everything else on node - the version guard among them - is the real thing,
+# because a stub that answers for every node call makes the cases agree about the wrong program.
+case "${1:-}" in
+  *feed-carries-cut.mjs) ;;
+  *) exec "@REAL_NODE@" "$@" ;;
+esac
+plat=""
+prev=""
+for a in "$@"; do [ "$prev" = "--platform" ] && plat="$a"; prev="$a"; done
+printf '%s\n' "$plat" >> "$NODECALLS"
+case "${FEED_STUB_MODE:-ok}" in
+  ok)   echo "OK: the feed carries it - read 1 time(s) from stub"; exit 0 ;;
+  late) echo "FAIL: the feed does not carry it after 120s"; exit 1 ;;
+  old)  echo "stamp read 1: url=https://stub/version/x/$plat status=200 version=0.0.1"; echo "FAIL: the route carries 0.0.1, not $plat"; exit 1 ;;
+esac
+NODESTUB
+sed -i "s|@REAL_NODE@|$REAL_NODE|" "$st/bin/node"
+chmod +x "$st/bin/node"
+
 mkrel() { # <file> <draft true|false> <comma assets> <body> [comma assets attached with 0 bytes]
   # Every asset carries a size, because the gate now asks for bytes and not only for a name: a fixture that
   # gave every asset no size would make all eight cases agree for the wrong reason.
@@ -133,7 +161,8 @@ run() { # <name> <rel.json> <expect rc> <expect text> [extra args...]
   local name=$1 rel=$2 want_rc=$3 want=$4; shift 4
   local d="$st/$name"; mkdir -p "$d"; : > "$d/edits"
   local out rc
-  out=$(RELJSON="$rel" EDITS="$d/edits" bash "$gate" "$@" 2>&1) && rc=0 || rc=$?
+  export NODECALLS="$d/nodecalls"; : > "$NODECALLS"
+  out=$(RELJSON="$rel" EDITS="$d/edits" NODECALLS="$NODECALLS" bash "$gate" "$@" 2>&1) && rc=0 || rc=$?
   n=$((n+1))
   if [ "$rc" != "$want_rc" ]; then
     bad=$((bad+1)); echo "SELF-TEST FAIL $name: exit $rc, wanted $want_rc"; printf '%s\n' "$out" | sed 's/^/    /'
@@ -304,6 +333,27 @@ mkrel "$st/r-forgemac.json" true 'FORGE-macOS-arm64.dmg,FORGE-macOS-x64.dmg,FORG
 run forgemac-own-map "$st/r-forgemac.json" 0 "published forge-mac-v1.0.18" forge-mac-v1.0.18
 mkrel "$st/r-forgemac-shared.json" true 'FORGE-macOS-arm64.dmg,FORGE-macOS-x64.dmg,FORGE-macOS-mac.sha256' ''
 run forgemac-shared-suffix "$st/r-forgemac-shared.json" 3 "missing: mac" forge-mac-v1.0.18
+
+
+# 15. THE FEED ROW IS READ PER PLATFORM THE RELEASE CARRIES. A desktop family publishes windows, linux and mac;
+#     the feed has no route called "desktop", and asking for one is how a published release got reported as a
+#     draft on 2027-01-01. These three cases assert what was asked for, not only what was printed.
+mkrel "$st/r-roomdesk.json" true 'Alhayat-x64.exe,Alhayat-windows.sha256,latest.yml,Alhayat-x86_64.AppImage,Alhayat-amd64.deb,Alhayat-linux.sha256,Alhayat-x64.dmg,Alhayat-arm64.dmg,Alhayat-mac.sha256' ''
+FEED_STUB_MODE=ok run feed-row-per-platform "$st/r-roomdesk.json" 0 "published alhayat-room-desktop-v9.9.9" alhayat-room-desktop-v9.9.9
+if [ "$(sort -u "$st/feed-row-per-platform/nodecalls" | tr '\n' ' ')" = "linux mac windows " ]; then
+  echo "PASS self-test: the feed row was read for linux, mac and windows"
+else
+  bad=$((bad+1)); echo "SELF-TEST FAIL: the feed row was read for '$(sort -u "$st/feed-row-per-platform/nodecalls" | tr '\n' ' ')' - expected linux mac windows, and never 'desktop'"
+fi
+# and it still fails when a route names another build: the assertion worth having is the one that can go red.
+FEED_STUB_MODE=old run feed-row-names-older "$st/r-roomdesk.json" 1 "was expected to name 9.9.9" alhayat-room-desktop-v9.9.9
+if grep -qx "linux" "$st/feed-row-names-older/nodecalls"; then
+  echo "PASS self-test: a route naming another build stops the run, and the refusal names the platform it read"
+else
+  bad=$((bad+1)); echo "SELF-TEST FAIL: the older-version case never read a platform"
+fi
+# a late row is a warning and not a failure: the asset is live and the row is a record that follows it.
+FEED_STUB_MODE=late run feed-row-late "$st/r-roomdesk.json" 0 "did not carry" alhayat-room-desktop-v9.9.9
 
 if [ "$bad" -eq 0 ]; then
   echo "SELF-TEST PASS: $n cases - a release missing a platform publishes when the dispatch declared exactly that platform missing and is refused without the declaration, refused on a declaration that does not match the gap, refused on a declaration about a gap that is not there, and still waits when its page carries no platform set; the two CORTEX android families publish on an apk and its digest and are refused without the digest; a release missing a platform its family builds for does not publish and names the platform; the same release is refused when its own block says a platform is missing, and the refusal names the suffix it looked for beside the files the release carries; a family that accepts two spellings of its checksum publishes on either; a stale block is refused and prints what the page says beside what the assets say; a complete release publishes; an android-only family publishes on its apk; an undeclared family is refused rather than guessed; --verify-only writes nothing; an already-public release is left alone; and an asset with the right name and no bytes keeps the release a draft, naming the file, while the same file with bytes publishes; --latest reaches the publish only when it is asked for; a web family publishes on a zip and a tarball; and a family whose own suffix map is the only one that describes it publishes under that map and is refused under the shared one"

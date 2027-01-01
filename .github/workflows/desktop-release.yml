@@ -3473,7 +3473,15 @@ jobs:
           case "$prc" in
             0) echo "published the draft $TAG" ;;
             3) echo "::error::FAIL: $TAG stays a draft - a platform its family builds for is missing and the release does not say so, so the gate will not make it public. The gate named the platform above."; exit 3 ;;
-            *) echo "::error::FAIL: publish-platforms refused to publish $TAG (exit $prc), so the release stays a draft"; exit "$prc" ;;
+            # A VERIFICATION STEP MUST NOT STATE A CAUSE IT HAS NOT ESTABLISHED. Measured 2027-01-01, run
+            # 53167130396: this arm printed "publish-platforms refused to publish ... so the release stays a
+            # draft" one line after publish-platforms itself printed "published alhayat-room-desktop-v1.5.352
+            # (isDraft=false)". The release was public; what failed was the feed row read that follows the
+            # publish. So this arm now reports the exit, points at the sentence above that says what was read
+            # and what was expected, and reports the object's state as it actually is rather than guessing it.
+            *) state=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' 2>/dev/null || echo unreadable)
+               echo "::error::FAIL: publish-platforms exited $prc for $TAG. The line it printed above is the cause - this one does not add a second one. The release's own state right now: isDraft=$state."
+               exit "$prc" ;;
           esac
           # A RELEASE THAT LOSES ITS TAG IS NOT PUBLISHED, IT IS ORPHANED. Measured 2026-12-17 on
           # alhayat-room-desktop-v1.5.25: between a body edit and the publish, the release detached from its
