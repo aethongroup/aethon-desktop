@@ -515,6 +515,22 @@ SELF_TEST = '''jobs:
       - run: |
           V=$(probe || true)
           test "$V" = "1.0.0" || exit 1
+      - uses: ./.github/actions/android-emu
+        with:
+          script: |
+            GATE_MODE=$(cat ev/mode.txt 2>/dev/null || true)
+            if [ -n "$GATE_MODE" ]; then
+              echo "mode: $GATE_MODE"
+            fi
+            report() { echo "row: $1"; }
+            report "the gate is one shell"
+            for L in a b; do
+              report "$L"
+            done
+            python3 - <<'GATEPY'
+            print("a heredoc body, which is a file here and not a line")
+            GATEPY
+            echo "after the heredoc: $GATE_MODE"
 '''
 
 
@@ -574,6 +590,21 @@ def self_test():
     # asserts the old shape fails forever and reads as the rule being broken.
     allowed(41, 'a variable set on one line and used on another, in the action that runs one shell')
     allowed(42, 'a same-line capture that uses its value on the same line')
+
+    # THE CASE THAT PROTECTS THE EIGHTY-SEVEN. A block passed to ./.github/actions/android-emu is one shell: the
+    # action writes the input to a file and runs sh on it. On 2027-01-01 this page said the opposite and a lane
+    # reading it would have found 87 correct workflows looking like 87 defects; the rule's code was right and the
+    # page was stale. So the fixture now carries the shapes those blocks really use - a variable read on a later
+    # line, a multi-line if, a shell function, a multi-line for, a heredoc - and requires the lint to stay silent
+    # on every one of them. A later "fix" that makes rule 2 stricter fails here instead of breaking the fleet.
+    allowed(48, 'a variable set on one line and read further down, in the action that runs one shell')
+    allowed(51, 'its fi alone on a line, in the action that runs one shell')
+    allowed(52, 'a shell function definition, in the action that runs one shell')
+    allowed(56, 'its done alone on a line, in the action that runs one shell')
+    allowed(57, 'a heredoc opening, in the action that runs one shell')
+    allowed(58, 'a heredoc body line, in the action that runs one shell')
+    allowed(59, 'its closing marker, in the action that runs one shell')
+    allowed(61, 'a read after the heredoc, in the action that runs one shell')
 
     # a run: block is one shell, so a variable may cross its lines (lines 43-45)
     allowed(44, 'a variable set on one line and tested on another inside a run: block')
