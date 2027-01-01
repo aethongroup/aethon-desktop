@@ -47,20 +47,30 @@ python3 "$HERE/tools/asset-scripts.py" --page "$PAGE" --src "$(cd "$HERE/../alha
 python3 "$HERE/tools/page-insets.py" --page "$PAGE" \
   || { echo "FAIL: the packaged page cannot clear the status bar on a WebView that reports no inset"; exit 1; }
 
-# THE CLASSROOM IS GONE, SO ITS ABSENCE IS WHAT THE BUILD CHECKS. It used to be required here: a page vendored at
-# alhayat-room/classroom/classroom.html with a sha256 beside it, refused when the hash did not match. On 2026-12-27
-# the product decided the classroom is not part of the app any more - its entry is off on main, the site 404s it, and
-# the desktop packer had it removed with the assertion inverted so it cannot come back. This script was the last place
-# still demanding it, and it refused every cut: "FAIL: no classroom page at .../classroom/classroom.html" (run
-# 52149146906). A build that requires a page the product no longer has is the build holding a decision the product
-# already made. Same inversion as the desktop packer: the rule is that this file must NOT be in the package.
+# THE CLASSROOM IS BACK, SO ITS PRESENCE IS WHAT THE BUILD CHECKS AGAIN. ac482cdc3 (2026-12-27) inverted this to
+# "the file must NOT be in the package", and it was right that day: the classroom had been taken out of the product,
+# its entry was off on main, and a build still demanding a page nobody had refused every cut. The classroom came back
+# on 30-31 Dec - the page's Class tab draws it in a frame (app.js viewClassroom, src="classroom.html?embed=1"), the
+# native screen opens the same relative path (ClassroomScreen.java:93 through NativeRoot.localUrl, which is
+# http://127.0.0.1:<port>/classroom.html), and the rooms screen only draws the row when the file is in the package
+# (RoomsScreen.java:221). On the served page that relative path is the room host's, and the host answers 404 for it -
+# measured 2027-01-01T08:17Z - so the package is the only place this file can come from.
+# 1.5.349 shipped without it and nothing failed, because no guard knew the file was supposed to be there.
 CLASSROOM="$ASSETS/classroom.html"
-CLASSROOM_SRC="$(dirname "$0")/../alhayat-room/classroom/classroom.html"
-CLASSROOM_SHA_FILE="$(dirname "$0")/../alhayat-room/classroom/classroom.html.sha256"
-for stray in "$CLASSROOM_SRC" "$CLASSROOM_SHA_FILE" "$CLASSROOM"; do
-  [ -e "$stray" ] && { echo "FAIL: $stray is back in the tree - the classroom is not part of this product, so an APK must not carry it"; exit 1; }
+CLASSROOM_PIN="$HERE/app/src/main/assets/classroom.pin.json"
+[ -f "$CLASSROOM" ] || { echo "FAIL: no classroom page at $CLASSROOM - the app's Class tab and ClassroomScreen both open /classroom.html, and the row only appears when the file is in the package"; exit 1; }
+[ -f "$CLASSROOM_PIN" ] || { echo "FAIL: no pin at $CLASSROOM_PIN, so nobody has vouched for the page this package would carry"; exit 1; }
+# WHAT THE PAGE CARRIES IS THE CHECK; HOW BIG IT IS IS AN OBSERVATION. Measured 2026-01-01: a 933,314-byte document was
+# taken for the classroom page on the strength of its size, and the size was the whole of the evidence anyone read.
+GOT_B="$(wc -c < "$CLASSROOM")"
+GOT_S="$(sha256sum "$CLASSROOM" | cut -d' ' -f1)"
+MISSING=""
+for m in BENCH2 RoomLink cm-editor "Show my work"; do
+  grep -q -- "$m" "$CLASSROOM" || MISSING="$MISSING $m"
 done
-echo "classroom: not in the package, by the product's own decision"
+[ -z "$MISSING" ] || { echo "FAIL: the classroom page does not carry:$MISSING - it is not the classroom app, whatever its size"; exit 1; }
+grep -q "alhayat-server-v2" "$CLASSROOM" && { echo "FAIL: the classroom page carries alhayat-server-v2, the code the room refuses because it is published inside the app"; exit 1; }
+echo "classroom page: carries BENCH2, RoomLink, cm-editor and its own button label; observed $GOT_B bytes, sha256 $GOT_S"
 
 
 

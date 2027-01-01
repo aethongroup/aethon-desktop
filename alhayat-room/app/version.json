@@ -1,10 +1,10 @@
 {
-  "version": "1.5.351",
-  "webVersion": "1.5.351",
+  "version": "1.5.352",
+  "webVersion": "1.5.352",
   "date": "2027-01-01",
   "notes": {
-    "ar": "تاب الفصل كان بيفتح صفحة تحميل البرنامج بدل الدرس. النسخة دي شالت الصفحة الغلط من البرنامج، فالفصل رجع مخفي لحد ما صفحته الحقيقية تتعمل.",
-    "en": "The class tab was opening the app's download page instead of the lesson. This version takes the wrong page out of the package, so the class row is hidden again until its real page exists."
+    "ar": "تاب الفصل رجع تاني، والنسخة دي بتحط الصفحة اللي بيفتحها: الدرس والكود. 1.5.351 شالتها بالغلط لأن حد قرا حجم الصفحة بدل ما يقرا الصفحة.",
+    "en": "The class tab is back. This version carries the page it opens - the lessons and the code editor. 1.5.351 removed it because a size was read instead of the page."
   },
   "id_def": 4
 }

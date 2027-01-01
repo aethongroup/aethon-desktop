@@ -1,0 +1,16 @@
+{
+  "source": "https://alhayat-789.pages.dev/",
+  "pinned_at": "2027-01-01T09:52:00Z",
+  "why": "The classroom page is pinned here, not fetched at build time: a release build that reads a live site can package a page nobody tested. IT IS CHECKED BY WHAT THE DOCUMENT CARRIES, NOT BY HOW BIG IT IS - measured 2026-01-01, when a 933,314-byte page was taken for the classroom and was the same page all along, while a byte count was the only evidence anyone read. The markers below are things only the classroom app carries: the room-hash prefix it derives its topics from, its socket client, the editor class its code pane uses, and a button label from its own screen. bytes and sha256 are recorded as observations, for a reader comparing two files, and they do not pass or fail.",
+  "refuses": "alhayat-server-v2",
+  "markers": [
+    "BENCH2",
+    "RoomLink",
+    "cm-editor",
+    "Show my work"
+  ],
+  "observations": {
+    "bytes": 933314,
+    "sha256": "9ff0003058dd684e2e59fe46acff64d1c8e0955cfd879d563b923f4952737131"
+  }
+}
