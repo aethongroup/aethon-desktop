@@ -202,9 +202,19 @@ jobs:
         run: |
           set -e
           BODY=$(gh release view "${{ inputs.payload_tag }}" --repo "${{ github.repository }}" --json body --jq .body || true)
-          PACKED=$(printf '%s\n' "$BODY" | grep -oE 'Built from [0-9a-f]{40}' | head -1 | awk '{print $3}' || true)
-          if [ -z "$PACKED" ]; then
-            echo "REFUSED: ${{ inputs.payload_tag }} names no commit in its release body, so which tree it was packed from is unknown, and this build would be cutting an APK from a pair nobody has compared. Nothing was built."
+          # WHICH SENTENCE THE BODY USES IS THE WRITER'S BUSINESS, NOT THIS STEP'S. Two writers publish a payload
+          # and they name the commit differently - payload-release.mjs writes "Built from <sha>." and
+          # publish-web-release.mjs writes "provenance: published from commit <sha>". This step read only the
+          # first, so on 2027-01-01 run 53151612864 refused lucide-payload-v1.10.188-vd5af35756beb, a payload that
+          # names its commit perfectly well, with a sentence saying it named none. The parse lives in
+          # tools/release/payload-commit-from-body.sh: both writers are named there, a body that names none or two is
+          # refused, and its four cases are its own.
+          set +e
+          PACKED=$(printf '%s\n' "$BODY" | bash tools/release/payload-commit-from-body.sh 2>/tmp/payload-provenance.err)
+          PP_RC=$?
+          set -e
+          if [ "$PP_RC" != 0 ] || [ -z "$PACKED" ]; then
+            echo "REFUSED: ${{ inputs.payload_tag }}: $(tr '\n' ' ' < /tmp/payload-provenance.err 2>/dev/null || echo 'the body names no commit') - this build would be cutting an APK from a pair nobody has compared. Nothing was built."
             exit 1
           fi
           echo "payload   ${{ inputs.payload_tag }} packed from $PACKED"

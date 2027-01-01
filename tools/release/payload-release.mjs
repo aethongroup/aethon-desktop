@@ -85,10 +85,26 @@ async function main(argv) {
       if (!ok) bad++;
     }
     // THE BODY ALWAYS NAMES THE COMMIT, and that is asserted rather than assumed.
-    const body = bodyFor({ title: 'LUCID payload 1.10.178', notes: 'the deny answer is measured', commit: 'c'.repeat(40) });
-    const ok = /Built from c{40}\./.test(body);
+    //
+    // AND THE ASSERTION HAS TO TEST HEX, NOT THE LETTER c. This case used to be built with
+    // 'c'.repeat(40) and checked against /Built from c{40}\./ - forty literal letter c's. That passes for a
+    // commit that is not a commit and fails for a real one: measured 2027-01-01, the guard that is supposed to
+    // guarantee the line exists was testing a sentence no real sha produces. A real commit is hex, so the case
+    // uses one, the pattern says [0-9a-f], and the forty-c body is now the case that must be refused.
+    const realCommit = '4f19' + 'a'.repeat(36);
+    const body = bodyFor({ title: 'LUCID payload 1.10.178', notes: 'the deny answer is measured', commit: realCommit });
+    const ok = /Built from [0-9a-f]{40}\./.test(body);
     console.log((ok ? 'PASS: ' : 'FAIL: ') + 'the body names the commit in 40 hex');
     if (!ok) bad++;
+    /* c IS a hex digit, so forty c's is a legal sha - the old pattern's defect was that it accepted ONLY
+       forty c's, not that it accepted them. The case that must be refused is a body whose "commit" is not forty
+       hex characters at all: a word, a short sha, a forty-one character string. */
+    const notHex = bodyFor({ title: 'x', commit: 'z'.repeat(40) });
+    const short = bodyFor({ title: 'x', commit: '4f19a' });
+    const long = bodyFor({ title: 'x', commit: '4f19' + 'a'.repeat(37) });
+    const refused = [notHex, short, long].every((b) => !/Built from [0-9a-f]{40}\./.test(b));
+    console.log((refused ? 'PASS: ' : 'FAIL: ') + 'a body whose commit is not forty hex characters is refused (a word, a short sha, forty-one characters)');
+    if (!refused) bad++;
     const total = cases.length + 1;
     console.log('payload-release self-test: ' + (total - bad) + ' of ' + total + ' cases behaved');
     return bad ? 2 : 0;
