@@ -291,7 +291,16 @@ jobs:
             --note 'the site build this package carries, read from the version.json inside the packaged app, which this workflow proved is the web it took at build time' \
             --out build-identity-linux.json
           cat build-identity-linux.json
-          bash tools/release/publish-release-asset.sh "$TAG" build-identity-linux.json
+          # THE DOCUMENT CARRIES A CHECKSUM LIKE EVERY OTHER ASSET, for the same reason the mac leg's does: every
+          # file on a release is served through the download route, and a file with no .sha256 beside it is a route
+          # that answers null. Measured 2027-01-01, twice: the windows leg refused cortex-desktop-v5.162.45 with
+          # "build-identity-linux.json was published without a checksum, so its download route serves null" - the
+          # same sentence it gave about build-identity-mac.json earlier the same day, which is what fixed the mac
+          # leg. This leg writes the sidecar now, so the whole object passes that check rather than three quarters
+          # of it.
+          sha256sum build-identity-linux.json > build-identity-linux.json.sha256
+          cat build-identity-linux.json.sha256
+          bash tools/release/publish-release-asset.sh "$TAG" build-identity-linux.json build-identity-linux.json.sha256
           # Read it back: an upload that exits 0 is the client's word. Present is a pass, absent after 60s is
           # a FAIL, and a release this step cannot read is COULD-NOT-RUN - never a quiet pass.
           for i in $(seq 1 12); do
