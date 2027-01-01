@@ -7548,10 +7548,6 @@ for (const [alias, target] of RENAMED) {
      host normalises win to windows, so the apps were only ever right by luck of which host they asked.
      One rule per product, 302 onto the document that exists - the caller is not the thing to change,
      because a shipped app cannot be edited. */
-  for (const p of Object.keys(PRODUCTS)) {
-    if (!resolved[p] || !resolved[p].windows) continue;
-    lines.push(`/version/${p}/win /version/${p}/windows 302`);
-  }
 
   {
     const builds = PLATFORMS.map((os) => resolved[target] && resolved[target][os]).filter((r) => r && r.ok);
@@ -7577,6 +7573,23 @@ for (const product of allKeys()) {
   }
 }
 
+/* THE SHORT SPELLING OF WINDOWS, WRITTEN ONCE PER PRODUCT AND OUTSIDE THE RENAME LOOP.
+   This loop used to sit inside the loop above, which runs once per renamed product name. With one rename
+   in the table that is one pass and the rules are correct; a second rename would write every
+   /version/<p>/win rule twice, and a duplicate source line can never fire - the second copy is dead text
+   that reads as coverage. A rule that must be written exactly once does not belong inside a loop whose
+   count is somebody else's decision.
+   Every desktop app's update bridge asks /version/<product>/win, and this tree only ever wrote the long
+   spelling: measured 2026-12-19, /version/redline/windows answered 0.8.52 while /version/redline/win
+   answered 404, and the same for forge, lucid, eon, prism, cortex, orion, nur and alhayat. The Worker host
+   normalises win to windows, so the apps were only ever right by luck of which host they asked. One rule
+   per product, 302 onto the document that exists - the caller is not the thing to change, because a
+   shipped app cannot be edited. */
+for (const p of Object.keys(PRODUCTS)) {
+  if (!resolved[p] || !resolved[p].windows) continue;
+  lines.push(`/version/${p}/win /version/${p}/windows 302`);
+}
+
 /* EVERY OTHER ALIAS THE ROUTER ANSWERS, ANSWERED HERE TOO, FROM THE ROUTER'S OWN TABLE.
    The win rule above was written because one app asked one short spelling. It was not the only spelling in
    use: measured 2027-01-01 against both hosts, twenty the router answers with a 200 answered 404 here -
@@ -7598,16 +7611,28 @@ for (const product of allKeys()) {
    rule for a path that already answers would never fire. */
 {
   const OS_ALIASES = R.OS_ALIASES || {};
+  /* A SPELLING IS ONLY AN ALIAS WHEN THE ROUTER HAS A PLATFORM BEHIND IT. normOs maps android-x64,
+     android-emulator and android-x86 onto android-x86_64, and the router's own PLATFORMS list does not carry
+     android-x86_64 - so /version/<p>/android-x64 answers 404 on the router, for every product, because there
+     is nothing to serve. Measured 2027-01-01: the feed carries no android-x86_64 row for any of its 21
+     products, and the newest STASH release ships STASH-1.1.7.apk and stash-arm.apk with no x86_64 build. A
+     rule written for those three would be a 302 onto a document that has never existed and will not, which
+     is a redirect to nothing dressed as a route. They are skipped here and named in the log, so the day a
+     product publishes an x86_64 APK the fix is one entry in PLATFORMS rather than a rule nobody remembered. */
+  const PLATS = new Set(R.PLATFORMS || []);
   const aliasRules = [];
+  const unserved = [];
   for (const [alias, target] of Object.entries(OS_ALIASES)) {
     if (alias === target || alias === 'win') continue;
+    if (!PLATS.has(target)) { unserved.push(`${alias}->${target}`); continue; }
     aliasRules.push(`/version/:product/${alias} /version/:product/${target} 302`);
   }
   if (!aliasRules.length) {
     throw new Error('refusing to write the route table: the router exports no OS_ALIASES, so the page would answer none of the spellings the router answers and the two surfaces would disagree about what a route is');
   }
   lines.push(...aliasRules);
-  console.log(`version aliases: ${aliasRules.length} rule(s), one per spelling the router answers, from R.OS_ALIASES`);
+  console.log(`version aliases: ${aliasRules.length} rule(s), one per spelling the router answers, from R.OS_ALIASES`
+    + (unserved.length ? `; skipped ${unserved.length} spelling(s) whose target platform the router does not serve: ${unserved.join(', ')}` : '; skipped none'));
 }
 
 // Old route shapes, including the platform aliases: /<product>/<os> was handed out by the worker and
