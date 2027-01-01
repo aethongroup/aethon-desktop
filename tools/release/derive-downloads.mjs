@@ -7577,6 +7577,39 @@ for (const product of allKeys()) {
   }
 }
 
+/* EVERY OTHER ALIAS THE ROUTER ANSWERS, ANSWERED HERE TOO, FROM THE ROUTER'S OWN TABLE.
+   The win rule above was written because one app asked one short spelling. It was not the only spelling in
+   use: measured 2027-01-01 against both hosts, twenty the router answers with a 200 answered 404 here -
+   deb, debian, ubuntu, appimage, tar, targz, apk, exe, win64, macos, osx, darwin, mac-arm64, mac-arm,
+   macos-arm64, darwin-arm64, mac-x64, macos-x64 and darwin-x64, plus win, which the rule above covers. A
+   person who learned the route from the router gets a 404 from the page, and a checker keyed on one of
+   those spellings reads the page as missing rather than as disagreeing - which is the same answer a
+   checker would give about a route that agrees.
+   THE LIST IS R.OS_ALIASES, the table normOs itself answers from, so a spelling added to the router is
+   answered by the page in the next generation and one removed stops being answered by both. Nothing here
+   retypes the list: a second copy is the drift this whole tree exists to prevent.
+   ONE RULE PER ALIAS, NOT ONE PER PRODUCT AND ALIAS. The host applies placeholders - /sha256/:product has
+   served this way since 2026-12-13 and check-dl-rules.mjs already matches them - while twenty-five
+   spellings times the eleven products would add about 275 lines to a table whose cut has been measured at
+   107 entries. One line per spelling covers every product that exists and every one added later, and it is
+   a 302 onto the document rather than a copy of it, for the reason the /versions rule above gives: two
+   copies of one body are two cache entries that can go stale apart.
+   win keeps the per-product rules above rather than a rule here: they are already serving, and a second
+   rule for a path that already answers would never fire. */
+{
+  const OS_ALIASES = R.OS_ALIASES || {};
+  const aliasRules = [];
+  for (const [alias, target] of Object.entries(OS_ALIASES)) {
+    if (alias === target || alias === 'win') continue;
+    aliasRules.push(`/version/:product/${alias} /version/:product/${target} 302`);
+  }
+  if (!aliasRules.length) {
+    throw new Error('refusing to write the route table: the router exports no OS_ALIASES, so the page would answer none of the spellings the router answers and the two surfaces would disagree about what a route is');
+  }
+  lines.push(...aliasRules);
+  console.log(`version aliases: ${aliasRules.length} rule(s), one per spelling the router answers, from R.OS_ALIASES`);
+}
+
 // Old route shapes, including the platform aliases: /<product>/<os> was handed out by the worker and
 // by hand, so it goes to the current route with the platform segment preserved.
 for (const product of allKeys()) {

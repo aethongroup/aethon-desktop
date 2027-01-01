@@ -1102,13 +1102,23 @@ function retiredFor(product, os) {
 }
 
 // People and gates say "deb", "appimage", "apk", "exe". Accept those as the platform they mean.
-function normOs(os) {
-  var v = String(os || "").toLowerCase();
-  if (v === "deb" || v === "debian" || v === "ubuntu") return "linux-deb";
-  if (v === "appimage" || v === "tar" || v === "targz" || v === "tar.gz") return "linux";
-  if (v === "apk") return "android";
-  if (v === "exe" || v === "win" || v === "win64") return "windows";
-  if (v === "macos" || v === "osx" || v === "darwin") return "mac";
+/* THE ALIASES ARE A TABLE BECAUSE TWO SURFACES HAVE TO AGREE ON THEM, NOT ONE.
+   normOs below is the router's own answer, and the download page has to give the same answer at the same
+   paths. Measured 2027-01-01 against both hosts: /version/lucid/mac-x64 answered 200 on the router and 404
+   on datum-dl.pages.dev, and nineteen other spellings were the same - deb, debian, ubuntu, appimage, tar,
+   targz, apk, exe, win64, macos, osx, darwin, mac-arm64, mac-arm, macos-arm64, darwin-arm64, macos-x64 and
+   darwin-x64 (win was answered by a hand-written rule of its own). A person who learned the route from the
+   router gets a 404 from the page. A chain of ifs can be read by exactly one function and by no generator,
+   so the page could only ever have been written from a second, hand-kept copy of this list - which is the
+   drift the page exists to avoid. The table is data: the router reads it here, and derive-downloads.mjs
+   reads the same export to write one rule per alias, so a spelling added here is answered on both surfaces
+   in the next generation instead of being remembered on one of them. */
+export const OS_ALIASES = {
+  deb: "linux-deb", debian: "linux-deb", ubuntu: "linux-deb",
+  appimage: "linux", tar: "linux", targz: "linux", "tar.gz": "linux",
+  apk: "android",
+  exe: "windows", win: "windows", win64: "windows",
+  macos: "mac", osx: "mac", darwin: "mac",
   // The feed names the two mac builds by architecture, and they are two different files: a single "mac"
   // row cannot serve both. Until this mapping existed the Worker answered 404 for /dl/<p>/mac-arm64 and
   // mac-x64 while its own asset route served those files perfectly, and the publisher refused 22 rows
@@ -1118,10 +1128,15 @@ function normOs(os) {
   // and the generic android route must never hand it to a phone - so the file needs a route of its own
   // or it has no door at all. Measured 2026-12-15: /latest/stash/android-x86_64 answered 404 while the
   // file sat on the release, so "served on its explicit route" was only half true.
-  if (v === "android-x86_64" || v === "android-x64" || v === "android-emulator" || v === "android-x86") return "android-x86_64";
-  if (v === "mac-arm64" || v === "mac-arm" || v === "macos-arm64" || v === "darwin-arm64") return "mac";
-  if (v === "mac-x64" || v === "mac-intel" || v === "macos-x64" || v === "darwin-x64") return "mac-intel";
-  return v;
+  "android-x86_64": "android-x86_64", "android-x64": "android-x86_64",
+  "android-emulator": "android-x86_64", "android-x86": "android-x86_64",
+  "mac-arm64": "mac", "mac-arm": "mac", "macos-arm64": "mac", "darwin-arm64": "mac",
+  "mac-x64": "mac-intel", "mac-intel": "mac-intel", "macos-x64": "mac-intel", "darwin-x64": "mac-intel",
+};
+
+function normOs(os) {
+  var v = String(os || "").toLowerCase();
+  return OS_ALIASES[v] || v;
 }
 
 // A tag belongs to a family only when the family's name is followed by a version, not by another
