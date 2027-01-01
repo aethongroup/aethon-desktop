@@ -710,6 +710,19 @@ else
   fi
 fi
 
+# ---- 5. the ten directions, chosen in Settings and drawn on the home -------------------------
+# He asked for ten directions he switches between from Settings, in his own numbers. The walk is its own
+# script so it can be run against a stub device and proved to pass and to fail without an emulator
+# (nur-android-gate/directions-walk-test.sh); this row folds its answer into the gate's own counts.
+echo "=== 5. the ten directions, from Settings to the home"
+PKG="$PKG" EV=ev bash nur-android-gate/directions-walk.sh
+WALK_RC=$?
+case "$WALK_RC" in
+  0) note "PASS: the directions walk answered every row it asked" ;;
+  3) unmeasured "the directions walk could not measure the ten directions; its own rows above say where it stopped" ;;
+  *) fail "the directions walk found a row that did not pass; its own rows above name which" ;;
+esac
+
 cp /tmp/nur-pid.log ev/startup-logcat.txt 2>/dev/null || true
 cp /tmp/nur-reopen.log ev/reopen-logcat.txt 2>/dev/null || true
 echo "=== summary: $FAILS failed, $UNMEASURED not measured"
