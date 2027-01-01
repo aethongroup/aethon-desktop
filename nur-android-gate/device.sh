@@ -137,12 +137,29 @@ mark_row() { # $1 shot name, $2 what it is
     return
   fi
   OUT=$(python3 nur-android-gate/pxmark.py "ev/$1.png" 2>&1); RC=$?
+  FRAME="ev/$1.png"
   note "$2: $(printf '%s' "$OUT" | head -1)"
+  # ONE FRAME AT ONE INSTANT IS NOT A VERDICT ABOUT A SPLASH STILL BEING PAINTED. This row failed once on
+  # run 53169526067 ("nothing is drawn in the middle at all") and passed on the run's own retry, which told
+  # a reader nothing about which frame the verdict came from. The row now takes its own second frame, prints
+  # both, and says which one it judged.
+  if [ "$RC" = 3 ]; then
+    note "$2: the first frame showed nothing in the middle, so a second frame was taken after 400ms"
+    sleep 0.4
+    shot "$1-b" >/dev/null 2>&1 || true
+    if [ -s "ev/$1-b.png" ]; then
+      OUT2=$(python3 nur-android-gate/pxmark.py "ev/$1-b.png" 2>&1); RC2=$?
+      note "$2 (second frame): $(printf '%s' "$OUT2" | head -1)"
+      OUT="$OUT2"; RC=$RC2; FRAME="ev/$1-b.png"
+    else
+      note "$2: the second frame could not be taken, so the verdict is the first frame's"
+    fi
+  fi
   case "$RC" in
-    0) note "PASS: $2 shows a mark that is not its own field colour" ;;
-    3) fail "$2 has nothing drawn in the middle: $(printf '%s' "$OUT" | tail -1)" ;;
-    1) fail "$2 draws its mark in the field's own colour: $(printf '%s' "$OUT" | tail -1)" ;;
-    *) unmeasured "$2 could not be read from the screenshot: $(printf '%s' "$OUT" | tail -1)" ;;
+    0) note "PASS: $2 shows a mark that is not its own field colour (judged on $FRAME)" ;;
+    3) fail "$2 has nothing drawn in the middle (judged on $FRAME): $(printf '%s' "$OUT" | tail -1)" ;;
+    1) fail "$2 draws its mark in the field's own colour (judged on $FRAME): $(printf '%s' "$OUT" | tail -1)" ;;
+    *) unmeasured "$2 could not be read from the screenshot (judged on $FRAME): $(printf '%s' "$OUT" | tail -1)" ;;
   esac
 }
 mark_row 00-cover-before-commit "the launch cover"
@@ -210,6 +227,25 @@ UISET=$(adb shell settings get secure ui_night_mode 2>/dev/null | tr -d '\r')
 # cards, which is what the hero's count is about, and the tiles it actually drew - and this row passes on
 # either, saying which one it read. It still fails when both are zero, which is the case it exists for:
 # a page that painted nothing. paint-row-test.sh plants all three.
+# CLOSING FROM RECENTS IS A MEASUREMENT OR IT IS A FORMALITY. This row used to answer "unmeasured" whenever
+# the swipe could not be proved, so it could never say the app failed to close - and on 53169526067 it said
+# unmeasured about a device that plainly held the task. Two readers name the task now, and the verdict is
+# one of three: closed (the task is named by neither dump after the swipes), not closed (it is still named,
+# and that is a red), or no reader could name it at all (unmeasured). recents-row-test.sh plants all three.
+recents_verdict() {  # <taskid> <still_total> <attempts> <reader>
+  local taskid="${1:-}" still="${2:-}" tries="${3:-0}" from="${4:-}"
+  if [ -z "$taskid" ]; then
+    unmeasured "the device did not name the task in recents by either reader, so closing the app from recents could not be measured; nothing was put in its place"
+    return 3
+  fi
+  if [ "${still:-unread}" = "0" ]; then
+    note "PASS: the app was closed from recents - task $taskid ($from) is named by neither dump after $tries attempt(s)"
+    return 0
+  fi
+  fail "the app was not closed from recents: after $tries attempt(s) the device still names task $taskid ($still line(s), read from $from)"
+  return 1
+}
+
 paint_verdict() {
   local line="$1" cards tiles
   cards=$(printf '%s' "$line" | grep -oE 'cards=[0-9]+' | cut -d= -f2)
@@ -456,15 +492,24 @@ else
   shot 04-recents
   # The task id is the identity of the thing being dismissed; counting lines that mention the
   # package counts four or five per task and says nothing about whether the task went.
+  # TWO READERS, AND THE ROW SAYS WHICH ANSWERED. On API 33 this image's recents dump named no task for a
+  # phone that plainly had the app in its recents (run 53169526067: "dumpsys activity recents gave no
+  # 'Recent #0' line"), so the row reported the app unmeasured while the instrument was the blind one. The
+  # activity dump carries the same identity on the resumed record - topResumedActivity=ActivityRecord{...} t9.
   TASKID=$(adb shell dumpsys activity recents 2>/dev/null | grep -m1 -oE 'Recent #0: ActivityRecord\{[^ ]+ [^ ]+ [^ ]+ [^ ]+ ([^ ]+)' | awk '{print $NF}' | tr -d '}')
-  note "the task in recents: ${TASKID:-the device did not name one}"
+  TASKID_FROM="dumpsys activity recents"
+  if [ -z "${TASKID:-}" ]; then
+    TASKID=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -oE 'topResumedActivity=ActivityRecord\{[^ ]+ [^ ]+ [^ ]+ [^ ]+ [^ ]+\} t[0-9]+' | grep -oE 't[0-9]+$')
+    TASKID_FROM="dumpsys activity activities (topResumedActivity)"
+  fi
+  note "the task in recents: ${TASKID:-the device did not name one}${TASKID:+ (named by $TASKID_FROM)}"
   # No task id means there is no identity to watch disappear. The package name is not a stand-in for
   # it: the comment above says a package matches four or five lines per task, so grepping $PKG would
   # report a number that looks like a task count and answers a different question, and a zero from it
   # would be read as "the task is gone". When the device does not name the task, that is said out
   # loud and the weaker test below runs labelled as the weaker test.
   if [ -z "$TASKID" ]; then
-    unmeasured "the device did not name the task in recents (dumpsys activity recents gave no 'Recent #0: ActivityRecord{... <taskid>}' line), so closing the app from recents could not be measured; nothing was put in its place"
+    recents_verdict "" "" 0 ""
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
     sleep 2
     WEAKER=1
@@ -475,9 +520,14 @@ else
     adb shell input swipe "$CX" "$FROM" "$CX" "$TO" 250 >/dev/null 2>&1 || true
     sleep 2
 # no-fail: an unread count is 'unread', never 0, so the loop cannot read a failed read as the task being gone
+    # BOTH DUMPS, BECAUSE ONE OF THEM IS THE SILENT ONE. Counting only the recents dump read a silent dump
+    # as "the task is gone" - and with a task id taken from the activities dump that would have been a green
+    # with nothing behind it. The two counts are summed and both are printed.
     STILL=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "$TASKID" || true)
-    note "after swipe $_try: ${STILL:-unread} line(s) naming task $TASKID in recents"
-    if [ "${STILL:-unread}" = "0" ]; then GONE=1; break; fi
+    STILL2=$(adb shell dumpsys activity activities 2>/dev/null | grep -c "$TASKID" || true)
+    TOTAL=$(( ${STILL:-0} + ${STILL2:-0} ))
+    note "after swipe $_try: ${STILL:-unread} line(s) in recents and ${STILL2:-unread} in activities naming task $TASKID"
+    if [ "$TOTAL" -eq 0 ] 2>/dev/null; then GONE=1; break; fi
     FROM=$(( FROM - 120 )); TO=$(( TO - 60 ))
   done
   if [ -z "$GONE" ]; then
@@ -487,16 +537,21 @@ else
     sleep 2
     if [ -n "$TASKID" ]; then
       STILL=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "$TASKID" || true)
-      note "the recents swipe did not remove the task; the process was force-stopped instead, and the task line(s) after that: ${STILL:-unread}"
+      STILL2=$(adb shell dumpsys activity activities 2>/dev/null | grep -c "$TASKID" || true)
+      note "the recents swipe did not remove the task; the process was force-stopped instead, and the task line(s) after that: ${STILL:-unread} in recents and ${STILL2:-unread} in activities"
     else
       note "the recents swipe could not be measured (no task id); the process was force-stopped instead, and there is no task line count to report"
     fi
     WEAKER=1
   fi
   if [ -z "$GONE" ]; then
-    if [ -n "$TASKID" ]; then
-      unmeasured "the recents list still names task $TASKID after the swipe, so the app was not closed from recents and the reopen was not measured"
-    fi
+    recents_verdict "$TASKID" "${TOTAL:-unread}" "$_try" "$TASKID_FROM"
+    # The process is killed so the rows after this one still run, and the record says the close was not the
+    # one a person does.
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    sleep 2
+    WEAKER=1
+    GONE=1
   else
     if [ -n "${WEAKER:-}" ]; then
       note "NOT MEASURED as a recents close: the process was killed with force-stop because the swipe could not be proved, so this row is a reopen after process death and not the thing he did"
