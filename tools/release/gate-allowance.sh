@@ -24,6 +24,23 @@ OUT=$(mktemp); trap 'rm -f "$OUT"' EXIT
 "$@" 2>&1 | tee "$OUT"
 rc=${PIPESTATUS[0]}
 
+# AN EMPTY ev/ IS A HOLE IN THE EVIDENCE, NOT A SHORTAGE OF PICTURES. Measured 2026-12-31, run 53023637892: the
+# gate was stopped at its 22-minute ceiling with sixty tile evictions, wrote no frames, and the evidence step
+# downstream could only say "nothing wrote ev/". That is now three runs with no pictures, and nobody can tell
+# a guest that could not draw from a screen that was broken. So when the gate does not finish, the reason it
+# gave is written into ev/ - the artifact then carries the fact even when there are no frames to carry, and a
+# reader is never left with an empty directory that means either "nothing to see" or "nothing was looked at".
+if [ "$rc" -ne 0 ] && [ -z "$(find ev -type f 2>/dev/null | head -1)" ]; then
+  mkdir -p ev 2>/dev/null || true
+  {
+    echo "COULD-NOT-RUN: the gate exited $rc and wrote no frames, so this run carries no pictures."
+    echo "recorded $(date -u +%Y-%m-%dT%H:%M:%SZ) by tools/release/gate-allowance.sh"
+    echo "the gate's own last rows, which say what it could not measure:"
+    grep -v '^[[:space:]]*$' "$OUT" 2>/dev/null | tail -20 | sed 's/^/  /'
+  } > ev/could-not-run.txt 2>/dev/null || true
+  echo "gate-allowance: the gate wrote no frames, so ev/could-not-run.txt carries its reason instead"
+fi
+
 if [ "$rc" -eq 0 ]; then exit 0; fi
 if [ "$rc" -ne 3 ]; then
   echo "gate-allowance: the gate exited $rc, which is not a could-not-measure, so no allowance applies"
