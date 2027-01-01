@@ -1,8 +1,13 @@
 {
   "product": "eon",
   "version": "1.12.38",
-  "build": "a76bb431204e",
+  "build": "a2108672c417",
   "fingerprint": "a76bb431204e",
   "packs": "f0bcf3638b27f7b7",
-  "cache": "eon-va76bb431204e"
+  "cache": "eon-va2108672c417",
+  "repository": "aethongroup/aethon-desktop",
+  "source_commit": "de5004707fb1e4af27c9099c07c99b77e655913d",
+  "server": "v2acb5bf7dae2",
+  "id_def": 4,
+  "builtAt": "2027-01-01T14:11:39.000Z"
 }
