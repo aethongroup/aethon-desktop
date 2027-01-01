@@ -530,6 +530,29 @@ jobs:
           echo "FAIL: build-identity-mac.json is not on $TAG 60s after it was uploaded, so this release still cannot say which web build it packaged"
           exit 1
 
+
+      - name: The unblock a person runs, beside the installer it is about
+        # UNSIGNED IS THE REASON THIS EXISTS, AND IT IS A STOPGAP. Every installer this fleet publishes is
+        # unsigned, so the first thing a person meets is the operating system refusing the file they just
+        # downloaded. The files are what get them past it; a paragraph on a page is not an unblock, because the
+        # person is looking at a dialog. When his signing certificates land this should become unnecessary
+        # rather than remain a ritual - do not delete it then without checking, and do not let it become the
+        # reason nobody signs (todo-01MARTV42TBBX3YQP2KYNKQB9P).
+        #
+        # ONE PLATFORM PER LEG. This leg writes the pair for the platform it built and no other: a macOS unblock
+        # on a release with no dmg tells the gate and a reader that mac is here.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          # THE VERSION IS THE DESK PACKAGE'S, READ FROM THE TREE, not an env this leg may not carry:
+          # the three legs disagree about which env holds it (ORDERED_VERSION here, payload_version there),
+          # and a step that reads the wrong one writes an unblock for a version nobody is downloading.
+          VERSION=$(node -p "require('./cortex/desk-src/package.json').version")
+          test -n "$VERSION" || { echo "FAIL: the tree names no desk version, so which release this unblock belongs to was not read"; exit 1; }
+          TAG="cortex-desktop-v$VERSION"
+          bash tools/release/unblock-for-leg.sh CORTEX "$VERSION" mac "$TAG"
       - name: This leg does not publish
         if: inputs.publish == true
         shell: bash
