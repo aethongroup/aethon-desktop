@@ -1,0 +1,25 @@
+# repo	tag	version	product	label
+# The unblock pair, back-filled beside the installer of a release that is already published.
+#
+# NOTHING HERE MOVES A VERSION AND NOTHING HERE RE-CUTS. Each row is the newest published desktop release of a
+# product that shipped without its unblock; the files are generated for that release's own version and asset names
+# and attached beside the installer, so a person who downloads it today finds them.
+#
+# product NAMES THE FILES and label NAMES THE PROGRAM. The names follow the product as the release TAG spells it,
+# because unblock-gate.sh reads the product from the tag (from_tag: "alhayat-room-desktop-v1.5.335" -> alhayat) and
+# a release whose unblock files do not start with that can never publish. The label is what the person reads inside.
+# Read 2027-01-01 18:20 from the live asset lists; CORTEX 5.162.45 is excluded because it is being cut with the set.
+aethongroup/aethon-desktop	almahdy-desk-v1.0.48	1.0.48	ALMAHDY	ALMAHDY
+aethongroup/aethon-desktop	alhayat-room-desktop-v1.5.335	1.5.335	alhayat	Al-Hayat Room
+aethongroup/aethon-desktop	cortex-desktop-v5.162.26	5.162.26	CORTEX	CORTEX
+aethongroup/aethon-desktop	hub-v1.1.25	1.1.25	hub	DATUM hub
+aethongroup/aethon-desktop	eon-desktop-v1.12.38	1.12.38	EON	EON
+aethongroup/aethon-desktop	ferry-v0.1.26	0.1.26	FERRY	FERRY
+aethongroup/aethon-desktop	forge-desktop-v1.0.59	1.0.59	FORGE	FORGE
+aethongroup/aethon-desktop	ident-v2.2.102	2.2.102	IDENT	IDENT
+aethongroup/aethon-desktop	maktab-library-desktop-v1.0.1	1.0.1	maktab	Maktab Library
+aethongroup/aethon-desktop	nur-desktop-v1.0.16	1.0.16	NUR	NUR
+aethongroup/aethon-desktop	orion-desktop-v0.6.42	0.6.42	ORION	ORION
+aethongroup/aethon-desktop	prism-desktop-v1.0.160	1.0.160	PRISM	PRISM
+aethongroup/aethon-desktop	ci-build-52086523434	0.8.60	REDLINE	REDLINE
+aethongroup/majlis-desktop	v1.1.1	1.1.1	MAJLIS	MAJLIS
