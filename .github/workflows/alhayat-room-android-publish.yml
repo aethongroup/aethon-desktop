@@ -359,8 +359,12 @@ jobs:
           ls -l app/build/outputs/apk/release/
           test -f app/build/outputs/apk/release/app-release.apk || { echo "FAIL: the build finished and there is no app-release.apk"; exit 1; }
 
-      - name: The classroom page inside the built APK is the pinned one
-        if: ${{ inputs.feed_only != true }}
+      - name: "The classroom page the app opens is inside the built APK (a missing page fails this job, and so does one that is not the pin)"
+        # NO CONDITION, DELIBERATELY: this is the gate the icon has and the classroom page did not. Every Android
+        # cut for this product runs it, and it cannot be skipped by an input. 1.5.349 shipped with no
+        # assets/classroom.html at all, and every guard passed because none of them knew the file was supposed to
+        # be there; the app's own code - ClassroomScreen.java:93 loads /classroom.html, RoomsScreen.java:221 asks
+        # the package whether it exists before drawing the row - has expected it all along.
         # MEASURED ON THE ARTIFACT, LIKE THE ROOM PAGE ABOVE. The tree was right and the APK was wrong on 1.5.349:
         # the package carried the shell page and nothing else. So the classroom page is taken back out of the APK
         # this run built and compared with the pin - the bytes a phone will actually open.
