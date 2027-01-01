@@ -2656,8 +2656,27 @@ jobs:
             exit "$RC"
           fi
           if [ "$RC" != "0" ]; then
-            REASON=$(grep -m1 -E 'FAIL|refus|behind' /tmp/feed-newest.txt | cut -c1-900 || true)
-            [ -n "$REASON" ] || REASON="the gate exited $RC and printed no line naming a row"
+            # THE ROW FIRST, THEN THE COUNT. Measured 2027-01-01 on run 53057744993: this step exited 1 and the
+            # annotation read "1 row(s) behind, 0 row(s) whose file attached after that generation, 1 row(s)
+            # skipped, 0 row(s) not judged" - a count with no row in it - while the row itself (majlis/android
+            # naming majlis-rooms-v1.2.1 where v1.2.3 was newer) sat in a log nobody had opened. The grep took
+            # the first line matching FAIL|refus|behind, and feed-newest-assert.mjs prints its summary line
+            # before its FAIL lines, so the summary always won. A reader needs both facts, in this order: which
+            # row was refused, and how many. The summary is kept as the second line rather than dropped.
+            ROWS=$(grep -c -E '^FAIL ' /tmp/feed-newest.txt 2>/dev/null || true)
+            ROWLINE=$(grep -m1 -E '^FAIL ' /tmp/feed-newest.txt | cut -c1-900 || true)
+            SUMMARY=$(grep -m1 -E '^feed generated ' /tmp/feed-newest.txt | cut -c1-900 || true)
+            if [ -z "$ROWLINE" ]; then
+              # No FAIL line: this refusal is not a row naming an older release (a could-not-measure exits above
+              # this branch), so carry whatever line did name the reason rather than inventing one.
+              ROWLINE=$(grep -m1 -E 'FAIL|refus|behind' /tmp/feed-newest.txt | cut -c1-900 || true)
+            fi
+            [ -n "$ROWLINE" ] || ROWLINE="the gate exited $RC and printed no line naming a row"
+            MORE=""
+            if [ "${ROWS:-0}" -gt 1 ] 2>/dev/null; then MORE="and $((ROWS - 1)) more row(s) behind, named in the log"; fi
+            REASON="$ROWLINE"
+            if [ -n "$MORE" ]; then REASON=$(printf '%s\n%s' "$REASON" "$MORE"); fi
+            if [ -n "$SUMMARY" ] && [ "$SUMMARY" != "$ROWLINE" ]; then REASON=$(printf '%s\n%s' "$REASON" "$SUMMARY"); fi
             ESC=$(printf '%s' "$REASON" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/$/%0A/')
             echo "::error title=the feed gate refused this tree::$ESC"
             exit "$RC"
