@@ -258,6 +258,64 @@ function decideRelease(status, body, repo = 'this repository', headers = null) {
   return { act: 'dispatch', why: `the release lookup answered HTTP ${status}, which is neither a release nor a clear no; the cut is dispatched and its own gates decide` };
 }
 
+/* A DRAFT IS INVISIBLE TO /releases/tags, AND THIS GUARD ASKED "IS THIS VERSION TAKEN?" ONLY THERE.
+   Measured 2027-01-01: alhayat-room-android-v1.5.353 sat as a draft with two assets on it, created 17:31:03Z, and
+   GET /releases/tags/alhayat-room-android-v1.5.353 answered 404 - so this guard read it as "no release for this
+   version exists yet" and would have dispatched a cut for a version a dead run had already claimed. The cut that
+   did run was then refused at publish by the ownership guard ("RELEASE OBJECT IS NOT THIS BUILD'S"), which is the
+   right refusal reached the expensive way: a runner, a build and an emulator pass spent to learn something the
+   lookup could have said in a second. A version number is claimed by a DRAFT, not by a published release, so the
+   list - which is the one endpoint that shows drafts - is read whenever the by-tag lookup says 404. */
+function decideFromList(listStatus, listBody, tag, repo = 'this repository') {
+  if (listStatus === 200) {
+    let arr = [];
+    try { arr = JSON.parse(listBody); } catch {
+      return { act: 'could-not-run', kind: 'unreadable',
+        why: `the release list answered 200 with a body this cannot read, so whether ${tag} is claimed by a draft was not measured. Nothing was dispatched.` };
+    }
+    if (!Array.isArray(arr)) {
+      return { act: 'could-not-run', kind: 'unreadable',
+        why: `the release list answered 200 with something that is not a list, so whether ${tag} is claimed by a draft was not measured. Nothing was dispatched.` };
+    }
+    const hit = arr.find((r) => r && r.tag_name === tag);
+    if (!hit) return null;                       // nothing claims it; the caller's 404 answer stands
+    const assets = Array.isArray(hit.assets) ? hit.assets.length : 0;
+    const created = hit.created_at || 'a time this answer did not carry';
+    if (hit.draft === false) {
+      return { act: 'skip', why: `release ${tag} is already public (found in the release list, which shows drafts as well as public releases)` };
+    }
+    return { act: 'dispatch', claimed: true,
+      why: `the version is CLAIMED BY A DRAFT: ${tag} exists as a draft created ${created} with ${assets} asset(s) on it, `
+        + 'and GET /releases/tags answers 404 for a draft even to a token that can see it. A draft means a cut of this '
+        + 'version started and did not publish. The cut is dispatched because a draft may be a cut still in flight, and '
+        + 'the ownership guard at publish is what refuses an object this run did not create - but a dispatch into a '
+        + 'draft left by a dead run spends a runner and an emulator pass, so read the created time before treating this '
+        + 'as progress.' };
+  }
+  if (listStatus === 401 || listStatus === 403) {
+    const kind = classify403(listStatus, listBody);
+    if (kind === 'permission') {
+      return { act: 'refuse', kind: 'permission',
+        why: `GitHub answered ${listStatus} to the release LIST and the body says the token may not read releases, which is a PERMISSION: it does not reset, and only a person can change it. Whether ${tag} is claimed by a draft was not measured. Nothing was dispatched.` };
+    }
+    return { act: 'could-not-run', kind: 'quota',
+      why: `GitHub answered ${listStatus} to the release LIST, so whether ${tag} is claimed by a draft was NOT measured. Nothing was dispatched, because a lookup that could not look must not answer "no release exists".` };
+  }
+  return { act: 'could-not-run', kind: 'unknown',
+    why: `the release list answered HTTP ${listStatus}, which is neither a list nor a clear no, so whether ${tag} is claimed by a draft was not measured. Nothing was dispatched.` };
+}
+
+async function readReleaseList({ repo, token }) {
+  try {
+    const res = await fetch(`${API}/repos/${repo}/releases?per_page=100`, {
+      headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'aethon-dispatch-apk-cut' }
+    });
+    return { status: res.status, body: await res.text().catch(() => '') };
+  } catch (e) {
+    return { status: 0, body: `the release list did not reach GitHub (${e.message})` };
+  }
+}
+
 async function releaseGuard({ repo, tag, token, dryRun }) {
   if (dryRun) { say(`DRY RUN: would read ${API}/repos/${repo}/releases/tags/${tag} first`); return null; }
   let res, text = '';
@@ -269,7 +327,12 @@ async function releaseGuard({ repo, tag, token, dryRun }) {
   } catch (e) {
     return { act: 'dispatch', why: `the release lookup for ${tag} did not reach GitHub (${e.message})` };
   }
-  return decideRelease(res.status, text, repo, res.headers);
+  const direct = decideRelease(res.status, text, repo, res.headers);
+  if (res.status !== 404) return direct;
+  // 404 BY TAG IS NOT "NO SUCH RELEASE" WHILE DRAFTS EXIST. See decideFromList.
+  const list = await readReleaseList({ repo, token });
+  const claimed = decideFromList(list.status, list.body, tag, repo);
+  return claimed || direct;
 }
 
 // ---- the route: a public release is not the same as a route that offers it ---------------------------------
@@ -564,6 +627,32 @@ if (has('--self-test')) {
     if (got !== want) failures.push(`the release guard read ${what} as '${got}' and should have read it as '${want}'`);
   }
 
+  /* A DRAFT CLAIMS THE VERSION, AND THE BY-TAG LOOKUP CANNOT SEE IT. Planted 2027-01-01 from the release that
+     actually did this: alhayat-room-android-v1.5.353, draft, two assets, created 17:31:03Z. The by-tag answer was
+     404 and this guard said "no release for this version exists yet"; the list shows the draft, so the answer must
+     name it. These cases drive the pure function, so no network is involved. */
+  {
+    const draftList = JSON.stringify([
+      { tag_name: 'alhayat-room-android-v1.5.352', draft: false, created_at: '2027-01-01T12:30:00Z', assets: [{}] },
+      { tag_name: 'alhayat-room-android-v1.5.353', draft: true, created_at: '2027-01-01T17:31:03Z', assets: [{}, {}] },
+    ]);
+    const claimed = decideFromList(200, draftList, 'alhayat-room-android-v1.5.353');
+    if (!claimed || claimed.act !== 'dispatch') failures.push('a draft in the release list was not found at all, which is the defect this case plants');
+    if (!claimed || !/CLAIMED BY A DRAFT/.test(claimed.why || '')) failures.push(`a draft was found but the sentence does not say the version is claimed by a draft: ${claimed && claimed.why}`);
+    if (!/2027-01-01T17:31:03Z/.test(claimed?.why || '')) failures.push(`the draft's sentence does not name when the draft was created, so a person cannot tell a cut in flight from a dead run: ${claimed && claimed.why}`);
+    if (!/2 asset/.test(claimed?.why || '')) failures.push(`the draft's sentence does not say how many assets it carries: ${claimed && claimed.why}`);
+    const absent = decideFromList(200, draftList, 'alhayat-room-android-v1.5.399');
+    if (absent !== null) failures.push('a tag the list does not carry was not left to the 404 answer, so a real "no such release" would be lost');
+    const publicHit = decideFromList(200, draftList, 'alhayat-room-android-v1.5.352');
+    if (!publicHit || publicHit.act !== 'skip') failures.push(`a public release found in the list was not read as already public: ${publicHit && publicHit.act}`);
+    const quota = decideFromList(403, JSON.stringify({ message: 'API rate limit exceeded for installation 1.' }), 'alhayat-room-android-v1.5.353');
+    if (!quota || quota.act !== 'could-not-run') failures.push('a release list refused by a quota was not could-not-run, so a lookup that could not look would answer "no release exists"');
+    const unreadable = decideFromList(200, 'not json', 'alhayat-room-android-v1.5.353');
+    if (!unreadable || unreadable.act !== 'could-not-run') failures.push('an unreadable release list was not could-not-run');
+    const empty = decideFromList(200, '[]', 'alhayat-room-android-v1.5.353');
+    if (empty !== null) failures.push('an empty release list was not left to the 404 answer');
+  }
+
   /* TWO 403s, TWO FACTS. A quota resets and the answer is to wait; a permission never resets and the answer is a
      person. Both are HTTP 403, so a guard that does not read the body cannot tell them apart - and on 2026-12-20
      this one printed "a permission answer about the token" twice without having shown that. Each case asserts the
@@ -605,6 +694,10 @@ if (has('--self-test')) {
   let routeStatus = 200;
   let routeBody = JSON.stringify({ version: '1.12.31', tag: 'eon-android-v1.12.31' });
   let runsBody = JSON.stringify({ total_count: 0, workflow_runs: [] });
+  // THE LIST IS A SECOND ENDPOINT, and it is the one that shows drafts. The stub answers it separately, so a case
+  // can hold the by-tag 404 and a list that carries the draft at the same time - which is exactly GitHub's shape.
+  let listStatus = 200;
+  let listBody = JSON.stringify([]);
   // The app tree the cut will build, and what a bump of it is answered with.
   let treeText = 'android {\n  versionCode 11231\n  versionName "1.12.31"\n}\n';
   const treePuts = [];
@@ -630,6 +723,12 @@ if (has('--self-test')) {
       served.push(`GET ${req.url}`);
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ content: Buffer.from(treeText, 'utf8').toString('base64'), sha: 'blobsha1' }));
+      return;
+    }
+    if (req.url.includes('/releases?')) {
+      served.push(`LIST ${req.url}`);
+      res.writeHead(listStatus, { 'content-type': 'application/json' });
+      res.end(listBody);
       return;
     }
     if (req.url.includes('/runs')) {
@@ -666,6 +765,20 @@ if (has('--self-test')) {
   let c = await runAsync(['eon', '--version-file', good, '--tree', 'deadbeef']);  if (c.code !== 0 || !/nothing dispatched/.test(c.out) || served.some((l) => l.startsWith('POST'))) {
     failures.push(`a public release still posted a dispatch: ${c.out} | served: ${served.join(' ; ')}`);
   }
+
+  /* THE WIRING CASE FOR THE DEFECT: the by-tag lookup says 404 and the list carries the draft. The run must reach
+     the list, say the version is claimed by a draft, and the sentence must name when that draft was created. */
+  releaseStatus = 404; releaseBody = '{"message":"Not Found"}'; served.length = 0;
+  listStatus = 200;
+  listBody = JSON.stringify([{ tag_name: 'eon-android-v1.12.31', draft: true, created_at: '2027-01-01T17:31:03Z', assets: [{}, {}] }]);
+  c = await runAsync(['eon', '--version-file', good, '--tree', 'deadbeef']);
+  if (!/CLAIMED BY A DRAFT/.test(c.out) || !/2027-01-01T17:31:03Z/.test(c.out)) {
+    failures.push(`a draft the by-tag lookup cannot see was not found through the list: ${c.out} | served: ${served.join(' ; ')}`);
+  }
+  if (!served.some((l) => l.startsWith('LIST '))) {
+    failures.push(`the release list was never read after the by-tag 404: served ${served.join(' ; ')}`);
+  }
+  listStatus = 200; listBody = JSON.stringify([]);
 
   releaseStatus = 404; releaseBody = '{"message":"Not Found"}'; served.length = 0;
   c = await runAsync(['eon', '--version-file', good, '--tree', 'deadbeef']);
