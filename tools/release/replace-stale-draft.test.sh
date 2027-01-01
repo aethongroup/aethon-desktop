@@ -24,12 +24,14 @@ log() { printf '%s\n' "$*" >> "$S/deleted"; }
 case "$*" in
   *"git/ref/tags/"*)
     if [ -f "$S/ref_fail" ]; then echo "HTTP 502: Bad Gateway" >&2; exit 1; fi
+    if [ -f "$S/ref_after" ]; then cat "$S/ref_after"; exit 0; fi
     if [ -f "$S/ref" ]; then cat "$S/ref"; exit 0; fi
     echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
   *"releases?per_page=100"*)
     if [ -f "$S/releases" ]; then cat "$S/releases"; else echo '[]'; fi; exit 0 ;;
   *"-X DELETE"*"releases/"*) log "release ${*/releases\//}"; exit 0 ;;
   *"-X DELETE"*"git/refs/tags/"*) log "tag ${*/git\/refs\/tags\//}"; exit 0 ;;
+  *"-X PATCH"*"git/refs/tags/"*) sha=$(printf '%s' "$*" | grep -o 'sha=[0-9a-f]\{40\}' | head -1 | cut -d= -f2); printf '%s\n' "$sha" > "$S/ref_after"; printf '%s\n' "moved $sha" >> "$S/moved"; exit 0 ;;
   *) echo "gh: unexpected call: $*" >&2; exit 1 ;;
 esac
 STUB
@@ -88,6 +90,49 @@ if grep -q 'replace-stale-draft.sh' "$here/../../.github/workflows/nur-android.y
 else
   no "nur-android.yml does not call it, so tonight's leftover would happen again"
 fi
+
+echo "8. THE PUBLISHED CASE: a body that names one commit moves the tag onto it, and nothing else is touched"
+BODY_OK='[{"id":42,"tag_name":"nur-android-v1.0.21","draft":false,"assets":[{"name":"Nour.apk"}],"body":"Built from aethongroup/aethon-desktop at 959b29de5696d0348ff26dfb2f297bc35e5092e8, audited before publication: nothing."}]'
+printf 'cb98e139abaa\n' > "$work/ref"; printf '%s\n' "$BODY_OK" > "$work/releases"
+rm -f "$work/ref_after"
+: > "$work/deleted"; : > "$work/moved"
+out=$(STUB="$work" bash "$here/replace-stale-draft.sh" nur-android-v1.0.21 --repo acme/repo --published-tag-only --reason "1.0.21: the tag was left by a failed publish and the body names the build" ); rc=$?
+[ "$rc" = 0 ] && grep -q '959b29de5696d0348ff26dfb2f297bc35e5092e8' "$work/moved" && [ ! -s "$work/deleted" ] \
+  && printf '%s' "$out" | grep -q 'MOVED: nur-android-v1.0.21 now names' \
+  && ok "exit 0, the tag moved to the body's commit, nothing deleted" || no "rc=$rc moved=$(cat "$work/moved") deleted=$(cat "$work/deleted") out=$out"
+
+echo "9. a published body that names no commit moves nothing"
+printf 'cb98e139abaa\n' > "$work/ref"; rm -f "$work/ref_after"
+printf '[{"id":42,"tag_name":"nur-android-v1.0.21","draft":false,"assets":[],"body":"No commit here."}]\n' > "$work/releases"
+: > "$work/moved"
+out=$(STUB="$work" bash "$here/replace-stale-draft.sh" nur-android-v1.0.21 --repo acme/repo --published-tag-only --reason "x" ); rc=$?
+[ "$rc" = 1 ] && [ ! -s "$work/moved" ] && printf '%s' "$out" | grep -q 'names no 40-hex commit' \
+  && ok "exit 1, nothing moved" || no "rc=$rc moved=$(cat "$work/moved") out=$out"
+
+echo "10. a body that names two commits is ambiguous, and nothing moves"
+printf '[{"id":42,"tag_name":"nur-android-v1.0.21","draft":false,"assets":[],"body":"Built from 1111111111111111111111111111111111111111 and from 2222222222222222222222222222222222222222."}]\n' > "$work/releases"
+: > "$work/moved"
+out=$(STUB="$work" bash "$here/replace-stale-draft.sh" nur-android-v1.0.21 --repo acme/repo --published-tag-only --reason "x" ); rc=$?
+[ "$rc" = 1 ] && [ ! -s "$work/moved" ] && printf '%s' "$out" | grep -q 'names 2 different commits' \
+  && ok "exit 1, nothing moved" || no "rc=$rc out=$out"
+
+echo "11. a published move without a reason is refused"
+printf '%s\n' "$BODY_OK" > "$work/releases"; : > "$work/moved"
+out=$(STUB="$work" bash "$here/replace-stale-draft.sh" nur-android-v1.0.21 --repo acme/repo --published-tag-only ); rc=$?
+[ "$rc" = 1 ] && [ ! -s "$work/moved" ] && printf '%s' "$out" | grep -q 'needs a --reason' \
+  && ok "exit 1, nothing moved" || no "rc=$rc out=$out"
+
+echo "12. a --commit that disagrees with the body is refused"
+: > "$work/moved"
+out=$(STUB="$work" bash "$here/replace-stale-draft.sh" nur-android-v1.0.21 --repo acme/repo --published-tag-only --commit abc123 --reason "x" ); rc=$?
+[ "$rc" = 1 ] && [ ! -s "$work/moved" ] && printf '%s' "$out" | grep -q 'disagrees with the commit the release' \
+  && ok "exit 1, nothing moved" || no "rc=$rc out=$out"
+
+echo "13. the ordinary mode still refuses a published release, so the narrow mode cannot be reached by accident"
+: > "$work/moved"; : > "$work/deleted"
+out=$(run); rc=$?
+[ "$rc" = 1 ] && [ ! -s "$work/moved" ] && [ ! -s "$work/deleted" ] && printf '%s' "$out" | grep -q 'PUBLISHED' \
+  && ok "exit 1, nothing moved, nothing deleted" || no "rc=$rc out=$out"
 
 echo
 echo "replace-stale-draft: $pass passed, $fail failed"
