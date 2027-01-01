@@ -26,7 +26,7 @@ on:
         required: false
         default: ''
       publish:
-        description: 'Publish the release at the end. Leave false for a proving run: the build, the mirror and every check still run, and nothing is published.'
+        description: 'Attach this leg to the version draft and publish nothing. A PROVING RUN IS THE ONLY THING publish=false IS FOR: with it the leg uploads nothing at all, so a release cut for real needs publish=true on every leg, and a false here leaves the platform absent from the tag the gate reads (measured 2027-01-01 on cortex 5.162.45: four runs, and the missing platform was windows because of this input, not because anything failed).'
         required: false
         default: 'false'
 permissions:

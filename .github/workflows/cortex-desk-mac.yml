@@ -39,7 +39,7 @@ on:
         default: ''
         type: string
       publish:
-        description: Publish the dmgs onto the version's release. Default false - a proving run builds, verifies and keeps an artifact, and touches no release.
+        description: "Attach the dmgs to the version draft; the gate publishes it. Default false - a proving run builds, verifies and keeps an artifact, and touches no release. A leg cut for real needs publish=true, or the tag the gate reads will be missing mac (measured 2027-01-01 on cortex 5.162.45)."
         required: false
         default: false
         type: boolean
