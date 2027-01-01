@@ -2955,7 +2955,7 @@ async function productPage(request, env, product, refresh) {
      gap and says so. A product with nothing at all keeps every row, because its reason for having
      nothing is the one thing that page has to say. */
   var rows = PAGE_PLATFORMS.map(function (pp) {
-    var r = latestFromDocument(read, key, pp.os, repoFor(key));
+    var r = latestFromDocument(read, key, pp.os, repoFor(key, pp.os));
     var gone = retiredRow(pp.os);
     if (gone) return { pp: pp, row: null, moved: gone, why: "" };
     var row = r.status === 200 ? r.row : null;
@@ -2971,7 +2971,7 @@ async function productPage(request, env, product, refresh) {
   }).filter(Boolean);
   if (!rows.length) {
     rows = PAGE_PLATFORMS.map(function (pp) {
-      var r = latestFromDocument(read, key, pp.os, repoFor(key));
+      var r = latestFromDocument(read, key, pp.os, repoFor(key, pp.os));
       var gone = retiredRow(pp.os);
       if (gone) return { pp: pp, row: null, moved: gone, why: "" };
       return { pp: pp, row: r.status === 200 ? r.row : null, why: r.status === 200 ? "" : whyNoBuild(read.doc, key, pp.os) };
@@ -3060,7 +3060,7 @@ async function compatibilitySelection(env, os, refresh) {
       generated: st.generated, staleAfter: st.staleAfter, stale: st.stale,
       message: "The IDENT download document is past its own staleAfter; no compatibility build is offered." } };
   }
-  var selected = latestFromDocument(read, "ident", os, repoFor("ident"));
+  var selected = latestFromDocument(read, "ident", os, repoFor("ident", os));
   if (selected.row && !hasTaggedAsset(selected.row)) {
     return { status: 502, body: { error: "unbound_asset", product: "ident", os: os,
       message: "The IDENT compatibility row does not bind a release tag and filename." } };
@@ -3195,6 +3195,10 @@ async function handle(request, env, sentrixCompat) {
           return jsonOut({
             error: "document_unreadable",
             product: product,
+            /* THE PRODUCT'S DEFAULT REPOSITORY, ON PURPOSE. This field describes the product, not a
+               platform: the per-platform rows below are built with repoFor(product, pl). A product whose
+               packages live in two repositories has no single repo, and naming the default here says
+               "this is where the product lives", which is what the field means. */
             repo: repoFor(product),
             message: "the download document could not be read (" + read.error + "), so this is not an answer about what " + product + " has. Retry."
           }, 503);
@@ -3245,7 +3249,7 @@ async function handle(request, env, sentrixCompat) {
           error: "could_not_check",
           product: product,
           os: os,
-          repo: repoFor(product),
+          repo: repoFor(product, os),
           answer_deadline_ms: VERSION_ANSWER_BUDGET_MS,
           message: "the download feed could not be read within " + VERSION_ANSWER_BUDGET_MS + "ms, so this is not an answer about what " + product + " has for " + os + ". An update check that guessed here would tell an app it is current when it may not be; retry."
         }, 503);
@@ -3268,7 +3272,7 @@ async function handle(request, env, sentrixCompat) {
           error: "could_not_check",
           product: product,
           os: os,
-          repo: repoFor(product),
+          repo: repoFor(product, os),
           no_cached_copy: !(held && held.version),
           message: (oneJson.message && String(oneJson.message)) || ("the release feed could not be read, so this is not an answer about what " + product + " has for " + os + ". An update check that guessed here would tell an app it is current when it may not be; retry."),
           detail: oneJson
@@ -3540,7 +3544,7 @@ async function handle(request, env, sentrixCompat) {
            The generation reads the releases, validates them and writes the row, so verification happens
            once, where a failure is a red run rather than a wrong file. This route only reads that row. */
         var latest = sentrixCompat ? await compatibilitySelection(env, os2, refresh)
-          : latestFromDocument(await documentRows(env, refresh), downloadKey(product2), os2, repoFor(product2));
+          : latestFromDocument(await documentRows(env, refresh), downloadKey(product2), os2, repoFor(product2, os2));
         if (latest.row) {
           resolved = jsonOut(latest.row, 200);
           reader = 'document';
@@ -3575,9 +3579,13 @@ async function handle(request, env, sentrixCompat) {
         console.warn("dl_lookup_failed", product2, os2, resolved.status, canUseLast ? "stale" : "cold");
         if (canUseLast) {
           // The same one-hop rule on the stale path. The stored answer carries tag and file but not
-          // repo, so the repo comes from the product the route names - which is where every other
-          // lookup in this worker takes it from too.
-          var staleTarget = routerUrl(url.origin, repoFor(product2), latestLast.tag, latestLast.file);
+          // repo, so the repo comes from the route the request names - product AND platform. It used to
+          // come from the product alone, which is wrong for a product whose packages live in more than
+          // one repository: MAJLIS's Android APK publishes from aethon-desktop while the product's
+          // default is majlis-desktop, so the replay handed out a path in the wrong repository.
+          // Measured 2027-01-01: /dl/majlis/android answered 302 to /gh/aethongroup/majlis-desktop/
+          // majlis-rooms-v1.2.3/MAJLIS-Android-1.2.3-release.apk, which is 9 bytes of refusal.
+          var staleTarget = routerUrl(url.origin, repoFor(product2, os2), latestLast.tag, latestLast.file);
           return new Response(null, { status: 302, headers: { ...REDIRECT_CORS, location: staleTarget + (url.search || ""), "cache-control": "public, max-age=30", "x-dl-stale": "1" } });
         }
         return resolved;
@@ -3619,7 +3627,7 @@ async function handle(request, env, sentrixCompat) {
       // first version of this line required body.repo, so the condition was never true and every route
       // kept handing back the same relative /gh path the commit said it had removed - a fix that could
       // not run, reading as done.
-      var latestTarget = routerUrl(url.origin, repoFor(product2), body.tag, body.file);
+      var latestTarget = routerUrl(url.origin, repoFor(product2, os2), body.tag, body.file);
       // The redirect must never outlive the answer it was computed from. This was a hard-coded 300 s
       // while the row it derives from is cached for 60 s, so for up to four minutes after a release
       // /latest could hand out the previous build while /version already named the new one - the
