@@ -51,13 +51,20 @@ want=""
 for f in "$OUT"/*; do
   [ -e "$f" ] || { echo "FAIL: unblock.mjs wrote no file for $PLATFORM"; exit 1; }
   n=$(basename "$f")
-  if printf '%s\n' "$names" | grep -Fxq "$n"; then
-    echo "already on $TAG: $n (left alone)"
+  # EVERY ASSET CARRIES ITS OWN CHECKSUM, INCLUDING THESE. The windows leg's own check reads the release's asset
+  # list and refuses any file without a sidecar beside it - "CORTEX-linux-unblock.sh was published without a
+  # checksum, so its download route serves null" (measured 2027-01-01, run 53162352663, the first cut that carried
+  # unblock files at all). The sidecar is written here, from the bytes just generated, and uploaded in the same
+  # call, so the pair is never on the release without it.
+  sha256sum "$f" > "$f.sha256"
+  cat "$f.sha256"
+  if printf '%s\n' "$names" | grep -Fxq "$n" && printf '%s\n' "$names" | grep -Fxq "$n.sha256"; then
+    echo "already on $TAG: $n and its checksum (left alone)"
   else
-    gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY" --clobber || { echo "FAIL: $n did not upload"; exit 1; }
-    echo "uploaded $n"
+    gh release upload "$TAG" "$f" "$f.sha256" --repo "$GITHUB_REPOSITORY" --clobber || { echo "FAIL: $n did not upload"; exit 1; }
+    echo "uploaded $n and $n.sha256"
   fi
-  want="$want $n"
+  want="$want $n $n.sha256"
 done
 
 # READ IT BACK. An upload that exits 0 is the client's word, and the gate reads the asset list - so this reads
