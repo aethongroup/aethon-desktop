@@ -88,16 +88,52 @@ jobs:
           printf '%s\n%s\n' "$state" "${line:-feed-row-digest exited $rc and printed no summary}" > /tmp/verdict/feed-row-digest.txt
           tail -3 /tmp/frd.txt || true
 
-      - name: The three web hosts serve the bytes their commits carry
+      - name: CORTEX serves the bytes its own build.json names
         run: |
           set -uo pipefail
           mkdir -p /tmp/verdict
-          # NAMED GAP, NOT A PASS. served-files.mjs needs a reference commit per site, and of the three hosts
-          # only cortex-datum.pages.dev names one in its build.json: nur-bpc.pages.dev names a stamp and a
-          # digest recipe and no commit, and lucid-aethon.pages.dev answers 404 for build.json. Until those two
-          # serve a build.json that names their commit, this leg cannot be run honestly, and a leg that cannot
-          # be run is could-not-measure rather than green.
-          printf 'could-not-measure\nnur and lucid publish no build.json that names their commit, so the reference for their bytes does not exist yet; cortex is ready\n' > /tmp/verdict/served-files.txt
+          rc=0
+          GITHUB_TOKEN="${{ secrets.GITHUB_TOKEN }}" node tools/release/served-files.mjs \
+            --base https://cortex-datum.pages.dev --root . --prefix cortex/site-src/public \
+            --commit-from https://cortex-datum.pages.dev/build.json --all > /tmp/sf-cortex.txt 2>&1 || rc=$?
+          line=$(grep -m1 -E 'VERIFIED|FAIL|COULD-NOT|NOTHING' /tmp/sf-cortex.txt || true)
+          case "$rc" in
+            0) state=green ;;
+            3|4) state=could-not-measure ;;
+            *) state=red ;;
+          esac
+          printf '%s\n%s\n' "$state" "${line:-served-files exited $rc and printed no verdict line}" > /tmp/verdict/served-cortex.txt
+          tail -3 /tmp/sf-cortex.txt || true
+
+      - name: LUCID serves the bytes its own version.json names
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/verdict
+          # LUCID publishes version.json rather than build.json, and that file names its commit - so the
+          # reference exists and is the site's own statement, which is what served-files wants. Measured
+          # 2027-01-01: version.json at lucid-aethon.pages.dev names commit cf32ecbc... for version 1.10.188.
+          rc=0
+          GITHUB_TOKEN="${{ secrets.GITHUB_TOKEN }}" node tools/release/served-files.mjs \
+            --base https://lucid-aethon.pages.dev --root . --prefix lucid-web \
+            --commit-from https://lucid-aethon.pages.dev/version.json --all > /tmp/sf-lucid.txt 2>&1 || rc=$?
+          line=$(grep -m1 -E 'VERIFIED|FAIL|COULD-NOT|NOTHING' /tmp/sf-lucid.txt || true)
+          case "$rc" in
+            0) state=green ;;
+            3|4) state=could-not-measure ;;
+            *) state=red ;;
+          esac
+          printf '%s\n%s\n' "$state" "${line:-served-files exited $rc and printed no verdict line}" > /tmp/verdict/served-lucid.txt
+          tail -3 /tmp/sf-lucid.txt || true
+
+      - name: NUR, named as a gap rather than counted as a pass
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/verdict
+          # NUR's build.json carries product, slug, stamp, build, deployed_at, files, bytes and a digest
+          # recipe - and NO commit. Its site tree is written in aethongroup/nur-web, a different repository,
+          # so the field cannot be added from this one. Until that repository's stamp names its commit, the
+          # reference for NUR's bytes does not exist and this leg cannot be run honestly.
+          printf 'could-not-measure\nnur-bpc.pages.dev publishes a stamp and a digest recipe and no commit, and its tree is written in aethongroup/nur-web, so the reference for its bytes does not exist yet\n' > /tmp/verdict/served-nur.txt
 
       - name: One issue, one state
         env:
