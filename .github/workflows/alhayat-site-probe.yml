@@ -36,3 +36,35 @@ jobs:
           echo "== any explicit content-type in the tree"
           grep -rni "content-type" site --include=*.js --include=*.mjs --include=*.ts 2>/dev/null | head -40 || echo "none found"
           echo "== probe done"
+      # THE OUTPUT HAS TO BE READABLE, AND A SUCCEEDING STEP'S LOG IS NOT. A log that only exists in the
+      # step's own console is a log nobody can open without a token, so the findings are written into the
+      # job summary, which renders on the run page for anyone who can see the run.
+      - name: Write what was found into the job summary
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          cd site-src
+          {
+            echo "### alhayat site probe"
+            echo ""
+            echo "HEAD: $(git log -1 --format=%H%x20%ad%x20%s --date=iso)"
+            echo ""
+            echo "#### site/ top level"
+            echo '```'
+            ls -la site | head -40
+            echo '```'
+            echo "#### _headers"
+            if [ -f site/_headers ]; then echo '```'; cat site/_headers; echo '```'; else echo "ABSENT"; fi
+            echo "#### _worker.js / functions"
+            if [ -f site/_worker.js ]; then echo "_worker.js PRESENT ($(wc -c < site/_worker.js) bytes)"; else echo "_worker.js ABSENT"; fi
+            if [ -d site/functions ]; then echo "functions/ PRESENT"; find site/functions -type f | head -20; else echo "functions/ ABSENT"; fi
+            echo "#### content-type mentions"
+            echo '```'
+            grep -rni "content-type" site --include=*.js --include=*.mjs --include=*.ts 2>/dev/null | head -30 || echo "none"
+            echo '```'
+            echo "#### new Response( with context"
+            echo '```'
+            grep -rn "new Response(" site --include=*.js --include=*.mjs --include=*.ts -B3 -A3 2>/dev/null | head -100 || echo "none"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
