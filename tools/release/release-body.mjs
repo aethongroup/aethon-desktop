@@ -72,8 +72,13 @@ function build({ commit, product, version, audit, handUploaded, extra, pkg }) {
   try { resolved = execFileSync('git', ['rev-parse', '--verify', `${commit}^{commit}`], { stdio: 'pipe' }).toString().trim(); }
   catch { throw new Error(`the commit ${commit} does not resolve in this checkout, so this body would name a tree nobody can look at`); }
   if (resolved !== commit) throw new Error(`the commit ${commit} resolves to ${resolved}, so the body would name a different tree`);
+  // THE TOKEN IS ON THE LINE THAT MAKES THE CLAIM, AND IT IS THE SAME COMMIT. tools/release/rewrite-body.sh
+  // keeps only lines that carry their own evidence, and it refuses rather than drops a line that names a build
+  // without one - measured 2027-01-01 on alhayat-room-desktop-v1.5.350, where this line reached it bare and the
+  // release was deleted rather than published with a sentence nothing stood behind. The sha here is the one this
+  // body was built at, already checked above against the checkout: not the tag, not a caller's string.
   return [
-    `Built from ${commit}, audited before publication: ${list(audit)}.`,
+    `Built from ${commit} (evidence=commit:${commit}), audited before publication: ${list(audit)}.`,
     '',
     serveSchemeSentence(pkg),
     ...(extra ? ['', extra] : []),
@@ -113,7 +118,11 @@ function selfTest() {
     if (ok) { pass++; console.log(`PASS self-test: ${name}`); } else { fail++; console.log(`FAIL self-test: ${name} -> ${got}`); }
   };
   const head = execFileSync('git', ['rev-parse', 'HEAD'], { stdio: 'pipe' }).toString().trim();
-  t('a full sha with audits is written', () => build({ commit: head, product: 'x', version: '1', audit: ['no cleartext traffic', 'the signing certificate checked'] }), (s) => s.startsWith(`Built from ${head}, audited before publication: no cleartext traffic, and the signing certificate checked.`));
+  t('a full sha with audits is written', () => build({ commit: head, product: 'x', version: '1', audit: ['no cleartext traffic', 'the signing certificate checked'] }), (s) => s.startsWith(`Built from ${head} (evidence=commit:${head}), audited before publication: no cleartext traffic, and the signing certificate checked.`));
+  // THE LINE THAT NAMES A BUILD CARRIES ITS OWN EVIDENCE. rewrite-body.sh refuses a build-naming line with no
+  // evidence= token, so a body from this writer without one is a release that cannot publish - and the token has
+  // to be the commit the body was built at, not a version or a tag that a later reader would have to trust.
+  t('the line that names a build carries evidence=commit for that same commit', () => build({ commit: head, product: 'x', version: '1', audit: [] }), (s) => s.split('\n')[0].includes(`(evidence=commit:${head})`));
   t('a short sha is refused', () => build({ commit: head.slice(0, 7), product: 'x', version: '1', audit: [] }), 'not a full 40-hex sha');
   t('a commit that does not resolve is refused', () => build({ commit: 'f'.repeat(40), product: 'x', version: '1', audit: [] }), 'does not resolve');
   t('no commit at all is refused', () => build({ commit: '', product: 'x', version: '1', audit: [] }), 'cannot state its commit');

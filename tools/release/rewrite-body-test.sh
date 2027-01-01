@@ -109,6 +109,18 @@ grep -qF 'built from the shell v7393a06' "$STUB_BODY" \
   && echo "PASS self-test: the refused body was left exactly as it was" \
   || { bad=$((bad+1)); echo "SELF-TEST FAIL: the refused body was written anyway"; }
 
+# 5b. THE OTHER HALF OF THAT RULE, because a refusal nobody can satisfy is a wall. The same sentence, with the
+# token the writer now emits - evidence=commit:<the sha the body was built at> - is kept, not dropped and not
+# refused. Measured 2027-01-01: release-body.mjs wrote the build line bare, so every desktop release reached
+# this rule and died here; the token is the fix and this case is what says the fix is enough.
+printf 'Built from 0123456789abcdef0123456789abcdef01234567 (evidence=commit:0123456789abcdef0123456789abcdef01234567), audited before publication: nothing recorded, which is itself a finding.\n' > "$STUB_BODY"
+case_ "a build-naming line carrying evidence=commit is kept, not refused" 0 "kept: all 1 line(s)" \
+  --commit "$HEAD" --repo o/r --tag "$FIXTAG" --require-evidence --line 'desktop: FERRY desktop 0.1.13.'
+n=$((n+1))
+grep -qF 'evidence=commit:0123456789abcdef0123456789abcdef01234567' "$STUB_BODY" \
+  && echo "PASS self-test: the evidenced build line survived the rewrite" \
+  || { bad=$((bad+1)); echo "SELF-TEST FAIL: the evidenced build line was dropped"; }
+
 # 6. no line to write is a usage error, not a no-op that reports success.
 # A CALL WITH A COMMIT AND NO --line STILL WRITES SOMETHING TRUE: the provenance sentence is itself a line this
 # script owns, so "no line to write" is no longer a refusal - the refusal is the one below, a call with no commit.
