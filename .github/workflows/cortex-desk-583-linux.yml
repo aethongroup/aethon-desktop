@@ -111,7 +111,15 @@ jobs:
           # The payload's package.json is the only copy of what ships, so the build must not write a
           # version over it. It reads the version the payload carries and refuses a disagreement.
           node -e "const v=require('./work/package.json').version;if(v!==process.env.VERSION){console.error('FAIL: the payload package.json carries '+v+', not '+process.env.VERSION);process.exit(1)}console.log('payload version '+v)"
-          node -e "const fs=require('fs');const v=require('./work/package.json').version;fs.writeFileSync('work/app/version.json',JSON.stringify({product:'CORTEX',version:v,commit:process.env.GITHUB_SHA||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
+          # THE PACKAGED version.json NAMES THE SITE BUILD, AND THIS LINE USED TO WRITE ONE THAT COULD NOT. Measured
+          # 2027-01-01, run 53135649478: this step wrote {product, version, commit, built_at} over the tree's
+          # version.json, so the packaged app carried no build and no source_commit - and the identity step below,
+          # which reads exactly those two fields to say which web build these bytes carry, answered "names no
+          # build, so there is no build id to record" and the leg died at COULD-NOT-RUN after its assets were
+          # already on the draft. The fields are taken from the payload's own record, cortex/desk-src/app/
+          # PAYLOAD-STAMP.json, which is the same source the macOS leg's identity document reads, so all three
+          # legs name one build rather than three.
+          node -e "const fs=require('fs');const v=require('./work/package.json').version;const st=JSON.parse(fs.readFileSync('work/app/PAYLOAD-STAMP.json','utf8'));if(!st.site_build){console.error('FAIL: the payload record names no site_build, so the packaged version.json would carry no build and nothing could say which web these bytes are');process.exit(1)}fs.writeFileSync('work/app/version.json',JSON.stringify({product:'CORTEX',version:v,commit:process.env.GITHUB_SHA||'',build:st.site_build,source_commit:st.source_commit||'',built_at:new Date().toISOString()},null,1));console.log('version.json: '+fs.readFileSync('work/app/version.json','utf8').replace(/\\s+/g,' '))"
           for a in 1 2 3; do (cd work && npx --yes electron-builder@25.1.8 --linux AppImage deb --x64 --publish never) && break; echo "retry $a"; sleep 15; done
           ls -l work/dist
           ls work/dist/*.AppImage >/dev/null || { echo 'FAIL: no AppImage was built'; exit 1; }
