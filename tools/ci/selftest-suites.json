@@ -437,6 +437,7 @@
     "tools/android/check-update-pointer.sh",
     "tools/android/crash-excerpt.sh",
     "tools/android/gate-last-word.sh",
+    "tools/android/install-apk.sh",
     "tools/android/launch-and-watch.sh",
     "tools/android/page-nodes-verdict.py",
     "tools/android/tree-read.py",
