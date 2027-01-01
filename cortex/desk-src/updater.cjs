@@ -114,7 +114,7 @@ async function updateCheckOnce(app, manual) {
     }
     if (r.kind === 'refused') {
       if (r.status === 404) return {available: false, current: app.getVersion(), noRelease: true};
-      cortexUpdateLog.write('update check: the host refused it with HTTP ' + r.status + (r.status === 429 ? ' (a quota answer: not retried, and the next automatic check waits)' : ' (not offline)'));
+      cortexUpdateLog(app, 'update check: the host refused it with HTTP ' + r.status + (r.status === 429 ? ' (a quota answer: not retried, and the next automatic check waits)' : ' (not offline)'));
       return {available: false, refused: true, status: r.status, error: 'http ' + r.status};
     }
     if (r.kind === 'error') throw new Error(r.message || 'the check did not answer');
@@ -132,14 +132,14 @@ async function updateCheckOnce(app, manual) {
     const st = /http (\d{3})/.exec(msg);
     if (st && st[1] === '404') return {available: false, current: app.getVersion(), noRelease: true};
     if (st) {
-      cortexUpdateLog.write('update check: the host refused it with HTTP ' + st[1] + ' - retrying, and this is not offline');
+      cortexUpdateLog(app, 'update check: the host refused it with HTTP ' + st[1] + ' - retrying, and this is not offline');
       return {available: false, refused: true, status: Number(st[1]), error: msg};
     }
     if (/ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|timeout/i.test(msg)) {
-      cortexUpdateLog.write('update check: no network (' + msg + ')');
+      cortexUpdateLog(app, 'update check: no network (' + msg + ')');
       return {available: false, offline: true, error: msg};
     }
-    cortexUpdateLog.write('update check: the answer was not a version document (' + msg + ')');
+    cortexUpdateLog(app, 'update check: the answer was not a version document (' + msg + ')');
     return {available: false, badAnswer: true, error: msg};
   }
 }
