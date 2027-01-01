@@ -1,6 +1,6 @@
 # What our own edge sees
 
-Read at 2026-12-31T12:44:46Z over 2026-12-30T12:44:46Z .. 2026-12-31T12:44:46Z (24 hours). Written by `tools/ci/edge-traffic.mjs`, committed by the workflow of the same name so that reading it needs no token.
+Read at 2027-01-01T13:14:25Z over 2026-12-31T13:14:25Z .. 2027-01-01T13:14:25Z (24 hours). Written by `tools/ci/edge-traffic.mjs`, committed by the workflow of the same name so that reading it needs no token.
 
 ## What this page cannot see
 
@@ -27,16 +27,16 @@ _Read with the same limit: a request the edge refused never became an invocation
 
 | script | requests (24h) | errors |
 | --- | ---: | ---: |
-| `aethon-dl` | 23,131 | 0 |
-| `sentrix` | 4,008 | 0 |
-| `majlis-rooms-live` | 365 | 0 |
-| `datum-tr` | 248 | 0 |
-| `alhayat-room` | 174 | 0 |
-| `alhayat-bridge` | 160 | 0 |
-| `cortex-cloud-api` | 96 | 0 |
-| `datum-dl` | 48 | 0 |
-| `forge-publish` | 20 | 0 |
-| `alhayat-class-room` | 2 | 0 |
+| `aethon-dl` | 30,229 | 0 |
+| `sentrix` | 1,927 | 0 |
+| `majlis-rooms-live` | 1,779 | 0 |
+| `alhayat-room` | 551 | 0 |
+| `datum-tr` | 504 | 0 |
+| `alhayat-bridge` | 174 | 0 |
+| `cortex-cloud-api` | 95 | 0 |
+| `datum-dl` | 69 | 0 |
+| `alhayat-class-room` | 36 | 0 |
+| `forge-publish` | 18 | 0 |
 
 ## Which of our workflows made the runs
 
@@ -46,12 +46,12 @@ A count marked `+` means the run list could not be paged to the end of the windo
 
 | repo | runs in 24h | runs in the last hour | most runs in 24h |
 | --- | ---: | ---: | --- |
-| aethon-desktop | 1000+ | 91+ | Surface record (108); Every workflow can run (78); Al-Hayat room web deploy (61) |
+| aethon-desktop | 1000+ | 229+ | Surface record (107); Every workflow can run (67); Al-Hayat room web deploy (64) |
 | eon | 8 | 1 | asset shrink (2); Hygiene (2); The app carries what the site carries (2) |
-| orion-web | 38 | 0 | The deployment audit, from the committed tree (11); The brand list is the same in both repositories (9); Every key English ships is carried, or recorded as a gap (8) |
+| orion-web | 27 | 0 | The deployment audit, from the committed tree (24); The brand list is the same in both repositories (2); Every key English ships is carried, or recorded as a gap (1) |
 
 Runs in the last hour, by workflow (where a workflow is responsible for most of a repository's traffic, this is the line that names it):
 
-- **aethon-desktop**: Surface record (6), Hygiene checks (6), The deployment audit's series is still moving (6), Every workflow can run (6), The gate self-tests run, rather than being advice in a comment (6), The push that just landed did not remove what main's table carries (6), Al-Hayat room web deploy (6), .github/workflows/main-rewrite-guard.yml (6), The self-test record is written by the runner that can run every suite (5), Android gate - every declared input is passed or declined (5)
+- **aethon-desktop**: Surface record (34), Pins follow the releases (12), Every workflow can run (12), Hygiene checks (11), .github/workflows/main-rewrite-guard.yml (11), The push that just landed did not remove what main's table carries (11), Al-Hayat room web deploy (11), The gate self-tests run, rather than being advice in a comment (11), The deployment audit's series is still moving (11), The self-test record is written by the runner that can run every suite (10)
 - **eon**: asset shrink (1)
 
