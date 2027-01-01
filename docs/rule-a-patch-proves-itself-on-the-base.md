@@ -40,3 +40,21 @@ The rule, before any landing:
    never evidence of a landed one, and a landed one is not evidence of what it kept.
 
 A lane that reads only its own diff never sees this: the damage is in context lines it did not look at.
+
+## The upload page renames; the editor replaces, one file per commit
+
+Written 2027-01-01, after two patches landed through the signed-in browser. GitHub's upload page never replaces an
+existing file: it renames the upload. `availability-reasons.json` came back as `availability-reasons (2).json`, `(3)`,
+`(4)`, `(5)` across five attempts, including from a fresh tab, and the checker as
+`check-availability-declarations (2).mjs`. The replace route is the file editor, and the editor commits one file at a
+time - so a change that touches two files lands as two commits, ordered so the tree is green between them rather than
+only at the end.
+
+The bar for anything landed through an editor, learned the same afternoon from the site lane's caret insert (its
+editor inserted at the caret instead of replacing, and it caught that by reading the pending diff):
+
+    git rev-parse origin/main:<path>     # after the commit, must equal
+    git hash-object <the file you cut>   # the blob you meant to land
+
+Reading the pending diff before committing is worth doing and is not proof - it renders context lines, not bytes. Blob
+equality against `origin/main` is proof, and it catches a caret insert, a truncation and a stale base in one check.
