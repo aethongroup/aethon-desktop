@@ -2049,7 +2049,6 @@ function viewProgress(id) {
   ${(s.units || []).map((u) => {
     const uDone = u.lessons.filter((l) => lessonDone(l) === 1).length;
     return `<div class="srow" style="cursor:default">
-      <span class="ic p${s.id}">${window.APPICON(s.id, 28) || s.code}</span>
       <div class="tx">
         <b dir="auto">${tt(u.title)}</b>
         <small dir="${state.lang === "ar" ? "rtl" : "ltr"}">${uDone} ${t("of")} ${cnt(u.lessons.length, "lesson")}</small>
