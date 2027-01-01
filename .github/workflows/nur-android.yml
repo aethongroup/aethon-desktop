@@ -1387,7 +1387,13 @@ jobs:
           # so guest RAM is not the budget that ran out. Tile count scales with pixels drawn: a 720x1280
           # panel at 280dpi is the same 411dp as pixel_2's 1080x1920 at 420dpi, so every layout row measures
           # the same layout while the compositor draws 2.25 times fewer pixels. One variable, this dispatch.
-          panel: '540x960@210'
+          # ONE STEP SMALLER ON THE SAME LAYOUT. 540x960 at 210dpi is 411dp, and so is 410x729 at 160dpi
+          # (410/160*160 = 410dp), so every layout row still measures the same layout - but the compositor
+          # draws 298,890 pixels instead of 518,400, 42% fewer, and tile count scales with pixels. Measured
+          # 2026-12-31, run 53023637892: 60 "tile memory limits exceeded" lines, 0 kills, 0 renderer failures,
+          # and the gate stopped at its 22-minute ceiling with no frames. The retry it should have taken is
+          # fixed in tools/ci/gate-logcat-verdict.sh; this is the first attempt's own room to draw.
+          panel: '410x729@160'
           # THE ROW THAT HAS NOW STOPPED NUR FOURTEEN TIMES GETS A CEILING AND A VERDICT. Ten runs died here
           # at 25, 26, 29, 32, 33 and 35 minutes, one was cancelled at the job's own 95-minute ceiling, and
           # none of them produced a row that said what it could not measure - the job simply ran out. The
