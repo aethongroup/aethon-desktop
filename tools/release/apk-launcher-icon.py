@@ -131,6 +131,35 @@ def run(aapt2, *args):
     return p.returncode, p.stdout + p.stderr
 
 
+def parse_badging_icons(text):
+    """Every icon entry badging names, in the order it names them, deduped.
+
+    A PLAIN-PNG ICON SHIPS ONE FILE PER DENSITY AND BADGING NAMES THEM ALL as application-icon-<dpi>. Reading
+    only the single icon= line measured one density and left the rest unopened, and the planted proof paints
+    whichever density icon-plant.sh picks - so a gate that reads one file can be handed a green by a plant it
+    never looked at. Measured 2027-01-01, run 53104646224: MAJLIS's APK names res/mipmap-hdpi-v4/ic_launcher.png
+    and the plant painted mipmap-xxxhdpi/ic_launcher.png, so the run reported could-not-run about a file name
+    (icon.png) the tree never had and would have reported could-not-run about the planted density too."""
+    out = []
+    for m in re.finditer(r"application-icon-\d+:'([^']+)'", text):
+        if m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
+def entry_name_density(entry):
+    """The resource name and density qualifier an APK entry carries in its own path.
+
+    res/mipmap-hdpi-v4/ic_launcher.png -> ('ic_launcher', 'hdpi'). These were the literals 'icon' and 'xxxhdpi',
+    which is right only for a product that named its icon icon.png and shipped it at xxxhdpi - every other
+    product was compared against a file it does not have, and the report called that nothing to compare."""
+    base = os.path.basename(entry)
+    name = base[:-4] if base.lower().endswith('.png') else base
+    d = os.path.basename(os.path.dirname(entry))
+    m = re.match(r'(?:mipmap|drawable)(?:-([a-z0-9]+))?', d)
+    return name, ((m.group(1) or '') if m else '')
+
+
 def parse_badging(text):
     m = re.search(r"application:.*?\bicon='([^']+)'", text)
     if m:
@@ -398,7 +427,12 @@ def audit(apk, tree, aapt2):
                                       'layer could be followed' % icon]
         lines.append('adaptive layers: ' + ', '.join('%s=%s' % (k, v) for k, v in layers.items()))
     else:
-        layers = {'icon': ''}
+        # ONE FILE PER DENSITY, EVERY ONE OF THEM COMPARED. The label carries the entry so the not-rid arm below
+        # compares the file the APK actually ships at the density it actually ships it at.
+        png_entries = parse_badging_icons(out)
+        if icon not in png_entries:
+            png_entries.insert(0, icon)
+        layers = dict((e, '') for e in png_entries)
 
     rc, res = run(aapt2, 'dump', 'resources', apk)
     table = parse_resources(res) if rc == 0 else {}
@@ -408,7 +442,9 @@ def audit(apk, tree, aapt2):
     different = 0
     for layer, rid in layers.items():
         if not rid:
-            state, sentence = compare_layer(apk, icon, tree, 'icon', 'xxxhdpi')
+            entry = layer.split('@', 1)[1] if '@' in layer else (layer if layer.startswith('res/') else icon)
+            name, density = entry_name_density(entry)
+            state, sentence = compare_layer(apk, entry, tree, name, density)
             if state == 'equal':
                 compared += 1
             elif state == 'different':
@@ -492,6 +528,22 @@ def self_test():
         bad += 1
     else:
         print('ok   badging names the icon entry')
+    # THE PLAIN-PNG PATH, WITH A FIXTURE OF THE SHAPE THAT BROKE IT. MAJLIS's APK names hdpi; the plant paints
+    # xxxhdpi. Both entries must be read, and each must be compared under its own name and density.
+    png_badging = ("application: label='x' icon='res/mipmap-hdpi-v4/ic_launcher.png'\n"
+                   "application-icon-160:'res/mipmap-hdpi-v4/ic_launcher.png'\n"
+                   "application-icon-640:'res/mipmap-xxxhdpi-v4/ic_launcher.png'\n")
+    got = parse_badging_icons(png_badging)
+    want_png = ['res/mipmap-hdpi-v4/ic_launcher.png', 'res/mipmap-xxxhdpi-v4/ic_launcher.png']
+    if got != want_png:
+        print('FAIL badging-png: %r' % got)
+        bad += 1
+    elif entry_name_density(got[0]) != ('ic_launcher', 'hdpi') or \
+            entry_name_density(got[1]) != ('ic_launcher', 'xxxhdpi'):
+        print('FAIL entry-name-density: %r %r' % (entry_name_density(got[0]), entry_name_density(got[1])))
+        bad += 1
+    else:
+        print('ok   a plain PNG icon is read at every density it ships, under its own name')
     got = parse_xmltree(FIXTURES['xmltree-three-layers'][0])
     if got != FIXTURES['xmltree-three-layers'][1]:
         print('FAIL xmltree: %r' % got)
