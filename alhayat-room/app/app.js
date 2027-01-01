@@ -237,6 +237,7 @@ const state = {
      the camera, or an avatar. Once answered or skipped it is never asked again; the card in the settings stays. */
   picAsk: false,
   explainOpen: false, explainMode: "whole", explainErr: "",
+  toolsOpen: false,          // the tools library, opened from inside the code screen and drawn over the code area
   profile: false,          // the profile sheet, opened from the avatar in the header
   signOutAsk: false,       // the sign-out's second tap: the first one asks, the second one ends the session
   officeMsgs: null,          // the student's own thread with the centre, null until it has been read
@@ -772,13 +773,17 @@ async function mountBooks(arg) {
 }
 
 function nav() {
+  /* THE BAR CARRIES WHAT IS A DIFFERENT KIND OF WORK, AND NOTHING ELSE. The owner, 1 January 2027, twice in one
+     breath: «تقدمي في المواد والأدوات في الكود» and then «غير كدا لا» - progress belongs inside the subject and the
+     tools belong inside the code, and nothing else is to be added. Progress and the tools are not a different kind
+     of work from the subject and the code; they belong to them, so they are reached from inside those screens and
+     not from here. This bar said five places before tonight and carried seven; it says five again, and the five are
+     the ones that are their own kind of work: the room, the subjects, the code, the library and the settings. */
   const items = [
     ["room", I.room, "nav_room"],
     ["subjects", I.book, "nav_subjects"],
     ["code", I.code, "nav_code"],
-    ["tools", I.tools, "nav_tools"],
     ["books", I.book, "nav_books"],
-    ["progress", I.chart, "nav_progress"],
     ["settings", I.gear, "nav_settings"]
   ];
   const active = state.route === "classroom" ? "subjects"
@@ -1107,9 +1112,10 @@ function mountSheets() {
   if (!slot) return;
   slot.innerHTML = (state.profile
     ? profileSheet() + (state.avatars ? avatarSheet() : "") + (state.cam ? camSheet() : "")
-    : "") + (state.explainOpen ? explainSheet() : "");
+    : "") + (state.explainOpen ? explainSheet() : "") + (state.toolsOpen ? toolsSheet() : "");
   if (state.profile) { wireProfile(); wirePic(); }
   if (state.explainOpen) wireExplain();
+  if (state.toolsOpen) wireToolsSheet();
 }
 
 /* END THE SESSION, NOT JUST THE SCREEN. The token is the session: /progress and the room's socket answer to it, and
@@ -1211,6 +1217,37 @@ function explainSheet() {
     <div class="prof-h"><b class="ex-t">${escH(t("explain"))}</b><button class="prof-x" id="exClose" aria-label="${escA(t("pic_cancel"))}">&#10005;</button></div>
     ${seg}${inner}
   </div></div>`;
+}
+/* THE TOOLS ARE IN THE CODE, NOT A PLACE OF THEIR OWN. The owner, 1 January 2027: «والأدوات في الكود» - the tools
+   belong inside the code screen - and then «غير كدا لا». Until tonight the library had its own destination in the
+   bottom bar, which made it a sixth place to go rather than a thing the code screen has. The entry now sits in the
+   editor's own toolbar row (#wsTabs, the row the workspace draws above the code), where one more button costs no
+   height, and it opens the list over the code area the same way the explanation opens - one surface, closed by
+   default, never remembered. Choosing a tool opens that tool; the way back to the code is the back control the
+   tool's own screen carries. */
+function toolsSheet() {
+  const body = (window.AH_TOOLS && window.AH_TOOLS.viewList) ? window.AH_TOOLS.viewList() : "";
+  return `<div class="modal tool-sheet" id="toolsSheet"><div class="modal-in ex-in">
+    <div class="prof-h"><b class="ex-t">${escH(t("nav_tools"))}</b><button class="prof-x" id="toolsClose" aria-label="${escA(t("pic_cancel"))}">&#10005;</button></div>
+    <div class="tool-body">${body}</div>
+  </div></div>`;
+}
+function wireToolsSheet() {
+  const c = document.getElementById("toolsClose");
+  if (c) c.onclick = () => { state.toolsOpen = false; render(); };
+  document.querySelectorAll("#toolsSheet [data-tool]").forEach((row) => {
+    row.onclick = () => { state.toolsOpen = false; go("tool/" + row.dataset.tool); };
+  });
+}
+function wireToolsEntry() {
+  const tabs = document.getElementById("wsTabs");
+  if (!tabs || document.getElementById("toolsBtn")) return;
+  const nb = document.createElement("button");
+  nb.type = "button"; nb.id = "toolsBtn"; nb.className = "ws-explain";
+  nb.textContent = t("nav_tools");
+  nb.setAttribute("aria-label", escA(t("nav_tools"))); nb.title = escA(t("nav_tools"));
+  nb.onclick = () => { state.toolsOpen = true; render(); };
+  tabs.appendChild(nb);
 }
 function wireExplain() {
   /* THE CONTROL BELONGS TO THE EDITOR'S TOOLBAR, SO IT IS PUT THERE. #wsTabs is the row the workspace draws above the
@@ -1816,8 +1853,14 @@ window.ahRefFilter = function (q) {
     </aside>
   </section>
   <div class="fold"><span>${t("under_rule_subject")}</span></div>` : "";
+  /* THE SUBJECT'S OWN PROGRESS IS REACHED FROM THE SUBJECT, NOT FROM THE BAR. The owner, 1 January 2027:
+     «تقدمي في المواد» - progress in the subjects - and then «غير كدا لا». So the entry sits in this page's header,
+     it carries this subject's own numbers rather than a global percentage, and it opens a screen scoped to this
+     subject. The bar no longer carries a progress destination at all. */
+  const pctDone = st.total ? Math.round((st.done / st.total) * 100) : 0;
   return `<button class="back" data-go="subjects">${backArrow()}${t("back")}</button>
-  <div class="hd"><div><h1>${tt(s.name)}</h1></div></div>
+  <div class="hd"><div><h1>${tt(s.name)}</h1></div>
+    <button class="hd-act prog-act" data-go="progress/${s.id}" aria-label="${escA(t("progress"))}">${I.chart}<span>${pctDone}%</span></button></div>
   ${hero}
   <div class="second one">
   ${s.units.map((u) => `<div class="unit"><h3 class="unit-h">${tt(u.title)}</h3>
@@ -1953,9 +1996,25 @@ function exerciseHtml(lessonId, e, i, done) {
 }
 
 
-function viewProgress() {
-  const o = overall();
-  const doneAll = lessonList().filter((l) => lessonDone(l) === 1);
+/* THE SUBJECT'S PROGRESS, AND ONLY A SUBJECT'S. Until 1 January 2027 this screen was global - every subject as a
+   row, every finished lesson under them - and it had its own destination in the bar. The owner's rule («تقدمي في
+   المواد ... غير كدا لا») makes it the subject's: reached from the subject's header, counting that subject's lessons,
+   exercises and minutes, and listing that subject's finished lessons. Nothing in the app reaches a global progress
+   screen any more, so the global shape is gone rather than left as a screen with no door. */
+function viewProgress(id) {
+  const s = (window.CONTENT.subjects || []).find((x) => x.id === id);
+  if (!s) {
+    /* A progress route with no subject is a link from an older build or a typed address. It says what it needs
+       and offers the subjects, rather than drawing a percentage about nothing. */
+    return `<button class="back" data-go="subjects">${backArrow()}${t("back")}</button>
+      <div class="hd"><div><h1>${t("progress")}</h1></div></div>
+      <section class="card"><div class="empty">${t("progress_pick")}</div>
+      <button class="btn ghost" data-go="subjects">${t("nav_subjects")}</button></section>`;
+  }
+  const d = subjDetail(s);
+  const st = subjectStats(s);
+  const doneAll = (s.units || []).flatMap((u) => u.lessons).filter((l) => lessonDone(l) === 1);
+  const o = { done: st.done, total: st.total, exDone: d.exDone, exTotal: d.exTotal, minsLeft: d.minsLeft };
   /* DIRECTION 2 ON A PROGRESS SCREEN: the number that answers "how far am I" at the top with the one thing
      worth doing next, and the whole record under the rule. A progress screen has no task of its own, so its
      action is the honest one: continue what is unfinished, or say plainly that nothing is. */
@@ -1982,21 +2041,20 @@ function viewProgress() {
      repeat another screen's verb in the most prominent place on a screen that is a report. Every row already opens
      what it counts, so the report has nothing to do that the rows cannot. This is the first screen where the answer to
      "what is the one action" is "there isn't one", and the header says only what the screen is. */
-  return `<div class="hd"><div><h1>${t("progress")}</h1></div></div>
+  return `<button class="back" data-go="subject/${s.id}">${backArrow()}${t("back")}</button>
+  <div class="hd"><div><h1>${tt(s.name)}</h1></div></div>
   ${hero}
   <div class="second one">
   <section class="sect srows lead">
-  ${window.CONTENT.subjects.map((s) => {
-    const d = subjDetail(s);
-    return `<div class="srow" data-go="subject/${s.id}">
+  ${(s.units || []).map((u) => {
+    const uDone = u.lessons.filter((l) => lessonDone(l) === 1).length;
+    return `<div class="srow" style="cursor:default">
       <span class="ic p${s.id}">${window.APPICON(s.id, 28) || s.code}</span>
       <div class="tx">
-        <b dir="auto">${tt(s.name)}</b>
-        <small dir="${state.lang === "ar" ? "rtl" : "ltr"}">${d.done} ${t("of")} ${cnt(d.total, "lesson")} · ${d.exDone} ${t("of")} ${cnt(d.exTotal, "exercise")}</small>
-        <em dir="${state.lang === "ar" ? "rtl" : "ltr"}">${d.next ? t("next_lesson") + ": " + `<span dir="auto">${tt(d.next.title)}</span>` : t("all_done")}</em>
+        <b dir="auto">${tt(u.title)}</b>
+        <small dir="${state.lang === "ar" ? "rtl" : "ltr"}">${uDone} ${t("of")} ${cnt(u.lessons.length, "lesson")}</small>
       </div>
-      <span class="pct">${d.pct}%</span>
-      <span class="srow-go" aria-hidden="true">${CHEV}</span>
+      <span class="pct">${u.lessons.length ? Math.round((uDone / u.lessons.length) * 100) : 0}%</span>
     </div>`;
   }).join("")}</section>
   <section class="sect"><div class="sect-h"><h2>${t("lessons_done")}</h2><span>${doneAll.length}</span></div>
@@ -2557,7 +2615,7 @@ function render() {
     else if (route === "subject") html = viewSubject(arg);
     else if (route === "lesson") html = viewLesson(arg);
     else if (route === "books") html = '<div id="libRoot"><div class="empty">…</div></div>';
-    else if (route === "progress") html = viewProgress();
+    else if (route === "progress") html = viewProgress(arg);
     else if (route === "settings") html = viewSettings();
     else if (route === "code") html = viewCode();
     /* THE TOOLS LIBRARY: our own utilities, drawn by tools-ui.js. Nothing leaves the device. */
@@ -2647,7 +2705,7 @@ function render() {
   wirePic();
   wirePicAsk();
   mountSheets();
-  if (route === "code") { wireExplain(); paintLive(); }
+  if (route === "code") { wireExplain(); wireToolsEntry(); paintLive(); }
   wireDoorRetry();
   if (!state.viewScrollBound) {
     state.viewScrollBound = true;

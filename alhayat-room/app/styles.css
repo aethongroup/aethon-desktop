@@ -3852,3 +3852,13 @@ html[data-theme][data-btns="5"] [class].picbtns [class].btn-sm:active{transform:
      picture its width and 4px of air, which is what the row already had. */
   .hd.has-prof{padding-inline-end:60px}
 }
+
+/* THE TOOLS SHEET, INSIDE THE CODE SCREEN. The list the tools library draws for its own page carries a page title;
+   inside this sheet the sheet's own header says the same thing, so that one line is hidden rather than repeated.
+   The body scrolls inside the sheet so the code area behind it keeps its height. */
+.tool-sheet .tool-body{overflow:auto;max-height:min(62vh,520px);overscroll-behavior:contain}
+.tool-sheet .tool-body>.hd{display:none}
+.tool-sheet .tool-body .card{margin:0 0 10px}
+/* THE SUBJECT'S PROGRESS ENTRY: the icon and the subject's own percentage, in the header's trailing control. */
+.hd-act.prog-act{display:inline-flex;align-items:center;gap:8px}
+.hd-act.prog-act svg{width:16px;height:16px}
