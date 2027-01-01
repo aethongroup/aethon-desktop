@@ -305,6 +305,13 @@ jobs:
       # The gate refusing new bytes under a published label was right; the problem was that a fix could
       # not land without also moving production. A push now stops at the preview, and production moves
       # only when a release exists for it - a dispatch, or a promote after the cut.
+      # THE ALIAS MOVES BEFORE THE PROOF, AND THAT IS A KNOWN DEFECT RATHER THAN THE DESIGN.
+      # Measured 2027-01-01, run 53145339753: this step deployed, published and moved the alias to build
+      # va74e51cd643a - prism-axd.pages.dev/version.json advertised 1.0.160 from that moment - and then
+      # failed its own read-back ("3 of 389 compared file(s) do not hold"), so the public surface was left
+      # changed by a run whose proof said no. A promote that fails its own proof should not leave the
+      # public surface moved: either the alias moves after the proof passes, or a failed proof rolls it
+      # back. Recorded here so the next failure of this step is a known defect rather than a surprise.
       - name: "Promote: deploy, publish and prove the route"
         if: steps.preview.outputs.noop == '' && (github.event_name == 'workflow_dispatch' || inputs.promote == 'yes')
         shell: bash
