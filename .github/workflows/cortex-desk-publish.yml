@@ -282,7 +282,25 @@ jobs:
           # build-identity-<container>.json when they measured the page they packaged, so the commit is read
           # from those documents and refused if the containers disagree.
           bash tools/release/name-the-commit.sh "$TAG" --from-identity --repo "$GITHUB_REPOSITORY" --soft-3
-          bash tools/release/provenance-step.sh "$TAG" --repo "$GITHUB_REPOSITORY"
+          # AND THE PROVENANCE CHECK IS TOLD WHICH COMMIT THIS GATE PUBLISHES FOR. Since 2027-01-01 that script
+          # reads the run's own head from the event and refuses an object whose target is a different commit - a
+          # gate is by definition a different run at a different head from the legs, so without --commit it would
+          # refuse every cut it was asked to publish. The commit it publishes for is the harness commit the legs
+          # recorded: the object's target is each leg's $GITHUB_SHA, and each leg wrote that into its own
+          # build-identity document. Every document must agree, and one that names none is a could-not-run.
+          HARNESS=$(mktemp -d)
+          if ! gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'build-identity-*.json' -D "$HARNESS" --clobber >/dev/null 2>"$HARNESS/err"; then
+            echo "COULD-NOT-RUN: the identity documents on $TAG could not be read, so which commit this gate publishes for was not measured: $(head -1 "$HARNESS/err")"; exit 3
+          fi
+          COMMIT_FOR=$(jq -r '.harness_commit // empty' "$HARNESS"/build-identity-*.json 2>/dev/null | sort -u)
+          if [ -z "$COMMIT_FOR" ] || [ "$(printf '%s\n' "$COMMIT_FOR" | wc -l)" -ne 1 ]; then
+            echo "COULD-NOT-RUN: the identity documents on $TAG name no single harness commit (they say: $(printf '%s ' $COMMIT_FOR)), so which commit this gate publishes for was not measured"; exit 3
+          fi
+          case "$COMMIT_FOR" in
+            *[!0-9a-f]*) echo "COULD-NOT-RUN: the identity documents on $TAG name '$COMMIT_FOR' as the harness commit, which is not a commit"; exit 3 ;;
+          esac
+          echo "this gate publishes for $COMMIT_FOR, the harness commit every leg recorded"
+          bash tools/release/provenance-step.sh "$TAG" --repo "$GITHUB_REPOSITORY" --commit "$COMMIT_FOR"
 
       - name: The routes agree with what was just published
         shell: bash
