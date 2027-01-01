@@ -25,7 +25,9 @@
 # the old tag's creation date and failed the freshness rule. A leftover cut ref would reproduce all of that.
 #
 # Usage:
-#   cut-ref.sh begin <version> [--sha SHA] [--repo OWNER/NAME]   create the ref, print its name
+#   cut-ref.sh begin <version> [--sha SHA] [--repo OWNER/NAME] [--product-tag TAG]
+#                                                    create the ref, print its name; refuse while
+#                                                    the product tag it will write already exists
 #   cut-ref.sh end   <ref> [--repo OWNER/NAME]                   delete it and prove it is gone
 #   cut-ref.sh --self-test
 # Exit: 0 done; 1 the ref could not be created, or still exists after the delete; 3 could not look.
@@ -41,11 +43,12 @@ api() { "$GH_BIN" api "$@"; }
 cmd_begin() {
   local version=${1:-}; shift || true
   [ -n "$version" ] || usage
-  local sha="" repo=""
+  local sha="" repo="" product_tag=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --sha) sha=${2:-}; shift 2 ;;
       --repo) repo=${2:-}; shift 2 ;;
+      --product-tag) product_tag=${2:-}; shift 2 ;;
       *) usage ;;
     esac
   done
@@ -58,6 +61,17 @@ cmd_begin() {
   esac
   if ! api "repos/$repo/commits/$sha" >/dev/null 2>&1; then
     echo "COULD-NOT-RUN: $sha does not resolve in $repo, so a cut ref at it would name a commit nobody can check"; return 3
+  fi
+  # A CUT THAT REUSES A VERSION MUST CLEAR BOTH THE RELEASE AND ITS TAG. Measured 2027-01-01, twice in one afternoon:
+  # a draft release was deleted and its tag ref was not, so the next cut's legs found a tag pointing at the previous
+  # commit and the release created from it inherited THAT tag's creation date - before the commit this cut was of -
+  # and the freshness rule refused the object as unexplained. Deleting a release does not delete its tag. So a cut
+  # that names the product tag it will write refuses to begin while that tag exists.
+  if [ -n "$product_tag" ]; then
+    if api "repos/$repo/git/ref/tags/$product_tag" >/dev/null 2>&1; then
+      echo "REFUSING: $product_tag already exists as a tag, so this cut would create its release from a tag made by an earlier cut and inherit that tag's date. Delete the release AND the tag first - a draft delete removes the release and not the tag - then begin again."
+      return 1
+    fi
   fi
   local ref="cut/$version-${sha:0:8}"
   # A CUT REF THAT ALREADY EXISTS IS NOT REUSED. It may point at another sha, and reusing it would put this cut's legs
@@ -134,6 +148,11 @@ FAKE
   [ $rc -eq 1 ] || { echo "self-test FAILED: an existing cut ref was reused (rc=$rc)"; fails=$((fails+1)); }
 
   reset
+  out=$(FAKE_REF_EXISTS=1 GH_TOKEN=x bash "$0" begin 5.1.0 --repo o/r --product-tag cortex-desktop-v5.1.0 2>&1); rc=$?
+  [ $rc -eq 1 ] || { echo "self-test FAILED: a cut began while its product tag already existed (rc=$rc) - the release would inherit that tag's date"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'Delete the release AND the tag first' || { echo "self-test FAILED: the product-tag refusal does not say to clear both"; fails=$((fails+1)); }
+
+  reset
   out=$(FAKE_BAD_COMMIT=1 GH_TOKEN=x bash "$0" begin 5.1.0 --sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --repo o/r 2>&1); rc=$?
   [ $rc -eq 3 ] || { echo "self-test FAILED: a sha that does not resolve was accepted (rc=$rc)"; fails=$((fails+1)); }
 
@@ -161,7 +180,7 @@ FAKE
 
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: begin prints the ref it created and reads it back at the commit it was created for, an existing ref is refused rather than reused, a sha that does not resolve and a value that is not a sha are both could-not-run, a create that fails is a could-not-run, and end passes only when the ref reads as absent and fails by name when it survives"
+  echo "self-test passed: begin refuses while the product tag it will write already exists, begin prints the ref it created and reads it back at the commit it was created for, an existing ref is refused rather than reused, a sha that does not resolve and a value that is not a sha are both could-not-run, a create that fails is a could-not-run, and end passes only when the ref reads as absent and fails by name when it survives"
   return 0
 }
 
