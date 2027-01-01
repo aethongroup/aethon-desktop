@@ -238,6 +238,10 @@ recents_verdict() {  # <taskid> <still_total> <attempts> <reader>
     unmeasured "the device did not name the task in recents by either reader, so closing the app from recents could not be measured; nothing was put in its place"
     return 3
   fi
+  if [ "${still:-unread}" = "unread" ]; then
+    unmeasured "task $taskid was named by $from, but the dumps taken after the swipes could not be read, so whether it closed was not measured"
+    return 3
+  fi
   if [ "${still:-unread}" = "0" ]; then
     note "PASS: the app was closed from recents - task $taskid ($from) is named by neither dump after $tries attempt(s)"
     return 0
@@ -293,6 +297,16 @@ else
   note "tap to the page's first frame $(awk -v a="${TAP:-0}" -v b="${COMMIT:-0}" 'BEGIN{printf "%d", (b-a)*1000}')ms (the app's own count: ${PAINT:-unread}ms); the home screen time is the failure above"
 fi
 
+# ---- the page's own accessibility tree, taken while the page is on the glass -----------------
+# Step 8 of the device workflow judges this dump and has answered COULD-NOT-RUN on every run so far,
+# because no step ever wrote the file it asks for: an instrument pointed at a file nobody produces. It
+# is written here, from the page as it stands after the home screen painted, and its size and node count
+# are printed so a dump that came back empty is visible in the row and not only in the verdict.
+adb shell uiautomator dump /sdcard/00-launch.xml >/dev/null 2>&1 || true
+adb pull /sdcard/00-launch.xml ev/00-launch.xml >/dev/null 2>&1 || true
+NODES=$(grep -c '<node' ev/00-launch.xml 2>/dev/null || true)
+note "the page's accessibility dump: ev/00-launch.xml, $(stat -c%s ev/00-launch.xml 2>/dev/null || echo missing) byte(s), ${NODES:-0} node(s)"
+
 # ---- 1a. what the device says the theme is, before anything is blamed on a surface ----------
 echo "=== 1a. the theme the device reports"
 NIGHT=${DEVNIGHT:-$(adb shell cmd uimode night 2>/dev/null | tr -d '\r')}
@@ -309,11 +323,29 @@ fi
 echo "=== 1b. logcat from process start to the first screen, read for red"
 # The buffer was cleared immediately before the launch, so everything in it is this process's life
 # so far. The pid decides what "our own" means; a tag name can be copied by any library.
-PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+# THE PID IS ASKED FOR MORE THAN ONCE, AND BY MORE THAN ONE READER. Run 53170980446 failed this row on a
+# device whose app was plainly running - the log above names its own pid - because one adb shell call came
+# back empty and the row read that as "no process". A reader that answers is named in the row, so a green
+# here says which one spoke.
+PID=""; PID_FROM=""
+for _p in 1 2 3; do
+  PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | tr ' ' '\n' | grep -m1 -E '^[0-9]+$' || true)
+  [ -n "$PID" ] && { PID_FROM="pidof, attempt $_p"; break; }
+  sleep 1
+done
 if [ -z "$PID" ]; then
-  fail "the device did not name a pid for $PKG, so nothing could be attributed to our process and the red-line check did not run"
+  PID=$(adb shell ps -A 2>/dev/null | tr -d '\r' | awk -v p="$PKG" '$NF==p{print $2; exit}')
+  [ -n "$PID" ] && PID_FROM="ps -A"
+fi
+if [ -z "$PID" ]; then
+  # The app's own log line carries the pid in logcat's pid column; $LOG holds only this app's tag.
+  PID=$(grep -oE '^[0-9]{2}-[0-9]{2} [0-9:.]+ +[0-9]+' "$LOG" 2>/dev/null | tail -1 | awk '{print $3}')
+  [ -n "$PID" ] && PID_FROM="the pid column of the app's own log line"
+fi
+if [ -z "$PID" ]; then
+  fail "none of pidof (three tries), ps -A or the app's own log line named a pid for $PKG, so nothing could be attributed to our process and the red-line check did not run"
 else
-  note "our process: pid $PID"
+  note "our process: pid $PID (named by $PID_FROM)"
   adb logcat -d --pid="$PID" > /tmp/nur-pid.log 2>/dev/null || true
   LINES=$(grep -c . /tmp/nur-pid.log 2>/dev/null || echo 0)
   note "log lines from that pid since the launch: $LINES"
@@ -485,60 +517,73 @@ W=$(printf '%s' "$SIZE" | cut -d' ' -f1); H=$(printf '%s' "$SIZE" | cut -d' ' -f
 if [ -z "$W" ] || [ -z "$H" ]; then
   unmeasured "the device did not report its screen size ($SIZE), so the recents card could not be swiped and the reopen was not measured"
 else
-  CX=$(( W / 2 )); FROM=$(( H * 3 / 4 )); TO=$(( H / 6 ))
-  note "screen ${W}x${H}, swiping the recents card from $CX,$FROM to $CX,$TO"
-  adb shell input keyevent KEYCODE_APP_SWITCH >/dev/null 2>&1 || true
-  sleep 3
-  shot 04-recents
-  # The task id is the identity of the thing being dismissed; counting lines that mention the
-  # package counts four or five per task and says nothing about whether the task went.
-  # TWO READERS, AND THE ROW SAYS WHICH ANSWERED. On API 33 this image's recents dump named no task for a
-  # phone that plainly had the app in its recents (run 53169526067: "dumpsys activity recents gave no
-  # 'Recent #0' line"), so the row reported the app unmeasured while the instrument was the blind one. The
-  # activity dump carries the same identity on the resumed record - topResumedActivity=ActivityRecord{...} t9.
-  TASKID=$(adb shell dumpsys activity recents 2>/dev/null | grep -m1 -oE 'Recent #0: ActivityRecord\{[^ ]+ [^ ]+ [^ ]+ [^ ]+ ([^ ]+)' | awk '{print $NF}' | tr -d '}')
-  TASKID_FROM="dumpsys activity recents"
-  if [ -z "${TASKID:-}" ]; then
-    TASKID=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -oE 'topResumedActivity=ActivityRecord\{[^ ]+ [^ ]+ [^ ]+ [^ ]+ [^ ]+\} t[0-9]+' | grep -oE 't[0-9]+$')
-    TASKID_FROM="dumpsys activity activities (topResumedActivity)"
-  fi
+  CX=$(( W / 2 ))
+  # THE IDENTITY IS READ WHILE THE APP IS IN FRONT, AND BY BOTH DUMPS. Run 53170980446 read it after
+  # KEYCODE_APP_SWITCH had put the overview on the glass, so the resumed record named the launcher; its
+  # pattern also wanted five fields inside ActivityRecord{...} where this image prints three
+  # (13cef10 u0 com.aethon.nur/.MainActivity). Both dumps are written into ev/ so a verdict can be re-read.
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+  sleep 2
+  adb shell dumpsys activity recents > ev/recents-before.txt 2>/dev/null || true
+  adb shell dumpsys activity activities > ev/activities-before.txt 2>/dev/null || true
+  IDLINE=$(bash nur-android-gate/recents-id.sh id ev/recents-before.txt ev/activities-before.txt 2>/dev/null || true)
+  TASKID=$(printf '%s' "$IDLINE" | cut -f1)
+  TASKID_FROM=$(printf '%s' "$IDLINE" | cut -f2)
+  ID_EVIDENCE=$(printf '%s' "$IDLINE" | cut -f3)
+  [ -n "$ID_EVIDENCE" ] && note "the line the identity came from: $ID_EVIDENCE"
   note "the task in recents: ${TASKID:-the device did not name one}${TASKID:+ (named by $TASKID_FROM)}"
-  # No task id means there is no identity to watch disappear. The package name is not a stand-in for
-  # it: the comment above says a package matches four or five lines per task, so grepping $PKG would
-  # report a number that looks like a task count and answers a different question, and a zero from it
-  # would be read as "the task is gone". When the device does not name the task, that is said out
-  # loud and the weaker test below runs labelled as the weaker test.
+  # The same predicate that decides the close has to see the task before the swipe, or it is not an
+  # instrument. This number is printed both ways round: it must be at least 1 before, and 0 after.
+  BEFORE=""
+  if [ -n "$TASKID" ]; then
+    BEFORE=$(bash nur-android-gate/recents-id.sh hits "$TASKID" ev/recents-before.txt ev/activities-before.txt 2>/dev/null || echo unread)
+    note "before the swipe the dumps name task $TASKID on ${BEFORE:-unread} line(s)"
+  fi
   if [ -z "$TASKID" ]; then
     recents_verdict "" "" 0 ""
+    WEAKER=1; GONE=1
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
     sleep 2
-    WEAKER=1
-    GONE=1
-  fi
-  for _try in 1 2 3 4; do
-    [ -n "$GONE" ] && break
-    adb shell input swipe "$CX" "$FROM" "$CX" "$TO" 250 >/dev/null 2>&1 || true
+  elif [ "${BEFORE:-unread}" = "unread" ] || [ "${BEFORE:-unread}" = "0" ]; then
+    unmeasured "the device named task $TASKID ($TASKID_FROM), but the count this row decides on found it on ${BEFORE:-unread} line(s) before any swipe, so the row cannot see the task it is judging and the close was not measured"
+    WEAKER=1; GONE=1
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
     sleep 2
-# no-fail: an unread count is 'unread', never 0, so the loop cannot read a failed read as the task being gone
-    # BOTH DUMPS, BECAUSE ONE OF THEM IS THE SILENT ONE. Counting only the recents dump read a silent dump
-    # as "the task is gone" - and with a task id taken from the activities dump that would have been a green
-    # with nothing behind it. The two counts are summed and both are printed.
-    STILL=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "$TASKID" || true)
-    STILL2=$(adb shell dumpsys activity activities 2>/dev/null | grep -c "$TASKID" || true)
-    TOTAL=$(( ${STILL:-0} + ${STILL2:-0} ))
-    note "after swipe $_try: ${STILL:-unread} line(s) in recents and ${STILL2:-unread} in activities naming task $TASKID"
-    if [ "$TOTAL" -eq 0 ] 2>/dev/null; then GONE=1; break; fi
-    FROM=$(( FROM - 120 )); TO=$(( TO - 60 ))
-  done
+  fi
+  FROM=$(( H * 55 / 100 )); TO=$(( H * 12 / 100 ))
+  if [ -z "$GONE" ]; then
+    note "screen ${W}x${H}, opening the overview and swiping the card from $CX,$FROM to $CX,$TO"
+    adb shell input keyevent KEYCODE_APP_SWITCH >/dev/null 2>&1 || true
+    sleep 3
+    shot 04-recents
+    OVER=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | sed 's/^ *//')
+    case "$OVER" in
+      *"$PKG"*) note "the overview did not come up: the resumed record is still the app ($OVER)" ;;
+      *) note "in front after the overview key: ${OVER:-the device did not name it}" ;;
+    esac
+    for _try in 1 2 3 4; do
+      [ -n "$GONE" ] && break
+      adb shell input swipe "$CX" "$FROM" "$CX" "$TO" 300 >/dev/null 2>&1 || true
+      sleep 2
+      adb shell dumpsys activity recents > "ev/recents-after-$_try.txt" 2>/dev/null || true
+      adb shell dumpsys activity activities > "ev/activities-after-$_try.txt" 2>/dev/null || true
+      STILL=$(bash nur-android-gate/recents-id.sh hits "$TASKID" "ev/recents-after-$_try.txt" "ev/activities-after-$_try.txt" 2>/dev/null || echo unread)
+      TOTAL="${STILL:-unread}"
+      note "after swipe $_try: task $TASKID is named on $TOTAL line(s) across both dumps"
+      if [ "$TOTAL" = "0" ]; then GONE=1; break; fi
+      FROM=$(( FROM - 150 )); TO=$(( TO - 60 ))
+    done
+  fi
   if [ -z "$GONE" ]; then
     # The swipe could not be proved, so the faithful test is not available. Killing the process is
     # the weaker thing and it is labelled as such rather than passed off as closing from recents.
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
     sleep 2
     if [ -n "$TASKID" ]; then
-      STILL=$(adb shell dumpsys activity recents 2>/dev/null | grep -c "$TASKID" || true)
-      STILL2=$(adb shell dumpsys activity activities 2>/dev/null | grep -c "$TASKID" || true)
-      note "the recents swipe did not remove the task; the process was force-stopped instead, and the task line(s) after that: ${STILL:-unread} in recents and ${STILL2:-unread} in activities"
+      adb shell dumpsys activity recents > ev/recents-after-forcestop.txt 2>/dev/null || true
+      adb shell dumpsys activity activities > ev/activities-after-forcestop.txt 2>/dev/null || true
+      AFTERSTOP=$(bash nur-android-gate/recents-id.sh hits "$TASKID" ev/recents-after-forcestop.txt ev/activities-after-forcestop.txt 2>/dev/null || echo unread)
+      note "the recents swipe did not remove the task; the process was force-stopped instead, and after that the dumps name task $TASKID on ${AFTERSTOP:-unread} line(s)"
     else
       note "the recents swipe could not be measured (no task id); the process was force-stopped instead, and there is no task line count to report"
     fi

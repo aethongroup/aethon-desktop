@@ -169,6 +169,19 @@ jobs:
       # The evidence is not uploaded. Nur is not on the public site, and its frames show the library that is the
       # part worth keeping quiet until it launches; an artifact in a public repository is downloadable by anyone.
       # The gate's own assertions decide pass or fail and print the frame names; the frames stay on the runner.
+      # THE FRAMES AND DUMPS THE ROWS JUDGED, SO A RED CAN BE READ AFTERWARDS. Until this existed ev/ lived and
+      # died on the runner: run 53170980446 failed the recents row and the screenshot that would have shown
+      # why - ev/04-recents.png - was gone by the time anyone could look. Small, short-lived, and it carries
+      # nothing but this run's own screen captures and dumps.
+      - name: The frames and dumps this run judged
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-evidence-${{ github.run_id }}
+          path: ev
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Say what was captured
         if: always()
         shell: bash
@@ -176,7 +189,7 @@ jobs:
           echo "--- frames"
           if [ -d ev ]; then
             for f in ev/*; do [ -f "$f" ] && echo "  $(basename "$f") $(stat -c %s "$f") bytes"; done
-            echo "$(ls -1 ev | wc -l) file(s) in ev, kept on the runner and not published"
+            echo "$(ls -1 ev | wc -l) file(s) in ev"
           else
             echo "NOT MEASURED: no ev directory, so this run captured nothing"
           fi

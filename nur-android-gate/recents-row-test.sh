@@ -45,6 +45,50 @@ run "t9" "1" "1" "dumpsys activity recents"
 [ "$RC" = 1 ] && ok "one surviving line is enough to fail: the task is still there" || bad "one surviving line passed ($NOTE)"
 echo "      -> $NOTE"
 
+case_
+run "t9" "unread" "4" "dumpsys activity activities (resumed record)"
+[ "$RC" = 3 ] && [ "$UNMEASURED" = 1 ] && ok "dumps that could not be read are unmeasured, never a closed app" || bad "an unreadable dump passed as a closed app ($NOTE)"
+echo "      -> $NOTE"
+
+# ---- the identity and the count, on the shapes this image actually printed -------------------
+# The lines below are copied from run 53170980446's own log: three fields inside ActivityRecord{...},
+# and the overview having replaced the resumed record with the launcher.
+TMP=$(mktemp -d)
+printf '  Recent #0: ActivityRecord{8a4a1c8 u0 com.aethon.nur/.MainActivity t9}\n' > "$TMP/rec-ok.txt"
+printf '  topResumedActivity=ActivityRecord{13cef10 u0 com.aethon.nur/.MainActivity} t9}\n' > "$TMP/act-ok.txt"
+printf '  topResumedActivity=ActivityRecord{9b1c2d3 u0 com.android.launcher3/.Launcher} t3}\n' > "$TMP/act-launcher.txt"
+printf 'ACTIVITY MANAGER RECENT TASKS (dumpsys activity recents)\n' > "$TMP/rec-silent.txt"
+printf '  taskId=9 com.aethon.nur/.MainActivity\n' > "$TMP/after-present.txt"
+: > "$TMP/empty.txt"
+RID="$HERE/recents-id.sh"
+
+case_
+OUT=$(bash "$RID" id "$TMP/rec-ok.txt" "$TMP/act-ok.txt" 2>/dev/null || true)
+[ "$(printf '%s' "$OUT" | cut -f1)" = "t9" ] && ok "the recents dump names the task" || bad "the recents reader found no task in a dump that names one ($OUT)"
+
+case_
+OUT=$(bash "$RID" id "$TMP/rec-silent.txt" "$TMP/act-ok.txt" 2>/dev/null || true)
+[ "$(printf '%s' "$OUT" | cut -f1)" = "t9" ] && [ "$(printf '%s' "$OUT" | cut -f2)" = "dumpsys activity activities (resumed record)" ] \
+  && ok "with the recents dump silent the resumed record names it, and the row says which reader answered" \
+  || bad "the second reader did not answer over a silent recents dump ($OUT)"
+
+case_
+bash "$RID" id "$TMP/rec-silent.txt" "$TMP/act-launcher.txt" >/dev/null 2>&1 && bad "the readers named a task while the launcher was in front" || ok "with the overview up and the recents dump silent, no reader invents a task"
+
+case_
+[ "$(bash "$RID" hits t9 "$TMP/after-present.txt" 2>/dev/null)" != "0" ] && ok "the count sees a task that is still there" || bad "the count found nothing in a dump that names the task"
+
+case_
+[ "$(bash "$RID" hits t9 "$TMP/act-launcher.txt" 2>/dev/null)" = "0" ] && ok "the count reads a dump with no task as 0" || bad "the count did not read a clean dump as 0"
+
+case_
+[ "$(bash "$RID" hits t9 "$TMP/empty.txt" 2>/dev/null)" = "unread" ] && ok "an empty dump is unread, not 0" || bad "an empty dump was counted as a closed app"
+
+case_
+printf '  ActivityRecord{aaaaaaa u0 com.aethon.nur/.MainActivity t90}\n' > "$TMP/t90.txt"
+[ "$(bash "$RID" hits t9 "$TMP/t90.txt" 2>/dev/null)" = "0" ] && ok "t90 is not counted as t9" || bad "the count matched a longer task id"
+rm -rf "$TMP"
+
 echo
 if [ "$FAILS" != 0 ]; then echo "FAIL: $FAILS case(s) did not behave as they say they do"; exit 1; fi
 echo "PASS: $CASES planted case(s)"
