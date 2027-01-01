@@ -17,6 +17,7 @@ Four answers, the same four the fleet's log reader uses:
 Exit codes carry the verdict: 0 PASS, 1 FAILED, 3 COULD-NOT-RUN.
 
   tools/android/page-nodes-verdict.py --dump ui.xml [--expect "Erase everything"] [--json]
+  tools/android/page-nodes-verdict.py --dir ev --require 00-launch.xml --package com.aethon.nur
   tools/android/page-nodes-verdict.py --self-test
 """
 
@@ -125,7 +126,24 @@ def verdict(dump_text, expect=None):
     return result
 
 
-def verdict_for_dir(directory, required, pre_app=()):
+def packages_in(dump_text):
+    """Every package the dump's nodes say they belong to.
+
+    WHY THIS EXISTS. On run 53181094214 this tool judged ev/00-launch.xml and answered FAILED - "the WebView
+    exposed no node a screen reader can read" - about a dump of the LAUNCHER: Phone, Messages, Chrome, Camera,
+    Search, package com.google.android.apps.nexuslauncher. The app was not on the glass at that moment (the
+    gate's own frame of that instant is the launcher's home screen), and a row that names the app's page must
+    first prove the tree it is reading is the app's. Otherwise it accuses the product of a blank page it never
+    saw, which is the same fault as a green over a gap, in the other direction.
+    """
+    try:
+        root = ET.fromstring(dump_text)
+    except Exception:
+        return set()
+    return {(n.get("package") or "") for n in root.iter("node") if (n.get("package") or "")}
+
+
+def verdict_for_dir(directory, required, pre_app=(), package=None):
     """Answer for a gate's evidence directory: the dumps it names are judged, the rest are named and skipped.
 
     A device gate writes more than one dump: the unlock check, the home check, the page it opened. Judging
@@ -142,7 +160,19 @@ def verdict_for_dir(directory, required, pre_app=()):
             missing.append(name)
             continue
         with open(path, encoding="utf-8", errors="replace") as fh:
-            r = verdict(fh.read())
+            text = fh.read()
+        seen = packages_in(text)
+        if package and package not in seen:
+            # Not the app's window, so nothing here is a statement about the app's page.
+            r = {
+                "verdict": COULD_NOT_RUN,
+                "reason": "the dump carries no node from %s - the packages in it are %s - so it is another window's tree and whether the page exposed nodes was not measured" % (package, ", ".join(sorted(seen)) or "none"),
+                "nodes": len(nodes_of(ET.fromstring(text))) if text.strip().startswith("<") else 0,
+                "page_nodes": 0,
+                "with_text": 0,
+            }
+        else:
+            r = verdict(text)
         r["dump"] = name
         judged.append(r)
         if r["verdict"] == FAILED:
@@ -208,6 +238,21 @@ FIXTURES = [
 ]
 
 
+
+# THE EXACT SHAPE THAT FOOLED THIS TOOL, copied from ev/00-launch.xml on run 53181094214: the launcher's home
+# screen, five app icons and a search bar, no WebView at all. Judged as a page dump for a product whose package
+# is not in it, it must be COULD-NOT-RUN - the app was not on the glass, and the row has nothing to say about
+# the app's page.
+LAUNCHER_DUMP = """<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="Fri, Jan 1" resource-id="" class="android.widget.TextView" package="com.google.android.apps.nexuslauncher" content-desc="Fri, Jan 1" bounds="[49,123][1031,177]" />
+  <node index="1" text="" resource-id="" class="android.view.View" package="com.google.android.apps.nexuslauncher" content-desc="Home" bounds="[0,63][1080,1857]" />
+  <node index="2" text="Phone" resource-id="" class="android.widget.TextView" package="com.google.android.apps.nexuslauncher" content-desc="Phone" bounds="[65,1416][215,1585]" />
+  <node index="3" text="Chrome" resource-id="" class="android.widget.TextView" package="com.google.android.apps.nexuslauncher" content-desc="Chrome" bounds="[665,1416][815,1585]" />
+  <node index="4" text="" resource-id="" class="android.widget.FrameLayout" package="com.google.android.apps.nexuslauncher" content-desc="Search" bounds="[65,1645][1015,1810]" />
+</hierarchy>
+"""
+
 def self_test():
     failures = 0
     for name, dump, expect, want in FIXTURES:
@@ -253,7 +298,28 @@ def self_test():
         else:
             failures += 1
             print("FAIL  %s: expected %s, got %s (%s)" % (name, want, r["verdict"], r["reason"]))
-    print("\n%d fixtures, %s" % (len(FIXTURES) + 3, "all correct" if failures == 0 else "%d failing" % failures))
+    # THE PACKAGE RULE: a dump that is not the app's window cannot answer for the app's page.
+    d2 = _tf.mkdtemp()
+    with open(_os.path.join(d2, "00-launch.xml"), "w", encoding="utf-8") as fh:
+        fh.write(LAUNCHER_DUMP)
+    r = verdict_for_dir(d2, ["00-launch.xml"], (), "com.aethon.nur")
+    said = " ".join(j["reason"] for j in r["judged"])
+    if r["verdict"] == COULD_NOT_RUN and "com.aethon.nur" in said:
+        print("ok    a launcher dump judged for com.aethon.nur is could-not-run, not a failed page")
+    else:
+        failures += 1
+        print("FAIL  a launcher dump was judged as the app's page: %s (%s)" % (r["verdict"], r["reason"]))
+    d3 = _tf.mkdtemp()
+    with open(_os.path.join(d3, "00-launch.xml"), "w", encoding="utf-8") as fh:
+        fh.write(PAGE_DUMP)
+    r = verdict_for_dir(d3, ["00-launch.xml"], (), "com.aethon.omniverse")
+    if r["verdict"] == PASS:
+        print("ok    the same dump judged for the package it belongs to still passes")
+    else:
+        failures += 1
+        print("FAIL  the package rule refused the app's own dump: %s (%s)" % (r["verdict"], r["reason"]))
+
+    print("\n%d fixtures, %s" % (len(FIXTURES) + 5, "all correct" if failures == 0 else "%d failing" % failures))
     return 0 if failures == 0 else 1
 
 
@@ -268,10 +334,13 @@ def main(argv):
         pre = []
         if "--pre-app" in argv:
             pre = [x.strip() for x in argv[argv.index("--pre-app") + 1].split(",") if x.strip()]
+        pkg = None
+        if "--package" in argv:
+            pkg = argv[argv.index("--package") + 1].strip() or None
         if not req:
-            print("usage: page-nodes-verdict.py --dir EV --require ui-open.xml,ui-front.xml [--pre-app ui-ready.xml] [--json]", file=sys.stderr)
+            print("usage: page-nodes-verdict.py --dir EV --require ui-open.xml [--pre-app ui-ready.xml] [--package com.example.app] [--json]", file=sys.stderr)
             return 3
-        r = verdict_for_dir(d, req)
+        r = verdict_for_dir(d, req, pre, pkg)
         if "--json" in argv:
             print(json.dumps(r))
         else:

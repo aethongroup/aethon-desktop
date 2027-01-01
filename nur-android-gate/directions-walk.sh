@@ -29,9 +29,21 @@ unmeasured() { echo "NOT MEASURED: $*"; UNMEASURED=$((UNMEASURED + 1)); }
 mkdir -p "$EV" 2>/dev/null || true
 
 ui_dump() {  # $1 = path; 0 when a dump landed
-  adb shell uiautomator dump /sdcard/page.xml >/dev/null 2>&1 || true
+  # THE DUMP'S OWN ERROR AND THE WINDOW IN FRONT ARE KEPT BESIDE IT. Run 53181094214 took six dumps of the
+  # Settings screen and every one was an empty tree, and the run could not say which of uiautomator's failure
+  # modes it was, because the helper threw the message away. An instrument that cannot say why it saw nothing
+  # is the thing that has cost this gate the whole evening.
+  adb shell uiautomator dump /sdcard/page.xml > "$1.err" 2>&1 || true
   adb pull /sdcard/page.xml "$1" >/dev/null 2>&1 || true
-  [ -s "${1:-}" ]
+  adb shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus' | sed 's/^ *//' > "$1.focus" 2>/dev/null || true
+  if [ -s "${1:-}" ]; then
+    if ! grep -q '<node' "$1" 2>/dev/null; then
+      note "the dump $1 carries no node at all; uiautomator said: $(head -1 "$1.err" 2>/dev/null | cut -c1-140); the window in front was: $(head -1 "$1.focus" 2>/dev/null | cut -c1-120)"
+    fi
+    return 0
+  fi
+  note "no dump landed at $1; uiautomator said: $(head -1 "$1.err" 2>/dev/null | cut -c1-140); the window in front was: $(head -1 "$1.focus" 2>/dev/null | cut -c1-120)"
+  return 1
 }
 
 settings_is_up() {  # $1 = dump

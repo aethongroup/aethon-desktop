@@ -30,7 +30,19 @@ STUB
 #!/usr/bin/env bash
 S="$STUB_DIR"
 case "${1:-} ${2:-}" in
+  "shell dumpsys")
+    if [ "${3:-}" = "window" ]; then
+      echo "  mCurrentFocus=Window{2b0e0e2 u0 com.google.android.apps.nexuslauncher/com.android.quickstep.RecentsActivity}"
+      exit 0
+    fi
+    exit 0 ;;
   "shell uiautomator")
+    if [ -e "$S/empty_dumps" ]; then
+      # the failure mode this case exists for: uiautomator cannot reach an idle state and writes nothing
+      echo "ERROR: could not get idle state." >&2
+      rm -f "$S/current.xml"
+      exit 1
+    fi
     case "$(cat "$S/state" 2>/dev/null || echo home)" in
       home)     cp "$S/home.xml" "$S/current.xml" ;;
       settings) cp "$S/settings.xml" "$S/current.xml" ;;
@@ -146,6 +158,26 @@ run_case nosettings "" no
 [ "$RC" = 3 ] && ok "a home with no Settings control is NOT MEASURED (exit 3), not a failure" || bad "an unreachable Settings screen was not called not-measured (exit $RC)"
 grep -q 'NOT MEASURED: the Settings screen could not be opened' "$TMP/nosettings/out.txt" \
   && ok "the not-measured line says what could not be done" || bad "the not-measured line was missing: $(tail -2 "$TMP/nosettings/out.txt" | tr '\n' '|')"
+
+# 4. the dump itself fails: the walk must say what uiautomator said and what was on the glass
+d="$TMP/emptydump"
+make_stub "$d"
+home_xml "$d/home.xml" yes
+settings_xml "$d/settings.xml" ""
+: > "$d/empty_dumps"
+echo home > "$d/state"
+: > "$d/chosen"
+OUT=$(STUB_DIR="$d" PATH="$d/bin:$PATH" EV="$d/ev" PN="$PN" PKG=com.aethon.nur bash "$WALK" 2>&1)
+RC=$?
+printf '%s\n' "$OUT" > "$TMP/emptydump/out.txt"
+CASES=$((CASES + 1))
+[ "$RC" = 3 ] && ok "a device whose dumps never land is NOT MEASURED (exit 3)" || bad "empty dumps did not end as not-measured (exit $RC)"
+grep -q 'could not get idle state' "$TMP/emptydump/out.txt" \
+  && ok "the run carries uiautomator's own message, so an empty tree is attributable" \
+  || bad "the run did not say why the dumps were empty: $(head -2 "$TMP/emptydump/out.txt" | tr '\n' '|')"
+grep -q 'nexuslauncher' "$TMP/emptydump/out.txt" \
+  && ok "the run says which window was in front when it saw nothing" \
+  || bad "the run did not name the window in front"
 
 rm -rf "$TMP"
 echo

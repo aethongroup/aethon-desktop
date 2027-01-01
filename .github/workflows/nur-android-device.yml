@@ -164,7 +164,11 @@ jobs:
             echo "COULD-NOT-RUN: there is no ev directory, so the page was not measured at all" | tee -a "$LOG"
             bash tools/release/gate-exit.sh "the page NUR opened, read from its accessibility dump" 3 "$LOG"
           fi
-          python3 tools/android/page-nodes-verdict.py --dir ev --require 00-launch.xml 2>&1 | tee -a "$LOG"
+          # --package: the dump must belong to Nur before it can say anything about Nur's page. On run
+          # 53181094214 this row answered FAILED about a dump of the LAUNCHER (Phone, Messages, Chrome), and the
+          # app was not on the glass at that moment at all - a row that names the app's page has to prove the
+          # tree it read is the app's.
+          python3 tools/android/page-nodes-verdict.py --dir ev --require 00-launch.xml --package com.aethon.nur 2>&1 | tee -a "$LOG"
           rc=${PIPESTATUS[0]}
           bash tools/release/gate-exit.sh "the page NUR opened, read from its accessibility dump" "$rc" "$LOG"
 

@@ -52,6 +52,18 @@ fi
 # for a frame that is not the splash and that holds still, and says how long that took.
 # The test is a byte comparison against the frame taken at the commit, not a judgement about what
 # the screen looks like: two consecutive identical frames that differ from the splash frame.
+# A FRAME IS THE APP'S ONLY WHEN THE APP IS THE WINDOW IN FRONT. Run 53181094214's settle row called the
+# launcher's wallpaper "the home screen on the glass" because a stable frame four times the splash's size was
+# the whole of its test, and the app was not on the display at that moment. Frame size is evidence of how much
+# ink is on the glass, never of whose ink it is.
+frame_is_app() {  # $1 = the focused-window line the device printed
+  # the package as a whole component: com.aethon.nurbeta is another app, and a substring match says it is ours
+  case "${1:-}" in
+    *"$PKG/"*|*"$PKG "*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 settle_shot() { # $1 name, $2 timeout seconds -> writes elapsed ms since the call to /tmp/$name.ms
   # A byte difference is not content. Two frames of the same splash differ in the status bar's
   # clock and its anti-aliasing, which is enough to satisfy "the picture changed" and not nearly
@@ -78,10 +90,16 @@ settle_shot() { # $1 name, $2 timeout seconds -> writes elapsed ms since the cal
   t1=$(cut -d' ' -f1 /proc/uptime 2>/dev/null || echo "")
   local dur_ms
   dur_ms=$(awk -v a="${t0:-0}" -v b="${t1:-0}" 'BEGIN{printf "%d", (b-a)*1000}')
-  if [ "$stable" -eq 1 ]; then
+  FRONTNOW=$(adb shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | sed 's/^ *//')
+  if [ "$stable" -eq 1 ] && ! frame_is_app "$FRONTNOW"; then
+    # The frame is stable and large, and it is somebody else's screen.
+    cp /tmp/frame.png "ev/$name.png" 2>/dev/null || true
+    echo "none" > "/tmp/$name.ms"
+    fail "a stable ${cur_sz}-byte frame was on the glass ${dur_ms}ms after the commit, but the window in front is '${FRONTNOW:-the device did not name it}' and not $PKG, so that frame is another screen and the home screen was not measured"
+  elif [ "$stable" -eq 1 ]; then
     cp /tmp/frame.png "ev/$name.png" 2>/dev/null || true
     echo "$dur_ms" > "/tmp/$name.ms"
-    note "PASS: the home screen is on the glass ${dur_ms}ms after the commit (${cur_sz} bytes against the splash's ${base_sz}, sha256 ${cur:0:12})"
+    note "PASS: the home screen is on the glass ${dur_ms}ms after the commit (${cur_sz} bytes against the splash's ${base_sz}, sha256 ${cur:0:12}; the window in front is ${FRONTNOW})"
   else
     cp /tmp/frame.png "ev/$name.png" 2>/dev/null || true
     echo "none" > "/tmp/$name.ms"
@@ -311,11 +329,16 @@ adb shell settings put secure touch_exploration_enabled 1 >/dev/null 2>&1 || tru
 BEST_N=0; BEST_T=0; LOOKS=0
 for _look in 1 2 3 4; do
   LOOKS=$_look
-  adb shell uiautomator dump /sdcard/00-launch.xml >/dev/null 2>&1 || true
+  # the dump's own error and the window in front, kept beside it: an empty tree has to be attributable
+  adb shell uiautomator dump /sdcard/00-launch.xml > /tmp/00-launch.err 2>&1 || true
   adb pull /sdcard/00-launch.xml /tmp/00-launch.xml >/dev/null 2>&1 || true
   N=$(grep -o '<node' /tmp/00-launch.xml 2>/dev/null | wc -l)
   T=$(grep -o 'text="[^"]\+"' /tmp/00-launch.xml 2>/dev/null | wc -l)
-  note "look $_look at the page's accessibility tree: $N node(s), $T carrying text"
+  if [ "$N" -eq 0 ]; then
+    note "look $_look: no node at all; uiautomator said: $(head -1 /tmp/00-launch.err 2>/dev/null | cut -c1-140); the window in front was: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | sed 's/^ *//' | cut -c1-120)"
+  else
+    note "look $_look at the page's accessibility tree: $N node(s), $T carrying text"
+  fi
   if [ "$N" -gt "$BEST_N" ]; then BEST_N=$N; BEST_T=$T; cp /tmp/00-launch.xml ev/00-launch.xml 2>/dev/null || true; fi
   [ "$N" -gt 5 ] && break
   sleep 2
