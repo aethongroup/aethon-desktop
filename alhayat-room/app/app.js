@@ -449,7 +449,14 @@ const GROUND = 215, GROUND_PULL = 0.12;   // the ground barely follows the accen
    change is too fast and should be very slow again, so the pace goes back and the palette fix that commit also
    made stays. The stored `seg: 30000` in state.colour is not read anywhere - it is a leftover of the first
    draft and the pace has only ever been this constant. */
-const DWELL_MS = 9000;
+/* THIRTY MINUTES A STEP. «بطيئة جدا وغير ملحوظة» (1 Jan 2027): a cycle a person notices is the defect,
+   not a feature. Twelve colours at 9 s a step moved the hue up to 28 degrees a second mid-palette, and
+   measured on the live page that was 175 degrees of hue in twenty seconds - which is what he kept seeing.
+   At 1800000 the peak is 0.14 degrees a second and a twenty-second look moves about two degrees, under
+   the palette's own step. 600000 (ten minutes a step, 0.42 degrees a second) was the next dial up and was
+   rejected as still noticeable; it is written here so the next person knows the dial exists and why it
+   was not used. The palette, the blending, the picker and the look are untouched. */
+const DWELL_MS = 1800000;
 const PASS_MS = DWELL_MS * (PALETTE.length - 1);
 const N_STEPS = PALETTE.length - 1;
 /* speed eases to a stop at each end and is fastest in the middle, so the turn is never a jerk */
