@@ -15,6 +15,30 @@ on:
         description: The payload's own version. The build fails when this and work/package.json disagree; it is an assertion, not a label.
         required: true
         type: string
+  # CALLABLE AS WELL AS DISPATCHABLE, and the same file either way.
+  #
+  # The release chain calls this leg instead of dispatching it. That is not a convenience: a caller workflow
+  # needs no dispatch permission, where a dispatch needs a token allowed to create runs (the built-in
+  # GITHUB_TOKEN cannot, and the fine-grained RELEASE_TOKEN was measured on 2027-01-01 as unable to). And the
+  # leg's conclusion becomes a job conclusion in the chain, so nothing has to poll for it and a refusal arrives
+  # with the leg's own sentence attached.
+  #
+  # The inputs are the dispatch inputs, name for name, type for type, default for default -
+  # tools/release/chain-callable.test.sh refuses when the two lists drift apart. The prose that explains each
+  # one lives on the dispatch input above; repeating it here would be a second copy to fall out of step.
+  workflow_call:
+  workflow_call:
+    inputs:
+      payload:
+        description: 'The same input as the dispatch input of the same name; the sentence that explains it is above.'
+        required: true
+        type: string
+        default: ''
+      version:
+        description: 'The same input as the dispatch input of the same name; the sentence that explains it is above.'
+        required: true
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:

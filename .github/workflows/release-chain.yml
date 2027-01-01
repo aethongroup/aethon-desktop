@@ -1,0 +1,161 @@
+name: Release chain
+# ONE ENTRY POINT FOR A DESK RELEASE, so the sequence is written down once instead of pressed four times.
+#
+# Measured 2027-01-01: CORTEX 5.162.45 served on the web while a desktop user was still handed 5.162.26 from
+# 23 December, nineteen releases behind. Nothing was broken. The legs were pressed by hand, one of them with
+# publish=false, and no lane owned the order.
+#
+# This workflow CALLS the legs rather than dispatching them. That is the difference between one press and no
+# press: a dispatch needs a token allowed to create runs (the built-in GITHUB_TOKEN cannot, and the fine-grained
+# RELEASE_TOKEN was measured on 2027-01-01 as unable to), while a caller needs nothing but its own permissions.
+# The legs also stay dispatchable by hand, because tools/release/chain-run.sh presses them one at a time with
+# the same refusal vocabulary - a leg named with its run, its job, its step and its own FAIL sentence.
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: 'The product to cut. CORTEX is the one proved; the legs below are CORTEX only.'
+        required: true
+        type: choice
+        options: [cortex]
+        default: cortex
+      version:
+        description: 'The version to cut, as the tree carries it (cortex/site-src/package.json and cortex/desk-src/package.json).'
+        required: true
+        type: string
+      from:
+        description: 'Start at this leg. windows is the usual start when the payload and the site are already there.'
+        required: true
+        type: choice
+        options: [payload, site, windows, linux, mac, publish]
+        default: windows
+      through:
+        description: 'Stop after this leg. publish is the only thing that undrafts.'
+        required: true
+        type: choice
+        options: [payload, site, windows, linux, mac, publish]
+        default: publish
+      payload_tag:
+        description: 'The cortex-payload-v<version>-<build> release the linux and mac legs take their web tree from. Empty finds it by the product tag format.'
+        required: false
+        default: ''
+        type: string
+      app_md5:
+        description: 'md5 of the app.js the windows leg must ship. Empty skips the comparison, which is not the same as passing it.'
+        required: false
+        default: ''
+        type: string
+      publish:
+        description: 'true attaches the legs to the release and lets the gate undraft it. false is a proving run: the legs build, upload nothing, and the chain stops before the gate.'
+        required: false
+        default: false
+        type: boolean
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: release-chain-${{ inputs.product }}-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  # THE PLAN AND THE REFUSALS, BEFORE ANY LEG RUNS. This job runs the same script a person would run from a
+  # shell, in its dry-run mode, so the version the tree carries, the payload the legs will consume and the legs
+  # themselves are all settled and printed before a single build starts. A mismatch here costs seconds; the
+  # same mismatch found by a leg costs a build.
+  preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      legs: ${{ steps.plan.outputs.legs }}
+      payload_tag: ${{ steps.plan.outputs.payload_tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Plan the chain, and refuse here rather than three builds later
+        id: plan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          PRODUCT: ${{ inputs.product }}
+          VERSION: ${{ inputs.version }}
+          FROM: ${{ inputs.from }}
+          THROUGH: ${{ inputs.through }}
+          PAYLOAD_TAG: ${{ inputs.payload_tag }}
+          APP_MD5: ${{ inputs.app_md5 }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          # --dry-run does everything but press a leg: it reads the tree's version from main, resolves the
+          # payload, and prints the dispatches it would make.
+          bash tools/release/chain-run.sh --product "$PRODUCT" --version "$VERSION" \
+            --from "$FROM" --through "$THROUGH" --publish "$PUBLISH" \
+            --payload-tag "$PAYLOAD_TAG" --app-md5 "$APP_MD5" --dry-run
+          bash tools/release/chain-run.sh --product "$PRODUCT" --version "$VERSION" \
+            --from "$FROM" --through "$THROUGH" --publish "$PUBLISH" \
+            --payload-tag "$PAYLOAD_TAG" --print-legs > plan.txt
+          # THE SITE DEPLOY IS NOT CALLABLE, so this chain cannot run it and will not pretend to. It is a
+          # push-triggered deploy as well as a dispatchable one; start the chain at windows once it has served
+          # the build these legs package, rather than having a leg that silently does nothing.
+          if printf '%s' "$(cat plan.txt)" | grep -q '\bsite\b'; then
+            echo "FAIL: this chain was asked for the site leg, and cortex-web-deploy.yml does not accept workflow_call, so the caller cannot run it. Serve the site with its own dispatch or by pushing the tree, then start this chain at windows. Nothing was dispatched."
+            exit 1
+          fi
+          cat plan.txt
+          legs=$(sed -n 's/^LEGS_JSON=//p' plan.txt)
+          tag=$(sed -n 's/^PAYLOAD_TAG=//p' plan.txt)
+          echo "legs=$legs" >> "$GITHUB_OUTPUT"
+          echo "payload_tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "this chain will run: $legs"
+
+  payload:
+    needs: preflight
+    if: ${{ contains(fromJSON(needs.preflight.outputs.legs), 'payload') }}
+    uses: ./.github/workflows/release-payload.yml
+    secrets: inherit
+    with:
+      product: ${{ inputs.product }}
+      version: ${{ inputs.version }}
+      tag: ''
+
+  windows:
+    needs: [preflight, payload]
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.preflight.outputs.legs), 'windows') }}
+    uses: ./.github/workflows/cortex-desk-584.yml
+    secrets: inherit
+    with:
+      publish: ${{ format('{0}', inputs.publish) }}
+      expected_app_md5: ${{ inputs.app_md5 }}
+
+  linux:
+    needs: [preflight, windows]
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.preflight.outputs.legs), 'linux') }}
+    uses: ./.github/workflows/cortex-desk-linux.yml
+    secrets: inherit
+    with:
+      payload: ${{ needs.preflight.outputs.payload_tag }}
+      version: ${{ inputs.version }}
+
+  mac:
+    needs: [preflight, linux]
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.preflight.outputs.legs), 'mac') }}
+    uses: ./.github/workflows/cortex-desk-mac.yml
+    secrets: inherit
+    with:
+      payload: ${{ needs.preflight.outputs.payload_tag }}
+      version: ${{ inputs.version }}
+      tag: ''
+      publish: ${{ inputs.publish }}
+      mac_runner: ''
+      allow_missing: ''
+      replace_published: false
+
+  # THE ONLY THING THAT UNDRAFTS, and it refuses a proving run by name: with publish=false the legs uploaded
+  # nothing, so a gate here would either fail on missing assets or, worse, publish a release that carries one.
+  publish:
+    needs: [preflight, mac]
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.preflight.outputs.legs), 'publish') }}
+    uses: ./.github/workflows/cortex-desk-publish.yml
+    secrets: inherit
+    with:
+      version: ${{ inputs.version }}
+      tag: ''
+      allow_missing: ''
+      verify_only: false

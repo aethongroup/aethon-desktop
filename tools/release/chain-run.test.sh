@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# THE CHAIN'S ANSWERS, ONE AT A TIME, AGAINST A FAKE gh.
+#
+# The chain exists because a run that concluded success is the client's word. So the fixture plays a leg that
+# goes green and does nothing, a dispatch that starts no run, a leg that refuses with a sentence, and a gate
+# that reports success while the release is still a draft. Each has to produce its own sentence, and two of
+# them are then planted as faults in the chain itself to watch the fixture say no.
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+sut="$here/chain-run.sh"
+work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
+fake="$work/bin"; mkdir -p "$fake"
+pass=0; fail=0
+
+# SCEN picks the world the fake gh reports:
+#   green      every leg concludes success and does its work
+#   norun      the dispatch returns success and no run appears
+#   legfail    the windows leg concludes failure with a step and a sentence
+#   noasset    every leg concludes success, and the release carries no windows asset
+#   stilldraft the gate concludes success and the release is still a draft
+cat > "$fake/gh" <<'FAKE'
+#!/usr/bin/env bash
+scen="${SCEN:-green}"
+args="$*"
+case "$args" in
+  "workflow run "*)
+    exit 0 ;;
+  *"/actions/workflows/"*"/runs?event=workflow_dispatch"*)
+    # --jq is the caller's filter; the fake answers what that filter would have produced.
+    if [ "$scen" = norun ]; then :; else echo "900"; fi
+    exit 0 ;;
+  *"/actions/runs/900/jobs")
+    if [ "$scen" = legfail ]; then
+      echo '{"jobs":[{"name":"windows","conclusion":"failure","steps":[{"name":"The release says which web build it packaged","conclusion":"failure"}]}]}'
+    else echo '{"jobs":[{"name":"build","conclusion":"success","steps":[]}]}'; fi
+    exit 0 ;;
+  "run view 900 "*"--json status,conclusion"*)
+    if [ "$scen" = legfail ]; then echo "completed failure"; else echo "completed success"; fi
+    exit 0 ;;
+  "run view 900 "*"--log-failed"*)
+    echo "windows\tThe release says which web build it packaged\t2027-01-01T00:00:00Z FAIL: the token in GH_TOKEN is not allowed to read cortex-desktop-v5.162.45"
+    exit 0 ;;
+  "run view 900 "*)
+    echo "completed success"; exit 0 ;;
+  "release view cortex-desktop-v5.162.45 --repo owner/repo --json assets --jq .assets[].name")
+    echo "build-identity-win.json"
+    [ "$scen" = noasset ] || echo "CORTEX-Setup-5.162.45-1.exe"
+    echo "CORTEX-5.162.45.deb"; echo "CORTEX-5.162.45.dmg"
+    exit 0 ;;
+  "release view cortex-desktop-v5.162.45 --repo owner/repo --json isDraft --jq .isDraft")
+    if [ "$scen" = stilldraft ]; then echo "true"; else echo "false"; fi
+    exit 0 ;;
+  "release list "*)
+    echo "cortex-payload-v5.162.45-v4f1961160402"; echo "cortex-desktop-v5.162.45"; exit 0 ;;
+  *"/contents/cortex/desk-src/package.json"*)
+    echo "eyJ2ZXJzaW9uIjoiNS4xNjIuNDUifQ=="; exit 0 ;;   # {"version":"5.162.45"}
+  "release view cortex-payload-v5.162.45-v4f1961160402 "*)
+    echo "cortex-payload-v5.162.45-v4f1961160402"; exit 0 ;;
+  *) echo "unexpected gh call: $args" >&2; exit 99 ;;
+esac
+FAKE
+chmod +x "$fake/gh"
+
+run() { # name expected-exit expected-text [scenario] [extra args]
+  local name="$1" want="$2" text="$3" scen="${4:-green}"; shift 4 || true
+  local out got
+  out="$(cd "$work" && SCEN="$scen" CHAIN_START_SECONDS=0 CHAIN_POLL_SECONDS=0 PATH="$fake:$PATH" bash "$sut" --version 5.162.45 --repo owner/repo --publish true --wait-minutes 1 "$@" 2>&1)"; got=$?
+  if [ "$got" = "$want" ] && printf '%s' "$out" | grep -qF "$text"; then
+    echo "  ok   $name (exit $got)"; pass=$((pass+1))
+  else
+    echo "  FAIL $name: wanted exit $want containing '$text', got exit $got:"; printf '%s\n' "$out" | sed 's/^/       /'; fail=$((fail+1))
+  fi
+}
+
+run "every leg does its work" 0 "chain: cortex 5.162.45 done through publish" green --from windows
+run "a dispatch that starts nothing" 3 "the dispatch returned success and no run" norun --from windows
+run "a leg that refuses names its step and sentence" 1 "LEG windows REFUSED" legfail --from windows
+run "a green leg with no asset on the release" 1 "carries no asset matching" noasset --from windows
+run "a gate that leaves the release a draft" 1 "is still a draft" stilldraft --from publish
+
+# THE FIXTURE MUST BE ABLE TO SAY NO. Two faults, planted in the chain, each of which the suite has to catch.
+good="$work/good.sh"; cp "$sut" "$good"
+echo "-- planted fault 1: a failed leg read as a success"
+python3 - "$sut" <<'PLANT1'
+import sys
+p=sys.argv[1]; s=open(p).read()
+old='    "completed "*) refuse_leg "$leg" "$id" "${concl#completed }" ;;'
+new='    "completed "*) say "LEG $leg: run $id concluded success"; return 0 ;;'
+assert old in s, "the line this fault plants on has moved; the fixture is not testing what it says"
+open(p,'w').write(s.replace(old,new))
+PLANT1
+out="$(cd "$work" && SCEN=legfail CHAIN_START_SECONDS=0 CHAIN_POLL_SECONDS=0 PATH="$fake:$PATH" bash "$sut" --version 5.162.45 --repo owner/repo --publish true --wait-minutes 1 --from windows 2>&1)"; got=$?
+if [ "$got" = 1 ]; then echo "  FAIL fault 1 not caught (a failed leg still passed)"; fail=$((fail+1)); else echo "  ok   fault 1 caught (exit $got)"; pass=$((pass+1)); fi
+cp "$good" "$sut"
+echo "-- planted fault 2: the outcome never read back, so a green run is taken as the work"
+python3 - "$sut" <<'PLANT2'
+import sys
+p=sys.argv[1]; s=open(p).read()
+old='      printf \'%s\\n\' "$names" | grep -qE "$pattern" \\'
+new='      true \\'
+assert old in s, "the asset check this fault plants on has moved; the fixture is not testing what it says"
+open(p,'w').write(s.replace(old,new))
+PLANT2
+out="$(cd "$work" && SCEN=noasset CHAIN_START_SECONDS=0 CHAIN_POLL_SECONDS=0 PATH="$fake:$PATH" bash "$sut" --version 5.162.45 --repo owner/repo --publish true --wait-minutes 1 --from windows 2>&1)"; got=$?
+if [ "$got" = 1 ]; then echo "  FAIL fault 2 not caught (a missing asset still passed)"; fail=$((fail+1)); else echo "  ok   fault 2 caught (exit $got)"; pass=$((pass+1)); fi
+cp "$good" "$sut"; chmod +x "$sut"
+
+echo "$pass passed, $fail failed"
+[ "$fail" = 0 ]

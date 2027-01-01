@@ -1,0 +1,271 @@
+#!/usr/bin/env bash
+# THE SEQUENCE, WRITTEN DOWN ONCE.
+#
+# A CORTEX desk release is four dispatches in a fixed order, and no lane owns the order. The consequence was
+# measured on 2027-01-01: 5.162.45 served on the web while a desktop user was still handed 5.162.26 from
+# 23 December, nineteen releases behind, because the legs were pressed by hand and one of them was pressed
+# with publish=false. This script is that sequence by hand, written once.
+#
+# It dispatches each leg and then asks whether the leg did the thing, because a run that concluded success is
+# the client's word. Every answer is a sentence naming the leg:
+#   0  every leg did its work and the outcome was read back
+#   1  a leg refused, named with its job, its step and the sentence it refused with
+#   3  could not run: a dispatch that started nothing, or an outcome that could not be read
+#
+# It never weakens a leg to get past it, and it never re-presses a leg whose outcome is already there.
+usage() {
+  cat <<'USAGE'
+usage: chain-run.sh --version V [options]
+  --product P        product in tools/release/products.json (default cortex)
+  --version V        the version the chain is cutting (required)
+  --from LEG         start at this leg (default: windows)
+  --through LEG      stop after this leg (default: publish)
+  --legs LIST        comma list to run, in chain order (default: every leg between --from and --through)
+  --payload-tag T    the payload release the linux and mac legs take their web tree from
+  --app-md5 MD5      expected_app_md5 for the windows leg; empty skips the comparison, which is why it is asked for
+  --publish BOOL     true attaches to the release (default false: a proving run that publishes nothing)
+  --repo O/R         repository (default $GITHUB_REPOSITORY)
+  --wait-minutes N   ceiling per leg (default 90)
+  --dry-run          print the dispatches and stop
+  --print-legs       print the legs this chain would run and the payload tag, as KEY=value lines, and stop
+USAGE
+}
+set -uo pipefail
+
+PRODUCT=cortex; VERSION=""; FROM=windows; THROUGH=publish; LEGS=""; PAYLOAD_TAG=""; APP_MD5=""
+PUBLISH=false; REPO="${GITHUB_REPOSITORY:-}"; WAIT=90; DRY=0; PRINT_LEGS=0
+# The two waits are overridable so a fixture can prove the answers without spending a minute per case.
+START_WAIT="${CHAIN_START_SECONDS:-5}"; POLL_WAIT="${CHAIN_POLL_SECONDS:-15}"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --product) PRODUCT="${2:-}"; shift 2 ;;
+    --version) VERSION="${2:-}"; shift 2 ;;
+    --from) FROM="${2:-}"; shift 2 ;;
+    --through) THROUGH="${2:-}"; shift 2 ;;
+    --legs) LEGS="${2:-}"; shift 2 ;;
+    --payload-tag) PAYLOAD_TAG="${2:-}"; shift 2 ;;
+    --app-md5) APP_MD5="${2:-}"; shift 2 ;;
+    --publish) PUBLISH="${2:-false}"; shift 2 ;;
+    --repo) REPO="${2:-}"; shift 2 ;;
+    --wait-minutes) WAIT="${2:-90}"; shift 2 ;;
+    --dry-run) DRY=1; shift ;;
+    --print-legs) PRINT_LEGS=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "FAIL: unknown argument $1"; usage; exit 1 ;;
+  esac
+done
+
+say() { echo "$*"; }
+die() { echo "FAIL: $*"; exit 1; }
+cannot() { echo "COULD-NOT-RUN: $*"; exit 3; }
+
+test -n "$VERSION" || { echo "FAIL: no --version, so there is no release to cut"; usage; exit 1; }
+test -n "$REPO" || die "no repository: pass --repo or set GITHUB_REPOSITORY"
+test "$PUBLISH" = "true" || test "$PUBLISH" = "false" || die "--publish takes true or false, not '$PUBLISH'"
+
+TAG="cortex-desktop-v$VERSION"
+CHAIN="payload site windows linux mac publish"
+
+leg_file() {
+  case "$1" in
+    payload) echo release-payload.yml ;;
+    site) echo cortex-web-deploy.yml ;;
+    windows) echo cortex-desk-584.yml ;;
+    linux) echo cortex-desk-linux.yml ;;
+    mac) echo cortex-desk-mac.yml ;;
+    publish) echo cortex-desk-publish.yml ;;
+    *) echo "" ;;
+  esac
+}
+leg_asset() { # a pattern the release must carry once the leg has done its work
+  case "$1" in
+    windows) echo '^CORTEX-Setup-.*\.exe$' ;;
+    linux) echo '^CORTEX-.*(\.deb|\.AppImage|\.tar\.gz)$' ;;
+    mac) echo '^CORTEX-.*\.dmg$' ;;
+    *) echo "" ;;
+  esac
+}
+
+# WHICH LEGS, IN CHAIN ORDER. A --legs list is honoured only in the order the chain runs them, because a leg
+# run out of order builds from a payload that does not exist yet and its refusal reads as a broken leg.
+# The index walk, written plainly rather than cleverly.
+idx() { local i=0 x; for x in $CHAIN; do [ "$x" = "$1" ] && { echo "$i"; return; }; i=$((i+1)); done; echo -1; }
+FROM_I=$(idx "$FROM"); THROUGH_I=$(idx "$THROUGH")
+[ "$FROM_I" -ge 0 ] || die "--from '$FROM' is not one of: $CHAIN"
+[ "$THROUGH_I" -ge 0 ] || die "--through '$THROUGH' is not one of: $CHAIN"
+[ "$THROUGH_I" -ge "$FROM_I" ] || die "--through '$THROUGH' comes before --from '$FROM' in the chain ($CHAIN)"
+if [ -n "$LEGS" ]; then
+  for l in $(echo "$LEGS" | tr ',' ' '); do
+    [ -n "$(leg_file "$l")" ] || die "--legs names '$l', which is not one of: $CHAIN"
+  done
+fi
+want_leg() {
+  local l="$1" i
+  i=$(idx "$l")
+  [ "$i" -ge "$FROM_I" ] || return 1
+  [ "$i" -le "$THROUGH_I" ] || return 1
+  if [ -n "$LEGS" ]; then case ",$(echo "$LEGS" | tr -d ' ')," in *",$l,"*) return 0 ;; *) return 1 ;; esac; fi
+  return 0
+}
+
+# THE TREE DECIDES THE VERSION THE WINDOWS LEG BUILDS, NOT AN INPUT. cortex-desk-584 reads it out of
+# cortex/desk-src/package.json in the commit it runs on, so a version that reached main first would attach this
+# release's windows asset to a different tag. Measured shape: 5.162.45 merged while 5.162.46 was frozen.
+tree_version() {
+  gh api "repos/$REPO/contents/cortex/desk-src/package.json?ref=main" --jq .content 2>/dev/null \
+    | tr -d '\n' | base64 -d 2>/dev/null | jq -r .version 2>/dev/null
+}
+
+dispatch_leg() { # leg, then -f pairs
+  local leg="$1"; shift
+  local file; file=$(leg_file "$leg")
+  local started id="" i concl
+  started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  say "LEG $leg: $file $*"
+  if [ "$DRY" = 1 ]; then return 0; fi
+  gh workflow run "$file" --repo "$REPO" --ref main "$@" >/dev/null 2>/tmp/chain-dispatch.err \
+    || die "LEG $leg: gh refused the dispatch itself: $(head -1 /tmp/chain-dispatch.err)"
+  # A DISPATCH THAT STARTS NOTHING IS NOT A START. Measured class: an event created by a token that cannot
+  # trigger runs returns 204 and produces no run, and the caller goes on waiting for work that does not exist.
+  for i in $(seq 1 12); do
+    id=$(gh api "repos/$REPO/actions/workflows/$file/runs?event=workflow_dispatch&per_page=30" \
+         --jq "[.workflow_runs[] | select(.created_at >= \"$started\")] | sort_by(.created_at) | last | .id // empty" 2>/dev/null)
+    [ -n "$id" ] && break
+    sleep "$START_WAIT"
+  done
+  [ -n "$id" ] || cannot "LEG $leg: the dispatch returned success and no run of $file appeared within 60s, so nothing was started"
+  say "LEG $leg: run $id"
+  # COUNTED IN POLLS, NOT IN SECONDS ADDED UP: a poll interval of zero would otherwise never reach the ceiling
+  # and a chain with a broken wait reads as a hung job instead of a refusal with a sentence.
+  local polls=$(( WAIT*60 / ( POLL_WAIT > 0 ? POLL_WAIT : 1 ) ))
+  for i in $(seq 1 "$polls"); do
+    concl=$(gh run view "$id" --repo "$REPO" --json status,conclusion --jq '.status+" "+((.conclusion)//"none")' 2>/dev/null || echo "unreadable none")
+    case "$concl" in
+      "completed "*) break ;;
+      "unreadable "*) ;;
+    esac
+    sleep "$POLL_WAIT"
+  done
+  case "$concl" in
+    "completed success") say "LEG $leg: run $id concluded success"; return 0 ;;
+    "completed "*) refuse_leg "$leg" "$id" "${concl#completed }" ;;
+    *) cannot "LEG $leg: run $id had not concluded after $WAIT minutes (last state: $concl). It is still running; this chain stops rather than guessing what it will do" ;;
+  esac
+}
+
+refuse_leg() { # leg, run id, conclusion
+  local leg="$1" id="$2" conclusion="$3" job step sentence
+  job=$(gh api "repos/$REPO/actions/runs/$id/jobs" --jq '[.jobs[] | select(.conclusion=="failure")][0].name // empty' 2>/dev/null)
+  step=$(gh api "repos/$REPO/actions/runs/$id/jobs" --jq '[.jobs[] | select(.conclusion=="failure") | .steps[] | select(.conclusion=="failure")][0].name // empty' 2>/dev/null)
+  sentence=$(gh run view "$id" --repo "$REPO" --log-failed 2>/dev/null | grep -aoE '(FAIL|COULD-NOT-RUN|this run does not)[^|]*' | tail -1 | sed 's/[[:space:]]*$//')
+  echo "LEG $leg REFUSED: run $id concluded $conclusion${job:+, job '$job'}${step:+, step '$step'}.${sentence:+ It said: $sentence}"
+  exit 1
+}
+
+release_assets() { gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' 2>/dev/null; }
+
+outcome_leg() { # leg
+  local leg="$1" pattern names
+  case "$leg" in
+    windows|linux|mac)
+      pattern=$(leg_asset "$leg")
+      names=$(release_assets) || cannot "LEG $leg: it concluded success, and $TAG could not be read back, so the asset it claims to have attached was not seen"
+      printf '%s\n' "$names" | grep -qE "$pattern" \
+        || die "LEG $leg: the run concluded success and $TAG carries no asset matching $pattern, so this leg did not do the thing it exists for. On the release: $(printf '%s' "$names" | tr '\n' ' ')"
+      say "LEG $leg: $TAG carries $(printf '%s\n' "$names" | grep -E "$pattern" | head -1)"
+      ;;
+    publish)
+      local draft
+      draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft 2>/dev/null) \
+        || cannot "LEG publish: it concluded success and $TAG could not be read back, so whether it is public is unmeasured"
+      [ "$draft" = "false" ] || die "LEG publish: the gate concluded success and $TAG is still a draft. The feed cannot see a draft, so nothing is served to anybody"
+      say "LEG publish: $TAG is public"
+      ;;
+    payload)
+      local t
+      t=$(gh release list --repo "$REPO" --limit 100 --json tagName --jq '.[].tagName' 2>/dev/null | awk -v p="cortex-payload-v$VERSION-" 'index($0,p)==1 && $0 ~ /-v[0-9a-f][0-9a-f]*$/' | tail -1)
+      [ -n "$t" ] || die "LEG payload: it concluded success and no cortex-payload-v$VERSION-<build> tag exists, so the legs below have nothing to take their web tree from"
+      say "LEG payload: $t exists"
+      ;;
+    site)
+      say "LEG site: the deploy is dispatched; its own gate proves what it served"
+      ;;
+  esac
+}
+
+resolve_payload() {
+  if [ -n "$PAYLOAD_TAG" ]; then
+    gh release view "$PAYLOAD_TAG" --repo "$REPO" --json tagName --jq .tagName >/dev/null 2>&1 \
+      || die "the payload named ($PAYLOAD_TAG) does not exist on $REPO, so the linux and mac legs would be dispatched against a name with no release behind it"
+    say "payload: $PAYLOAD_TAG (named)"
+    return 0
+  fi
+  # ONE IMPLEMENTATION, TWO CALLERS: this script and .github/workflows/release-chain.yml both ask
+  # tools/release/payload-tag.sh, so neither can wait for a name the other did not publish.
+  local out rc
+  out=$(bash "$(dirname "$0")/payload-tag.sh" "$PRODUCT" "$VERSION" --repo "$REPO" 2>&1); rc=$?
+  [ "$rc" -eq 0 ] || die "$out"
+  PAYLOAD_TAG="$out"
+  say "payload: $PAYLOAD_TAG (found by the product's own tag format)"
+}
+
+if [ "$PRINT_LEGS" = 1 ]; then
+  json="["
+  first=1
+  for l in $CHAIN; do
+    if want_leg "$l"; then
+      [ "$first" = 1 ] || json="$json,"
+      json="$json\"$l\""; first=0
+    fi
+  done
+  json="$json]"
+  echo "LEGS_JSON=$json"
+  if want_leg linux || want_leg mac; then
+    if [ -n "$PAYLOAD_TAG" ]; then echo "PAYLOAD_TAG=$PAYLOAD_TAG"; else
+      out=$(bash "$(dirname "$0")/payload-tag.sh" "$PRODUCT" "$VERSION" --repo "$REPO" 2>&1) \
+        || { echo "FAIL: $out"; exit 1; }
+      echo "PAYLOAD_TAG=$out"
+    fi
+  else
+    echo "PAYLOAD_TAG="
+  fi
+  exit 0
+fi
+
+say "chain: product $PRODUCT version $VERSION, $([ "$PUBLISH" = true ] && echo 'publish (attaches to the release)' || echo 'proving run (publishes nothing)')"
+
+if want_leg payload; then
+  dispatch_leg payload -f product="$PRODUCT" -f version="$VERSION" -f tag="" || exit $?
+  outcome_leg payload
+fi
+if want_leg site; then
+  dispatch_leg site -f note="release chain for $PRODUCT $VERSION" || exit $?
+  outcome_leg site
+fi
+if want_leg windows || want_leg linux || want_leg mac; then
+  tv=$(tree_version)
+  [ -n "$tv" ] || cannot "could not read cortex/desk-src/package.json from main, so the version these legs will build is unmeasured and the tag they attach to is a guess"
+  [ "$tv" = "$VERSION" ] || die "the tree on main is at desk version $tv, not $VERSION. The windows leg takes its version from that file, not from this chain, so it would attach $VERSION's windows asset to cortex-desktop-v$tv. Nothing was dispatched"
+  say "tree: cortex/desk-src/package.json reads $VERSION on main"
+fi
+if want_leg windows; then
+  dispatch_leg windows -f publish="$PUBLISH" -f expected_app_md5="$APP_MD5" || exit $?
+  [ "$PUBLISH" = true ] && outcome_leg windows
+  [ "$PUBLISH" = true ] || say "LEG windows: proving run, so it uploads nothing and there is no asset to read back"
+fi
+if want_leg linux || want_leg mac; then resolve_payload; fi
+if want_leg linux; then
+  dispatch_leg linux -f payload="$PAYLOAD_TAG" -f version="$VERSION" || exit $?
+  outcome_leg linux
+fi
+if want_leg mac; then
+  dispatch_leg mac -f payload="$PAYLOAD_TAG" -f version="$VERSION" -f tag="" -f publish="$PUBLISH" -f mac_runner="" -f allow_missing="" -f replace_published="false" || exit $?
+  [ "$PUBLISH" = true ] && outcome_leg mac
+fi
+if want_leg publish; then
+  [ "$PUBLISH" = true ] || die "the publish gate is the one thing that undrafts, and this is a proving run (--publish false). A proving run stops before the gate; pass --publish true when the legs are real"
+  dispatch_leg publish -f version="$VERSION" -f tag="" -f allow_missing="" -f verify_only="false" || exit $?
+  outcome_leg publish
+fi
+say "chain: $PRODUCT $VERSION done through $THROUGH"

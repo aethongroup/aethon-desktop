@@ -42,3 +42,27 @@ The shape to recognise: two checks, each individually correct, whose preconditio
 When you meet it, do not weaken a check to break the tie. Ask which of the two dependencies is
 actually wrong - usually one of them is asking about something it does not need - and remove that
 one, then write the resulting order here.
+
+## One entry point, and what it cannot do yet
+
+`tools/release/chain-run.sh` is this order written once instead of pressed four times. It takes a product and a
+version, dispatches the legs in the order above, waits for each conclusion, and then asks whether the leg did
+the thing - because a run that concluded success is the client's word:
+
+- a leg that refuses is named with its job, its step and the sentence it refused with;
+- a dispatch that returns success and starts no run is COULD-NOT-RUN, not a start;
+- a leg that goes green and leaves no asset on the release, or a gate that reports success while the release
+  is still a draft, is a refusal: a draft is invisible to the feed, so "published" and "served" are not the
+  same sentence.
+
+`tools/release/chain-run.test.sh` plays a fake gh through five worlds - all green, no run started, a leg that
+refuses, a green leg with no asset, a gate that leaves a draft - and then plants two faults in the script to
+watch the fixture say no.
+
+**What it cannot do from CI today.** The chain dispatches with `gh workflow run`, and a run can only be created
+by a token that is allowed to dispatch. The repository's built-in `GITHUB_TOKEN` cannot create a new workflow
+run from a dispatch event, and the fine-grained `RELEASE_TOKEN` was measured on 2027-01-01 as unable to
+dispatch at all. So the entry point runs today from a shell holding a token that can dispatch; making it run
+inside CI with no hand press means the legs become reusable workflows (`workflow_call`, as
+`release-payload.yml` already is) and the entry point calls them instead of dispatching them. That is the next
+cut, and it is the one that makes "no hand dispatch at all" true rather than nearly true.
