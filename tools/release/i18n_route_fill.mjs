@@ -10,7 +10,7 @@ import { contentWords, agreeInMeaning } from './i18n_meaning.mjs';
 import { spend, LEDGER, LEDGER_IS_FLEET } from './ai-spend.mjs';
 import { fillRefusal } from './i18n_plural_forms.mjs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { refusalSentence, classifyRefusal } from './door-refusal.mjs';
+import { refusalSentence, classifyRefusal, clearsFor } from './door-refusal.mjs';
 import { judgeCounts, refusalOrder, defaultRecordPath, unmarkedCells, markPackProvenance } from './i18n-fill-report.mjs';
 
 /* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
@@ -1423,6 +1423,22 @@ if (poolRefusal) {
      whatever the code was, which is true for pool_cooling and wrong for the other three: on 2026-12-23 a
      rate_limited refusal was reported with the pool instruction while the 30-minute probe was answering ok. */
   console.error('  Nothing was retried. ' + refusalSentence(poolRefusal));
+  /* TWO FATES, TWO LINES. A locale that was never asked carries no record and returns on the next dispatch; a
+     cell inside a batch that WAS asked is recorded refused with this code and waits for it to clear. The single
+     sentence "the strings were never refused, only the door was busy" was true of the door and false of the
+     record, which is the shape we spent 31 Dec removing from every other line in this file. */
+  let askedRefused = 0;
+  try {
+    for (const c of Object.keys(prov || {})) {
+      if (c.startsWith('_') || !prov[c] || typeof prov[c] !== 'object') continue;
+      for (const k of Object.keys(prov[c])) {
+        const v = prov[c][k];
+        if (v && v.source === 'refused' && String(v.code) === String(poolRefusal) && String(v.at) === RECORD_DAY) askedRefused += 1;
+      }
+    }
+  } catch (e) { askedRefused = 0; }
+  console.error('  Asked and refused: ' + askedRefused + ' cell(s) recorded with code ' + poolRefusal + ', which clears when ' + clearsFor(poolRefusal) + '.');
+  console.error('  Never asked: ' + notAsked.length + ' locale(s) (' + (notAsked.join(' ') || 'none') + '), which carry no record and return on the next dispatch.');
   if (refusalLog.length > 1) console.error('  Refusals in the order they happened: ' + refusalOrder(refusalLog));
   process.exit(1);
 }
@@ -1466,7 +1482,13 @@ if (rateSkipped.length) {
   log.rate_skipped = rateSkipped.map((x) => ({ code: x.code, why: String(x.why).slice(0, 160) }));
   try { fs.writeFileSync(`/tmp/filllog-${name.replace(/\W/g, '')}.json`, JSON.stringify(log, null, 1)); } catch (e) { /* the per-locale write already has the packs */ }
   console.error('::warning::PARTIAL: ' + rateSkipped.length + ' locale(s) hit the rate limiter on both attempts and were skipped, so the rest of the queue ran: ' + owedList);
-  console.error('PARTIAL: filled ' + wroteTotal + ' cell(s) across ' + Object.keys(log.filled).length + ' locale(s) reached, ' + askedTotal + ' batch(es) asked; still owed: ' + owedList + '. Re-ask them - the strings were never refused, only the door was busy.');
+  /* WHAT "STILL OWED" MEANS, SAID ACCURATELY. These locales WERE asked, twice, and the door refused both times;
+     their cells are recorded refused with the code the door gave, so they wait for that code to clear rather
+     than for someone to re-ask them by hand. The sentence used to say the opposite. */
+  const owedCodes = [...new Set(rateSkipped.map((x) => x.code))].join(', ');
+  console.error('PARTIAL: filled ' + wroteTotal + ' cell(s) across ' + Object.keys(log.filled).length + ' locale(s) reached, ' + askedTotal + ' batch(es) asked; still owed: ' + owedList + '.');
+  console.error('  Asked and refused: ' + rateSkipped.length + ' locale(s) on code ' + owedCodes + ', which clears when ' + clearsFor(owedCodes.split(',')[0] || '') + '; their cells are recorded and re-ask themselves when it does.');
+  console.error('  Locales never reached by this run carry no record and return on the next dispatch.');
 }
 
 // A fill changes the bytes a content-addressed build id derives from, so the tree must be restamped

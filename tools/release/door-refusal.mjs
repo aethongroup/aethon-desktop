@@ -87,6 +87,13 @@ export function resetFrom(text) {
 }
 
 /* One sentence, used by every filler, so a run's log says which of the four it was and what would clear it. */
+/* THE CLEARING CONDITION, WITHOUT THE WHOLE SENTENCE. A run that stops needs to tell the reader which of the two
+   fates a cell has - waits for a reset, or was never asked - and "the door was busy" is neither of them. */
+export function clearsFor(text) {
+  const c = classifyRefusal(text);
+  return c && c.clears ? c.clears : 'nothing is known about this one';
+}
+
 export function refusalSentence(text) {
   const c = classifyRefusal(text);
   const reset = resetFrom(text);
