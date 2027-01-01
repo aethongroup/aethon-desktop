@@ -742,6 +742,16 @@ jobs:
             fi
           done
 
+          # THE BODY NAMES THE COMMIT BEFORE THE RELEASE BECOMES PUBLIC. Measured 2027-01-01: prism-desktop-v1.0.160
+          # went public with a body that named a payload tag and a web build id and no commit at all, so the
+          # release-body gate counted it as a new body joining the debt - and it was right, because the only
+          # sentence this lane ever wrote was the --notes at creation. The identity documents are on the release
+          # by this line, one per container, each carrying the source commit it measured, so the sentence comes
+          # from them rather than from a variable a caller has to remember to pass. name-the-commit.sh refuses
+          # if the containers disagree, and it refuses if there is no document to read: either way the release
+          # stays a draft, which is the safe side of "published without saying what it was built from".
+          bash tools/release/name-the-commit.sh "$RELTAG" --from-identity --repo "${{ github.repository }}"
+
           # WHAT "PUBLISHED" MEANS NOW INCLUDES THE DOCUMENTS. A container whose bytes are on this release
           # must have its identity document beside them, and the release does not become public until it
           # does. Without this a release can be live and uncomparable - which is exactly what 1.0.138 is.
@@ -875,6 +885,13 @@ jobs:
             elif [ "$rel" != 0 ]; then
               echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
             fi
+            # THE WEB RELEASE HAS NO IDENTITY DOCUMENTS TO READ, so its commit is the one this job checked
+            # out and tagged: --target "$GITHUB_SHA" two lines up put the tag on it, and name-the-commit.sh
+            # refuses a commit that does not resolve here rather than writing a name nobody can look at.
+            # Measured 2027-01-01: prism-web-va74e51cd643a went public saying "PRISM web build va74e51cd643a",
+            # which is a build id - a content hash of the tree, not a commit - so a reader could not check out
+            # anything from it. The body now carries the commit beside the build id.
+            bash tools/release/name-the-commit.sh "$TAG" --commit "$GITHUB_SHA" --repo "${{ github.repository }}"
             # The route keeps the web zip's own name, whatever the payload called its copy: a person who
             # downloads prism/web gets prism-v<build>-web.zip, the same name the web deploy publishes.
             mkdir -p /tmp/route && cp "$ZIP" "/tmp/route/prism-v${N}-web.zip"
