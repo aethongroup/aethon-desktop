@@ -1,10 +1,10 @@
 {
-  "version": "1.5.350",
-  "webVersion": "1.5.350",
-  "date": "2026-12-30",
+  "version": "1.5.351",
+  "webVersion": "1.5.351",
+  "date": "2027-01-01",
   "notes": {
-    "ar": "لو الرسالة اترفضت من الغرفة، البرنامج بيقول السبب للطالب بدل ما الكلام يختفي.",
-    "en": "When the room refuses a message, the app now tells the student why instead of letting the words disappear."
+    "ar": "تاب الفصل كان بيفتح صفحة تحميل البرنامج بدل الدرس. النسخة دي شالت الصفحة الغلط من البرنامج، فالفصل رجع مخفي لحد ما صفحته الحقيقية تتعمل.",
+    "en": "The class tab was opening the app's download page instead of the lesson. This version takes the wrong page out of the package, so the class row is hidden again until its real page exists."
   },
   "id_def": 4
 }
