@@ -241,6 +241,13 @@ var RoomDocument = class {
           await this.state.storage.put("mintCodeHash", digest);
       } else if (await roomNameFromCode(code) !== roomName) {
         return new Response(JSON.stringify({ ok: false, why: "that code is not this room's" }), { status: 403, headers: { "content-type": "application/json" } });
+      } else if (now > LEGACY_MINT_UNTIL) {
+        /* THE NAME-DERIVED ROOM HAS AN END DATE. The hash path above exists so a class already in progress on
+           29 December kept its document; that reason has a natural end, and an indefinite one is the original
+           defect wearing a compatibility hat - anyone who knows an old code can still compute the room from it.
+           From LEGACY_MINT_UNTIL this refuses new tokens on that path and says what to do instead. Tokens minted
+           before it keep working until the class they belong to ends, so no student is cut off mid-lesson. */
+        return new Response(JSON.stringify({ ok: false, why: "this room's name is derived from its code, which is how rooms were made before 29 December, and that path closed on 1 February 2027: ask the mentor for a fresh code - a new room is named by a random id, so nobody can compute it from a code" }), { status: 410, headers: { "content-type": "application/json" } });
       }
       if (!this.env.JOIN_SECRET)
         return new Response(JSON.stringify({ ok: false, why: "this server has no secret" }), { status: 503, headers: { "content-type": "application/json" } });
@@ -379,6 +386,10 @@ __name(RoomDocument, "RoomDocument");
    before anything asked the room whether it had ended, and a student holding a valid token learned the app was
    broken instead of learning the class was over. */
 const ENDED_WHY = "this class has ended; ask your teacher for a new code";
+/* WHEN THE NAME-DERIVED ROOM CLOSES. Chosen as one month from the day it was decided (2027-01-01): long enough for
+   a class running across the new year to finish and for its mentor to hand out fresh codes, short enough that the
+   window is stated rather than open-ended, and before any new term begins. */
+const LEGACY_MINT_UNTIL = Date.parse("2027-02-01T00:00:00Z");
 
 // src/index.js
 function isWriteRoute(method, path) {
