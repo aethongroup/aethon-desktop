@@ -969,3 +969,13 @@ TWO THINGS FOR WHOEVER PICKS THIS UP:
    run once and deleted, and the pinned file in the tree was never touched. Do the same. Moving the pin is a
    separate act that waits for the page's link contracts to pass - it is not a step in building an artifact.
 2. Only x64 was packaged. arm64 is a second invocation and a second ~100MB, not a different recipe.
+
+## The speech engine does not breathe
+
+Measured 2027-01-01 on the LUCID call path. A two-second break tag in the text changed a 2.82 s clip to
+3.10 s - and the tag itself was silently removed rather than spoken, so the extra 0.28 s is not a pause
+anyone asked for. Plain text, a newline, and an ellipsis all came back with zero gaps between them.
+
+So the engine has no pause to give: a break tag is stripped, and no punctuation shape produces silence.
+A caller who needs a beat gets it from the sentence, not from markup. Written down with the numbers so
+the next person does not spend an afternoon trying the three shapes that were already tried.
