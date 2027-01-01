@@ -786,8 +786,15 @@ function nav() {
     ["books", I.book, "nav_books"],
     ["settings", I.gear, "nav_settings"]
   ];
+  /* A SCREEN LIGHTS THE SECTION IT BELONGS TO, NOT ITS OWN NAME. Progress is reached from a subject and a tool from
+     the code screen, so with those two gone from the bar a person inside them would see nothing lit at all - which
+     reads as a screen that belongs nowhere. Measured 1 January 2027: the subject's progress lit الغرفة because
+     "progress" matched no section. */
   const active = state.route === "classroom" ? "subjects"
-    : state.route.startsWith("lesson") || state.route.startsWith("subject") ? "subjects" : state.route;
+    : state.route.startsWith("lesson") || state.route.startsWith("subject") ? "subjects"
+    : state.route === "progress" ? "subjects"
+    : state.route === "tools" || state.route === "tool" ? "code"
+    : state.route;
   /* THE MARK IS NOT A DESTINATION, SO IT IS NOT IN THE DESTINATION BAR. He said it twice, the second time with
      «وقولتلك»: the bottom bar carries the five places a student can go, and the app's own mark was a sixth thing sitting
      at the end of that row that pressed nothing. The mark already sits at the top of every screen; a logo in a nav row
@@ -1839,7 +1846,7 @@ window.ahRefFilter = function (q) {
   const sd = subjDetail(s);
   const next = sd.next || s.units[0] && s.units[0].lessons[0] || null;
   const nextDone = next ? lessonDone(next) : 0;
-  const hero = next ? `<section class="hero hero-band">
+  const hero = next ? `<section class="hero hero-band subj-hero">
     <div class="hero-main">
       <div class="hero-k">${st.done}/${st.total}</div>
       <h2 class="hero-t">${nextDone > 0 ? t("continue_lesson") : t("start_lesson")}</h2>
@@ -2020,7 +2027,7 @@ function viewProgress(id) {
      action is the honest one: continue what is unfinished, or say plainly that nothing is. */
   const target = (typeof resumeTarget === "function") ? resumeTarget() : null;
   const pct = o.total ? Math.round((o.done / o.total) * 100) : 0;
-  const hero = `<section class="hero hero-band">
+  const hero = `<section class="hero hero-band subj-hero">
     <div class="hero-main">
       <div class="hero-k">${escH(t("progress_hint"))}</div>
       <h2 class="hero-t">${pct}%</h2>
