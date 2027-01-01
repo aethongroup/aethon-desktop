@@ -165,6 +165,13 @@ jobs:
           node-version: '20'
       - name: The payload-change decision's own cases, before it decides anything
         run: bash tools/tests/room-payload-changed-cases.sh
+      # ON THE CHECKED-OUT TREE, BEFORE ANY BUILD, because that is the only place a stale tracked copy shows.
+      # deploy/room-server.js is committed and build.sh regenerates it from server/room-server.js; the check that
+      # runs beside that copy cannot fail inside a build, since the copy has just been made. Measured 2026-01-01:
+      # the rename delivered -> echoed never reached the copy, the tree said `delivered` five times, and the only
+      # way to find out what production answered was to ask production. This step asks the tree.
+      - name: The published room server is its source, byte for byte
+        run: node alhayat-room/check/room-server-copy-identity.mjs
   tip:
     # THE QUEUE IS BOUNDED HERE, BEFORE ANY LANE IS CLAIMED.
     #
