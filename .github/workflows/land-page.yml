@@ -1,0 +1,67 @@
+name: Land a page (replayed from a recipe, proved before it commits)
+# WHY THIS EXISTS. alhayat-android-src/app/src/main/assets/app.html is 923 KB. It cannot go through land-file.yml,
+# whose input is a unified diff: the diff for a whole-file replacement is the file, and a workflow_dispatch input is
+# not the place for a megabyte. It cannot go through the web editor either, for the reason land-file.yml's own header
+# records - the editor renders only the visible window.
+#
+# So the caller sends the RECIPE instead of the result. This run replays it against the tree's own file, proves the
+# bytes it produced against a sha256 the caller supplies, and only then writes and commits them. The recipe asserts
+# that each edit it makes matches exactly once, so a base it was not cut for stops the run rather than half-applying.
+#
+# It refuses in both directions, like land-file.yml: a replay that does not produce the promised sha stops before the
+# commit, and a commit the host does not record stops after it. Nothing here can land bytes the caller could not
+# have landed by hand; what it adds is that the bytes were produced from the tree by the caller's own recipe, in a
+# place where the result can be read.
+on:
+  workflow_dispatch:
+    inputs:
+      recipe_b64:
+        description: 'base64 of the python recipe: python3 <recipe> <input file> <output file>'
+        required: true
+        type: string
+      path:
+        description: 'repository path the replayed file replaces'
+        required: true
+        type: string
+      want_sha256:
+        description: 'sha256 the replayed file must have before anything is committed'
+        required: true
+        type: string
+      message:
+        description: 'commit message (no double quotes)'
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  land:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Replay the recipe, prove the bytes, commit, prove the commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "${{ inputs.recipe_b64 }}" | base64 -d > /tmp/recipe.py
+          echo "the base this run replays against:"
+          sha256sum "${{ inputs.path }}"
+          python3 /tmp/recipe.py "${{ inputs.path }}" /tmp/replayed.html
+          GOT=$(sha256sum /tmp/replayed.html | cut -d' ' -f1)
+          echo "the replayed file hashes to $GOT"
+          [ "$GOT" = "${{ inputs.want_sha256 }}" ] || { echo "FAIL: the replay produced $GOT and this run was told to expect ${{ inputs.want_sha256 }}, so the bytes are not the bytes the caller proved"; exit 1; }
+          cp /tmp/replayed.html "${{ inputs.path }}"
+          git config user.name aethon-ci-agent
+          git config user.email aethontechgroup@gmail.com
+          git add "${{ inputs.path }}"
+          git commit -q -m "${{ inputs.message }}"
+          git push origin HEAD:main
+          WANT=$(git rev-parse HEAD:"${{ inputs.path }}")
+          echo "this run committed blob $WANT"
+          GOTB=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/${{ github.repository }}/contents/${{ inputs.path }}?ref=main" | python3 -c 'import sys,json;print(json.load(sys.stdin)["sha"])')
+          [ "$GOTB" = "$WANT" ] || { echo "FAIL: the host records blob $GOTB for ${{ inputs.path }} and this run committed $WANT"; exit 1; }
+          echo "the host's own record of ${{ inputs.path }} is the blob this run committed: $GOTB"
