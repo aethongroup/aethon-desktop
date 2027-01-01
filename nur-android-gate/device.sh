@@ -581,7 +581,9 @@ else
     return 1
   }
   open_overview() {  # $1 = attempt number; prints what it saw, 0 when the overview answered
-    local n="${1:-1}" d="ev/recents-ui-$n.xml"
+    # one assignment per line: under set -u, "local n=... d=...$n" reads n before it is set
+    local n="${1:-1}"
+    local d="ev/recents-ui-$n.xml"
     adb shell uiautomator dump /sdcard/recents.xml >/dev/null 2>&1 || true
     adb pull /sdcard/recents.xml "$d" >/dev/null 2>&1 || true
     if ! overview_up "$d"; then
@@ -601,29 +603,39 @@ else
     overview_up "$d" && return 0
     return 1
   }
+  OPENED=0
   if [ -z "$GONE" ]; then
-    note "screen ${W}x${H}, swiping the card from y=$FROM to y=$TO"
-    if open_overview 0; then
-      shot 04-recents
-      for _try in 1 2 3 4; do
-        [ -n "$GONE" ] && break
-        [ "$_try" -gt 1 ] && { open_overview "$_try" || note "the overview was not on the glass for swipe $_try"; sleep 1; }
-        # the card sits right of centre on this launcher; later tries move left in case it is not
-        case "$_try" in
-          1|2) X=$(( W * 72 / 100 )) ;;
-          *)   X=$(( W * 58 / 100 )) ;;
-        esac
-        adb shell input swipe "$X" "$FROM" "$X" "$TO" 250 >/dev/null 2>&1 || true
-        sleep 2
-        adb shell dumpsys activity recents > "ev/recents-after-$_try.txt" 2>/dev/null || true
-        adb shell dumpsys activity activities > "ev/activities-after-$_try.txt" 2>/dev/null || true
-        STILL=$(bash nur-android-gate/recents-id.sh hits "$TASKID" "ev/recents-after-$_try.txt" "ev/activities-after-$_try.txt" 2>/dev/null || echo unread)
-        TOTAL="${STILL:-unread}"
-        note "after swipe $_try from x=$X: task $TASKID is named on $TOTAL line(s) across both dumps"
-        if [ "$TOTAL" = "0" ]; then GONE=1; break; fi
-      done
-    else
-      unmeasured "the overview could not be opened on this image (three ways tried, and the run's own dumps show no 'Clear all' control), so closing the app from recents was not measured; what follows is a reopen after a force-stop"
+    note "screen ${W}x${H}, swiping the card upward to y=$TO"
+    for _try in 1 2 3 4; do
+      [ -n "$GONE" ] && break
+      if ! open_overview "$_try"; then
+        note "swipe $_try: the overview was not on the glass, so nothing was swiped"
+        continue
+      fi
+      OPENED=1
+      [ "$_try" = "1" ] && shot 04-recents
+      # WHERE THE CARD IS, FROM THE OVERVIEW'S OWN DUMP. A fixed fraction missed it on run 53176599302 and
+      # the swipe went home, which closed the overview and made every later swipe a swipe on the launcher.
+      CARD=$(python3 nur-android-gate/recents-card.py "ev/recents-ui-$_try.xml" "$W" "$H" 2>/dev/null || true)
+      if [ -n "$CARD" ]; then
+        X=$(printf '%s' "$CARD" | cut -d' ' -f1)
+        CY=$(printf '%s' "$CARD" | cut -d' ' -f2)
+        note "swipe $_try: the card's box in the overview dump is $(printf '%s' "$CARD" | cut -d' ' -f3-) wide/high, so the swipe starts at x=$X, y=$CY"
+      else
+        X=$(( W * 72 / 100 )); CY=$FROM
+        note "swipe $_try: no card box in the overview dump, so the swipe starts at the fixed point x=$X, y=$CY"
+      fi
+      adb shell input swipe "$X" "$CY" "$X" "$TO" 250 >/dev/null 2>&1 || true
+      sleep 2
+      adb shell dumpsys activity recents > "ev/recents-after-$_try.txt" 2>/dev/null || true
+      adb shell dumpsys activity activities > "ev/activities-after-$_try.txt" 2>/dev/null || true
+      STILL=$(bash nur-android-gate/recents-id.sh hits "$TASKID" "ev/recents-after-$_try.txt" "ev/activities-after-$_try.txt" 2>/dev/null || echo unread)
+      TOTAL="${STILL:-unread}"
+      note "after swipe $_try: task $TASKID is named on $TOTAL line(s) across both dumps"
+      if [ "$TOTAL" = "0" ]; then GONE=1; break; fi
+    done
+    if [ -z "$GONE" ] && [ "$OPENED" = "0" ]; then
+      unmeasured "the overview could not be opened on this image (the key, then the launcher's own up-from-the-bottom gesture, and no 'Clear all' control in any dump), so closing the app from recents was not measured; what follows is a reopen after a force-stop"
       WEAKER=1; GONE=1
       adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
       sleep 2

@@ -100,6 +100,21 @@ printf '  ActivityRecord{aaaaaaa u0 com.aethon.nur/.MainActivity t90}\n' > "$TMP
 [ "$(bash "$RID" hits t9 "$TMP/t90.txt" 2>/dev/null)" = "0" ] && ok "t90 is not counted as t9" || bad "the count matched a longer task id"
 rm -rf "$TMP"
 
+# ---- where the card is, from the overview's own dump ----------------------------------------
+CARD_PY="$HERE/recents-card.py"
+if [ -f "$CARD_PY" ]; then
+  OV=$(mktemp)
+  printf '<?xml version="1.0"?><hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,1920]"><node text="Clear all" class="android.widget.Button" bounds="[60,900][250,1000]" /><node class="android.view.View" bounds="[470,270][1080,1590]" /></node></hierarchy>' > "$OV"
+  case_
+  OUT=$(python3 "$CARD_PY" "$OV" 1080 1920 2>/dev/null || true)
+  [ "$(printf '%s' "$OUT" | cut -d' ' -f1)" = "775" ] && ok "the card's own box is what the swipe is aimed at" || bad "the card box was not read ($OUT)"
+
+  case_
+  printf '<?xml version="1.0"?><hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,1920]" /></hierarchy>' > "$OV"
+  python3 "$CARD_PY" "$OV" 1080 1920 >/dev/null 2>&1 && bad "a dump with no card produced a card" || ok "a dump with no card produces nothing to swipe at"
+  rm -f "$OV"
+fi
+
 echo
 if [ "$FAILS" != 0 ]; then echo "FAIL: $FAILS case(s) did not behave as they say they do"; exit 1; fi
 echo "PASS: $CASES planted case(s)"
