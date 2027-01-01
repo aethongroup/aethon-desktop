@@ -641,6 +641,35 @@ else
   grep -E "probe=audio|probe=player" "$LOG" 2>/dev/null | tail -4 || true
 fi
 
+# THE STORIES LIVE BEHIND A DOOR A PERSON CAN OPEN, AND THE PAGE OPENS IT. The ten directions each draw
+# their own home and none of them is a list of stories, so a row that asks the home for a card is asking
+# the wrong screen: on 1.0.24 (run 53157509851) this row failed with "the stories view did not offer a
+# card" about a home that draws six spheres, and the back row could not find the way in through the
+# accessibility tree at all - a WebView is one node to uiautomator. So the page clicks its own tiles: the
+# home's way into #/more, then the stories tile, each checked against the route the app reports after it.
+walk_to_stories() {
+  local step out route
+  for step in "#/more" "#/stories"; do
+    out=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" open-tile "$step" 2>/dev/null)
+    case "$out" in
+      *'"clicked": true'*)
+        echo "    the way in: $step clicked by $(printf '%s' "$out" | grep -o '"by": "[^"]*"' | cut -d'"' -f4), route now '$(printf '%s' "$out" | grep -o '"hash_after": "[^"]*"' | cut -d'"' -f4)'"
+        ;;
+      *)
+        echo "    the way in: $step was not clickable - $(printf '%s' "$out" | cut -c1-240)"
+        return 3
+        ;;
+    esac
+    sleep 3
+    route=$(route_now)
+    if [ "$(route_id "${route:-}")" != "$step" ]; then
+      echo "    the way in: $step did not land - the app is on '$(route_id "${route:-}")' (${route:-neither reader could say})"
+      return 3
+    fi
+  done
+  return 0
+}
+
 echo "--- back: from a story, twice, and then at the root"
 # This row used to assert that back never leaves the app, and on 10 Dec it failed a build whose app
 # was behaving exactly as written: MainActivity:1074 goes back while the WebView has history and
@@ -707,36 +736,9 @@ echo "    home route: ${HOME_ROUTE:-neither reader could say}; home text nodes: 
 # on a home that carried no story at all and tapped a settings row looking for one.
 STORIES_RC=0
 if [ "$RELAUNCH_OK" = 1 ]; then
-  MORE=$(python3 nur-android-src/gate/screen.py --labelled ev/home.xml "استكشف المزيد" 2>/dev/null)
-  [ -n "$MORE" ] || MORE=$(python3 nur-android-src/gate/screen.py --labelled ev/home.xml "Explore more" 2>/dev/null)
-  if [ -z "$MORE" ]; then
-    echo "  NOT MEASURED - the home carries no way into #/more (looked for استكشف المزيد and Explore more in ev/home.xml), so the walk to the stories never started"
-    STORIES_RC=3
-  else
-    set -- $MORE; adb shell input tap "$1" "$2"; sleep 4
-    MORE_ROUTE=$(route_now)
-    if [ "$(route_id "${MORE_ROUTE:-}")" != "#/more" ]; then
-      echo "  NOT MEASURED - the home's way in did not land on #/more: the app is on '$(route_id "${MORE_ROUTE:-}")' (${MORE_ROUTE:-neither reader could say})"
-      STORIES_RC=3
-    else
-      echo "    the way in: the home's Explore more landed on #/more"
-      dump_page ev/more.xml
-      ST=$(python3 nur-android-src/gate/screen.py --labelled ev/more.xml "القصص" 2>/dev/null)
-      [ -n "$ST" ] || ST=$(python3 nur-android-src/gate/screen.py --labelled ev/more.xml "Stories" 2>/dev/null)
-      if [ -z "$ST" ]; then
-        echo "  NOT MEASURED - #/more carries no stories tile (looked for القصص and Stories in ev/more.xml)"
-        STORIES_RC=3
-      else
-        set -- $ST; adb shell input tap "$1" "$2"; sleep 4
-        ST_ROUTE=$(route_now)
-        if [ "$(route_id "${ST_ROUTE:-}")" != "#/stories" ]; then
-          echo "  NOT MEASURED - the stories tile did not land on #/stories: the app is on '$(route_id "${ST_ROUTE:-}")' (${ST_ROUTE:-neither reader could say})"
-          STORIES_RC=3
-        else
-          echo "    the stories tile landed on #/stories"
-        fi
-      fi
-    fi
+  walk_to_stories || STORIES_RC=3
+  if [ "$STORIES_RC" != 0 ]; then
+    echo "  NOT MEASURED - the app's own way into the stories did not land, so the walk never reached the stories screen"
   fi
 fi
 # The baseline for the round trip is the stories screen, not the home: the row walked here, so back
@@ -1099,7 +1101,14 @@ core_pass() {  # <label> <audio: yes|no>; sets CORE_RESULT to pass, fail or nm
   if ! dump_page "ev/core-$label-home.xml"; then
     echo "    NOT MEASURED: the home page did not draw, so there was no state to leave it in"; return
   fi
-  # The same route the audio row takes: scroll to the stories heading, open the first card under it.
+  # Walk to the stories first: the home of the direction he chose is not a list of stories, and a row that
+  # asks it for a card is asking the wrong screen. The page opens its own door; when it cannot, that is a
+  # could-not-run naming the route, never a red against a card that was never offered.
+  if ! walk_to_stories; then
+    echo "    COULD-NOT-RUN: the app's own way into the stories did not land, so the stories view was never reached and nothing on this row is a measurement"
+    return
+  fi
+  # The same route the audio row takes: open the first card under the stories heading.
   local pj prc
   # The page is the only instrument this row accepts. The accessibility tree is what produced the false
   # NOT MEASURED tonight - a WebView is one node to uiautomator - and a row that falls back to it cannot

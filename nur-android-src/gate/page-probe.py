@@ -255,6 +255,37 @@ OPEN_QURAN = r"""
 })()
 """
 
+# A TILE IS A THING THE PAGE DRAWS, AND THE TREE CANNOT SEE IT. The story row has to walk the way a person
+# does - the home's way into #/more, then the stories tile - and on 1.0.24 (run 53157509851) both of those
+# taps were attempted through the accessibility tree, which sees this app's page as one node: "the home
+# carries no way into #/more (looked for استكشف المزيد and Explore more in ev/home.xml)". The page can see
+# its own tiles, so it clicks them, and it answers with the route before and after so the row can say
+# whether the tap landed. When nothing matches it returns the visible controls with their routes, so the
+# next run's log names the markup instead of repeating "no way in".
+OPEN_TILE = r"""
+(() => {
+  const label = %s;
+  const vis = e => e.offsetParent !== null;
+  const txt = e => (e.innerText || '').trim().replace(/\s+/g, ' ');
+  const route = e => (e.getAttribute && (e.getAttribute('data-go') || e.getAttribute('href') || '')) || '';
+  const before = location.hash || '';
+  const all = Array.from(document.querySelectorAll('a,button,[role=button],[data-go],li')).filter(vis);
+  let el = null, how = '';
+  if (label.charAt(0) === '#') {
+    el = all.find(e => route(e) === label); how = el ? 'its own route ' + label : '';
+  }
+  if (!el) { el = all.find(e => txt(e) === label); how = el ? 'its whole label' : ''; }
+  if (!el) { el = all.find(e => txt(e).indexOf(label) === 0); how = el ? 'a label that starts with it' : ''; }
+  if (!el) { el = all.find(e => txt(e).indexOf(label) >= 0); how = el ? 'a label that contains it' : ''; }
+  if (!el) return { clicked: false, why: 'no visible control carries that label or route', hash: before,
+                    seen: all.slice(0, 14).map(e => txt(e).slice(0, 40) + (route(e) ? ' -> ' + route(e) : '')) };
+  el.scrollIntoView({ block: 'center' });
+  el.click();
+  return { clicked: true, by: how, label: txt(el).slice(0, 60), route: route(el),
+           hash_before: before, hash_after: location.hash || '' };
+})()
+"""
+
 # The Quran index is page content too. On 48969843009 the row opened the index through the page, then
 # opened a surah by tapping coordinates read from the accessibility tree, and the page was still the
 # index when the next row asked it for a play control - the tap landed on a row that does not navigate.
@@ -602,7 +633,7 @@ def main():
         pkg = args[i + 1] if i + 1 < len(args) else ""
         del args[i:i + 2]
     if not pkg or not args:
-        print("usage: page-probe.py --pkg PKG home|open-story|open-quran|open-surah|story-split|read|theme-switch|lang-counts|lang-switch|lang-set en|play|player|press-download|eval JS")
+        print("usage: page-probe.py --pkg PKG home|open-story|open-quran|open-tile|open-surah|story-split|read|theme-switch|lang-counts|lang-switch|lang-set en|play|player|press-download|eval JS")
         return 2
     ws, why = attach(pkg)
     if ws is None:
@@ -622,6 +653,12 @@ def main():
         out = page.ev(OPEN_STORY)
     elif cmd == "open-quran":
         out = page.ev(OPEN_QURAN)
+    elif cmd == "open-tile":
+        label = (args[1] if len(args) > 1 else "").strip()
+        if not label:
+            print("COULD-NOT-ASK: open-tile needs a label or a route (e.g. '#/more'), and nothing was given")
+            return COULD_NOT_ASK
+        out = page.ev(OPEN_TILE % json.dumps(label))
     elif cmd == "story-split":
         out = page.ev(STORY_SPLIT)
     elif cmd == "open-surah":
