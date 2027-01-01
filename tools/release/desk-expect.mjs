@@ -47,7 +47,7 @@ function build(data, family, assets) {
        completeness of a platform's files is publish-platforms.sh's job, from the same declaration. So the
        representative is the first by name, chosen the same way every run, and the count is printed so nobody
        reads one file as the whole platform. */
-    out.push({ container: c, asset: hits[0], identity: `build-identity-${c}.json`, files: hits.length });
+    out.push({ container: p, identity_container: c, asset: hits[0], identity: `build-identity-${c}.json`, files: hits.length });
   }
   return { code: 0, expect: out };
 }
@@ -89,8 +89,9 @@ if (args.includes('--self-test')) {
     'CORTEX-macOS-5.162.21-arm64.dmg', 'CORTEX-macOS-5.162.21-x64.dmg', 'CORTEX-5.162.21-mac.sha256',
     'build-identity-win.json', 'build-identity-linux.json', 'build-identity-mac.json'];
   case_('the real asset list yields one line per declared platform', build(data, 'cortex-desktop', real), 0, '',
-    (g) => g.expect.length === 3 && g.expect.map((e) => e.container).join(',') === 'win,linux,mac'
-      && g.expect.every((e) => e.identity === 'build-identity-' + e.container + '.json'));
+    (g) => g.expect.length === 3 && g.expect.map((e) => e.container).join(',') === 'windows,linux,mac'
+      && g.expect.every((e) => e.identity === 'build-identity-' + e.identity_container + '.json')
+      && g.expect.find((e) => e.container === 'windows').identity_container === 'win');
   // The wrong-name case: a platform whose container is not declared is refused, so a name typed into a
   // workflow can never become the thing the gate asserts.
   const noContainer = JSON.parse(JSON.stringify(data));
