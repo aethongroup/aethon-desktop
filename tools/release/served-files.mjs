@@ -241,6 +241,20 @@ function redirectAuthority(o, ref, rel, location) {
   };
   const want = `/${rel}`;
   const to = pathOf(location);
+  /* THE MAP DECIDES FIRST, AND THE PAGE'S OWN BYTES CANNOT OVERRULE IT. tools/release/pages-routes.sh owns
+     the fact for every check that compares a tree against a deployment: index.html is the root, and any
+     other .html path answers 308 to its extensionless route, which serves the same bytes. A path the map
+     covers is answered from the map alone - a target that disagrees is a real failure, and nothing the
+     served HTML contains can name a different one. Measured 2027-01-01: the stub matcher below read a
+     sourceMappingURL out of index.html's own JavaScript and called that the page's declared target, which
+     is a URL that happens to be in a script, not a declaration of where the page sends a reader. */
+  const declared = rel === 'index.html' ? '/' : (rel.endsWith('.html') ? `/${rel.slice(0, -5)}` : null);
+  if (declared) {
+    if (to === declared) {
+      return { ok: true, why: `the host's declared normalisation sends ${want} to ${to} - tools/release/pages-routes.sh states that a .html path answers 308 to its extensionless route` };
+    }
+    return { ok: false, why: `tools/release/pages-routes.sh declares that ${want} answers 308 to ${declared}, and the host sent it to ${to} instead` };
+  }
   const rules = referenceBytes(o, ref, '_redirects');
   if (rules) {
     for (const line of rules.toString('utf8').split('\n')) {
@@ -260,27 +274,20 @@ function redirectAuthority(o, ref, rel, location) {
       return { ok: false, why: `the site's _redirects sends ${want} to ${dest}, not to ${to}` };
     }
   }
+  /* A STUB PAGE THE TREE PUBLISHES, for a path the map does not cover. The patterns are the three a page
+     actually redirects with - a meta refresh, an http-equiv refresh, and a location assignment - and not a
+     bare url= anywhere in the file, which is what made a script's own URL look like a declaration. */
   const own = referenceBytes(o, ref, rel);
   if (own) {
     const text = own.toString('utf8');
-    const m = text.match(/Redirecting to (\S+)/i) || text.match(/url=([^"'\s>]+)/i) || text.match(/location\.(?:replace|assign)\(\s*['"]([^'"]+)/i);
+    const m = text.match(/Redirecting to (\S+)/i)
+      || text.match(/<meta[^>]+http-equiv=["']?refresh["']?[^>]*content=["'][^"']*url=([^"'\s>]+)/i)
+      || text.match(/location\.(?:replace|assign)\(\s*['"]([^'"]+)/i);
     if (m) {
       const dest = pathOf(m[1]);
       if (dest === to) return { ok: true, why: `the tree's own file at ${want} sends the reader to ${dest}` };
       return { ok: false, why: `the tree's own file at ${want} sends the reader to ${dest}, not to ${to}` };
     }
-  }
-  /* THE HOST'S OWN NORMALISATION IS A DECLARED RULE, NOT A MISMATCH. tools/release/pages-routes.sh states
-     this fact once for every check that compares a tree against a deployment: index.html is the root and
-     GET /index.html answers 308 to /, and any other .html path answers 308 to its extensionless route,
-     which serves the same bytes. This comparison did not read that map, so on 2027-01-01 run 53145339753
-     the prism promote failed with "404.html answered 308 with a redirect to /404 and the tree carries a
-     page at /404.html and names no rule that sends it to /404" - a correct page, declared in
-     pages-routes.sh, called a failure by the one check with its own idea of the rule. A redirect to
-     anywhere else still fails: this accepts the declared target and nothing else. */
-  const declared = rel === 'index.html' ? '/' : (rel.endsWith('.html') ? `/${rel.slice(0, -5)}` : null);
-  if (declared && to === declared) {
-    return { ok: true, why: `the host's declared normalisation sends ${want} to ${to} - tools/release/pages-routes.sh states that a .html path answers 308 to its extensionless route` };
   }
   return { ok: false, why: `the tree carries a page at ${want} and names no rule that sends it to ${to}` };
 }
