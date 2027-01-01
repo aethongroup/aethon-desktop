@@ -583,31 +583,66 @@ jobs:
               # A refused read is a retry, not a verdict: Cloudflare answered 403 to this runner on the
               # first attempt, and a check that dies on the transport cannot say whether the two stores
               # agree. The URL and the code are printed so the failure names itself.
+              # The whole document comes back beside the (tag, file) pair: a document that names no build
+              # may still name a state, and the caller has to be able to tell those two apart.
               try:
                   d = get(u)
-                  return (d.get('tag'), d.get('file')), None
+                  return (d.get('tag'), d.get('file')), None, d
               except Exception as e:
-                  return None, '%s -> %s' % (u, str(e)[:90])
+                  return None, '%s -> %s' % (u, str(e)[:90]), None
+          # TWO ABSENCES USED TO COMPARE EQUAL, AND THAT IS THE HOLE THIS CLOSES. The comparison was
+          # `w != p` on a (tag, file) pair, so a route where NEITHER host named a build - (None, None) on
+          # both - printed "both name None (None)" and PASSED. Measured 2027-01-01 on the live pair:
+          # /version/maktab-library/mac answers {"state": "withheld"} with no tag and no file on the worker
+          # AND on the page, so that route would have passed as "the same build" while naming none. Two
+          # absences are not an agreement, and a page that answers nothing must not be able to agree with a
+          # worker that answers something. This is the build-document gate's defect in a different door: a
+          # pass that cannot say what it compared is a pass that hides a hole.
+          #
+          # What counts as an answer: a tag AND a file (a build), or a state (withheld, no_release) - the
+          # router's own vocabulary for "there is no build here, and this is why". A document carrying
+          # none of those is not an answer about anything, and equality between two of them is not
+          # evidence. The pass line now prints every route it compared, and says it skipped none.
           def pair(product):
-              w, ew = one('${{ vars.DL_WORKER_HOST }}/version/' + product)
-              p, ep = one('https://datum-dl.pages.dev/version/' + product)
-              return w, p, [x for x in (ew, ep) if x]
+              w, ew, wraw = one('${{ vars.DL_WORKER_HOST }}/version/' + product)
+              p, ep, praw = one('https://datum-dl.pages.dev/version/' + product)
+              return w, p, [x for x in (ew, ep) if x], wraw, praw
+          def answer(doc, raw):
+              # doc is the (tag, file) pair; raw is the whole document. A build, or a named state, is an
+              # answer. An empty object, or a document with neither, is not.
+              if doc and doc[0] and doc[1]:
+                  return 'build %s (%s)' % (doc[0], doc[1])
+              state = raw.get('state') if isinstance(raw, dict) else None
+              if state:
+                  return 'state %s' % state
+              return None
+          ROUTES = ('lucid/web', 'sentrix/android')
           # The edge can hold the page for up to five minutes after it is rebuilt, so agreement is
           # retried rather than declared on the first read.
-          last = {}
           bad = []
           for attempt in range(8):
               bad = []
-              for product in ('lucid/web', 'sentrix/android'):
-                  w, p, errs = pair(product)
+              seen = {}
+              for product in ROUTES:
+                  w, p, errs, wraw, praw = pair(product)
                   if errs:
                       bad.extend(errs); continue
-                  last[product] = (w, p)
+                  wa, pa = answer(w, wraw), answer(p, praw)
+                  if wa is None:
+                      bad.append('%s: the worker named no build and no state (%r), so there is nothing to compare - a route that answers nothing is not a pass' % (product, w))
+                      continue
+                  if pa is None:
+                      bad.append('%s: the page named no build and no state (%r) where the worker answers %s - a missing page is not agreement' % (product, p, wa))
+                      continue
+                  seen[product] = (wa, pa)
                   if w != p:
-                      bad.append('%s: the worker names %s but the page names %s' % (product, w[0], p[0]))
+                      bad.append('%s: the worker answers %s but the page answers %s' % (product, wa, pa))
               if not bad:
-                  for product, (w, p) in last.items():
-                      print('%s: both name %s (%s)' % (product, w[0], w[1]))
+                  for product in sorted(seen):
+                      wa, pa = seen[product]
+                      print('%s: both answer %s' % (product, wa))
+                  print('routes compared on both hosts: %d (%s)' % (len(seen), ', '.join(sorted(seen))))
+                  print('routes skipped: none')
                   print('attempt %d' % (attempt + 1))
                   print('PASS: the worker and the page name the same build')
                   sys.exit(0)
