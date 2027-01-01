@@ -1157,8 +1157,33 @@ def source_age_line(age, limit, kind, lane, cadence, cadence_note):
             f"stopped, or its clock is being missed")
 
 
-def source_stamp_guard(dupfeed):
-    """Return None to carry on, or 3 when the source cannot be trusted for a verdict this run."""
+def dupfeed_carry_clause(lag, windowed):
+    """WHY the duplicate report is older than the feed, in the feed's own words - or that it is unexplained.
+
+    A generation that reads a WINDOWED release list cannot write the served duplicate report: writeFeedPair()
+    in duplicate-names.mjs writes the window under its own name and carries the last FULL read into the tree,
+    so the served duplicate-names.json keeps the older stamp while build.json and versions.json carry the new
+    one. That is a carry by design, and versions.json's own release_list.complete says which kind of read the
+    generation took. A generation that read the FULL list and still left the duplicate report behind is the
+    other shape: not a carry, and the line says so rather than leaving a reader to guess.
+    """
+    if lag <= 0:
+        return ""
+    if windowed:
+        return (" - the feed's own document says this generation read a WINDOWED release list, so the older "
+                "duplicate report is the last full read carried into this tree by design, not a stalled document")
+    return (" - and the feed's own document says this generation read the FULL release list, so an older "
+            "duplicate report is not a carry: this generation wrote build.json and left the duplicate report "
+            "behind, which is the shape to explain")
+
+
+def source_stamp_guard(dupfeed, feed=None):
+    """Return None to carry on, or 3 when the source cannot be trusted for a verdict this run.
+
+    `feed` is the versions.json this run read. Its own release_list says whether the generation that published
+    it read the full release list or a window, which is what separates a carried duplicate report from a stalled
+    one; without it this check could only say "older" and leave the reader to guess which.
+    """
     if not dupfeed:
         return None
     build_stamp, build_err = read_build_stamp()
@@ -1219,9 +1244,11 @@ def source_stamp_guard(dupfeed):
     # duplicate question was answered by a document older than the feed it describes. It is not the clock,
     # and it does not make the generator stale.
     _lag = clock["dup_age"] - age          # positive when the duplicate report is OLDER than the feed
+    _windowed = ((feed or {}).get("release_list") or {}).get("complete") is False
     print(f"DUPFEED: duplicate-names.json is {abs(_lag):.0f} min "
           f"{'behind' if _lag > 0 else 'ahead of'} the feed it describes "
-          f"(feed {gen}, duplicate report {clock['dup_stamp']})")
+          f"(feed {gen}, duplicate report {clock['dup_stamp']})"
+          + dupfeed_carry_clause(_lag, _windowed))
     carried = (dupfeed.get("carried_forward") or {})
     carried_total = sum(int(carried.get(k) or 0) for k in ("payload", "installer"))
     print(f"CARRY: {carried_total} name(s) carried forward unread this generation "
@@ -1944,10 +1971,11 @@ def main():
         m = self_test_generator_age()
         n = self_test_verdict_rules()
         o = self_test_source_clock()
+        p = self_test_dupfeed_carry()
         if c:
             return c
         return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0 and g == 0 and h == 0 and i == 0
-                      and j == 0 and k == 0 and m == 0 and n == 0 and o == 0) else 2
+                      and j == 0 and k == 0 and m == 0 and n == 0 and o == 0 and p == 0) else 2
     try:
         # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
         # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
@@ -1974,7 +2002,7 @@ def main():
     # lists are read only when asked for (RF_LIST_READ=1) or when the file is missing: unauthenticated
     # they cost a budget this check cannot afford, and a 403 then reads like an outage.
     dupfeed = load_duplicate_feed()
-    blocked = source_stamp_guard(dupfeed)
+    blocked = source_stamp_guard(dupfeed, feed)
     if blocked is not None:
         return blocked
     blocked = per_product_coverage(feed, dupfeed)
@@ -2774,6 +2802,32 @@ def self_test_growth_rule():
         bad += 0 if ok else 1
         print("SELF-TEST growth rule: %-50s -> exit %s (want %s) %s" % (label, got, want, "PASS" if ok else "FAIL"))
     return 2 if bad else 0
+
+
+def self_test_dupfeed_carry():
+    """A duplicate report older than the feed is a carry or a defect, and the feed's own document says which.
+
+    Measured 2027-01-01: at 02:34:04.520Z build.json moved and the served duplicate-names.json stayed at
+    2026-12-31T21:22:12.738Z, and this check printed only "the feed has moved 312 min past the source" - a lag
+    with no cause. The generation was a WINDOWED read, which by design writes the window under its own name and
+    carries the last full read into the tree. At 03:02:59.805Z a full read wrote both and the stamps matched.
+    """
+    bad = 0
+    for label, lag, windowed, want, forbid in (
+            ("a windowed generation that carried the last full read", 312, True, "carried into this tree by design", "not a carry"),
+            ("a full read that left the duplicate report behind", 312, False, "is not a carry", "by design"),
+            ("a feed and a duplicate report written together", 0, True, "", "carried"),
+            ("a duplicate report ahead of the feed", -5, False, "", "not a carry")):
+        got = dupfeed_carry_clause(lag, windowed)
+        ok = (want in got) and (forbid not in got)
+        bad += 0 if ok else 1
+        print("SELF-TEST dupfeed carry: %-52s -> %-46s %s"
+              % (label, (got.strip()[:46] or "(no clause)"), "PASS" if ok else "FAIL"))
+    if bad:
+        return 2
+    print("SELFTEST OK: an older duplicate report is named as a carry when the feed's own document says the "
+          "generation read a window, and named as a defect when it says the generation read the full list")
+    return 0
 
 
 def self_test_source_clock():
