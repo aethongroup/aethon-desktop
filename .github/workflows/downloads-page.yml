@@ -5175,6 +5175,7 @@ jobs:
           NEEDS_PAGE_OUTPUT_DEPLOYED: ${{ needs.page.outputs.deployed }}
           NEEDS_PAGE_OUTPUT_LIVE: ${{ needs.page.outputs.live }}
           NEEDS_PAGE_RESULT: ${{ needs.page.result }}
+          NEEDS_MARK_RESULT: ${{ needs.mark.result }}
           NEEDS_SITE_RESULT: ${{ needs.site.result }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
