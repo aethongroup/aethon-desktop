@@ -76,6 +76,40 @@ if [ "$rc" -ne 0 ]; then
   echo "  promoting it by hand is how an incomplete release becomes permanent."
   exit "$rc"
 fi
+# A DEVICE GATE'S VERDICT, WHERE A DEVICE GATE APPLIES. The platform-set check says the release is complete; it
+# says nothing about whether the product was measured on a device. On 2026-12-22 lucid-android-v1.10.127 went
+# public on the CONTROL gate's green while the device gate had measured nothing twice that evening - a skipped
+# check reported as a pass, and the only reason it was recoverable is that the feed row had not moved.
+#
+# It applies to a release carrying an APK and to nothing else: a desktop release has no device gate, and a check
+# that refused every desktop promote would be turned off within a day. The asset and its digest are read from the
+# release rather than passed in, because a caller that names the wrong asset proves a gate about other bytes.
+#
+# THE EXIT CODE IS THE GATE'S OWN. `if ! cmd; then rc=$?` reads the NEGATED status, so a refusal would exit 0 and
+# the release would promote as if it had passed; this runs the check, keeps its code, and exits with it.
+rc=0
+APK_LINES=$(gh api "repos/$REPO/releases?per_page=100" --paginate \
+  --jq "[.[] | select(.tag_name == \"$TAG\")][0].assets[] | select(.name | endswith(\".apk\")) | \"\(.name) \(.digest)\"" 2>/dev/null || true)
+if [ -z "$APK_LINES" ]; then
+  echo "no APK on $TAG, so no device gate applies to this release"
+else
+  while read -r ASSET DIGEST; do
+    [ -n "$ASSET" ] || continue
+    SHA=${DIGEST#sha256:}
+    if [ -z "$SHA" ] || [ "$SHA" = "null" ]; then
+      echo "COULD-NOT-RUN: $ASSET on $TAG carries no digest, so the device gate's verdict cannot be tied to these bytes and nothing is claimed about them"
+      rc=3
+      continue
+    fi
+    bash "$HERE/require-device-gate.sh" "$TAG" "$ASSET" "$SHA" || rc=$?
+  done <<< "$APK_LINES"
+  if [ "$rc" -ne 0 ]; then
+    echo "REFUSED: $TAG was not made public. The device gate's verdict on its APK is above (exit $rc)."
+    echo "  A release publishes on the verdict of the gate that measures the product, on these exact bytes."
+    echo "  Nothing was changed."
+    exit "$rc"
+  fi
+fi
 if [ "$DRY" = true ]; then
   echo "DRY RUN: every check above passed and nothing was changed. Whether $TAG was already public is what"
   echo "  publish-platforms said a moment ago; this run neither published nor unpublished anything."
