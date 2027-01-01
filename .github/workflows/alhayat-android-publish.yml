@@ -925,9 +925,23 @@ jobs:
           rm -rf "$DL"
           [ "$GOT" = "$SHA" ] || { echo "FAIL: the asset this run uploaded to $TAG hashes to $GOT and this run measured $SHA, so the pointer would name bytes the release does not carry"; exit 1; }
           echo "the uploaded asset is the bytes this run measured: $GOT"
+          # THE CLASSROOM PAGE IS PART OF THIS DEPLOYMENT, AT ITS OWN PATH. The site tree landing page belongs
+          # at / and the page the classroom tab loads belongs beside it at /classroom.html, so one deployment
+          # publishes both. Four things are asserted about the copy before it can be published: the sha256 of the
+          # page the classroom lane proved, and the three strings its edits introduced and the base page did not
+          # carry - ah-accent and embed=1 from the frame contract, and ok:false from the named frame reader.
+          cp alhayat-android-src/app/src/main/assets/app.html site-src/site/classroom.html
+          PAGE=site-src/site/classroom.html
+          WANT_PAGE=67dcbb3ccdf39d641ba7f91d93699256262db2fdc51ba15f3550f9958f2c17ef
+          GOT_PAGE=$(sha256sum "$PAGE" | cut -d' ' -f1)
+          [ "$GOT_PAGE" = "$WANT_PAGE" ] || { echo "FAIL: the classroom page copied here hashes to $GOT_PAGE and the lane proved $WANT_PAGE, so this deployment would publish a page nobody proved"; exit 1; }
+          for m in ah-accent embed=1 ok:false; do
+            grep -q -- "$m" "$PAGE" || { echo "FAIL: the classroom page carries no $m, so one of the four edits is not in the copy"; exit 1; }
+          done
+          echo "the classroom page is the proved bytes and carries its edits: $GOT_PAGE"
           cp "$ASSET" site-src/site/AlHayat.apk
           cd site-src
-          git add site/version.json site/AlHayat.apk
+          git add site/version.json site/AlHayat.apk site/classroom.html
           if git diff --cached --quiet; then
             echo "FAIL: the pointer and the APK this run derived are already what the site's main carries, so"
             echo "      this commit would be empty and the deployment would name a commit that says nothing about"
@@ -946,6 +960,11 @@ jobs:
           git push origin HEAD:main
           echo "the site's main now carries the pointer: $SITE_COMMIT"
           cd ..
+          # NAMED LIMIT, NOT AN ASSUMPTION: this deploy asserts that the tree it uploads is the commit it names -
+          # the clean-tree check above and the gate run on that commit - and it does NOT assert that the host then
+          # serves those bytes. The read-back below asks the host for /version.json, which proves the pointer and
+          # says nothing about the page. A served-bytes comparison is deliberately not built here: it needs a fetch
+          # of / and of /classroom.html and a byte compare against the tree, and that is a change with its own proof.
           # No --commit-dirty here. The tree is the commit; the flag would be a claim about it that nobody
           # checked, and it was the flag that let a dirty upload look ordinary.
           bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy site-src/site --project-name alhayat --branch main \
