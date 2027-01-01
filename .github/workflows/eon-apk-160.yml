@@ -260,7 +260,7 @@ jobs:
           cd eon160
           sha256sum EON-Android-1.6.0.apk > EON-Android-1.6.0.apk.sha256
           R="--repo aethongroup/aethon-desktop"
-          if ! gh release view eon-android-v1.6.0 $R > /dev/null 2>&1; then gh release create eon-android-v1.6.0 $R --draft --title "EON 1.6.0 for Android" --notes "EON 1.6.0 for Android. Installs as an update over your current EON; your entities and settings are kept. Free. Tested on an Android emulator (API 34): update-over-old with install identity and entity data kept, fully offline use (entity creation, validation and the whole UI work in airplane mode), real OS permission prompts (camera granted through the real dialog; microphone denied, re-asked and granted through the real dialogs), and a 98-language UI with live switching including RTL Arabic. Not tested on a physical phone.";
+          if ! gh release view eon-android-v1.6.0 $R > /dev/null 2>&1; then gh release create eon-android-v1.6.0 $R --draft --target "$GITHUB_SHA" --title "EON 1.6.0 for Android" --notes "EON 1.6.0 for Android. Installs as an update over your current EON; your entities and settings are kept. Free. Tested on an Android emulator (API 34): update-over-old with install identity and entity data kept, fully offline use (entity creation, validation and the whole UI work in airplane mode), real OS permission prompts (camera granted through the real dialog; microphone denied, re-asked and granted through the real dialogs), and a 98-language UI with live switching including RTL Arabic. Not tested on a physical phone.";
           fi
           gh release upload eon-android-v1.6.0 $R EON-Android-1.6.0.apk EON-Android-1.6.0.apk.sha256
         env:

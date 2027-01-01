@@ -247,7 +247,15 @@ jobs:
             echo "DELIVERING WITH: PRIVATE_EVIDENCE_TOKEN, the credential this step names."
           fi
           TAG="redline-lang-$GITHUB_RUN_ID"
-          if ! GH_TOKEN="$PICK" gh release create "$TAG" -R "$EVIDENCE_REPO" \
+          # THE TARGET IS A COMMIT IN THE REPOSITORY THE RELEASE LIVES IN. $GITHUB_SHA names a commit here
+          # and nothing in $EVIDENCE_REPO, so naming it would fail or point at nothing; that repository
+          # carries no build of its own, so what is named is its head, read once here at the moment of
+          # the create and checked to exist.
+          EV_TARGET=$(gh api "repos/$EVIDENCE_REPO/commits/HEAD" --jq .sha 2>/dev/null || true)
+          if [ -z "$EV_TARGET" ] || ! gh api "repos/$EVIDENCE_REPO/commits/$EV_TARGET" >/dev/null 2>&1; then
+            echo "COULD-NOT-RUN: no commit could be read in $EVIDENCE_REPO, so this release would point at nothing"; exit 3
+          fi
+          if ! GH_TOKEN="$PICK" gh release create "$TAG" -R "$EVIDENCE_REPO" --target "$EV_TARGET" \
                  --title "REDLINE language frames, run $GITHUB_RUN_ID" \
                  --notes "Frames from the REDLINE language run, $GITHUB_RUN_ID on $GITHUB_SHA. A DEBUG build from $(cat source-sha.txt 2>/dev/null || echo 'the source commit named above'), not a shipped artifact. Private on purpose." \
                  >/tmp/evidence-release.log 2>&1; then

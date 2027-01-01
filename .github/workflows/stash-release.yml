@@ -562,7 +562,7 @@ jobs:
             # updater reads it by tag, so a release created empty answers "no update.json" for as long as the next
             # call takes. A draft is not the answer here - a draft is invisible to that read - so the file goes on
             # in the same operation that creates it.
-            gh release create stash-channel -R "$GITHUB_REPOSITORY" --title "STASH update channel" \
+            gh release create stash-channel -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "STASH update channel" \
               --notes "Pointer release. The STASH updater reads update.json here by tag." --latest=false update.json
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether stash-channel exists, so nothing was created and update.json was not uploaded"; exit 3

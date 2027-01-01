@@ -141,7 +141,7 @@ jobs:
             set -e
             case $verdict in
               0) echo "PASS: $tag exists; the upload below goes to it"; return 0 ;;
-              4) echo "PASS: $tag is absent, so it is created now"; gh release create "$tag" $R "$@" ;;
+              4) echo "PASS: $tag is absent, so it is created now"; gh release create "$tag" $R --target "$GITHUB_SHA" "$@" ;;
               *) echo "FAIL: could not read whether $tag exists (release-exists.sh exited $verdict), so nothing was created. A release that cannot be checked for is how one tag ends up carrying two."; exit 1 ;;
             esac
           }

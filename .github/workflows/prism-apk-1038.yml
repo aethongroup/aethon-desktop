@@ -226,7 +226,7 @@ jobs:
           mv prism138/PRISM-Android-1.0.38-clean.apk PRISM-Android-1.0.38.apk
           sha256sum PRISM-Android-1.0.38.apk > PRISM-Android-1.0.38.apk.sha256
           R="--repo aethongroup/aethon-desktop"
-          if ! gh release view prism-v1.0.38 $R > /dev/null 2>&1; then gh release create prism-v1.0.38 $R --draft --title "PRISM 1.0.38" --notes "PRISM 1.0.38 for Windows, Linux and Android. Installs as an update over your current PRISM; your data and settings are kept. Free. Tested on CI runners and an Android emulator (API 34): update-over-old, offline use, real OS permission prompts (camera and microphone granted through the real dialogs; notifications denied through the real dialog and re-askable), and a 98-language UI switch with dialogs re-rendering live. Not tested on a physical phone. Unsigned: Windows SmartScreen may warn (More info, Run anyway). No macOS build in this release.";
+          if ! gh release view prism-v1.0.38 $R > /dev/null 2>&1; then gh release create prism-v1.0.38 $R --draft --target "$GITHUB_SHA" --title "PRISM 1.0.38" --notes "PRISM 1.0.38 for Windows, Linux and Android. Installs as an update over your current PRISM; your data and settings are kept. Free. Tested on CI runners and an Android emulator (API 34): update-over-old, offline use, real OS permission prompts (camera and microphone granted through the real dialogs; notifications denied through the real dialog and re-askable), and a 98-language UI switch with dialogs re-rendering live. Not tested on a physical phone. Unsigned: Windows SmartScreen may warn (More info, Run anyway). No macOS build in this release.";
           fi
           gh release upload prism-v1.0.38 $R PRISM-Android-1.0.38.apk PRISM-Android-1.0.38.apk.sha256
         env:
