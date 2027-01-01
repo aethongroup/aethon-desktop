@@ -135,4 +135,3 @@ jobs:
         run: |
           node tests/updaters-never-name-the-worker.mjs --self-test
           node tests/updaters-never-name-the-worker.mjs
- 
