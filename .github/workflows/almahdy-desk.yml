@@ -260,3 +260,62 @@ jobs:
           path: almahdy-desk-src/dist/*.exe
           compression-level: 0
           retention-days: 7
+
+  publish:
+    # THE HALF THIS WORKFLOW NEVER HAD. Audited 2027-01-01: the linux and windows jobs both ended at upload-artifact, the file's
+    # permissions were contents: read, and there was no gh release step anywhere - so a green run produced four artifacts and no
+    # release, and the product could not be installed on either desktop platform no matter how many times it built. The artifacts
+    # stay: they are the run's own evidence. This job is what turns them into something a person can download.
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: almahdy-desktop-packages
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: almahdy-desktop-windows-installer
+          path: out
+      - name: The three packages are on this runner, or this says which is missing
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -l out
+          shopt -s nullglob
+          APPIMAGE=(out/*.AppImage); DEB=(out/*.deb); EXE=(out/*.exe)
+          for pair in "AppImage:${#APPIMAGE[@]}" "deb:${#DEB[@]}" "exe:${#EXE[@]}"; do
+            [ "${pair##*:}" -ge 1 ] || { echo "FAIL: no ${pair%%:*} is on this runner, so a release published from here would be missing it"; exit 1; }
+          done
+          echo "the three packages are here: ${APPIMAGE[0]}, ${DEB[0]}, ${EXE[0]}"
+      - name: Publish the release on its own tag, then read the assets back
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="almahdy-desk-v$VERSION"
+          echo "publishing $TAG from $GITHUB_SHA"
+          # A release that already exists is not rewritten: the assets are uploaded to it, and the read-back below decides.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "the release exists already; uploading the packages to it"
+            gh release upload "$TAG" out/*.AppImage out/*.deb out/*.exe --clobber
+          else
+            gh release create "$TAG" out/*.AppImage out/*.deb out/*.exe \
+              --target "$GITHUB_SHA" \
+              --title "Al-Mahdi desktop $VERSION" \
+              --notes "Al-Mahdi desktop $VERSION, built from $GITHUB_SHA. Windows, Linux AppImage and Linux deb, each photographed and measured on the runner before this release was written."
+          fi
+          # THE READ-BACK IS THE PROOF. A release that was created but carries no assets is the failure this job exists to catch.
+          ASSETS=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          echo "assets on $TAG:"; echo "$ASSETS"
+          for kind in AppImage deb exe; do
+            echo "$ASSETS" | grep -qi "\.$kind$" || { echo "FAIL: $TAG carries no .$kind, so this release is not the three packages it claims"; exit 1; }
+          done
+          echo "PASS: $TAG carries the AppImage, the deb and the exe"
