@@ -66,3 +66,23 @@ dispatch at all. So the entry point runs today from a shell holding a token that
 inside CI with no hand press means the legs become reusable workflows (`workflow_call`, as
 `release-payload.yml` already is) and the entry point calls them instead of dispatching them. That is the next
 cut, and it is the one that makes "no hand dispatch at all" true rather than nearly true.
+
+## The chain was born broken, and how it was caught
+
+5f99d320 made the four legs callable and put a bare `workflow_call:` immediately above the real block in every
+one of them. GitHub refuses a file that carries a key twice before it schedules anything, so each leg's runs
+after that point had zero jobs and said only "no jobs were run" - a leg that cannot start, reported as a leg
+that did not start.
+
+`chain-callable.test.sh`, the check written to prove the legs were still callable, reported all four OK on that
+tree. It read them with `yaml.safe_load`, which keeps the last duplicate and returns a mapping that looks
+perfect, so the check asked "does this parse?" when the question is "will GitHub run this?". Its loader now
+refuses a repeated key and names its line, and `.github/workflows/chain-callable.yml` runs it whenever one of
+the files it reads changes, planting the same duplicate into a copy first so the refusal is seen before the tree
+is judged.
+
+The duplicate was also caught at 17:46 by the repo-wide lint in hygiene-checks - step "No workflow file carries
+the same key twice" failed on that push and named all four files - and the tree stayed broken anyway, because
+that workflow is red on every push for other reasons and a red lane gets no reader. Two lessons worth more than
+the four deleted lines: a check nobody wires up is a comment, and a correct check inside a permanently red
+workflow is a comment with a log.

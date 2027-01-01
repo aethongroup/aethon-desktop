@@ -25,6 +25,39 @@ no() { echo "  FAIL $1"; fail=$((fail+1)); }
 python3 - "$repo" <<'PY'
 import sys, yaml, os, json
 repo = sys.argv[1]
+
+# A DOCUMENT WITH A REPEATED KEY IS NOT A DOCUMENT GITHUB WILL RUN, and the plain safe loader does not say so: it
+# keeps the last duplicate and hands back a mapping that looks perfect. Measured 2027-01-01 on 5f99d320, the commit
+# that made the legs callable: it put a bare "workflow_call:" immediately above the real block in all four legs, so
+# every run of them scheduled zero jobs - and this file, written to prove the legs were still callable, reported
+# "parses with workflow_dispatch and workflow_call" for all four. The check asked "does this parse?" when the
+# question is "will GitHub run this?". So the loader refuses a repeated key instead of quietly keeping one.
+class StrictLoader(yaml.SafeLoader):
+    pass
+
+def _mapping_without_repeats(loader, node, deep=False):
+    seen = {}
+    for key_node, _value_node in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        try:
+            repeat = key in seen
+        except TypeError:          # an unhashable key is a different refusal, made by the mapping itself
+            continue
+        if repeat:
+            raise yaml.constructor.ConstructorError(
+                "while constructing a mapping", node.start_mark,
+                "a key repeats: %r at line %d (first at line %d). GitHub keeps the last one and refuses the "
+                "file, so a workflow with a repeated key schedules no jobs at all"
+                % (key, key_node.start_mark.line + 1, seen[key] + 1),
+                key_node.start_mark)
+        seen[key] = key_node.start_mark.line
+    return yaml.SafeLoader.construct_mapping(loader, node, deep=deep)
+
+StrictLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _mapping_without_repeats)
+
+def load(path):
+    with open(path) as fh:
+        return yaml.load(fh, Loader=StrictLoader)
 fails = []
 def ok(m): print("  ok   %s" % m)
 def bad(m): print("  FAIL %s" % m); fails.append(m)
@@ -44,7 +77,7 @@ docs = {}
 for f, baseline in LEGS.items():
     p = os.path.join(repo, '.github/workflows/%s.yml' % f)
     try:
-        d = yaml.safe_load(open(p))
+        d = load(p)
     except Exception as e:
         bad("%s does not parse: %s" % (f, e)); continue
     on = d.get(True) or d.get('on')
@@ -86,13 +119,13 @@ cp = os.path.join(repo, CALLER)
 if not os.path.exists(cp):
     bad("%s is missing" % CALLER)
 else:
-    c = yaml.safe_load(open(cp))
+    c = load(cp)
     jobs = c['jobs']
     uses = {j: v['uses'].split('/')[-1].replace('.yml', '') for j, v in jobs.items() if 'uses' in v}
     # release-payload.yml was already callable before this change, so it is allowed by name - and only it.
     for j, leg in uses.items():
         if leg == 'release-payload':
-            rp = yaml.safe_load(open(os.path.join(repo, '.github/workflows/release-payload.yml')))
+            rp = load(os.path.join(repo, '.github/workflows/release-payload.yml'))
             ron = rp.get(True) or rp.get('on')
             if 'workflow_call' not in ron:
                 bad("%s calls release-payload, which does not accept workflow_call" % j); continue

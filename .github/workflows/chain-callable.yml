@@ -1,0 +1,98 @@
+name: The four desk legs are callable, and calling them did not change them
+# THE CHAIN WAS BORN BROKEN, AND THE CHECK THAT SHOULD HAVE SAID SO ASKED THE WRONG QUESTION.
+#
+# 5f99d320 (2027-01-01 17:46Z) made the four CORTEX desk legs reusable workflows so the release chain could call
+# them instead of dispatching them. It put a bare `workflow_call:` immediately above the real block in all four
+# legs. GitHub refuses a file carrying a key twice, before scheduling anything, so every run of those legs since
+# scheduled zero jobs and said only "no jobs were run".
+#
+# tools/release/chain-callable.test.sh existed to prove the legs were still callable, and it reported all four
+# OK on that tree: it parsed them with yaml.safe_load, which keeps the last duplicate and hands back a mapping
+# that looks perfect. It asked "does this parse?" when the question is "will GitHub run this?". The loader now
+# refuses a repeated key and names its line, and this workflow runs it on every change to any of the files it
+# reads - because until now nothing referenced it at all, so it only ran when a person ran it by hand, which
+# means it was never a check.
+#
+# The duplicate itself was also caught at 17:46 by the repo-wide lint in hygiene-checks (tools/ci/
+# lint-workflow-duplicate-keys.py, step "No workflow file carries the same key twice") and the tree stayed
+# broken anyway, because that workflow is red on every push for other reasons and nobody reads a permanently
+# red lane. That is why this check gets its own lane rather than another step in that one: a guard whose verdict
+# lands in a red pile is a guard nobody has.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cortex-desk-584.yml'
+      - '.github/workflows/cortex-desk-linux.yml'
+      - '.github/workflows/cortex-desk-mac.yml'
+      - '.github/workflows/cortex-desk-publish.yml'
+      - '.github/workflows/release-chain.yml'
+      - '.github/workflows/release-payload.yml'
+      - 'tools/release/chain-callable.test.sh'
+      - '.github/workflows/chain-callable.yml'
+  pull_request:
+    paths:
+      - '.github/workflows/cortex-desk-584.yml'
+      - '.github/workflows/cortex-desk-linux.yml'
+      - '.github/workflows/cortex-desk-mac.yml'
+      - '.github/workflows/cortex-desk-publish.yml'
+      - '.github/workflows/release-chain.yml'
+      - '.github/workflows/release-payload.yml'
+      - 'tools/release/chain-callable.test.sh'
+      - '.github/workflows/chain-callable.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  callable:
+    name: Callable, unchanged, and the check can see a repeated key
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: The parser the check reads the legs with
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet --disable-pip-version-check pyyaml
+          python3 -c 'import yaml; print("yaml", yaml.__version__)'
+      # A GUARD THAT HAS NEVER BEEN SEEN TO FAIL IS A GUARD NOBODY HAS. So the check is run first against a copy
+      # of the workflows carrying the exact break this lane was born with, which it must refuse and must refuse
+      # by naming the repeated key; only then is it trusted to judge the tree.
+      - name: The check refuses a leg with a repeated workflow_call, before it judges the tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          mkdir -p "$tmp/tree/.github/workflows" "$tmp/tree/tools/release"
+          cp -a .github/workflows/. "$tmp/tree/.github/workflows/"
+          cp -a tools/release/chain-callable.test.sh "$tmp/tree/tools/release/"
+          python3 - "$tmp/tree/.github/workflows/cortex-desk-mac.yml" <<'PY'
+          import sys
+          p = sys.argv[1]
+          lines = open(p).read().split('\n')
+          i = next(n for n, l in enumerate(lines) if l.rstrip() == '  workflow_call:')
+          lines.insert(i, '  workflow_call:')          # the bare one 5f99d320 put above the real block
+          open(p, 'w').write('\n'.join(lines))
+          print("planted a repeated workflow_call at line %d of the copy" % (i + 1))
+          PY
+          if bash "$tmp/tree/tools/release/chain-callable.test.sh" > "$tmp/planted.txt" 2>&1; then
+            echo "FAIL: the check passed a leg carrying a repeated workflow_call that was planted on purpose, so it cannot see the break it exists for"
+            cat "$tmp/planted.txt"
+            exit 1
+          fi
+          grep -q "a key repeats: 'workflow_call'" "$tmp/planted.txt" || {
+            echo "FAIL: the check refused the planted leg, but not by naming the repeated key, so it may be refusing for another reason"
+            cat "$tmp/planted.txt"
+            exit 1
+          }
+          echo "the check refuses a repeated workflow_call and names the key:"
+          grep -E "a key repeats" "$tmp/planted.txt" | head -4
+      - name: Every leg is callable, its inputs are the dispatch inputs, and no step was lost
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/release/chain-callable.test.sh
