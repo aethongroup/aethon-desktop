@@ -486,7 +486,14 @@ jobs:
             --note 'the site build this package was synced from, recorded by tools/release/desk-copy.mjs in cortex/desk-src/app/PAYLOAD-STAMP.json and checked against the live site before packaging' \
             --payload "${PAYLOAD_TAG:-}"  --out build-identity-mac.json
           cat build-identity-mac.json
-          gh release upload "$TAG" build-identity-mac.json --repo "$GITHUB_REPOSITORY" --clobber
+          # THE DOCUMENT CARRIES A CHECKSUM LIKE EVERY OTHER ASSET. Every file on a release is served through the
+          # download route, and a file with no .sha256 beside it is a route that answers null - which the windows
+          # leg's own check refuses by name: "build-identity-mac.json was published without a checksum, so its
+          # download route serves null" (measured 2027-01-01, run 53128295968, on the first cut that had all three
+          # platforms on one draft). The identity document is an asset like any other, so it gets a sidecar.
+          sha256sum build-identity-mac.json > build-identity-mac.json.sha256
+          cat build-identity-mac.json.sha256
+          gh release upload "$TAG" build-identity-mac.json build-identity-mac.json.sha256 --repo "$GITHUB_REPOSITORY" --clobber
           # Read it back, because an upload that exits 0 is the client's word. Three answers, three sentences:
           # present is a pass, absent after 60s is a FAIL, and a release this step cannot read is COULD-NOT-RUN -
           # a gate that goes quiet when it cannot look is the shape this repository keeps paying for.
