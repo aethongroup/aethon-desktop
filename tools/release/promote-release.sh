@@ -101,7 +101,39 @@ else
       rc=3
       continue
     fi
-    bash "$HERE/require-device-gate.sh" "$TAG" "$ASSET" "$SHA" || rc=$?
+    # THE REQUIREMENT IS SCOPED PER PRODUCT, AGAINST A TABLE A PERSON READS. Measured 2027-01-01: only
+    # record-device-gate.sh writes a marker and only lucid-device-gate.yml calls it, so every APK cut from a tree
+    # at or after 4329aa57 refused to publish - and the refusal told the operator to dispatch a LUCID workflow
+    # that does not apply to their product. A product is listed in device-gate-products.json when its own gate
+    # writes markers, and not before; a product that is not listed promotes, and its body says in words that no
+    # device gate exists for it, so a reader can tell "no gate exists" from "the gate passed".
+    FAMILY=${TAG%-v*}
+    PRODUCT=$(bash "$HERE/feed-target-for-family.sh" "$FAMILY" 2>/dev/null | awk '{print $1}')
+    SCOPE=$(python3 - "$HERE/device-gate-products.json" "${PRODUCT:-}" <<'SCOPE_PY'
+import json, sys
+try:
+    listed = json.load(open(sys.argv[1])).get("products", [])
+except Exception:
+    print("unreadable"); raise SystemExit
+print("gated" if sys.argv[2] and sys.argv[2] in listed else ("ungated" if sys.argv[2] else "unknown"))
+SCOPE_PY
+)
+    case "$SCOPE" in
+      gated) bash "$HERE/require-device-gate.sh" "$TAG" "$ASSET" "$SHA" || rc=$? ;;
+      ungated)
+        NOTE="no device gate: this product has no device gate, so no gate reported on these bytes ($ASSET)."
+        BODY=$(gh release view "$TAG" --repo "$REPO" --json body --jq .body 2>/dev/null || true)
+        case "$BODY" in
+          *"$NOTE"*) echo "the body already says this product has no device gate" ;;
+          *) printf '%s\n\n%s\n' "$BODY" "$NOTE" > /tmp/no-gate-body.md
+             gh release edit "$TAG" --repo "$REPO" --notes-file /tmp/no-gate-body.md >/dev/null 2>&1 \
+               && echo "the release body now says this product has no device gate, and names the asset" \
+               || { echo "COULD-NOT-RUN: the body could not be written to say this product has no device gate, so a reader could not tell that from a pass"; rc=3; } ;;
+        esac ;;
+      *)
+        echo "REFUSING to publish: the product this tag names could not be read from the tag (family $FAMILY, product '${PRODUCT:-none}'), so whether a device gate applies to it was not established. Nothing is published."
+        rc=1 ;;
+    esac
   done <<< "$APK_LINES"
   if [ "$rc" -ne 0 ]; then
     echo "REFUSED: $TAG was not made public. The device gate's verdict on its APK is above (exit $rc)."

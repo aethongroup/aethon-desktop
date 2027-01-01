@@ -1,0 +1,7 @@
+{
+  "_note": "The products whose APK releases must carry a device-gate verdict on the exact bytes before they publish. A product is listed here when its own gate writes markers onto the release it measured - record-device-gate.sh is the only writer and lucid-device-gate.yml is the only caller today - and NOT BEFORE, and never by inference. A product that is not here promotes without a marker, and its release body says so in words, so a reader can tell 'no device gate exists for this product' from 'the device gate passed'.",
+  "_expiry": "This list is a scoped exception with a date, not a permanent shape. The end state: the device gate can measure a DRAFT's asset, so the verdict exists before the publish instead of after it; once it can, the requirement goes back to universal and every product is listed here. Measured 2027-01-01: promote-release.sh at 4329aa57 requires the marker for every APK, and only LUCID can produce one, so every other product's APK cut from a tree at or after that commit refuses to publish with a sentence telling the operator to dispatch a LUCID workflow.",
+  "products": [
+    "lucid"
+  ]
+}
