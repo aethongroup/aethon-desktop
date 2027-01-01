@@ -1,0 +1,107 @@
+name: Fleet verdict
+
+# ONE PAGE THAT ANSWERS "IS THE FLEET HONEST", from the checks that until now had no home.
+#
+# Why this exists. route-freshness, the served-files read-back and the feed's row digests each ran somewhere,
+# and each wrote its verdict into the step summary of a run nobody opens. On 2026-12-31 the published document
+# was fifteen hours old while every one of those runs was correct about the tree it was handed, and the only
+# reason anyone knows is that a person went looking. A verdict nobody reads is not a verdict.
+#
+# So: one issue, open while anything is red, closed when everything is green, and its FIRST LINE is the age of
+# the last published document - a number in hours with its limit beside it, not a check result, because that
+# one number would have told the story of those fifteen hours on its own.
+#
+# Each check writes two lines to /tmp/verdict/<name>.txt: a state (green, red or could-not-measure) and one
+# sentence saying why. A check that writes nothing is reported as could-not-measure, never as green.
+on:
+  schedule:
+    # Hourly, at a minute nothing else uses. A verdict that runs on the hour every hour is the point: the
+    # failure mode this exists for is a check that is right and unread.
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: fleet-verdict
+  cancel-in-progress: false
+
+jobs:
+  verdict:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The age of the last published document, first
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/verdict
+          code=$(curl -sS -o /tmp/versions.json -w '%{http_code}' --max-time 30 https://datum-dl.pages.dev/versions.json || true)
+          if [ "$code" != "200" ]; then
+            printf 'could-not-measure\nthe live document answered %s, so its age could not be read\n' "$code" > /tmp/verdict/age.txt
+            exit 0
+          fi
+          python3 - > /tmp/verdict/age.txt <<'PY'
+          import datetime, json
+          d = json.load(open('/tmp/versions.json'))
+          gen = datetime.datetime.fromisoformat(d['generated'].replace('Z', '+00:00'))
+          now = datetime.datetime.now(datetime.timezone.utc)
+          hours = (now - gen).total_seconds() / 3600.0
+          limit = 26.0
+          if d.get('staleAfter'):
+              st = datetime.datetime.fromisoformat(d['staleAfter'].replace('Z', '+00:00'))
+              limit = max(0.0, (st - gen).total_seconds() / 3600.0)
+          print('green' if hours <= limit else 'red')
+          print('the published document is %.1f h old (generated %s), limit %.1f h' % (hours, d['generated'], limit))
+          PY
+
+      - name: The generator is alive
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/verdict
+          rc=0
+          GITHUB_TOKEN="${{ secrets.GITHUB_TOKEN }}" python3 tools/release/route-freshness.py > /tmp/rf.txt 2>&1 || rc=$?
+          line=$(grep -m1 'GENERATOR AGE' /tmp/rf.txt || true)
+          case "$rc" in
+            0) state=green ;;
+            3) state=could-not-measure ;;
+            *) state=red ;;
+          esac
+          printf '%s\n%s\n' "$state" "${line:-route-freshness exited $rc and printed no age line}" > /tmp/verdict/route-freshness.txt
+          tail -3 /tmp/rf.txt || true
+
+      - name: Every row names a file that carries its digest
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/verdict
+          rc=0
+          GITHUB_TOKEN="${{ secrets.GITHUB_TOKEN }}" node tools/release/feed-row-digest.mjs > /tmp/frd.txt 2>&1 || rc=$?
+          line=$(grep -m1 -E 'FEED-ROW-DIGEST|row\(s\):' /tmp/frd.txt || true)
+          case "$rc" in
+            0) state=green ;;
+            3) state=could-not-measure ;;
+            *) state=red ;;
+          esac
+          printf '%s\n%s\n' "$state" "${line:-feed-row-digest exited $rc and printed no summary}" > /tmp/verdict/feed-row-digest.txt
+          tail -3 /tmp/frd.txt || true
+
+      - name: The three web hosts serve the bytes their commits carry
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/verdict
+          # NAMED GAP, NOT A PASS. served-files.mjs needs a reference commit per site, and of the three hosts
+          # only cortex-datum.pages.dev names one in its build.json: nur-bpc.pages.dev names a stamp and a
+          # digest recipe and no commit, and lucid-aethon.pages.dev answers 404 for build.json. Until those two
+          # serve a build.json that names their commit, this leg cannot be run honestly, and a leg that cannot
+          # be run is could-not-measure rather than green.
+          printf 'could-not-measure\nnur and lucid publish no build.json that names their commit, so the reference for their bytes does not exist yet; cortex is ready\n' > /tmp/verdict/served-files.txt
+
+      - name: One issue, one state
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          node tools/release/fleet-verdict.mjs --dir /tmp/verdict
