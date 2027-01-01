@@ -348,6 +348,7 @@ public class Tests {
         pluralTests();
         refusalTests();
         updaterTests();
+        scheduleTests();
         libraryTests();
         libraryViewTests();
         // 1. file names
@@ -1411,6 +1412,42 @@ public class Tests {
         o.close();
         f.setLastModified(1700000000000L);
         return f;
+    }
+
+    /* SCHEDULED DOWNLOADS: when the next one fires, and how the time is written. The clock times are built
+       through Calendar so the cases hold in whatever zone the suite runs in - a test that hardcoded an epoch
+       would pass in Cairo and fail everywhere else. */
+    static void scheduleTests() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.set(2026, java.util.Calendar.DECEMBER, 30, 10, 0, 0);
+        c.set(java.util.Calendar.MILLISECOND, 0);
+        long tenAm = c.getTimeInMillis();
+
+        long tonight = Schedule.nextFire(tenAm, 22, 30);
+        java.util.Calendar t = java.util.Calendar.getInstance(); t.setTimeInMillis(tonight);
+        ok("schedule-tonight-is-today", t.get(java.util.Calendar.DAY_OF_MONTH) == 30, "day " + t.get(java.util.Calendar.DAY_OF_MONTH));
+        ok("schedule-tonight-is-2230", t.get(java.util.Calendar.HOUR_OF_DAY) == 22 && t.get(java.util.Calendar.MINUTE) == 30,
+           t.get(java.util.Calendar.HOUR_OF_DAY) + ":" + t.get(java.util.Calendar.MINUTE));
+
+        c.set(2026, java.util.Calendar.DECEMBER, 30, 23, 0, 0);
+        long elevenPm = c.getTimeInMillis();
+        long morning = Schedule.nextFire(elevenPm, 7, 0);
+        java.util.Calendar m = java.util.Calendar.getInstance(); m.setTimeInMillis(morning);
+        ok("schedule-passed-time-rolls-to-tomorrow", m.get(java.util.Calendar.DAY_OF_MONTH) == 31, "day " + m.get(java.util.Calendar.DAY_OF_MONTH));
+        ok("schedule-morning-is-0700", m.get(java.util.Calendar.HOUR_OF_DAY) == 7 && m.get(java.util.Calendar.MINUTE) == 0,
+           m.get(java.util.Calendar.HOUR_OF_DAY) + ":" + m.get(java.util.Calendar.MINUTE));
+        eq("schedule-minutes-until-tomorrow-morning", String.valueOf(Schedule.minutesUntil(elevenPm, morning)), "480");
+
+        long exactly = Schedule.nextFire(tenAm, 10, 0);
+        ok("schedule-a-time-equal-to-now-is-tomorrow-not-now", exactly > tenAm, "returned " + (exactly - tenAm) + " ms after now");
+
+        int[] hm = new int[2];
+        ok("schedule-parses-9-5", Schedule.parse("9:5", hm) && hm[0] == 9 && hm[1] == 5, hm[0] + ":" + hm[1]);
+        eq("schedule-writes-two-digits", Schedule.label(9, 5), "09:05");
+        ok("schedule-refuses-24-00", !Schedule.parse("24:00", hm), "24:00 was accepted");
+        ok("schedule-refuses-a-word", !Schedule.parse("later", hm), "a word was accepted");
+        ok("schedule-refuses-empty", !Schedule.parse("", hm), "an empty string was accepted");
+        eq("schedule-minutes-until-past-is-zero", String.valueOf(Schedule.minutesUntil(tenAm, tenAm - 5000)), "0");
     }
 
     static void libraryTests() throws Exception {

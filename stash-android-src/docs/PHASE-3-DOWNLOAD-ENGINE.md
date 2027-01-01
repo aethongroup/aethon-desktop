@@ -3,9 +3,9 @@
 His words (2026-12-17, section 05 of the STASH 2.0 prompt): *"Develop the existing downloader into a highly
 reliable download engine."* Sixteen capabilities, six download profiles, nine requirements, four constraints.
 
-**Status: PARTIAL.** Thirteen of the sixteen capabilities are implemented and unit-tested; one is absent; and
-the ones that matter most to a person — an audio download, a playlist, a batch — have code but no measured run
-on a device or emulator. This document exists because the phase had no definition of done, which is how a
+**Status: PARTIAL.** All sixteen capabilities now have an implementation. What is missing is measurement: the
+ones that matter most to a person — an audio download, a playlist, a batch, and a scheduled download actually
+firing — have code and unit tests and no measured run on a device or emulator. This document exists because the phase had no definition of done, which is how a
 phase becomes unclosable: every status below names the measurement that would close it, so "done" is a thing
 someone can check rather than a thing someone remembers.
 
@@ -31,7 +31,7 @@ assumed from the code.
 | 10 | Pause and resume | A killed download resumes from its bytes, not from zero | MET (unit, 15 refs) — `.part`/`.ytdl` preserved and the saved task gets the same path | `Resume.java` |
 | 11 | Retry policies | Permanent failures are never retried; transient ones are, with a stated ceiling | MET (unit, 11 refs) — `MAX_ATTEMPTS = 3`, permanent list named | `RetryPolicy.java` |
 | 12 | Priority queue | The order tasks run in is the stored priority, not the order they were added | MET (unit, 12 refs) | `QueueOrder.java` |
-| 13 | Scheduled downloads | A download scheduled for a later time starts without the app open and survives a process death | **ABSENT** — no `AlarmManager`, `WorkManager` or `JobScheduler` anywhere in `app/src` | — |
+| 13 | Scheduled downloads | A download scheduled for a later time starts without the app open and survives a process death | PARTIAL — implemented 2026-12-30, never observed firing | `Schedule`, `Alarms`, `ScheduleReceiver`, `BootReceiver`, `FormatSheet` (long press), `QueueScreen` (the row says its time) |
 | 14 | Download history | Finished and failed downloads are recorded and readable | MET (unit, 11 refs) | `History.java` |
 | 15 | Duplicate detection | A second tap on the same link in the same format does not queue twice; a different format is allowed; a failed task can be retried by hand | MET (unit, 10 refs) | `Dedupe.java` |
 | 16 | Error diagnostics | A failure says which kind it is, in words a person can read, in their language | MET (unit, 21 refs; the gate prints the kind) | `Diagnosis.java`, `ErrorText.java` |
@@ -85,11 +85,12 @@ the engine's ffmpeg performs it, and that the app itself ships no transcoder.
 
 ## What is left before Phase 3 can be called done
 
-1. **Scheduled downloads do not exist.** This is the one absent capability. Done means: a download scheduled
-   for a later time starts with the app closed and still starts after the process is killed and the device
-   rebooted — one measured row, plus its permission story on Android 13+ (`SCHEDULE_EXACT_ALARM`).
-2. **Five capabilities have code and no measurement**: audio downloads, playlist processing, batch processing,
-   metadata extraction, and quality/format selection on a real source. Each closes with one gate row on a build
+1. **Scheduled downloads exist and have never been observed firing.** Done means one measured row: a download
+   scheduled two minutes ahead starts with the app closed, and a second one scheduled before a reboot still
+   starts after it. The alarm is deliberately inexact (`setAndAllowWhileIdle`, about a ten-minute window) so it
+   needs no exact-alarm permission; the row must state that window rather than promise the minute.
+2. **Four capabilities have code and no measurement**: audio downloads, playlist processing, batch processing,
+   and metadata extraction; quality/format selection is unit-tested and unmeasured on a real source. Each closes with one gate row on a build
    that carries this code, using the existing inputs (`audio_url`, a playlist link, a two-item batch).
 3. **One measurement per claimed source**, or the claim narrows to the sources measured. His rule is explicit:
    no source is claimed without a successful test.
@@ -109,3 +110,18 @@ many sources the app claims, and it is his to make if the measurement is not ava
 - The arm64 file has never been launched by us: no hosted runner can boot an arm64 Android guest (run
   52591063842, `HVF error: HV_UNSUPPORTED`). That is a fact about the machine, not about this phase, but any
   phase whose features are native-code-adjacent inherits it.
+
+## The gate row scheduled downloads needs
+
+The gate already installs, launches and photographs. What it does not do is leave the app alone and come back,
+which is the only thing that can prove a scheduled download:
+
+1. Open a link, long-press a format row, pick a time two minutes ahead.
+2. Assert the queue row reads the scheduled sentence with that time.
+3. Force-stop the app (`adb shell am force-stop com.aethon.stash`) - not background it, kill it.
+4. Wait three minutes (the inexact window is up to ten; a row that fires inside three proves the alarm path,
+   and the row states the window rather than promising the minute).
+5. Assert the file exists and the queue row moved to running or done without the app being opened.
+
+A second pass with `adb reboot` between steps 3 and 4 covers the boot receiver. Until those rows exist, this
+capability is code with unit tests, and the document says so rather than counting it as done.

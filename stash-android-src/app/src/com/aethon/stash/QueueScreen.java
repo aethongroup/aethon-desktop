@@ -105,6 +105,7 @@ public class QueueScreen {
         else if (t.state == Store.DONE) state = L10n.t("queue.done");
         else if (t.state == Store.FAILED) state = L10n.t("queue.failed");
         else if (t.state == Store.STOPPED) state = L10n.t("queue.stopped");
+        else if (t.state == Store.SCHEDULED) state = L10n.t("queue.scheduled", Schedule.label(hourOf(t.startAt), minuteOf(t.startAt)));
         String meta = t.tag + " · " + state;
         if (t.total > 0) meta += " · " + Fmt.bytes(t.total);
         if (t.state == Store.FAILED && t.error != null && t.error.length() > 0) meta += "\n" + FormatSheet.shortErr(t.error);
@@ -229,5 +230,17 @@ public class QueueScreen {
             rows.add(row);
             list.addView(card);
         }
+    }
+
+    private static int hourOf(long atMs) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(atMs);
+        return c.get(java.util.Calendar.HOUR_OF_DAY);
+    }
+
+    private static int minuteOf(long atMs) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(atMs);
+        return c.get(java.util.Calendar.MINUTE);
     }
 }

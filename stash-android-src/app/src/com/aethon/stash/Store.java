@@ -9,6 +9,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 public final class Store {
     public static final int QUEUED = 0, RUNNING = 1, DONE = 2, FAILED = 3, STOPPED = 4;
+    /**
+     * Waiting for its clock time. A scheduled task is a real task in the queue from the moment it is made:
+     * it is stored, it survives a restart, and the row says when it will start - so a person can see it,
+     * cancel it, or move it, rather than trusting an alarm nobody can look at.
+     */
+    public static final int SCHEDULED = 5;
 
     /** Read by the screens and written by the download threads, so a plain list is not safe here. */
     public static final List<Task> tasks = new CopyOnWriteArrayList<Task>();
@@ -39,6 +45,8 @@ public final class Store {
         public volatile int state = QUEUED;
         public volatile String error = "";
         public long created = 0;
+        /** When this task should start, for a task in SCHEDULED. Zero for everything else. */
+        public long startAt = 0;
         /** How many times a failure has been retried by itself, and when the next try may start. */
         public int attempts = 0;
         public long retryAt = 0;
@@ -84,7 +92,7 @@ public final class Store {
                 o.put("format", format); o.put("tag", tag); o.put("container", container);
                 o.put("dir", dir); o.put("base", base); o.put("path", path);
                 o.put("total", total); o.put("pct", (double) pct); o.put("state", state);
-                o.put("error", error); o.put("created", created); o.put("audio", audio);
+                o.put("error", error); o.put("created", created); o.put("audio", audio); o.put("startAt", startAt);
                 o.put("merge", merge); o.put("videoFormat", videoFormat); o.put("audioFormat", audioFormat);
                 o.put("line", line);
                 o.put("attempts", attempts); o.put("retryAt", retryAt); o.put("late", late);
@@ -102,6 +110,7 @@ public final class Store {
             t.path = o.optString("path"); t.total = o.optLong("total");
             t.pct = (float) o.optDouble("pct", 0); t.state = o.optInt("state", QUEUED);
             t.error = o.optString("error"); t.created = o.optLong("created"); t.audio = o.optBoolean("audio", false);
+            t.startAt = o.optLong("startAt", 0);
             t.merge = o.optBoolean("merge", false); t.videoFormat = o.optString("videoFormat");
             t.audioFormat = o.optString("audioFormat"); t.line = o.optString("line");
             t.attempts = o.optInt("attempts", 0); t.retryAt = o.optLong("retryAt", 0); t.late = o.optBoolean("late", false);

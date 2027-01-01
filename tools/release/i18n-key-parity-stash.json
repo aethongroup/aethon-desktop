@@ -9,6 +9,12 @@
    "expires": "2027-02-12",
    "why": "New in Phase 3 on 2026-12-29: diag.host ships in en.properties and ar.properties; the other 96 packs need it written in their language. Until then they read the English sentence, which is a gap and not a translation."
   },
+  "queue.scheduled": {
+    "packs": 96,
+    "class": "keyset_drift",
+    "expires": "2027-02-12",
+    "why": "New in Phase 3 on 2026-12-30, for scheduled downloads: queue.scheduled ships in en.properties and ar.properties; the other 96 packs need it written in their language. Until then they read the English sentence, which is a gap and not a translation."
+  },
   "diag.bytes": {
    "packs": 96,
    "class": "keyset_drift",

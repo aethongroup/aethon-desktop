@@ -66,7 +66,9 @@ public final class Dedupe {
         for (int i = 0; i < tasks.size(); i++) {
             Store.Task t = tasks.get(i);
             if (t == null) continue;
-            if (t.state != Store.QUEUED && t.state != Store.RUNNING) continue;
+            // A scheduled task counts as on its way: the same link scheduled twice would otherwise become
+            // two rows that both fire, and the second one would find the file already written.
+            if (t.state != Store.QUEUED && t.state != Store.RUNNING && t.state != Store.SCHEDULED) continue;
             if (!f.equals(t.format == null ? "" : t.format)) continue;
             if (want.equals(normalize(t.url))) return t.id;
         }

@@ -290,6 +290,19 @@ public class FormatSheet {
         ImageView dl = UI.icon(a, R.drawable.ic_download, Theme.accent(), 22);
         r.addView(dl);
         UI.press(r);
+        // A LONG PRESS ASKS WHEN. The tap is already the fast path and must stay one tap, so scheduling is
+        // the second gesture rather than a second button in a row that is already dense.
+        r.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View v) {
+                java.util.Calendar now = java.util.Calendar.getInstance();
+                new android.app.TimePickerDialog(a, new android.app.TimePickerDialog.OnTimeSetListener() {
+                    public void onTimeSet(android.widget.TimePicker picker, int h, int m) {
+                        queue(a, url, site, title, o, false, Schedule.nextFire(System.currentTimeMillis(), h, m));
+                    }
+                }, now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE), true).show();
+                return true;
+            }
+        });
         r.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 Log.d("STASH", "row tapped: " + o.tag + " fmt=" + o.format);
@@ -309,6 +322,16 @@ public class FormatSheet {
 
     /** late: the link's title is not known yet (a pasted batch) and is read just before its download starts. */
     public static Store.Task queue(MainActivity a, String url, String site, String title, Plan.Option o, boolean late) {
+        return queue(a, url, site, title, o, late, 0L);
+    }
+
+    /**
+     * fireAt > 0 puts the task in the queue waiting for its clock time instead of starting it now.
+     *
+     * The row is the same row either way: a scheduled download is stored, survives a restart, can be
+     * cancelled like any other, and says when it will start - rather than being an alarm nobody can see.
+     */
+    public static Store.Task queue(MainActivity a, String url, String site, String title, Plan.Option o, boolean late, long fireAt) {
         // A second tap on the same link in the same format is the same download, not another one. The
         // queue keeps a row per tap otherwise, and two engine processes write into the same file.
         String already = Dedupe.match(url, o.format, Store.tasks);
@@ -349,9 +372,30 @@ public class FormatSheet {
         }
         t.base = uniqueBase(dir, base, t.id);
         t.created = System.currentTimeMillis();
+        if (fireAt > 0) {
+            t.state = Store.SCHEDULED;
+            t.startAt = fireAt;
+            Store.add(t);
+            Store.save();
+            Alarms.set(a, t.id, fireAt);
+            a.toast(L10n.t("queue.scheduled", Schedule.label(hourOf(fireAt), minuteOf(fireAt))));
+            return t;
+        }
         Store.add(t);
         DownloadService.start(a, t.id);
         return t;
+    }
+
+    private static int hourOf(long atMs) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(atMs);
+        return c.get(java.util.Calendar.HOUR_OF_DAY);
+    }
+
+    private static int minuteOf(long atMs) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(atMs);
+        return c.get(java.util.Calendar.MINUTE);
     }
 
     static String uniqueBase(File dir, String base) {
