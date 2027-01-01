@@ -1074,19 +1074,26 @@ if (process.argv.includes('--self-test')) {
   }
   // Planted cases, each one of the rules or of the "cannot be compared" answer.
   const failures = [];
-  /* THE WITHDRAWAL CHECK MUST ASK THE PLATFORM'S REPOSITORY. A tag that lives in a product's second
-     repository answers 404 in its default one, and the pass that declares a release withdrawn read that 404
-     as "the release is gone" - measured 2027-01-01: majlis/android was marked withdrawn on every generation
-     and the row stepped back to a build that had been pulled. This case reads the pass's own call, because the
-     pass itself needs a network and the defect was one missing argument at the call site. */
+  /* NO REPOSITORY LOOKUP IN THIS FILE MAY DROP THE PLATFORM. repoOf takes a product and a platform, and
+     four sites here passed only the product: the pass that declares a release withdrawn, the set of tags a
+     carry-forward reads, the visibility marking, and the /dl rule writer. For a product whose packages live
+     in more than one repository each of them asked the default one about a tag that belongs to the other -
+     measured 2027-01-01: MAJLIS's Android row was marked withdrawn on every generation and stepped back to a
+     build that had been pulled, and the /dl rule pointed into the wrong repository. This case reads the file
+     it is running in, because the defect is the call site and the calls themselves need a network. */
   {
-    const self = readFileSync(new URL(import.meta.url), 'utf8');
-    const call = self.match(/const repo = repoOf\(product[^)]*\);/);
-    if (call && /repoOf\(product, os\)/.test(call[0])) {
-      console.log('PASS: the withdrawal pass asks the platform\'s repository for the tag it is judging');
+    const text = readFileSync(new URL(import.meta.url), 'utf8');
+    /* The shapes that were wrong, not a bare name: the comment above this case names repoOf(product) in
+       prose and must not count as a call, and a check that cannot tell them apart fails on its own note. */
+    const wrong = [
+      [/= repoOf\(product\);/, 'a row is resolved for the product\'s default repository'],
+      [/directHref\(repoOf\(product\),/, 'the /dl rule is written for the product\'s default repository'],
+      [/feeds\[repoOf\(product\)\]/, 'the release list a carry-forward reads is the product\'s default repository\'s'],
+    ].filter(([re]) => re.test(text)).map(([, why]) => why);
+    if (!wrong.length) {
+      console.log('PASS: every repository lookup in this file names the platform it is resolving for');
     } else {
-      failures.push('withdrawal: the pass that declares a release withdrawn asks ' + (call ? call[0] : 'no repository at all') +
-        ' - a tag that lives in the platform\'s repository answers 404 in the product\'s default one, and a live release is marked withdrawn');
+      failures.push('withdrawal: ' + wrong.length + ' repository lookup(s) in this file drop the platform - ' + wrong.join('; ') + ' - so a tag that lives in the platform\'s own repository is looked for in the product\'s default one, and a live release can be marked withdrawn or carried forward from the wrong list');
     }
   }
   /* Say which file is running. Until this line existed, `--self-test` here printed six release-window cases
@@ -5515,8 +5522,12 @@ function carryForwardRows() {
   let carried = 0;
   for (const product of Object.keys(PRODUCTS)) {
     const prevRows = (((previousFeed.products || {})[product] || {}).platforms) || {};
-    const readTags = new Set(((feeds[repoOf(product)] || []).map((rel) => rel.tag_name)));
     for (const os of PLATFORMS) {
+      /* THE TAGS THIS RUN READ FOR THIS PLATFORM, from the repository that owns them. Read once per
+         product it asked the product's default repository, so a platform whose packages live elsewhere
+         looked like it had read nothing - and the row the live feed carries was then carried forward
+         even when the pages read did name a newer release. */
+      const readTags = new Set(((feeds[repoOf(product, os)] || []).map((rel) => rel.tag_name)));
       const r = resolved[product] && resolved[product][os];
       if (!r || r.ok) continue;
       if ((AVAILABILITY[product] || {})[os]) continue;   // a declared withdrawal is a decision, never overridden
@@ -6906,9 +6917,12 @@ console.log(`row urls: ${assetRows} name the release asset (what an updater fetc
 // unreadable visibility answer, why, and that they claim nothing about the repo - rather than a table
 // that was never written, which told a reader nothing about any row.
 for (const product of Object.keys(all)) {
-  const repo = repoOf(product);
-  if (!visibilityUnknownRepos.has(repo)) continue;
   for (const os of Object.keys(all[product].platforms || {})) {
+    /* THE ROW'S REPOSITORY IS ITS PLATFORM'S, not the product's default: a product whose packages live in
+       two repositories has two answers to "can this be read without our token", and marking every row from
+       the default one would either hide a public row or claim one we cannot see. */
+    const repo = repoOf(product, os);
+    if (!visibilityUnknownRepos.has(repo)) continue;
     all[product].platforms[os].visibility = 'unknown';
     all[product].platforms[os].visibilityReason = `the visibility of ${repo} could not be read (${visibilityUnknownReason[repo]}) and no cached answer exists, so this row does not claim the repo is public`;
   }
@@ -8491,7 +8505,7 @@ if (EMIT_PAIR_RULES) {
       const row = platforms[os];
       if (!row || typeof row !== 'object' || !row.tag || !row.url) continue;
       if (haveRule.has(`${product}/${os}`)) continue;
-      const href = directHref(repoOf(product), row.tag, row.file, row) || row.url;
+      const href = directHref(repoOf(product, os), row.tag, row.file, row) || row.url;
       if (!boundTarget(href)) {
         console.log(`/dl/${product}/${os}: the served row names no address that carries the file (${href}), so this pair keeps the catch-all and gets no rule`);
         continue;
