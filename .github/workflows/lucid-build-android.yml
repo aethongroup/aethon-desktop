@@ -115,6 +115,14 @@ on:
 
 jobs:
   android:
+    # THE CUT'S COMMIT, NOT THE RUN'S. With source_sha given, the tree on disk is that commit while
+    # $GITHUB_SHA is the dispatch ref - so every comparison in this job was asking the APK to have been built
+    # from main's tip. Measured 2027-01-01, run 53172365761: the APK correctly said fa4e53b, this job correctly
+    # had fa4e53b on disk, and the attach step refused because $GITHUB_SHA was e5dedc0d - then created the
+    # draft at the wrong target for the same reason. One name, at job scope, used everywhere the commit is
+    # meant. It is set here rather than in each step so no step can be written against the wrong one by habit.
+    env:
+      CUT_SHA: ${{ inputs.source_sha || github.sha }}
     permissions:
       id-token: write
       contents: write
@@ -1159,11 +1167,11 @@ jobs:
                   # build died with "the tag names {...} and could not be removed". Only a 40-hex sha counts.
                   case "$OLDREF" in *[!0-9a-f]*) OLDREF="";; esac
                   [ "${#OLDREF}" -eq 40 ] || OLDREF=""
-                  if [ -n "$OLDREF" ] && [ "$OLDREF" != "$GITHUB_SHA" ]; then
-                    echo "the tag names $OLDREF from the earlier attempt and this build is $GITHUB_SHA; removing the ref so this run's tag-exact.sh can name its own commit"
+                  if [ -n "$OLDREF" ] && [ "$OLDREF" != "$CUT_SHA" ]; then
+                    echo "the tag names $OLDREF from the earlier attempt and this build is $CUT_SHA; removing the ref so this run's tag-exact.sh can name its own commit"
                     # release-mutation: orphan-tag - the same three reads (TC1/TC2/TC3) guard this line, so the ref can only name an earlier attempt of this unpublished draft.
                     gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$TAG" >/dev/null \
-                      || { echo "FAIL: the tag names $OLDREF and could not be removed, so this run cannot make it name $GITHUB_SHA. Nothing was uploaded."; exit 1; }
+                      || { echo "FAIL: the tag names $OLDREF and could not be removed, so this run cannot make it name $CUT_SHA. Nothing was uploaded."; exit 1; }
                   elif [ -n "$OLDREF" ]; then
                     echo "the tag already names this build's commit ($OLDREF); leaving it"
                   fi
@@ -1200,7 +1208,7 @@ jobs:
             # by the shared PAT seven minutes before the run that filled it, and the row that said so was printed
             # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
             bash tools/release/provenance-step.sh "$TAG" --preflight --repo "${GITHUB_REPOSITORY}"
-            gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" --title "LUCID Android ${APK_VERSION}" --notes "LUCID for Android ${APK_VERSION}, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner. It packages web build $PKG_BUILD - that is the build the site serves, and the number to compare if the app's version and the site's ever differ."
+            gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$CUT_SHA" --title "LUCID Android ${APK_VERSION}" --notes "LUCID for Android ${APK_VERSION}, built from payload ${{ inputs.payload_tag }} at commit $CUT_SHA on a GitHub runner. It packages web build $PKG_BUILD - that is the build the site serves, and the number to compare if the app's version and the site's ever differ."
           fi
           # Whatever path created it, the tag must name the commit the APK was built from - exactly, not by
           # containment. A tag that names a later commit labels a range, and a range cannot prove what was
@@ -1216,8 +1224,8 @@ jobs:
             echo "COULD NOT LOOK: /tmp/ident.json carries no commit, so nothing can prove what this APK was built from. Nothing was uploaded."
             exit 3
           fi
-          if [ "$APKCOMMIT" != "$GITHUB_SHA" ]; then
-            echo "FAIL: the APK says it was built from $APKCOMMIT and this job checked out $GITHUB_SHA."
+          if [ "$APKCOMMIT" != "$CUT_SHA" ]; then
+            echo "FAIL: the APK says it was built from $APKCOMMIT and this cut was built from $CUT_SHA."
             echo "      One of the two is not what it claims, so the tag cannot prove what this release carries. Nothing was uploaded."
             exit 1
           fi
@@ -1297,10 +1305,10 @@ jobs:
           # before is gone. This used to write a fresh note over the entire body, which silently deleted the
           # gate's sentence the next time an APK was re-published.
           # --commit as well as --require: the writer refuses a call with no commit since 2026-12-31 13:28Z.
-          bash tools/release/rewrite-body.sh --repo ${{ github.repository }} --tag "$TAG" --commit "$GITHUB_SHA" --require "$GITHUB_SHA" \
-            --line "provenance: LUCID for Android $PKGV, built from payload ${{ inputs.payload_tag }} at commit $GITHUB_SHA on a GitHub runner; packages web build $PKG" \
+          bash tools/release/rewrite-body.sh --repo ${{ github.repository }} --tag "$TAG" --commit "$CUT_SHA" --require "$CUT_SHA" \
+            --line "provenance: LUCID for Android $PKGV, built from payload ${{ inputs.payload_tag }} at commit $CUT_SHA on a GitHub runner; packages web build $PKG" \
             --line "verified: this run read version $PKGV and web build $PKG back out of the APK's own assets/public/version.json, signed it with LUCID's release key, and attached it with sha256 $SHA"
-          echo "the record now names payload ${{ inputs.payload_tag }}, commit $GITHUB_SHA, web build $PKG, sha256 $SHA, and the body was read back whole"
+          echo "the record now names payload ${{ inputs.payload_tag }}, commit $CUT_SHA, web build $PKG, sha256 $SHA, and the body was read back whole"
 
 
       - name: Verify the published APK bytes
@@ -1563,7 +1571,7 @@ jobs:
           #     unreadable) - the job carries on and annotates NOT MEASURED with the reason, so a missing
           #     instrument cannot block a release and cannot pass quietly either
           bash tools/release/provenance-step.sh "${{ inputs.tag }}" --repo "${{ github.repository }}"
-          bash tools/release/name-the-commit.sh "${{ inputs.tag }}" --commit "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --soft-3
+          bash tools/release/name-the-commit.sh "${{ inputs.tag }}" --commit "$CUT_SHA" --repo "$GITHUB_REPOSITORY" --soft-3
       - name: Say plainly that a signed build was kept back
         if: steps.build.outputs.signed == 'release' && inputs.publish != 'true'
         shell: bash
