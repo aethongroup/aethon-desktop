@@ -171,24 +171,12 @@ jobs:
       # The evidence is not uploaded. Nur is not on the public site, and its frames show the library that is the
       # part worth keeping quiet until it launches; an artifact in a public repository is downloadable by anyone.
       # The gate's own assertions decide pass or fail and print the frame names; the frames stay on the runner.
-      # THE FRAMES AND DUMPS THE ROWS JUDGED, SO A RED CAN BE READ AFTERWARDS. Until this existed ev/ lived and
-      # died on the runner: run 53170980446 failed the recents row and the screenshot that would have shown
-      # why - ev/04-recents.png - was gone by the time anyone could look.
-      #
-      # THE NOTE ABOVE SAYS THE FRAMES ARE NOT UPLOADED, because this repository is public and they show the
-      # library. That was written before the directions went live: every screen these frames show is drawn from
-      # the page that is already served at nur-bpc.pages.dev, so they disclose nothing the site does not. It is
-      # kept to one day and it is named for its run, and it is still a public artifact - if the owner wants the
-      # library quiet again, this step goes and the frames stay on the runner.
-      - name: The frames and dumps this run judged
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nur-evidence-${{ github.run_id }}
-          path: ev
-          if-no-files-found: ignore
-          retention-days: 1
-
+      # THE FRAMES ARE NOT UPLOADED, AND THAT IS THE DECISION, NOT AN OVERSIGHT. This repository is public and
+      # these frames show the library. On 1 Jan the gate briefly uploaded them, reasoned that every screen they
+      # show is already served at nur-bpc.pages.dev, and kept it - which was a call that was not the gate's to
+      # make. It was reverted the same evening: the frames go to the owner as attachments from the agent that
+      # read them, and they stay on the runner otherwise. The rows' own readings are in the gate log; the
+      # pictures are sent, not published.
       # THE VERDICT GOES ON THE RELEASE, FOR THE BYTES THIS RUN INSTALLED. promote-release.sh refuses to publish
       # an APK whose release carries no device-gate line (4329aa5781), and until this step only
       # lucid-device-gate.yml wrote one - so every other product's promote would refuse after its own gate had
