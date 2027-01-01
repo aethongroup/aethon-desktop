@@ -1488,7 +1488,7 @@ html[data-theme="light"] .ws .ws-guides i{border-inline-start-color:hsl(var(--h)
    for short and equal rather than exactly the desktop number. Scoped to this breakpoint, so the desktop set
    is untouched by construction and was re-measured at 1440 after the change. */
 @media (max-width:420px){
-  .ws .ws-files,.ws .ws-keys,.ws .ws-acts .btn-sm,.ws .ws-acts .ws-tpl{
+  .ws .ws-files,.ws .ws-acts .btn-sm,.ws .ws-acts .ws-tpl{
     width:96px;min-width:96px;max-width:96px;height:40px;min-height:40px;max-height:40px;
     box-sizing:border-box;padding:0 4px;display:flex;align-items:center;justify-content:center;
     align-self:center;flex:0 0 auto;text-align:center;overflow:hidden;white-space:nowrap}
@@ -3795,3 +3795,57 @@ html[data-theme][data-btns="5"] [class].picbtns [class].btn-sm:active{transform:
    one composition at any screen size. */
 .splash .wm{display:block}
 .splash .wm h1{font-size:clamp(30px,8.5vmin,68px);line-height:1.1}
+
+/* ---------- THE SIZE OF EVERY CONTROL, MEASURED RATHER THAN LOOKED AT ----------
+   «فيه ازرار كتير حجمها غلط وكبير» and «فيه مقاطع ازار حجمها أكبر من جوة المقطع مش نفس المقاس زي صورة الحساب»
+   (2027-01-01, two messages). Every control on الغرفة, المواد, الكود, الإعدادات, المكتبة, تقدمي and الأدوات was
+   measured in the served 1.5.352 at 390x844 and at 1440x900 before a line here was written. These are the
+   disagreements that measurement found. Each rule changes a size; no colour, no place, no shape.
+
+   1. THE HEADER'S PICTURE BESIDE THE HEADER'S MARK. .prof is the account picture and .cmark is the centre's mark,
+      and both sit in the same .hd row: the picture measured 40x34 on the phone and 106x34 on the computer while
+      the mark beside it is 46x46. 34 is also under the 44 a finger needs, so the picture is the one thing in that
+      header a person presses and it was the smallest. It is 44 tall and at least 44 wide now, both widths.
+   2. THE THREE PICTURE BUTTONS. «أفاتار / الكاميرا / من صوري» are three words each and measured 443x40 on the
+      computer, because .picbtns gives every one flex:1 across a 1348px card - a button a third of the screen wide
+      for a word. The row is capped at the width three such buttons can use, so they keep their equal share and
+      stop growing with the window.
+   3. THE COLOUR SWATCHES, same fault one card down: 442x62 on the computer for a 24px dot and a 10px word. The
+      grid keeps its three columns and stops stretching past a size a swatch can use.
+   4. THE THREE SEGMENTED ROWS IN SETTINGS. الشكل measured 69x52, شكل الكتب 102x34, اللغة 61x32 - one control at
+      three heights. The cause is not padding: «حسب الموبايل» wraps to two lines inside a 222px box and the other
+      two segments of that row stretch to the tallest. The labels stop wrapping and the box is wide enough for
+      them (app.js, 222 -> 300), so all three rows come out at one height.
+   5. THE CODE SCREEN'S OWN ROW. The key mark (.ws-keys) measured 96x40 on the phone and 36x26 on the computer -
+      the second is under half a finger - because the 420px rule that sizes the files column's buttons still names
+      .ws-keys, which moved into the tab row on 2026-12-26 and is not in that column any more. It is out of that
+      rule and is 40x40 in the row it actually lives in; .ws-explain beside it measured 44x30 and is 40 tall now.
+   Not touched, on purpose: the bottom bar's active item growing to 52 inside a 64 bar (his own instruction, «أي زر
+   قسم وهو مفتوح يكبر ولا يخرج من الشريط»), the run control's glass, and every width the app already sets by hand. */
+.hd.has-prof > .prof{min-height:44px;min-width:44px}
+/* AND THE ROW THE PICTURE SITS IN IS AT LEAST AS TALL AS THE PICTURE. Measured on المكتبة after the rule above: that
+   screen's header is the picture alone, so the row was 36px and the 44px picture stood 8px out of it - a control taller
+   than its own strip, which is the second half of what he reported. Every header now clears its tallest control. */
+.hd{min-height:44px}
+/* the library's slim header sets 36 at (0,2,0), so it needs the same rule at its own weight */
+.hd.hd-slim{min-height:44px}
+/* المكتبة DRAWS ITS OWN HEADER (inside #libRoot, at its own 36px), so the rule above does not reach it; this one does. */
+#libRoot .hd{min-height:44px;height:auto}
+.picbtns{max-width:520px}
+.swatches{max-width:560px}
+.seg button{white-space:nowrap}
+.seg.wrap button{padding:6px 10px}
+.ah-nums{min-height:32px;padding:6px 10px}
+.ws-tabs .ws-keys{width:40px;min-width:40px;max-width:40px;height:40px;min-height:40px;max-height:40px;padding:0 4px}
+.ws-explain{min-height:40px}
+/* THE PICKER IS THE RUN CONTROL'S NEIGHBOUR, SO IT IS THE RUN CONTROL'S HEIGHT. Measured after the rule above at
+   390x844: the picker was 44 tall inside its own 40px box, so it stood 4px proud of the row it lives in. The box
+   grows with it, and the strip's own picker (44 in a 44 box) is unchanged. */
+@media (max-width:900px){
+  .code-tools .pick{width:auto;height:44px;min-height:44px;padding:0}
+  .pick-ctl{min-height:44px}
+  /* THE PICTURE'S GUTTER GREW WITH THE PICTURE. The header reserves its inline-end for .prof; the box was 52px and the
+     picture is 56 wide at 44 tall (its own 3px/8px/4px padding), so the picker's first 4px went under it. 60 leaves the
+     picture its width and 4px of air, which is what the row already had. */
+  .hd.has-prof{padding-inline-end:60px}
+}

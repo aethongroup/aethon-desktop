@@ -2121,7 +2121,7 @@ function viewSettings() {
   ${picCard()}
   <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("theme")}</b><small>${t("theme_hint")}</small></div>
-      <div class="seg" style="width:222px"><button data-theme="system" class="${state.theme === "system" ? "on" : ""}">${t("theme_system")}</button><button data-theme="light" class="${state.theme === "light" ? "on" : ""}">${t("theme_light")}</button><button data-theme="dark" class="${state.theme === "dark" ? "on" : ""}">${t("theme_dark")}</button></div></div>
+      <div class="seg" style="width:300px"><button data-theme="system" class="${state.theme === "system" ? "on" : ""}">${t("theme_system")}</button><button data-theme="light" class="${state.theme === "light" ? "on" : ""}">${t("theme_light")}</button><button data-theme="dark" class="${state.theme === "dark" ? "on" : ""}">${t("theme_dark")}</button></div></div>
   </section>
   <section class="sect setlist">
     <div class="row"><div class="tx"><b>${t("booklook")}</b><small>${t("booklook_hint")}</small></div>
