@@ -78,6 +78,7 @@ import { renderCloudSync } from './apps/cloud-sync.js';
 import { getCloudSyncDiagnostics, configureCloudSync, clearCloudConfiguration, cloudSignIn, setCloudAccessToken, clearCloudSession, enqueueCloudChange, syncCloudChanges, registerCloudDevice, listCloudDevices, heartbeatCloudDevice, revokeCloudDevice } from './cloud-sync.js';
 import { listDeveloperAccounts, getActiveDeveloperAccount, createDeveloperAccount, updateDeveloperAccount, selectDeveloperAccount, deleteDeveloperAccount, getDeveloperIdentityEvents, getDeveloperIdentityDiagnostics } from './developer-identity.js';
 import { submitMarketplaceListing, reviewMarketplaceListing, listMarketplaceListings, listMarketplaceSubmissions, installMarketplaceListing, uninstallMarketplaceListing, rateMarketplaceListing, getMarketplaceRating, getMarketplaceDiagnostics } from './app-marketplace.js';
+import { initAccountState, primeAccountLanguage } from './account-state.js';
 import { getRuntimeDiagnostics, listRuntimeSessions, stopRuntimeSession, stopAllRuntimeSessions, validateRuntimePayload, launchSandboxedApp } from './app-runtime.js';
 
 /* Apps may carry a shortKey for the home grid, where a long name runs to three lines in a
@@ -138,6 +139,9 @@ function applyWallpaper() {
 }
 
 async function boot() {
+  /* A device with a token and no language of its own takes the account's before anything paints.
+     One case, bounded at ~2.5s, and no reload - see primeAccountLanguage for why that matters. */
+  await primeAccountLanguage();
   // Built-in wallpapers need nothing async: put theme, accent and wallpaper on screen before the language and photo loads.
   applyAccent(); applyTheme(); applyWallpaper();
   await initI18n();
@@ -280,5 +284,8 @@ document.addEventListener('omni:wallpaper', applyWallpaper);
 window.addEventListener('resize', () => { if (String(store.get('wallpaper', '')).startsWith('my:')) applyWallpaper(); });
 
 boot();
+// The account carries the five settings that hurt to lose (pins, recents, language, desk style).
+// With no token this is a no-op: a device that never signs in behaves exactly as it did before.
+initAccountState();
 // Safety: if boot ever fails before the first render, never leave the app on the flat launch colour.
 setTimeout(() => document.body.classList.remove('boot'), 5000);
