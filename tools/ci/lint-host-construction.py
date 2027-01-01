@@ -37,14 +37,14 @@ SKIP_DIRS = {"node_modules", "__pycache__", ".git"}
 # checked on every run: an entry whose file no longer builds a host is a FAIL, so the list can only shrink.
 ALLOWED = {
     ".github/workflows/almahdy-gate-store.yml":
-        "AL-MAHDY's lane: the gate-store probes build the project's host from the dispatch's PROJECT value",
+        "checked 2027-01-01: the two POST probes build https://$PROJECT.pages.dev/api/fresh and /api/login, and PROJECT is the literal almahdy-store-gate set on the deploy line of that same step (line 278), not a dispatch input; the two later reads in the file name https://almahdy-store-gate.pages.dev in full. The address is the project this step deploys, so the construction is the subject of the read; it retires when those probes take the host from tools/release/product-hosts.json like deploy-prism.sh does.",
     ".github/workflows/console-versions.yml":
         "the console lane: a preview worker host is <id>-<script>.<sub>.workers.dev, which a static table cannot "
         "carry because the first two parts are the deployment",
     ".github/workflows/datum-tr-deploy-from-source.yml":
-        "the translation-worker lane: the worker host is built from the WORKER name it just deployed",
+        "checked 2027-01-01: the translate and health reads build https://$WORKER.aethongroup.workers.dev, where WORKER is the env value datum-tr set at line 29 of this file; product-hosts.json already carries exactly that host under translate-worker, so this entry retires when the two reads take it from tools/release/host-from-config.sh translate-worker instead.",
     ".github/workflows/translation-worker-deploy.yml":
-        "the translation-worker lane: same host, same reason, in the spend and health reads",
+        "checked 2027-01-01: the spend and health reads build https://$WORKER.aethongroup.workers.dev, where WORKER is the env value datum-tr set at line 47, and line 48 of the same file names https://datum-tr.aethongroup.workers.dev in full. Same host as translate-worker in product-hosts.json, so this entry retires with the one above it, when the reads take the host from host-from-config.sh.",
     ".github/workflows/dl-pages-tail-probe.yml":
         "the download-feed lane: the probe's address is either the alias passed in or <deployment>.<project>.pages.dev",
     ".github/workflows/dl-worker-push-deploy.yml":
@@ -52,7 +52,7 @@ ALLOWED = {
     ".github/workflows/dl-worker-token.yml":
         "the download-feed lane: the token probe addresses the worker by the name under test",
     ".github/workflows/lucid-build-refusal.yml":
-        "the LUCID lane: a branch preview host is <branch>.lucid-aethon.pages.dev, one per branch",
+        "checked 2027-01-01: the branch read builds https://$BRANCH.lucid-aethon.pages.dev, one host per branch, and the control read at line 146 names https://lucid-aethon.pages.dev in full. product-hosts.json carries that project host under lucid, so this entry retires when the branch is prepended to that key rather than to a written host - a three-line change in the LUCID lane's file, not this one.",
     ".github/workflows/retire-pages-host.yml":
         "the deploy lane: this workflow retires a host BY NAME, so the name it builds is its subject",
     "tools/ci/lint-readback-proxy.py":
