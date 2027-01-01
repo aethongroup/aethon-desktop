@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync, readdirSync } from 'fs';
 import { createHash } from 'crypto';
 import { execFileSync, spawnSync } from 'child_process';
 import { writeManifest } from './tools/stamp-manifest.mjs';
+import { carriedStamp } from './tools/carried-stamp.mjs';
 import { emitPacks } from '../../tools/i18n/pack_source.mjs';
 import { BUNDLE_OPTIONS } from './tools/bundle-options.mjs';
 
@@ -221,10 +222,13 @@ if (!/^\d+$/.test(idDef)) { console.error('build: FAIL - build-id.py reported th
  * the stamp a fact about the tree rather than about the minute it was built, so two builds of one commit
  * agree byte for byte. */
 function commitDate(sha){
+  /* NO EPOCH ON A FAILED LOOKUP. This returned new Date(0) when the commit was not in the checkout, so a
+     shallow clone published builtAt 1970-01-01T00:00:00.000Z - a missing measurement written as an answer.
+     An empty string says it could not be read, and carried-stamp.mjs decides what to do with that. */
   try { return new Date(execFileSync('git', ['log', '-1', '--format=%cI', sha], { encoding: 'utf8' }).trim()).toISOString(); }
-  catch { return new Date(0).toISOString(); }
+  catch { return ''; }
 }
-const builtAt = commitDate(sourceCommit);
+let builtAt = commitDate(sourceCommit) || new Date(0).toISOString();
 writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: PLACEHOLDER, version: pkgVersion, source_commit: sourceCommit, server: serverId, id_def: Number(idDef), builtAt }, null, 2) + '\n');
 
 // Pre-paint theme script: inlined at the top of <body>, hash added to the CSP (no unsafe-inline).
@@ -338,20 +342,30 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
      content change: new bytes, so this checkout is the tree they came from. version.json is rewritten rather
      than written twice because the carry is only decidable after the id exists, and build-id.py neutralises
      version.json before hashing, so correcting it here cannot move the id it was derived under. */
-  if (prevManifest.build === stamp && /^[0-9a-f]{40}$/.test(prevManifest.source_commit || '')) {
-    sourceCommit = prevManifest.source_commit;
+  {
+    /* BOTH FACTS TOGETHER, AND REFUSED RATHER THAN INVENTED. carried-stamp.mjs holds the rule and its five
+       cases, including a real shallow clone that does not hold the carried commit - the state a deploy runs in
+       and the one that published 1970 on 2027-01-01. If it can name neither the commit nor the date, the build
+       stops: a stamp that says 1970 is worse than a build that did not run. */
+    const carried = carriedStamp({
+      prev: { build: prevManifest.build, source_commit: prevManifest.source_commit, built_at: prevManifest.built_at },
+      id: stamp, headCommit, commitDate,
+    });
+    sourceCommit = carried.sourceCommit;
+    builtAt = carried.builtAt;
+    if (!carried.builtAt) {
+      console.error('build: FAIL - ' + carried.why + '. A stamp with no date is not a stamp, and 1970 is not a date this build can stand behind.');
+      process.exit(1);
+    }
     const vp = 'public/version.json';
     const doc = JSON.parse(readFileSync(vp, 'utf8'));
-    if (doc.source_commit !== sourceCommit) {
+    if (doc.source_commit !== sourceCommit || doc.builtAt !== carried.builtAt) {
       doc.source_commit = sourceCommit;
-      doc.builtAt = commitDate(sourceCommit);
+      doc.builtAt = carried.builtAt;
       writeFileSync(vp, JSON.stringify(doc, null, 2) + '\n');
     }
-    if (sourceCommit !== headCommit) {
-      console.log('source commit: the id did not move (' + stamp + '), so these bytes keep the commit they came from: ' + sourceCommit + ' (this checkout is ' + headCommit + ')');
-    }
-  } else {
-    console.log('source commit: ' + sourceCommit + ' - a new id (' + stamp + '), so the tree that built it is this one');
+    console.log('source commit: ' + sourceCommit + ' - ' + carried.why);
+    console.log('built at: ' + carried.builtAt);
   }
   /* THE SHEET THIS BUILD IS ABOUT TO SHIP MUST PARSE TO ITS LAST RULE. On 2026-12-26 the room shipped a
      stylesheet whose comment closed itself early: 982 of 1088 rules reached the page, the build printed ok, the
@@ -366,7 +380,7 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
     process.stdout.write(out);
     if (r.status !== 0) { console.error('build: FAIL - the sheet this build would ship does not parse (' + sheet + ')'); process.exit(1); }
   }
-  const { count: fileCount, fingerprint } = writeManifest('public', stamp, sourceCommit);
+  const { count: fileCount, fingerprint } = writeManifest('public', stamp, sourceCommit, builtAt);
   console.log('content fingerprint: ' + fingerprint);
   console.log('manifest-files.json: ' + fileCount + ' files');
 }

@@ -12,7 +12,7 @@
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
-export function writeManifest(dir, stamp, sourceCommit) {
+export function writeManifest(dir, stamp, sourceCommit, builtAt) {
   const walk = (d, base = '') => readdirSync(d).flatMap((name) => {
     const full = d + '/' + name;
     const rel = base ? base + '/' + name : name;
@@ -43,6 +43,10 @@ export function writeManifest(dir, stamp, sourceCommit) {
   try { prev = JSON.parse(readFileSync(dir + '/manifest-files.json', 'utf8')); } catch { prev = {}; }
   const commit = /^[0-9a-f]{40}$/.test(String(sourceCommit || '')) ? String(sourceCommit)
     : (prev.build === stamp && /^[0-9a-f]{40}$/.test(String(prev.source_commit || '')) ? String(prev.source_commit) : null);
-  writeFileSync(dir + '/manifest-files.json', JSON.stringify({ build: stamp, source_commit: commit, fingerprint, count: files.length, files: manifest, stamped }, null, 0) + '\n');
+  /* THE DATE IS CARRIED THE SAME WAY, and for the same reason: a writer that dropped it would send the next
+     build back to its own clock for bytes it did not build. */
+  const when = /^\d{4}-\d{2}-\d{2}T/.test(String(builtAt || '')) ? String(builtAt)
+    : (prev.build === stamp && /^\d{4}-\d{2}-\d{2}T/.test(String(prev.built_at || '')) ? String(prev.built_at) : null);
+  writeFileSync(dir + '/manifest-files.json', JSON.stringify({ build: stamp, source_commit: commit, built_at: when, fingerprint, count: files.length, files: manifest, stamped }, null, 0) + '\n');
   return { count: files.length, fingerprint };
 }
