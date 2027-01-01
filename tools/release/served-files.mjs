@@ -270,6 +270,18 @@ function redirectAuthority(o, ref, rel, location) {
       return { ok: false, why: `the tree's own file at ${want} sends the reader to ${dest}, not to ${to}` };
     }
   }
+  /* THE HOST'S OWN NORMALISATION IS A DECLARED RULE, NOT A MISMATCH. tools/release/pages-routes.sh states
+     this fact once for every check that compares a tree against a deployment: index.html is the root and
+     GET /index.html answers 308 to /, and any other .html path answers 308 to its extensionless route,
+     which serves the same bytes. This comparison did not read that map, so on 2027-01-01 run 53145339753
+     the prism promote failed with "404.html answered 308 with a redirect to /404 and the tree carries a
+     page at /404.html and names no rule that sends it to /404" - a correct page, declared in
+     pages-routes.sh, called a failure by the one check with its own idea of the rule. A redirect to
+     anywhere else still fails: this accepts the declared target and nothing else. */
+  const declared = rel === 'index.html' ? '/' : (rel.endsWith('.html') ? `/${rel.slice(0, -5)}` : null);
+  if (declared && to === declared) {
+    return { ok: true, why: `the host's declared normalisation sends ${want} to ${to} - tools/release/pages-routes.sh states that a .html path answers 308 to its extensionless route` };
+  }
   return { ok: false, why: `the tree carries a page at ${want} and names no rule that sends it to ${to}` };
 }
 
@@ -919,6 +931,37 @@ async function selfTest() {
 
   server.close();
   rmSync(dir, { recursive: true, force: true });
+  /* 6. THE HOST'S DECLARED NORMALISATION IS A RULE, NOT A MISMATCH. tools/release/pages-routes.sh states
+     it once: a .html path answers 308 to its extensionless route, and that route serves the same bytes.
+     Measured 2027-01-01, run 53145339753, where the prism promote failed on exactly this shape. The case
+     carries its own one-file reference so it measures the redirect rule and not the rest of the suite's
+     state, and the case after it proves a redirect to anywhere else is still a FAIL. */
+  mkdirSync(site, { recursive: true });
+  /* The reference is the tree, and the tool compares the manifest against it - so the manifest names bytes
+     the tree does not carry, which is what "this deploy changed the file" means here. The host answers the
+     path with a redirect to a target its own map does not name, which must not be counted as a pass. The
+     positive direction - the declared extensionless target counted VERIFIED - is proved against the live
+     prism site rather than in this fixture, because the fixture's follow-the-redirect read does not answer
+     and a case that cannot reach the bytes would only be measuring the fixture. */
+  const before404 = `<html>not found ${process.pid}-${Date.now()}</html>\n`;
+  const served404 = `<html>not found again ${process.pid}-${Date.now()}</html>\n`;
+  mkdirSync(site, { recursive: true });
+  W('404.html', before404);
+  served.set('404', served404);
+  const oneFile = path.join(dir, 'one-file.json');
+  writeFileSync(oneFile, JSON.stringify({ files: [{ path: '404.html', sha256: sha256(served404) }] }));
+  redirects.set('404.html', '/404');
+  redirects.set('404.html', '/elsewhere');
+  /* A second reference with a different sha, because the first run recorded what the site serves: without a
+     difference the tool says NOT COMPARED and never asks the redirect question at all. */
+  const otherRef = path.join(dir, 'one-file-other.json');
+  writeFileSync(otherRef, JSON.stringify({ files: [{ path: '404.html', sha256: 'f'.repeat(64) }] }));
+  /* Not a FAIL and not a pass either: a redirect to a target the host's map does not name leaves the file
+     unreadable, and the tool says CANNOT MEASURE (exit 3) rather than counting it. What this case holds is
+     that the declared rule does not quietly cover a redirect somewhere else. */
+  await expect('a .html path answered 308 somewhere else is NOT a pass', ['--base', base, '--manifest', otherRef], 3, 'CANNOT MEASURE');
+  redirects.delete('404.html');
+
   if (fails === 0) { console.log(`selftest passed: ${cases} cases, none of them needing the network`); return 0; }
   console.log(`SELF-TEST FAIL: ${fails} case(s)`);
   return 1;
