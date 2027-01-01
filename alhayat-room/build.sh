@@ -313,6 +313,13 @@ node check/build-stamp.mjs deploy/public
 node check/css-parses.mjs deploy/public/styles.css || exit 1
 node check/ghost-classes.mjs app deploy/public/styles.css || exit 1
 cp server/room-server.js deploy/room-server.js
+
+# AND THE COPY MUST BE THE SOURCE, BYTE FOR BYTE. Unlike the inbox's copy, this one is TRACKED in git, so a copy
+# that is one commit behind sits in the tree looking exactly like source - measured 2026-01-01, when the rename
+# delivered -> echoed landed in the source and the Durable Object but not in deploy/room-server.js, and the tree
+# had to be read twice to find out whether production was answering the old field. Runs where the copy is made,
+# and says which two files and which two digests disagree when they do.
+node check/room-server-copy-identity.mjs || { rc=$?; if [ "$rc" = "3" ]; then echo "COULD-NOT-RUN: the published room server has no source to be compared with - nothing about the published copy was established"; fi; exit $rc; }
 # THE INBOX TRAVELS WITH THE WORKER, NOT BESIDE IT. wrangler's main lives in deploy/, and a module outside
 # that directory is not bundled with it - so the inbox's worker/ and server/ are copied in. Both, because
 # worker.mjs imports the shared decision engine and the channel adapter from ../server/. Its web/ assets are
