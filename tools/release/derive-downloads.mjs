@@ -1074,6 +1074,21 @@ if (process.argv.includes('--self-test')) {
   }
   // Planted cases, each one of the rules or of the "cannot be compared" answer.
   const failures = [];
+  /* THE WITHDRAWAL CHECK MUST ASK THE PLATFORM'S REPOSITORY. A tag that lives in a product's second
+     repository answers 404 in its default one, and the pass that declares a release withdrawn read that 404
+     as "the release is gone" - measured 2027-01-01: majlis/android was marked withdrawn on every generation
+     and the row stepped back to a build that had been pulled. This case reads the pass's own call, because the
+     pass itself needs a network and the defect was one missing argument at the call site. */
+  {
+    const self = readFileSync(new URL(import.meta.url), 'utf8');
+    const call = self.match(/const repo = repoOf\(product[^)]*\);/);
+    if (call && /repoOf\(product, os\)/.test(call[0])) {
+      console.log('PASS: the withdrawal pass asks the platform\'s repository for the tag it is judging');
+    } else {
+      failures.push('withdrawal: the pass that declares a release withdrawn asks ' + (call ? call[0] : 'no repository at all') +
+        ' - a tag that lives in the platform\'s repository answers 404 in the product\'s default one, and a live release is marked withdrawn');
+    }
+  }
   /* Say which file is running. Until this line existed, `--self-test` here printed six release-window cases
      and exited, because importing that module ran its self-test and process.exit; the log looked like a
      pass and this block never ran. Two workflows run this command. */
@@ -3837,7 +3852,14 @@ async function tagInListing(repo, tag) {
     for (const os of PAGE_PLATFORMS) {
       const r = resolved[product][os];
       if (!r || !r.ok || !r.tag) continue;
-      const repo = repoOf(product);
+      /* THE REPOSITORY THAT OWNS A TAG IS A PROPERTY OF THE PLATFORM, NOT OF THE PRODUCT. This asked
+         repoOf(product), the product's DEFAULT repository, so for a product whose packages live in more
+         than one repository the check asked the wrong one about a tag that belongs to the other. MAJLIS's
+         Android APK publishes from aethon-desktop while its default is majlis-desktop: the pass asked
+         majlis-desktop for majlis-rooms-v1.2.3, got 404, did not find it in that listing either, and
+         declared a live release WITHDRAWN - the row then stepped back to v1.2.1, a build its own notes
+         say was pulled before anyone was told to install it. Measured 2027-01-01 on run 53072438972. */
+      const repo = repoOf(product, os);
       const exists = await releaseExistsByTag(repo, r.tag);
       if (exists !== false) continue;                       // 200, or a read that could not answer: leave it alone
       const listed = await tagInListing(repo, r.tag);
@@ -3858,15 +3880,6 @@ async function tagInListing(repo, tag) {
 }
 if (WITHDRAWN.length) console.log(`withdrawn this generation: ${WITHDRAWN.length} row(s) - ${WITHDRAWN.map((w) => w.product + '/' + w.os + ' ' + w.tag).join(', ')}`);
 
-/* TEMPORARY INSTRUMENT 2027-01-01 (second): the majlis/android row at every stage that can rewrite it.
-   Printed as a workflow annotation so it survives a succeeding step. Removed once it has answered. */
-const ROWTRACE = (stage) => {
-  const r = ((((typeof resolved !== 'undefined' && resolved) || {}).majlis || {}).android) || null;
-  const body = r ? { version: r.version || null, tag: r.tag || null, ok: !!r.ok, why: r.why || null,
-    stale: !!r.stale, keptFrom: (r.stale && r.stale.keptFrom) || null, regression: !!r.regression } : null;
-  console.log('::warning title=ROWTRACE majlis/android ' + stage + '::' + JSON.stringify(body));
-};
-ROWTRACE('after the withdrawn-tag pass');
 /* A declared reason wins over a resolved row, and it has to happen here: everything downstream reads
    `resolved` - the link check, the page, the checksum table and the _redirects rules - so marking a
    withdrawn cell "no build" once, before any of them, is the only way all of them agree. That is what
@@ -3965,7 +3978,6 @@ if (orderReport && orderReport.replaced.length) {
   }
 }
 
-ROWTRACE('after the availability/declaration pass');
 // ---- the web line --------------------------------------------------------------------------
 // A web release tag numbers a payload build (prism-web-v275), not the product. Read as a version it
 // put "Web 275" on a card next to "1.0.104" on the same product, which is a build counter wearing a
@@ -5103,7 +5115,6 @@ ${absentExplained.map(absenceSection).join('\n')}
 const quarantined = [];
 const RUN_ID = process.env.GITHUB_RUN_ID || null;
 function quarantine(product, os, verdict, detail, url) {
-  if (product === 'majlis' && os === 'android') console.log('::warning title=ROWTRACE majlis/android quarantine::' + JSON.stringify({ verdict, detail: String(detail).slice(0, 300) }));
   const prevRow = ((previousFeed && previousFeed.products && previousFeed.products[product]
     && previousFeed.products[product].platforms) || {})[os] || null;
   const foundBy = { run: RUN_ID, commit: COMMIT, generator: GENERATOR };
@@ -5525,7 +5536,6 @@ function carryForwardRows() {
 }
 const carriedRowCount = carryForwardRows();
 
-  ROWTRACE('after the router-agreement pass');
   await probeRouterAtGeneration();
 /* ONE CLAIM ABOUT THE ROUTER ON ONE PAGE, AND IT IS THE ONE THIS RUN MEASURED. The page carried two until
    2026-12-23 - a hidden alarm div and a "it answered when this page was generated" line - and a browser
@@ -8383,7 +8393,6 @@ if (ASSETS_OUT) {
        the artifact; both write the same body now. */
     addAliasRows();
     attachRetiredRecord(parity, all);
-    ROWTRACE('at the write');
     writeFileSync(join(OUT, 'versions.json'), JSON.stringify(versionsPayload(), null, 2) + '\n');
 
     /* THE REFUSAL IS NOT MADE HERE ANY MORE. It was, and that made it a property of this branch: the deploy
