@@ -1963,10 +1963,18 @@ jobs:
           else
             echo "PUBLIC: $TAG was promoted by the step above - both proofs passed."
           fi
-          # A MARK IS THE WHOLE REQUEST HERE TOO: this step waits for the pin to leave the feed and the clock
-          # generates within five minutes of a mark, so it needs a generation to happen rather than one it owns.
-          # The pin itself was applied by the writer this run dispatched earlier, with the pin inputs.
-          gh workflow run downloads-page.yml --repo ${{ github.repository }} --ref main -f mark_only=true
+          # NO DISPATCH FROM THIS STEP. It used to ask downloads-page.yml for a mark and then wait for the clock
+          # to generate, which is two ownerships of one thing: feed-due.yml is the only writer, and a mark is
+          # what it reads. The promotion above is itself a release event, and that arrival marks the feed and
+          # nudges the poller without help - measured 2026-12-31, run 53037716132 (writer, generates) and
+          # 53037716623 (release - arrival, marks only) one second apart, both from the same promote. So the
+          # dispatch added nothing except a second caller to keep correct, and it was not correct: a dispatch to
+          # downloads-page.yml that carries no input is red by design ("It marked nothing and returned. writer=1
+          # is the generation path; mark_only=true is how a caller asks for the mark alone"), which is the shape
+          # runs 53002530570 and 53029566539 were red in: both failed at that guard step, and that step runs only
+          # when mark_only is not 'true'. The pin itself was applied
+          # by the writer this run dispatched earlier, with the pin inputs; what is left for this step is to
+          # watch the pin leave the feed, not to ask for a second generation.
           CLEAR_ROUNDS=40
           i=0
           while [ "$i" -lt "$CLEAR_ROUNDS" ]; do
@@ -1990,7 +1998,7 @@ jobs:
             echo "FAIL: the pin-clearing wait ran $i of $CLEAR_ROUNDS round(s), so it did not wait the ten minutes it says."
             exit 1
           fi
-          echo "FAIL: the feed still advertises a pin ten minutes after this run asked for it to be removed"
+          echo "FAIL: the feed still advertises a pin ten minutes after this run promoted the release that removes it"
           exit 1
 
       - name: Nothing but the promoted entry moved in the feed
@@ -2063,7 +2071,7 @@ jobs:
           # downstream of the release: their staleness is a fact about them, not about the artifact. A draft
           # is a silent loss - v0.5.3, v0.5.4 and v0.5.7 are all drafts with assets and no way for anyone to
           # install them - while a red that names the feed is actionable by whoever owns the feed.
-          echo "::error::orion-android-v$VERSION is published and stays published; what has not caught up is the route: $ROUTE still does not name $VERSION at this run's sha256 after ten minutes. The release is untouched. The feed rebuild is downloads-page.yml, dispatched above, and the route is what reads its output."
+          echo "::error::orion-android-v$VERSION is published and stays published; what has not caught up is the route: $ROUTE still does not name $VERSION at this run's sha256 after ten minutes. The release is untouched. The feed rebuild is downloads-page.yml, which this run's promotion fires and feed-due.yml generates, and the route is what reads its output."
           echo "FAIL: $ROUTE never named $VERSION at this run's sha256, so what a person would be offered is not what this run made"
           echo "      route called: $ROUTE"
           echo "      last body: $(printf '%s' "$BODY" | head -c 2000)"
