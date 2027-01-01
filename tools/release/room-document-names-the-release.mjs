@@ -33,10 +33,15 @@ const docVersion = String(doc.versionName || doc.version || '').trim();
 const docCode = Number(doc.versionCode || 0);
 if (!docVersion || !docCode) fail(`${DOC} names no versionName/versionCode (it has ${Object.keys(doc).join(', ')}), so the app cannot tell a person what they are running`);
 
+// TWO CALLS, BECAUSE ONE OF THEM CANNOT CARRY WHAT THIS NEEDS. `gh release list --json` does not offer
+// `assets` at all - gh 2.107 answers "Unknown JSON field: \"assets\"" and lists what it does carry - so the
+// single call this used to make could never measure anything: every run exited 3 and the job was red for a
+// reason that would never change on its own (measured 2027-01-01, run 53108131793). The list names the newest
+// release and the view fetches that one release's assets.
 let releases;
 try {
   releases = JSON.parse(execFileSync('gh', ['release', 'list', '-R', REPO, '--limit', '60',
-    '--json', 'tagName,isDraft,publishedAt,assets'], { encoding: 'utf8' }));
+    '--json', 'tagName,isDraft,publishedAt'], { encoding: 'utf8' }));
 } catch (e) { couldNotRun(`the releases of ${REPO} could not be listed (${String(e.message).split('\n')[0]}), so the newest published build was not measured`); }
 
 const mine = releases.filter((r) => !r.isDraft && String(r.tagName).startsWith(FAMILY))
@@ -50,7 +55,14 @@ const mine = releases.filter((r) => !r.isDraft && String(r.tagName).startsWith(F
 if (!mine.length) couldNotRun(`no published release under ${FAMILY} in ${REPO}, so there is nothing to compare the document with`);
 
 const newest = mine[mine.length - 1];
-const apk = (newest.assets || []).find((a) => a.name === `AlHayat-Room-${newest.version}.apk`);
+
+let assets;
+try {
+  assets = JSON.parse(execFileSync('gh', ['release', 'view', newest.tagName, '-R', REPO,
+    '--json', 'assets'], { encoding: 'utf8' })).assets;
+} catch (e) { couldNotRun(`the assets of ${newest.tagName} could not be read (${String(e.message).split('\n')[0]}), so the bytes the document should point at were not measured`); }
+
+const apk = (assets || []).find((a) => a.name === `AlHayat-Room-${newest.version}.apk`);
 if (!apk) fail(`the newest published release ${newest.tagName} carries no AlHayat-Room-${newest.version}.apk, so the document cannot point at it`);
 
 console.log(`the room serves:   ${docVersion} / ${docCode}, ${doc.size} bytes, sha256 ${String(doc.sha256 || '').slice(0, 12)}...`);
