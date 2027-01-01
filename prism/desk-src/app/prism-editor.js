@@ -376,7 +376,12 @@
     var RAIL = [
       ['edit', '\u2702', '\u062a\u062d\u0631\u064a\u0631', 'Edit', function () { mode('edit'); }],
       ['library', '\u25a4', '\u0645\u0643\u062a\u0628\u0629', 'Library', function () { openLib(); }],
-      ['nodes', '\u2b21', '\u0639\u0642\u062f', 'Nodes', function () { tools('edit'); }],
+      /* The nodes chip is hidden until there is a node surface behind it. It used to open the clip panel,
+         which is somewhere plausible rather than somewhere true, and a control that cannot go where it says
+         does not appear. Node-based compositing is the surface this chip is for, so it comes back when that
+         surface exists rather than when someone remembers. buildRail draws exactly this list, so removing
+         the entry is what hides the chip. */
+      /* ['nodes', '\u2b21', '\u0639\u0642\u062f', 'Nodes', function () { tools('edit'); }], */
       ['grading', '\u25d0', '\u0623\u0644\u0648\u0627\u0646', 'Color', function () { tools('fx'); }],
       ['audio', '\u266a', '\u0635\u0648\u062a', 'Audio', function () { tools('edit'); }],
       ['broadcast', '\u25c9', '\u0628\u062b', 'Broadcast', function () { mode('broadcast'); }],
