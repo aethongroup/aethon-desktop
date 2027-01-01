@@ -5121,6 +5121,40 @@ ${absentExplained.map(absenceSection).join('\n')}
 // thing that was true, and the row says out loud that it is old.
 const quarantined = [];
 const RUN_ID = process.env.GITHUB_RUN_ID || null;
+/* WHO GENERATED THIS DOCUMENT. Seven paths can start a writer (feed-due, feed-freshness, dl-worker-deploy,
+   forge-desktop2, orion-android's pin dispatch, prism-build-android's page dispatch, and the push step in
+   downloads-page.yml), and until 2027-01-01 not one of them left a mark saying which one asked: a document
+   generated at 12:50:59Z that night could not be attributed to any run in the list. So the document names its
+   own run.
+   AN ABSENT VALUE IS ABSENT, NOT EMPTY. A generation outside Actions - a local run, a person's laptop - has no
+   run id, and it says "no run" in a sentence rather than answering null or a zero, because a zero reads as a
+   run nobody recorded. The fields are null in that case and the sentence is the reason. */
+const GENERATED_BY = (() => {
+  const runId = process.env.GITHUB_RUN_ID || null;
+  const attempt = process.env.GITHUB_RUN_ATTEMPT ? Number(process.env.GITHUB_RUN_ATTEMPT) : null;
+  const workflow = process.env.GITHUB_WORKFLOW || null;
+  if (!runId) {
+    return {
+      run_id: null,
+      run_attempt: null,
+      workflow: null,
+      why: 'no run: this generation ran outside a workflow, so there is no run id to name. It is not an empty run, and it is not a run nobody recorded - it is a generation that had no run.'
+    };
+  }
+  return {
+    run_id: runId,
+    run_attempt: Number.isFinite(attempt) ? attempt : null,
+    workflow: workflow,
+    url: `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${process.env.GITHUB_REPOSITORY || ''}/actions/runs/${runId}`
+  };
+})();
+/* ONE RUN THAT WROTE TWICE. If the previous document carries this same run id and a different stamp, one run
+   produced two documents - which is either a retry inside a run (legitimate, and worth saying) or two
+   generations sharing an id (not legitimate). It is printed rather than refused: the document is the place a
+   reader learns the state, and a red here would withhold the page that says it. */
+if (previousFeed && previousFeed.generated_by && previousFeed.generated_by.run_id === GENERATED_BY.run_id && GENERATED_BY.run_id && previousFeed.generated !== generated) {
+  console.log(`run wrote twice: run ${GENERATED_BY.run_id} produced the document generated ${previousFeed.generated} and this one at ${generated} - one run, two documents`);
+}
 function quarantine(product, os, verdict, detail, url) {
   const prevRow = ((previousFeed && previousFeed.products && previousFeed.products[product]
     && previousFeed.products[product].platforms) || {})[os] || null;
@@ -7140,6 +7174,7 @@ const verdictExtras = () => ({
 });
 writeVerdict(GENERATION_VERDICT, verdictExtras());
 const newestRelease = newestReleaseOf(all);
+const generatedBy = GENERATED_BY;
 const freshness = {
   claim: newestRelease
     ? `built from the release list as of ${generated}; the newest release it saw is ${newestRelease.tag} at ${newestRelease.published}`
@@ -7257,7 +7292,7 @@ const versionsPayload = () => ({
   release_list: releaseListCompleteness(FULL_RELEASE_LIST),
   stale_declarations: STALE_DECLARATIONS,
   unchecked_declarations: UNCHECKED_DECLARATIONS,
-  freshness, generator: GENERATOR, version_parity: parity, products: all, parts,
+  freshness, generator: GENERATOR, generated_by: generatedBy, version_parity: parity, products: all, parts,
   ...(ROTATE > 0 ? { check_rotation: ROTATION_CURSOR } : {}),
   ...productCensus(all),
   buildStatusUrl: `${PUBLIC_BASE}/build-status.json`,
