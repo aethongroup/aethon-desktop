@@ -47,8 +47,26 @@ use line carries `count-ok:` with the reason zero is a real answer.
 RULE 2, one line per shell: reactivecircus/android-emulator-runner does not run a script: block in
 one shell. Its parseScript splits the input on newlines and drops comments and blank lines, and
 main.ts runs each remaining line as `sh -c`. A variable set on one line is therefore empty on the
-next, and a construct that spans lines is a syntax error. The same applies to a `script:` input to
-the shared `./.github/actions/android-emu`, which forwards it to that runner. So inside those blocks
+next, and a construct that spans lines is a syntax error.
+
+WHICH BLOCKS ARE ONE SHELL PER LINE, AND WHICH ONLY LOOK LIKE IT. The `script:` input to this
+repository's own `./.github/actions/android-emu` is NOT one of them, and until 2027-01-01 this page
+said it was: the action writes the whole input to a temporary file and runs `sh` on that file
+(.github/actions/android-emu/action.yml, the step that echoes AETHON_EMU_GATE_SCRIPT, and
+run-gate.sh's `sh "$GATE_SH"`). So a caller of that action may set a variable on one line and read it
+on the next, and may write a multi-line if or a shell function - 87 blocks in this tree do exactly
+that, and they are correct. What that path does NOT carry is bash: it is `sh`, so bashisms and
+`set -o pipefail` still break there, which is what PER_LINE_PIPEFAIL_ONLY below is for.
+
+The contrast that makes the rule teachable is one pattern in two blocks: reading a code on the line
+after the command that produced it is CORRECT at .github/workflows/sentrix-android-src-gate.yml:228
+because that block is a `run:` block, one shell, and it is WRONG in the nine sentrix device gates,
+which had the same shape inside a `script:` block and handed gate-exit.sh an empty code on every run
+until 2027-01-01. Before that, four lines in stash-android-emu.yml wrote an if/then/fi inside a
+`script:` block and died with "end of file unexpected (expecting fi)". The question is never the
+shape on its own: it is which block the shape is in.
+
+So inside a one-shell-per-line block (a step using reactivecircus/android-emulator-runner directly)
 rule 2 flags:
 
   - a variable assigned on one line and read on another. Fourteen version gates read
@@ -621,9 +639,9 @@ def self_test():
           'where set -e does what it says')
     print('PASS: rule 1 still catches an unasserted read on either side and in both bracket forms, '
           'and still ignores counters, arithmetic and the captured-value idiom; rule 2 still catches '
-          'a variable that crosses a line and a construct that spans lines in a one-shell-per-line '
-          'script: block, through the runner and through the shared action, and still leaves a run: '
-          'block alone')
+          'a variable that crosses a line and a construct that spans lines in a script: block the '
+          'emulator runner splits, and still leaves alone the two blocks that are one shell - the '
+          'shared action, which writes its input to a file and runs sh on it, and any run: block')
     return 0
 
 
