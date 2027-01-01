@@ -1,8 +1,0 @@
-{
-  "source": "https://alhayat-789.pages.dev/",
-  "bytes": 933314,
-  "sha256": "9ff0003058dd684e2e59fe46acff64d1c8e0955cfd879d563b923f4952737131",
-  "pinned_at": "2027-01-01T09:52:00Z",
-  "why": "The classroom page is pinned here, not fetched at build time: a release build that reads a live site can package a page nobody tested, and the cut that produced 1.5.349 proved the cost - it shipped without this page at all and nothing failed. The pin is checked by the publish workflow against these numbers before the APK is built and again inside the finished APK.",
-  "refuses": "alhayat-server-v2"
-}
