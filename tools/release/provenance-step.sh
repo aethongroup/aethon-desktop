@@ -180,7 +180,14 @@ object_and_run_note() {
   fresh=0
   if [ -n "$committime" ]; then
     c=$(epoch "$created"); k=$(epoch "$committime")
-    # A MINUTE OF GRACE, because a push and the object it creates are not one atomic act.
+    # WHAT THIS RULE ACTUALLY CAUGHT, AND WHAT IT LOOKED LIKE. Measured 2027-01-01: cortex-desktop-v5.162.45 reported
+  # created 12:02:24Z against a commit that landed 12:39:07Z, so this refused the leg - and it was right to. The
+  # cause was not an old object: the draft had been deleted and re-created from a TAG REF that survived the delete
+  # (a release delete does not delete its tag), and a release created from an existing tag inherits the tag's
+  # creation date. So the symptom was a stale object and the cause was an orphan ref. The rule stays; what changed
+  # is that a cut now dispatches at its own cut/<version>-<sha8> tag (tools/release/cut-ref.sh) and clears it, so
+  # the object cannot inherit a date from a ref nobody meant to keep.
+  # A MINUTE OF GRACE, because a push and the object it creates are not one atomic act.
     if [ -n "$c" ] && [ -n "$k" ] && [ "$c" -ge "$((k - 60))" ]; then fresh=1; fi
   fi
   if [ "$own" = 1 ] && [ "$fresh" = 1 ]; then

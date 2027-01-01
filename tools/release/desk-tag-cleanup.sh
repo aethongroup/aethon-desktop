@@ -11,6 +11,12 @@
 # the old step fell through to "no tag $TAG to delete" and exited 0. A gate that goes quiet when it cannot look
 # is indistinguishable from a gate that looked and found nothing, and it hides the next real problem.
 #
+# AND DELETING A RELEASE DOES NOT DELETE ITS TAG. Measured 2027-01-01: a draft release was deleted with the API's
+# 204, the tag ref stayed at the old commit, the next leg refused to create a tag that "already points at d011edc9
+# ... and this run is building 05801fec", and the release re-created from that tag inherited its creation date and
+# failed the freshness rule. So a cut that reuses a version must clear BOTH the release and the tag, and this script
+# is what clears the tag.
+#
 # So there are FOUR outcomes here, and every one of them says which it is:
 #   published   the release exists and is not a draft: the tag stays, and this run cleans nothing
 #   draft       the release exists, is a draft, and carries no assets: this run published nothing and so did
