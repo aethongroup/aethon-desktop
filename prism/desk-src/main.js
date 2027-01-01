@@ -324,7 +324,11 @@ async function winProbe(win) {
               w:Math.round(r.width), h:Math.round(r.height), text:(b.textContent||'').trim(),
               kids:b.children.length, label:b.getAttribute('aria-label')};}))`);
     const dots = JSON.parse(raw);
-    const order = dots.map((d) => d.cls).join(',');
+    /* THE ORDER IS THE ONE A PERSON SEES, NOT THE ONE THE DOM REMEMBERS. preload.js appends the dots
+       close, minimise, maximise and arranges them for non-macOS with CSS `order`, so reading insertion
+       order reported pbc,pbm,pbx for a bar that draws pbm,pbx,pbc and failed a correct title bar on
+       2027-01-01 (run 53112254143). Sorted by x, the line measures what is on the screen. */
+    const order = dots.slice().sort((a, b) => a.x - b.x).map((d) => d.cls).join(',');
     const bgs = dots.map((d) => d.bg).join(' ');
     const glyphs = dots.some((d) => d.text.length > 0 || d.kids > 0) ? 'PRESENT' : 'none';
     const leftMost = dots.length ? Math.min.apply(null, dots.map((d) => d.x)) : -1;
