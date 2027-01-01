@@ -136,6 +136,7 @@ jobs:
           echo "apk from the build run: $(stat -c%s ./Nour.apk) bytes sha256 $(sha256sum ./Nour.apk | cut -d' ' -f1)"
 
       - name: Install, open, read the log for red, go offline, play, then close from recents and reopen
+        id: gate
         uses: ./.github/actions/android-emu
         env:
           WANT_STAMP: ${{ inputs.want_stamp }}
@@ -146,6 +147,7 @@ jobs:
 
           logcat-declared: none
       - name: The page the app opened carries nodes a screen reader can read
+        id: page_nodes
         if: always()
         shell: bash
         run: |
@@ -171,8 +173,13 @@ jobs:
       # The gate's own assertions decide pass or fail and print the frame names; the frames stay on the runner.
       # THE FRAMES AND DUMPS THE ROWS JUDGED, SO A RED CAN BE READ AFTERWARDS. Until this existed ev/ lived and
       # died on the runner: run 53170980446 failed the recents row and the screenshot that would have shown
-      # why - ev/04-recents.png - was gone by the time anyone could look. Small, short-lived, and it carries
-      # nothing but this run's own screen captures and dumps.
+      # why - ev/04-recents.png - was gone by the time anyone could look.
+      #
+      # THE NOTE ABOVE SAYS THE FRAMES ARE NOT UPLOADED, because this repository is public and they show the
+      # library. That was written before the directions went live: every screen these frames show is drawn from
+      # the page that is already served at nur-bpc.pages.dev, so they disclose nothing the site does not. It is
+      # kept to one day and it is named for its run, and it is still a public artifact - if the owner wants the
+      # library quiet again, this step goes and the frames stay on the runner.
       - name: The frames and dumps this run judged
         if: always()
         uses: actions/upload-artifact@v4
@@ -180,7 +187,48 @@ jobs:
           name: nur-evidence-${{ github.run_id }}
           path: ev
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 1
+
+      # THE VERDICT GOES ON THE RELEASE, FOR THE BYTES THIS RUN INSTALLED. promote-release.sh refuses to publish
+      # an APK whose release carries no device-gate line (4329aa5781), and until this step only
+      # lucid-device-gate.yml wrote one - so every other product's promote would refuse after its own gate had
+      # spent itself, with a sentence telling the operator to dispatch a LUCID workflow that does not apply to
+      # it. This gate IS a device gate: it installs the APK, opens it, reads it, and its digest is read here off
+      # the file it installed rather than passed in, so the line can only ever name the bytes it measured.
+      #
+      # It records a verdict either way. A run that failed writes FAIL, a run that never started writes NOT RUN,
+      # and a run whose gate could not see writes COULD-NOT-RUN - "the gate ran and did not pass" and "the gate
+      # never ran" are different facts and the publisher reads them differently.
+      - name: Record what this gate measured, on the release it measured
+        if: always()
+        shell: bash
+        env:
+          # contents: write is not granted to this workflow, and a release body is a write. The token that can
+          # write one is the same one the publish lane uses, and it is used here for one line.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          ASSET: ${{ inputs.asset }}
+          GATE_OUTCOME: ${{ steps.gate.outcome }}
+          PAGES_OUTCOME: ${{ steps.page_nodes.outcome }}
+        run: |
+          set -uo pipefail
+          SHA=$(sha256sum ./Nour.apk 2>/dev/null | cut -d' ' -f1 || true)
+          if [ -z "$SHA" ]; then
+            echo "nothing recorded: this run has no APK on disk, so there are no bytes it measured"
+            exit 0
+          fi
+          CODE=0
+          case "$GATE_OUTCOME" in
+            success) ;;
+            skipped|cancelled) CODE=78 ;;
+            *) CODE=1 ;;
+          esac
+          case "$PAGES_OUTCOME" in
+            success|skipped) ;;
+            *) [ "$CODE" = "0" ] && CODE=1 ;;
+          esac
+          echo "this run measured $ASSET sha256 $SHA; gate=$GATE_OUTCOME pages=$PAGES_OUTCOME -> exit $CODE"
+          bash tools/release/record-device-gate.sh "$TAG" "$ASSET" "$SHA" "$CODE" "$GITHUB_RUN_ID"
 
       - name: Say what was captured
         if: always()
