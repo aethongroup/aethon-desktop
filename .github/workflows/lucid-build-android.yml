@@ -1207,6 +1207,21 @@ jobs:
             # publish lane gets it without remembering it: measured 2026-12-28, a release object was created
             # by the shared PAT seven minutes before the run that filled it, and the row that said so was printed
             # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
+            # VALIDATE BEFORE YOU CREATE. Measured 2027-01-01, run 53172365761: this step created the draft
+            # object first and refused on the APK's commit afterwards, so a refusal that worked perfectly left a
+            # release behind under the name "untagged-f5eac5f246e0281de43d" - junk the next reader or check has to
+            # know about, and that a person has to be told about. A cut that refuses should leave nothing behind,
+            # so the facts the refusal rests on are read here, before anything is written.
+            APKCOMMIT_PRE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("commit",""))' /tmp/ident.json 2>/dev/null || true)
+            if [ -z "$APKCOMMIT_PRE" ]; then
+              echo "COULD NOT LOOK: /tmp/ident.json carries no commit, so nothing can prove what this APK was built from. Nothing was created and nothing was uploaded."
+              exit 3
+            fi
+            if [ "$APKCOMMIT_PRE" != "$CUT_SHA" ]; then
+              echo "FAIL: the APK says it was built from $APKCOMMIT_PRE and this cut was built from $CUT_SHA."
+              echo "      Nothing was created and nothing was uploaded: the release object is written only after this passes."
+              exit 1
+            fi
             bash tools/release/provenance-step.sh "$TAG" --preflight --repo "${GITHUB_REPOSITORY}"
             gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$CUT_SHA" --title "LUCID Android ${APK_VERSION}" --notes "LUCID for Android ${APK_VERSION}, built from payload ${{ inputs.payload_tag }} at commit $CUT_SHA on a GitHub runner. It packages web build $PKG_BUILD - that is the build the site serves, and the number to compare if the app's version and the site's ever differ."
           fi
