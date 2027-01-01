@@ -3335,15 +3335,32 @@ async function handle(request, env, sentrixCompat) {
         // that asked, ORION's shipped update check included. A platform with no build in the feed is
         // reported as such; the per-platform routes (/version/<product>/<os>) still do the thorough
         // walk for that one answer. tests/dl-subrequest-budget.mjs asserts the count stays under 30.
-        var c = await candidateList(env, repoFor(prod), allPre, refresh, feedMemo, null);
-        lists[prod] = c.list;
-        if (c.failures.length) problems.push({ product: prod, failures: c.failures });
-        if (url.searchParams.get("debug")) {
-          diag.push({ product: prod, listLen: c.list.length, tagCount: c.tagCount, counts: c.counts, failures: c.failures, feedError: c.feedError, prefixes: allPre });
+        /* ONE CANDIDATE LIST PER REPOSITORY THE PRODUCT'S PLATFORMS LIVE IN, not one per product. The list
+           was built from repoFor(prod) - the product's default repository - and every platform's row was
+           then judged against it, so a platform whose packages live in a second repository was resolved
+           against a list that cannot name its tags. Measured 2027-01-01: MAJLIS's Android APK publishes
+           from aethon-desktop while the default is majlis-desktop, so this route could not see
+           majlis-rooms-v1.2.3 at all. A product with one repository still builds exactly one list, which
+           is why the subrequest budget is unchanged for every product but MAJLIS. */
+        var prodRepos = [];
+        for (var prj = 0; prj < PLATFORMS.length; prj++) {
+          var pr = repoFor(prod, PLATFORMS[prj]);
+          if (prodRepos.indexOf(pr) === -1) prodRepos.push(pr);
         }
+        var listByRepo = {};
+        for (var pri = 0; pri < prodRepos.length; pri++) {
+          var cl = await candidateList(env, prodRepos[pri], allPre, refresh, feedMemo, null);
+          listByRepo[prodRepos[pri]] = cl;
+          if (cl.failures.length) problems.push({ product: prod, repo: prodRepos[pri], failures: cl.failures });
+          if (url.searchParams.get("debug")) {
+            diag.push({ product: prod, repo: prodRepos[pri], listLen: cl.list.length, tagCount: cl.tagCount, counts: cl.counts, failures: cl.failures, feedError: cl.feedError, prefixes: allPre });
+          }
+        }
+        lists[prod] = listByRepo[prodRepos[0]].list;
         var row = {};
         for (var pli = 0; pli < PLATFORMS.length; pli++) {
-          row[PLATFORMS[pli]] = rowFor(origin, repoFor(prod, PLATFORMS[pli]), prod, PLATFORMS[pli], c);
+          var plRepo = repoFor(prod, PLATFORMS[pli]);
+          row[PLATFORMS[pli]] = rowFor(origin, plRepo, prod, PLATFORMS[pli], listByRepo[plRepo]);
         }
         table[prod] = row;
       }
