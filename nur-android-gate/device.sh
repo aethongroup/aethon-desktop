@@ -203,6 +203,28 @@ SETTLE=$(cat /tmp/01b-home-settled.ms 2>/dev/null || echo none)
 # system, not the system: a page that reads the media query wrong agrees with itself every time.
 DEVNIGHT=$(adb shell cmd uimode night 2>/dev/null | tr -d '\r')
 UISET=$(adb shell settings get secure ui_night_mode 2>/dev/null | tr -d '\r')
+# THE HOME IS NOT ALWAYS A LIST OF STORIES, SO "DID IT PAINT" IS NOT "HOW MANY CARDS". The ten
+# directions each draw their own home and the default one draws six spheres and no story card at all, so
+# this row failed 1.0.23 (run 53155802127) with "the page reported cards='0', so the home screen was
+# empty when it painted" about a home that had painted. The page now reports both numbers - the story
+# cards, which is what the hero's count is about, and the tiles it actually drew - and this row passes on
+# either, saying which one it read. It still fails when both are zero, which is the case it exists for:
+# a page that painted nothing. paint-row-test.sh plants all three.
+paint_verdict() {
+  local line="$1" cards tiles
+  cards=$(printf '%s' "$line" | grep -oE 'cards=[0-9]+' | cut -d= -f2)
+  tiles=$(printf '%s' "$line" | grep -oE 'tiles=[0-9]+' | cut -d= -f2)
+  if [ -n "${tiles:-}" ] && [ "$tiles" -gt 0 ] 2>/dev/null; then
+    note "PASS: the page painted $tiles tile(s) on this home${cards:+, and $cards story card(s) beside them}"
+    return 0
+  fi
+  if [ -n "${cards:-}" ] && [ "$cards" -gt 0 ] 2>/dev/null; then
+    note "PASS: the page painted $cards story card(s) on the home screen (this build reports no tile count, or none was drawn)"
+    return 0
+  fi
+  fail "the page reported cards='${cards:-nothing}' and tiles='${tiles:-nothing}', so the home screen was empty when it painted"
+}
+
 # The page's own account, which is stronger than any picture: how many cards it painted, and
 # whether the theme it chose is the theme the system reports. A screenshot can show a dark screen;
 # only this line says the page and the phone agree about why.
@@ -222,12 +244,7 @@ note "the page's own report: ${PAINTED:-nothing printed}"
 if [ -z "$PAINTED" ]; then
   unmeasured "the page printed no home-painted line, so how many cards it painted and whether its theme matched the system was not measured"
 else
-  PCARDS=$(printf '%s' "$PAINTED" | grep -oE 'cards=[0-9]+' | cut -d= -f2)
-  if [ -n "$PCARDS" ] && [ "$PCARDS" -gt 0 ] 2>/dev/null; then
-    note "PASS: the page painted $PCARDS cards on the home screen"
-  else
-    fail "the page reported cards='${PCARDS:-nothing}', so the home screen was empty when it painted"
-  fi
+  paint_verdict "$PAINTED"
   # The row itself: the media query the WebView answers, held to the phone. Not theme, which is a
   # consequence of two inputs, and never the page's own system= field, which is the page agreeing
   # with the page. theme-row.sh carries the logic and theme-row-selftest.sh proves it can go red.

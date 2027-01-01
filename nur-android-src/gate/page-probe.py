@@ -104,7 +104,13 @@ PAINT = re.compile(r"probe home-painted .*?cards=(\d+)")
 # written at page load is gone by the time the row asks, and the row reported "the page never said it painted"
 # about a page whose own log says `cards=111` (run 49512993711, nur-web-v271). That refusal then pushed the row
 # onto a raw coordinate tap, and its reading was about the tap, not the page. So the page is asked first.
-PAINT_JS = ("(function(){var n=document.querySelectorAll('.story-card, .q-card, .q-row, .q-ayat li').length;"
+# A PAGE THAT PAINTED IS NOT A PAGE WITH STORY CARDS. The ten directions each draw their own home and the
+# default one draws six spheres and no story card at all, so this count was zero on a home that had painted
+# and the probe waited its whole ninety seconds and answered COULD-NOT-ASK - which the story row then
+# reported as "the page named no story card" (1.0.23, run 53151171426). Every navigable thing in this app
+# carries data-go, so the count includes those: it is the same question the device gate asks with the app's
+# own tiles= number, and it can still be zero on a page that drew nothing.
+PAINT_JS = ("(function(){var n=document.querySelectorAll('.story-card, .q-card, .q-row, .q-ayat li, #main [data-go]').length;"
             "return JSON.stringify({cards:n, hash:location.hash||''});})()")
 
 
