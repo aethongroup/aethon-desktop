@@ -377,7 +377,7 @@
       ['edit', '\u2702', '\u062a\u062d\u0631\u064a\u0631', 'Edit', function () { mode('edit'); }],
       ['library', '\u25a4', '\u0645\u0643\u062a\u0628\u0629', 'Library', function () { openLib(); }],
       ['nodes', '\u2b21', '\u0639\u0642\u062f', 'Nodes', function () { tools('edit'); }],
-      ['grading', '\u25d0', '\u0623\u0644\u0648\u0627\u0646', 'Color', function () { tools('effects'); }],
+      ['grading', '\u25d0', '\u0623\u0644\u0648\u0627\u0646', 'Color', function () { tools('fx'); }],
       ['audio', '\u266a', '\u0635\u0648\u062a', 'Audio', function () { tools('edit'); }],
       ['broadcast', '\u25c9', '\u0628\u062b', 'Broadcast', function () { mode('broadcast'); }],
       ['cinematic', '\u25b7', '\u0633\u064a\u0646\u0645\u0627\u0626\u064a', 'Cinema', function () { mode('record'); }],

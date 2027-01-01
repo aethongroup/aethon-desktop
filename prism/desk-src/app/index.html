@@ -458,6 +458,12 @@ html[data-theme=dark] .abdmkl{display:inline-block}
   #mediaGrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
   #xmodal,#pmod,#musicOv,#sfxOv{align-items:flex-end}
   #xbox,#pmbox,#musicBox,#sfxBox{width:100%;max-width:100%;border-radius:18px 18px 0 0;max-height:78dvh;overflow-y:auto;padding-bottom:calc(18px + var(--sab))}
+  /* Measured at a 390x693 phone: the export sheet's four action controls sat at y=722 to y=864, every one of
+     them below the fold, in a sheet that scrolls without saying so. A tap by position hit the page behind the
+     button and the export read as broken. The action footer sticks to the bottom edge of the sheet, so the
+     confirm, the split row, the snapshot and the cancel are on screen the moment the sheet opens, and the
+     format and quality options above them still scroll. */
+  #xbox .desk-acts{position:sticky;bottom:0;z-index:3;margin-top:10px;padding:10px 0 2px;background:var(--panel2);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 }
 /* Narrow widths: the toolbar used to push the brand block off the edge (worst in RTL, where the
    start edge is the right one). The toolbar now scrolls the way #transport and #tlHead already do,
@@ -7801,7 +7807,6 @@ function capWords(){
       try { splitExport(end, mins * 60, "mp4", st.scale); } catch (e) { try { console.error(e); } catch (e2) {} }
     };
     spBox.appendChild(spBtn);
-    desk.appendChild(spBox);
 
     function spDur(t) {
       var m = Math.floor(t / 60), s2 = t - m * 60;
@@ -7827,8 +7832,6 @@ function capWords(){
     bar.onclick = function () {
       try { runExport(end, st.fmt, st.q, st.scale); } catch (e) { try { console.error(e); } catch (e2) {} }
     };
-    desk.appendChild(bar);
-
     var row = D.createElement("div");
     row.className = "desk-row";
     var png = D.createElement("button");
@@ -7841,7 +7844,14 @@ function capWords(){
     cl.onclick = function () { $("xmodal").classList.remove("open"); };
     row.appendChild(png);
     row.appendChild(cl);
-    desk.appendChild(row);
+    /* The action footer: confirm, split, snapshot, cancel. It sticks to the bottom of the sheet so none of
+       the four ends up below the fold on a small phone. */
+    var acts = D.createElement("div");
+    acts.className = "desk-acts";
+    acts.appendChild(spBox);
+    acts.appendChild(bar);
+    acts.appendChild(row);
+    desk.appendChild(acts);
 
     function sync() {
       try { syncSplit(); } catch (e) {}
