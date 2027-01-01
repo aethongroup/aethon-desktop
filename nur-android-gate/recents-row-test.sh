@@ -82,6 +82,17 @@ case_
 [ "$(bash "$RID" hits t9 "$TMP/act-launcher.txt" 2>/dev/null)" = "0" ] && ok "the count reads a dump with no task as 0" || bad "the count did not read a clean dump as 0"
 
 case_
+# the shape run 53172367474 actually wrote
+printf '  * Recent #0: Task{3b4b04d #11 type=standard A=10174:com.aethon.nur}\n' > "$TMP/rec-task.txt"
+OUT=$(bash "$RID" id "$TMP/rec-task.txt" "$TMP/act-launcher.txt" 2>/dev/null || true)
+[ "$(printf '%s' "$OUT" | cut -f1)" = "t11" ] && [ "$(printf '%s' "$OUT" | cut -f2)" = "dumpsys activity recents" ] \
+  && ok "the recents dump's Task{#11 ...} shape names task t11" || bad "the Task{...} shape was not read ($OUT)"
+
+case_
+printf '    taskId=11 rootTaskId=11\n' > "$TMP/taskid11.txt"
+[ "$(bash "$RID" hits t11 "$TMP/taskid11.txt" 2>/dev/null)" = "1" ] && ok "a taskId= line counts as the task still being there" || bad "a taskId= line was not counted"
+
+case_
 [ "$(bash "$RID" hits t9 "$TMP/empty.txt" 2>/dev/null)" = "unread" ] && ok "an empty dump is unread, not 0" || bad "an empty dump was counted as a closed app"
 
 case_

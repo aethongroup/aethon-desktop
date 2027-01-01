@@ -302,10 +302,25 @@ fi
 # because no step ever wrote the file it asks for: an instrument pointed at a file nobody produces. It
 # is written here, from the page as it stands after the home screen painted, and its size and node count
 # are printed so a dump that came back empty is visible in the row and not only in the verdict.
-adb shell uiautomator dump /sdcard/00-launch.xml >/dev/null 2>&1 || true
-adb pull /sdcard/00-launch.xml ev/00-launch.xml >/dev/null 2>&1 || true
-NODES=$(grep -c '<node' ev/00-launch.xml 2>/dev/null || true)
-note "the page's accessibility dump: ev/00-launch.xml, $(stat -c%s ev/00-launch.xml 2>/dev/null || echo missing) byte(s), ${NODES:-0} node(s)"
+# A WebView builds its page's nodes after the page paints, and only once the accessibility layer is on, so
+# one dump taken at the instant the home screen lands can be empty for a reason that is not the app's. The
+# accessibility layer is switched on, the dump is taken up to four times, and the fullest look is the one
+# kept and judged - each look is printed, so a page that never exposes anything says so four times.
+adb shell settings put secure accessibility_enabled 1 >/dev/null 2>&1 || true
+adb shell settings put secure touch_exploration_enabled 1 >/dev/null 2>&1 || true
+BEST_N=0; BEST_T=0; LOOKS=0
+for _look in 1 2 3 4; do
+  LOOKS=$_look
+  adb shell uiautomator dump /sdcard/00-launch.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/00-launch.xml /tmp/00-launch.xml >/dev/null 2>&1 || true
+  N=$(grep -o '<node' /tmp/00-launch.xml 2>/dev/null | wc -l)
+  T=$(grep -o 'text="[^"]\+"' /tmp/00-launch.xml 2>/dev/null | wc -l)
+  note "look $_look at the page's accessibility tree: $N node(s), $T carrying text"
+  if [ "$N" -gt "$BEST_N" ]; then BEST_N=$N; BEST_T=$T; cp /tmp/00-launch.xml ev/00-launch.xml 2>/dev/null || true; fi
+  [ "$N" -gt 5 ] && break
+  sleep 2
+done
+note "the page's accessibility dump: ev/00-launch.xml, $(stat -c%s ev/00-launch.xml 2>/dev/null || echo missing) byte(s), the fullest of $LOOKS look(s): $BEST_N node(s), $BEST_T carrying text"
 
 # ---- 1a. what the device says the theme is, before anything is blamed on a surface ----------
 echo "=== 1a. the theme the device reports"
@@ -517,6 +532,8 @@ W=$(printf '%s' "$SIZE" | cut -d' ' -f1); H=$(printf '%s' "$SIZE" | cut -d' ' -f
 if [ -z "$W" ] || [ -z "$H" ]; then
   unmeasured "the device did not report its screen size ($SIZE), so the recents card could not be swiped and the reopen was not measured"
 else
+  # set -u: these were only ever set on the no-task-id path, which is the only path earlier runs took.
+  GONE=""; WEAKER=""; TOTAL="unread"
   CX=$(( W / 2 ))
   # THE IDENTITY IS READ WHILE THE APP IS IN FRONT, AND BY BOTH DUMPS. Run 53170980446 read it after
   # KEYCODE_APP_SWITCH had put the overview on the glass, so the resumed record named the launcher; its

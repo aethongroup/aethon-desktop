@@ -21,14 +21,23 @@ PKGRE=$(printf '%s' "$PKG" | sed 's/\./\\./g')
 id() {
   local rec="${1:-}" act="${2:-}" line tok
   if [ -s "$rec" ]; then
-    # Recent #0: ActivityRecord{8a4a1c8 u0 com.aethon.nur/.MainActivity t9}
-    line=$(grep -m1 -E "^[[:space:]]*Recent #[0-9]+: ActivityRecord\{[^}]*${PKGRE}" "$rec" 2>/dev/null || true)
+    # Two shapes, because this image prints the second: run 53172367474 wrote
+    #   * Recent #0: Task{3b4b04d #11 type=standard A=10174:com.aethon.nur}
+    # and older ones print Recent #0: ActivityRecord{8a4a1c8 u0 com.aethon.nur/.MainActivity t9}
+    line=$(grep -m1 -E "^[[:space:]]*\*? ?Recent #[0-9]+: ActivityRecord\{[^}]*${PKGRE}" "$rec" 2>/dev/null || true)
     if [ -n "$line" ]; then
       tok=$(printf '%s\n' "$line" | grep -oE '[[:space:]]t[0-9]+([[:space:]}]|$)' | grep -oE 't[0-9]+' | head -1)
-      if [ -n "$tok" ]; then
-        printf '%s\tdumpsys activity recents\t%s\n' "$tok" "$(printf '%s' "$line" | cut -c1-200)"
-        return 0
+    else
+      line=$(grep -m1 -E "^[[:space:]]*\*? ?Recent #[0-9]+: Task\{[^}]*${PKGRE}" "$rec" 2>/dev/null || true)
+      if [ -n "$line" ]; then
+        # only the id inside the braces: "Recent #0:" carries a number too, and it is not the task
+        tok=$(printf '%s\n' "${line#*\{}" | grep -oE '#[0-9]+' | head -1 | tr -d '#')
+        [ -n "${tok:-}" ] && tok="t$tok"
       fi
+    fi
+    if [ -n "${tok:-}" ] && [ -n "${line:-}" ]; then
+      printf '%s\tdumpsys activity recents\t%s\n' "$tok" "$(printf '%s' "$line" | cut -c1-200)"
+      return 0
     fi
   fi
   if [ -s "$act" ]; then
