@@ -885,11 +885,17 @@ async function brain(env, body, ctx) {
        read as "the call was thinking" when the call was not. */
       const skipNote = skipped.length ? ' (skipped: ' + skipped.join(', ') + ' breaker)' : '';
       const label = hop.provider + ' ' + hop.model + (hop.kind === 'gemini' && hop.thinking && budget ? '+think' : '') + skipNote;
-      /* A hard call's answer is computed before it is spoken: the stream is collected, every
-         [[expression]] is evaluated, and the figures the model states are checked against what the
-         compute step produced. The log and any unverified figure ride in x-lucid-source, so the next
-         wrong number can be traced to the arithmetic or to the model in one look. */
-      if (voice && hard) {
+      /* EVERY CALL'S ANSWER IS COMPUTED BEFORE IT IS SPOKEN, NOT ONLY A HARD ONE. This was gated on
+         `voice && hard`, and measured on the live worker on 1 Jan 2027 that gate is the whole failure: a
+         person asked "عندي ٣٠٠ جنيه، اشتريت حاجة بـ ٢٥٠ وحاجة تانية بـ ٤٠، فاضل معايا كام؟", the question was
+         not classified hard, so nothing evaluated the bracket and the TTS read the markup aloud - the
+         transcript of the audio says "الفلوس اللي باقية معاك هي 30 - 250 - 40 جنيه", the remainder was never
+         said, and a subtraction was read out instead of its result. The same gate let a date expression be
+         spoken as "[[date(2026-03-03)+0d]]" inside a sentence. computePass is pure and costs nothing, so it
+         runs on every voice answer now, and the log, the unverified figures and the tautology strip go with
+         it. The cost is latency on a call: the answer is collected before it is spoken instead of streaming
+         token by token. A call that reads markup aloud is worse than a call that starts a moment later. */
+      if (voice) {
         const raw = await readSseText(r);
         const cp = computePass(raw);
         const given = restatement(cp.text);

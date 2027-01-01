@@ -80,5 +80,12 @@ ok(stripTautologies(good3, ['85=85']) === good3, 'a sentence that restates a tot
 ok(/const spoken = stripTautologies\(cp\.text, cp\.log\);/.test(src), 'the voice+hard branch calls the stripper', 'not wired');
 ok(/return sseTextOf\(spoken, label \+ tag/.test(src), 'and ships what the stripper returned, not the raw text', 'not shipped');
 
+/* THE GATE. The compute-and-strip branch was `voice && hard`, and that gate is why a plain call answer
+   reached the TTS as "30 - 250 - 40" with its remainder never said. Every voice answer must go through it,
+   so the branch is read out of the same bytes: `if (voice) {` before the collect, and no `voice && hard`
+   left on it. */
+ok(/if \(voice\) \{\n\s+const raw = await readSseText\(r\);/.test(src), 'every voice answer is collected for the compute pass', 'gate still on voice && hard');
+ok(!/if \(voice && hard\) \{\n\s+const raw = await readSseText\(r\);/.test(src), 'and the old hard-only gate is gone', 'old gate still present');
+
 console.log(bad ? '\n' + bad + ' case(s) failed' : '\nall cases pass');
 process.exit(bad ? 1 : 0);
