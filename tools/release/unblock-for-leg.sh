@@ -20,10 +20,14 @@
 #       did not land; 3 the release could not be read, which is not a pass.
 set -uo pipefail
 
-PRODUCT=${1:-}; VERSION=${2:-}; PLATFORM=${3:-}; TAG=${4:-}
+PRODUCT=${1:-}; VERSION=${2:-}; PLATFORM=${3:-}; TAG=${4:-}; LABEL=${5:-}
 if [ -z "$PRODUCT" ] || [ -z "$VERSION" ] || [ -z "$PLATFORM" ] || [ -z "$TAG" ]; then
-  echo "usage: unblock-for-leg.sh <PRODUCT> <VERSION> <win|mac|linux> <TAG>" >&2; exit 2
+  echo "usage: unblock-for-leg.sh <PRODUCT> <VERSION> <win|mac|linux> <TAG> [LABEL]" >&2; exit 2
 fi
+# PRODUCT NAMES THE FILES, LABEL NAMES THE PROGRAM. unblock-gate.sh reads the product from the release tag, so the
+# file names have to follow the tag or the release can never publish - but the words inside belong to the person
+# reading them, and "alhayat 1.5.335 - Windows" is not what the app is called. With no label the two are the same
+# string, which is every product whose tag is its own name.
 case "$PLATFORM" in win|mac|linux) : ;; *) echo "REFUSING: '$PLATFORM' is not one of win, mac, linux" >&2; exit 2 ;; esac
 
 if ! names=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/tmp/unblock-view.err); then
@@ -44,7 +48,7 @@ fi
 echo "unblock for $PRODUCT $VERSION $PLATFORM, beside $ASSET"
 
 OUT=$(mktemp -d)
-node "$(dirname "$0")/unblock.mjs" --product "$PRODUCT" --version "$VERSION" --platform "$PLATFORM" "$FLAG" "$ASSET" --out "$OUT" \
+node "$(dirname "$0")/unblock.mjs" --product "$PRODUCT" ${LABEL:+--label "$LABEL"} --version "$VERSION" --platform "$PLATFORM" "$FLAG" "$ASSET" --out "$OUT" \
   || { echo "FAIL: unblock.mjs did not write the $PLATFORM files"; exit 1; }
 
 want=""
