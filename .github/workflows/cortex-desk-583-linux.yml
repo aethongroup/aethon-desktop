@@ -315,6 +315,19 @@ jobs:
           exit 1
 
 
+      - name: The identity survives the release object
+        # A RE-CUT DELETES THE DRAFT, AND WITH IT THE DOCUMENT THAT COST A RUNNER. On 2027-01-01 a mac leg went green
+        # and wrote build-identity-mac.json straight onto the draft; the draft was then deleted to re-cut at a later
+        # commit, the dmg was still in this run's artifact, and the identity was gone - so the only way to learn what
+        # that build was would have been to buy the same runner again. The release needs the document to publish; the
+        # artifact needs it so the fact outlives the object. Both, from now on.
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortex-linux-identity
+          path: build-identity-linux.json
+          if-no-files-found: error
+          retention-days: 7
       - name: The unblock a person runs, beside the installer it is about
         # UNSIGNED IS THE REASON THIS EXISTS, AND IT IS A STOPGAP. Every installer this fleet publishes is
         # unsigned, so the first thing a person meets is the operating system refusing the file they just
