@@ -13,6 +13,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { refusalSentence, classifyRefusal, clearsFor } from './door-refusal.mjs';
 import { judgeCounts, refusalOrder, defaultRecordPath, unmarkedCells, markPackProvenance } from './i18n-fill-report.mjs';
 import { packsDigest, stampRecord } from './i18n-record.mjs';
+import { askedFor, announce, countRefusedSingleToken } from './i18n-asked.mjs';
 
 /* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
    The guard used to be the flag alone, which is true for every importer as well: a module imported by a
@@ -459,6 +460,14 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   ok(sourceDefect('s3_reset_q', 's3_reset_q', 's3_reset_q weergawe') === 'no-english-source', 'an identifier key is refused before it can reach the door');
   ok(sourceDefect('a_about', 'About ORBIT', 'Oor a_about') === 'key-echo', 'a value that repeats its own key is refused, which is the cell that proved it');
   ok(sourceDefect('Hello there', 'Hello there', 'Hallo daar') === null, 'a prose-key cell that answers the key is a translation, not an echo');
+  /* THE KEY THE CODE ASKS FOR IS COPY, AND THE ONE IT DOES NOT IS STILL AN IDENTIFIER. Both halves are asserted,
+     because the second is the one that would silently stop working if the asks-set were ever ignored. */
+  ok(sourceDefect('build', 'build', 'x', new Set(['build'])) === null,
+    'a single-token key the product asks for is copy and gets no defect, which is what makes it a cell a fill asks for');
+  ok(sourceDefect('s3_reset_q', 's3_reset_q', 'x', new Set(['build'])) === 'no-english-source',
+    'a single-token key the product does NOT ask for keeps the refusal, so the asks-set narrows the rule instead of removing it');
+  ok(sourceDefect('s3_reset_q', 's3_reset_q', 'x') === 'no-english-source',
+    'and with no asks-set at all the rule is exactly what it was, which is the fail-closed case');
   ok(sourceDefect('a_about', 'About ORBIT', 'Oor ons') === null, 'an ordinary keyed cell passes the fourth check');
   /* THE BATCH AFTER A SUBREQUEST REFUSAL IS THE NUMBER THE DOOR ANSWERED, capped at half. */
   ok(nextBatchSize(40, 6) === 6, 'a batch of 40 that answered 6 goes to 6, not to 20: the lost cells were paid for');
@@ -808,6 +817,14 @@ function queueFor(code) {
   /* The English pack is the list of strings the product actually asks for, so a slot the gate counted and
      this pack lacks can be written, and a stale slot the English pack does not carry cannot. */
   const enPack = load(`${dir}/en.${kind}`) || {};
+  /* WHAT THE CODE ASKS FOR, ASKED OF THE CODE. A single-token key whose source is the key itself is refused by
+     sourceDefect as an identifier, which is right for "s3_reset_q" and wrong for "build" - the word the About
+     panel prints. The answer is the product's own evidence (a shipped asks-list, or the callee its pack keys are
+     passed to), and when there is none the rule keeps refusing and this run says so loudly. */
+  const asked = askedFor(resolve(dir, '..'), dir, Object.keys(enPack));
+  /* ONE ROW PER RUN, AND IT IS LOUD WHEN IT HAS SOMETHING TO SAY. A product whose evidence cannot be read keeps
+     today's refusal, and this is where that becomes visible instead of looking like a decision. */
+  announce(name, asked, countRefusedSingleToken(dir, asked));
   /* EON keeps no en pack: English lives in the code, and the gate's slot list is derived from it. So when
      there is no en pack to check against, the slot list itself is the authority on which keys exist. */
   const enHas = Object.keys(enPack).length ? (k) => k in enPack : () => true;
@@ -815,7 +832,7 @@ function queueFor(code) {
      to the question asked. Measured 2026-12-23: the 87 ORBIT cells that kept check-tree red were recorded as
      'machine' by the run that wrote them, so every later run skipped them as already paid and no fill could ever
      repair them. A record that cannot forget is worse than no record. */
-  const defective = (k) => (typeof pack[k] === 'string' ? cellVerdict(k, enPack, pack[k]).defect : null);
+  const defective = (k) => (typeof pack[k] === 'string' ? cellVerdict(k, enPack, pack[k], asked.keys).defect : null);
   const paid = (k) => Boolean(prov && prov[code] && alreadyPaid(prov[code][k])) && !defective(k);
   const eligible = allow
     ? [...allow].filter((k) => !skip.has(k) && (!onlyKey || k === onlyKey) && (typeof pack[k] === 'string' || enHas(k)))
@@ -1169,7 +1186,7 @@ for (const code of targets) {
          is to the question asked. A cell whose pack carries no English value has nothing to translate - the key
          is an identifier, not a sentence - and a value that repeats its own key is answering the key. Both are
          refused and kept English with the reason, so the next run sees the cell was never translatable. */
-      const defect = sourceDefect(x.in, src, x.out);
+      const defect = sourceDefect(x.in, src, x.out, asked.keys);
       if (defect) {
         const why = defect === 'no-english-source'
           ? 'no english source: the pack carries no value for this key, so there is nothing to translate and the key is not a sentence'
