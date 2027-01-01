@@ -3619,9 +3619,12 @@ html[data-theme="dark"] [class][class].ah-btn.ghost{
    second padding written here would fight every one of them.
    Not in this list, on purpose: .opt (a choice row whose text starts after its mark), .ws-files (a file row),
    .lang-pick (a select, whose caret geometry is its own - see the code-screen block) and .sw2 (icon over word,
-   listed with the stacking pair below). */
+   listed with the stacking pair below). .ws-keys WAS in this list and had to leave it: the computer's keyboard
+   mark is a duplicate of Ctrl+Shift+P, its own rule says display:none above 900px, and a display:inline-flex
+   !important here beat that rule - so the duplicate mark showed on every desktop width. A !important that
+   contradicts a deliberate display:none is not a style, it is an override nobody can see. */
 .btn,.btn.ghost,.btn-sm,.btn-sm.ghost,.btn-sm.quiet,.btn-sm.plain,.go,.banner .go,.banner .quiet,.hd-act,
-.hero-btn,.ah-btn,.runbtn,.expbtn,.acchip,.ah-nums,.seg button,.nav button,.ws-keys,.prof,.lchip,
+.hero-btn,.ah-btn,.runbtn,.expbtn,.acchip,.ah-nums,.seg button,.nav button,.prof,.lchip,
 .wel-card .btn,.ws-explain,.srow-go{
   display:inline-flex !important;align-items:center !important;justify-content:center !important;
   text-align:center !important;min-width:0;box-sizing:border-box;gap:6px;overflow-wrap:anywhere}
