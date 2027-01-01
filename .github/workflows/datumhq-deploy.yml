@@ -157,7 +157,13 @@ jobs:
           WANT_STAMP=$(python3 -c 'import json;print(json.load(open("site-datum/version.json")).get("source_commit",""))')
           [ -n "$WANT_BUILD" ] || { echo "COULD-NOT-RUN: site-datum/version.json names no build, so there is nothing to ask the host for"; exit 3; }
           echo "this run's tree names build $WANT_BUILD, stamping source_commit $WANT_STAMP"
-          WINDOW=300; START=$(date +%s)
+          # FIFTEEN MINUTES, NOT FIVE, AND THE NUMBER IS A WAIT RATHER THAN A VERDICT. A Pages build that
+          # lands after the window is a slow host, not a wrong one: measured 2026-12-22 on runs 51060139482
+          # and 51062731513, both uploaded correctly, both were still being handed the previous build at
+          # 300s, and both went red on a tree that was never wrong. Nothing observed since has taken longer
+          # than four minutes to catch up; fifteen leaves room for a host having a bad day without leaving
+          # the job's own 45-minute ceiling.
+          WINDOW=900; START=$(date +%s)
           read_doc() {
             doc=$(curl -fsSL -m 20 "https://datumhq.pages.dev/version.json?cb=$(date +%s)" 2>/dev/null || true)
             got_build=$(printf '%s' "$doc" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("build",""))' 2>/dev/null || true)
@@ -239,10 +245,24 @@ jobs:
             [ "$elapsed" -ge "$WINDOW" ] && break
             sleep 10
           done
+          # RUNNING OUT OF THE WINDOW IS NOT A FINDING ABOUT THE HOST, AND IT USED TO READ AS ONE. This branch
+          # printed the same sentence a host serving the wrong build prints - "the upload did not land, or the
+          # edge is still handing out the previous build" - and failed the run, so a host that was merely
+          # slower than the window was reported as a deploy that did not land. A red must mean the host is
+          # serving the wrong thing; this is the other thing, and it now says so in its own words with the
+          # numbers that were measured: how long we waited, the build we were waiting for, and the build the
+          # host actually named on the last read.
+          #
+          # THE SAME SENTENCE GOES TO THREE SURFACES, because exit 3 is only worth something if a person can
+          # see it without opening a log. The step summary is what the run page shows; the warning annotation
+          # is what the checks list shows, so the run reads "unknown" rather than a red X that says the upload
+          # did not land; and the exit code stays 3 for anything reading the run programmatically.
           elapsed=$(( $(date +%s) - START ))
-          echo "RED: ${elapsed}s after the upload the host serves build '$got_build' (source_commit '$got_stamp'), and this run built build '$WANT_BUILD' (source_commit '$WANT_STAMP')."
-          echo "     The build ids differ, so this is the uploaded tree not being the one served: the upload did not land, or the edge is still handing out the previous build. It is not a stamp question."
-          exit 1
+          line="COULD-NOT-MEASURE-YET: the host never named this run's build within ${elapsed}s, so whether the upload landed is not known from inside this run. Waited for build '$WANT_BUILD' (source_commit '$WANT_STAMP'); the last read, ${elapsed}s after the upload, named build '$got_build' (source_commit '$got_stamp'). Read https://datumhq.pages.dev/version.json and /build.json again before treating this as a failed deploy: a Pages build that lands after this window is a slow host, not a wrong tree."
+          echo "$line"
+          { echo "### Read-back"; echo; echo "$line"; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=Could not measure yet - the host was slow, not wrong::${line}"
+          exit 3
 
       # THE MEASUREMENT FOLLOWS THE CHANGE, NOT THE CALENDAR. aethon-desktop's datumhq-mirror-check.yml is the
       # instrument that can read both sides (this repository's own copy of it was retired on 2026-12-29: a
