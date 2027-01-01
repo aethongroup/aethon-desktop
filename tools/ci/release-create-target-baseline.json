@@ -9,7 +9,6 @@
  ".github/workflows/cortex-desk-578.yml: gh release create cortex-desktop-v5.79.0 CORTEX-Setup-5.79.0.exe CORTEX-Setup-5.79.0.exe.sha256 --repo ${{ github.repository }} --title \"CORTEX Desktop 5.79.0 f",
  ".github/workflows/cortex-desk-579.yml: gh release create cortex-desktop-v5.80.0 CORTEX-Setup-5.80.0.exe CORTEX-Setup-5.80.0.exe.sha256 --repo ${{ github.repository }} --title \"CORTEX Desktop 5.80.0 f",
  ".github/workflows/cortex-desk-581.yml: gh release create cortex-desktop-v5.81.0 CORTEX-Setup-5.81.0.exe CORTEX-Setup-5.81.0.exe.sha256 --repo ${{ github.repository }} --title \"CORTEX Desktop 5.81.0 f",
- ".github/workflows/cortex-desk-mac.yml: if [ \"$rel\" = 4 ]; then gh release create \"$TAG\" --repo \"$GITHUB_REPOSITORY\" --draft --title \"CORTEX Desktop $VERSION\"",
  ".github/workflows/datum-hub.yml: gh release create \"$TAG\" artifacts/* --draft \\ --title \"DATUM hub $VERSION\" \\ --notes-file /tmp/release-notes.md",
  ".github/workflows/datum-tv-android.yml: gh release create \"$TAG\" \"$ASSET\" --draft --title \"DATUM TV $V\" \\ --notes \"DATUM TV $V. The shell is CORTEX's updater over this repository's bundled site; the i",
  ".github/workflows/eon-apk-160.yml: if ! gh release view eon-android-v1.6.0 $R > /dev/null 2>&1; then gh release create eon-android-v1.6.0 $R --draft --title \"EON 1.6.0 for Android\" --notes \"EON 1",
