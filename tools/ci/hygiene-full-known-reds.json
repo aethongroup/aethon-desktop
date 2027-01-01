@@ -158,11 +158,6 @@
    "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
    "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Split on 2026-12-27: this entry named no rule and the job runs four. Measured at e109e946, --rule empty-read and --rule script-lines both exit 1 and count-to-flag and inert-set-e exit 0, so the debt is two rows and one entry could not name either. This half is empty-read.",
    "gate": "empty-verdict-empty-read/lint-empty-verdict.py"
-  },
-  "empty-verdict-script-lines": {
-   "owner": "build lane, which writes tools/ci and makes the change; the standing review lane reports this red and does not fix it",
-   "reason": "measured red in run 51825080206 on 2026-12-25 and no lane has claimed it. The record named it here so the next reader sees a red with a name rather than a number, and the standing review carries the fleet's workflow-hygiene item. Split on 2026-12-27: this half is script-lines, the other failing rule of the four the job runs.",
-   "gate": "empty-verdict-script-lines/lint-empty-verdict.py"
   }
  },
  "why": "The full run's known reds, as declared debt. Before this record the hourly run wrote a red status on main's head for every red it found, and there were ten of them that had been red for a day with nobody reading: an alarm that is always red is an alarm nobody reads, which is the state this whole lane exists to end. So the measured red set is compared against this record on every run. Measured equal to the record: green with the count in the description, so green never reads as all clear. Something measured that is not here: red, naming it. Something here the run no longer shows: red, because a fix has to move the number rather than be absorbed by it. The identity is the job name as the caller run names it, with the calling job's prefix dropped - the same job keeps the same identity whether it runs inside the sweep or inside the full run.",
