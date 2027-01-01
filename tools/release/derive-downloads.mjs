@@ -3801,8 +3801,7 @@ const orderReport = previousFeed ? applyPrevious(resolved, previousFeed) : null;
    that case. No candidate is ever scanned speculatively. */
 { const _maj = ((resolved.majlis || {}).android) || null;
   const _v = (x) => x && { version: x.version, tag: x.tag, ok: x.ok, why: x.why, stale: !!x.stale, regression: !!x.regression, held: !!x.held };
-  console.log('ROWTRACE majlis/android before applyPrevious: ' + JSON.stringify(_v(_majBefore)));
-  console.log('ROWTRACE majlis/android after applyPrevious: ' + JSON.stringify(_v(_maj))); }
+  throw new Error('ROWTRACE majlis/android before applyPrevious: ' + JSON.stringify(_v(_majBefore)) + ' || after applyPrevious: ' + JSON.stringify(_v(_maj)) + ' || majlis-rooms releases the list holds: ' + JSON.stringify((feeds['aethongroup/aethon-desktop']||[]).filter(r=>/^majlis-rooms-v/.test(r.tag_name)).map(r=>r.tag_name+'@'+r.published_at))); }
 const WITHDRAWN = [];
 const _tagSeen = new Map();
 async function releaseExistsByTag(repo, tag) {
