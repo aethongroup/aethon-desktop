@@ -92,6 +92,11 @@
     "almahdy-android": [
       "android"
     ],
+    "almahdy-desk": {
+      "_note": "The Al-Mahdi desktop family, tag almahdy-desk-v<version>, declared 2027-01-01 from almahdy-desk-v1.0.48, which carries AlMahdy-Windows-1.0.48-x64.exe, AlMahdy-Linux-1.0.48-x86_64.AppImage and AlMahdy-Linux-1.0.48-amd64.deb with no sidecars, which is why this family names its own suffixes instead of inheriting the shared ones. Until today the only family this product had was almahdy-android, whose own note said the desktop builds upload artifacts and have no release of their own - true until almahdy-desk.yml gained the publish job that created this tag. Not mac: that leg does not build, and a declared platform with no asset is a cell the generator refuses.",
+      "platforms": ["windows", "linux", "linux-deb"],
+      "assets": {"windows": [".exe"], "linux": [".AppImage"], "linux-deb": [".deb"]}
+    },
     "cortex-android": {
       "platforms": [
         "android"
