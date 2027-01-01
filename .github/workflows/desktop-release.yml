@@ -3678,7 +3678,24 @@ jobs:
           PSIDE=$(printf '%s\n' "$A" | grep -m1 -- '-windows\.sha256$' || true)
           PIDENT=$(printf '%s\n' "$A" | grep -m1 -- '-windows\.build\.txt$' || true)
           if [ -n "$PEXE" ] && [ -n "$PSIDE" ] && [ -n "$PIDENT" ]; then
-            bash tools/release/provenance-step.sh "${{ inputs.tag }}" --repo "${{ github.repository }}" \
+            # --commit, FOR THE SAME REASON THE IDENTITY CHECK ABOVE PASSES IT. Measured 2027-01-01, run
+            # 53178446092: alhayat-room-desktop-v1.5.354 was published at 18:20:33Z on b8f32bda and this step
+            # then refused it - "RELEASE OBJECT IS NOT THIS BUILD'S ... this run publishes 443b25e5" - because
+            # provenance-step.sh defaults to $GITHUB_SHA, which is the dispatch head whenever source_ref names
+            # an older tree. 443b25e5 fixed the call site above and left this one, forty lines below it, reading
+            # the old way; and because this step is if: always(), the false refusal turns a correct publish red
+            # AFTER the door is open, which is a receipt rather than a gate. The tag's own commit is the fact to
+            # compare, so it is read here and passed in, and an annotated tag is peeled to its commit.
+            TAG_COMMIT=$(gh api "repos/${{ github.repository }}/git/ref/tags/${{ inputs.tag }}" --jq '.object.sha' 2>/dev/null || true)
+            TAG_TYPE=$(gh api "repos/${{ github.repository }}/git/ref/tags/${{ inputs.tag }}" --jq '.object.type' 2>/dev/null || true)
+            if [ "$TAG_TYPE" = "tag" ] && [ -n "$TAG_COMMIT" ]; then
+              TAG_COMMIT=$(gh api "repos/${{ github.repository }}/git/tags/$TAG_COMMIT" --jq '.object.sha' 2>/dev/null || true)
+            fi
+            if [ -z "$TAG_COMMIT" ]; then
+              echo "COULD-NOT-RUN: the commit ${{ inputs.tag }} names could not be read, so there is nothing to compare the release object against. Nothing was written to the release."
+              exit 3
+            fi
+            bash tools/release/provenance-step.sh "${{ inputs.tag }}" --repo "${{ github.repository }}" --commit "$TAG_COMMIT" \
               --asset "$(basename "$PEXE")" --sidecar "$(basename "$PSIDE")" --identity "$(basename "$PIDENT")"
           else
             # A release with no Windows installer has nothing this check can read, and it says so in this
