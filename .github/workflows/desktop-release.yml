@@ -2833,8 +2833,15 @@ jobs:
             exit 1
           fi
           echo "the release names the tree that was built: $TAG -> $TAG_SHA (ref landed by ${TAG_PATH:-an existing ref})"
+          # THE OBJECT ITSELF NAMES THE COMMIT, NOT ONLY THE TAG. Measured 2027-01-01 (run 53164909111): the tag
+          # was created at the built commit and the draft still recorded target_commitish "main", because a
+          # release created without --target takes the default branch as its target whatever the tag points at.
+          # Finalize's identity check reads the object, not the ref, so it refused alhayat-room-desktop-v1.5.352
+          # with "RELEASE OBJECT NAMES A BRANCH, NOT A COMMIT" on a cut whose assets, sha256 and build.txt all
+          # agreed. --target "$TAG_SHA" is the same commit the ref above already names, said in the one place the
+          # check looks; ensure-release.sh treats a ref it cannot read as survivable when --target is given.
           bash "$GITHUB_WORKSPACE/tools/release/ensure-release.sh" "$TAG" "$GITHUB_REPOSITORY" -- \
-            --verify-tag --draft --title "$PRODUCT Desktop $VERSION"
+            --verify-tag --draft --target "$TAG_SHA" --title "$PRODUCT Desktop $VERSION"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || {
             echo "FAIL: the draft is not recorded under $TAG, so nothing will be attached to it"; exit 1; }
           # The same publisher the legs used: a published release's assets are immutable, so a file whose
