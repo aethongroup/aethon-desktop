@@ -3446,7 +3446,17 @@ jobs:
           PSIDE=$(printf '%s\n' "$A" | grep -m1 -- '-windows\.sha256$' || true)
           PIDENT=$(printf '%s\n' "$A" | grep -m1 -- '-windows\.build\.txt$' || true)
           if [ -n "$PEXE" ] && [ -n "$PSIDE" ] && [ -n "$PIDENT" ]; then
-            bash tools/release/provenance-step.sh "$TAG" --repo "$GITHUB_REPOSITORY" \
+            # --commit, BECAUSE THE OBJECT NAMES THE CUT AND THIS RUN'S HEAD IS NOT THE CUT. Measured 2027-01-01,
+            # run 53176297448: the tag and the object both named b8f32bda (correct - the creating step used
+            # --target), and this check refused "RELEASE OBJECT IS NOT THIS BUILD'S ... this run publishes
+            # 5f99d320" because provenance-step.sh defaults to $GITHUB_SHA, which is the dispatch head when
+            # source_ref names an older tree. The tag's own commit is the fact to compare, and it is read here.
+            TAG_COMMIT=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || true)
+            if [ -z "$TAG_COMMIT" ]; then
+              echo "COULD-NOT-RUN: the commit $TAG names could not be read, so the identity check had nothing to compare the release object against. Nothing was published."
+              exit 3
+            fi
+            bash tools/release/provenance-step.sh "$TAG" --repo "$GITHUB_REPOSITORY" --commit "$TAG_COMMIT" \
               --asset "$(basename "$PEXE")" --sidecar "$(basename "$PSIDE")" --identity "$(basename "$PIDENT")" \
               || { echo "::error::REFUSED: the identity check on $TAG did not pass, so $TAG stays a draft and publish-platforms is not called."; exit 1; }
           else
