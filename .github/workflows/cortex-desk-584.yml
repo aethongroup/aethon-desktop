@@ -839,6 +839,14 @@ jobs:
           # rule in as many words: "a separate -rNN tag is a rebuild suffix, and a download that lives on one is
           # a download the page cannot find". So the tag is the version's tag, this lane only attaches its file,
           # and tools/release/publish-gate.sh through cortex-desk-publish.yml decides when it becomes public.
+          # ONE VERSION MAY NOT CARRY TWO BUILDS. The version for this product is a counter bumped by hand in
+          # cortex/desk-src/package.json, so two different payload builds can legitimately carry the same number -
+          # and until now nothing refused the second one. The release already records the build each leg
+          # packaged, in build-identity-<platform>.json, so this reads them and refuses when this run's build is
+          # not the one the version already names, printing both ids. It runs before anything is uploaded: a
+          # refusal here leaves the object as it was rather than adding a second cut's bytes to it.
+          BUILD_HERE=$(node -p "require(process.env.GITHUB_WORKSPACE + '/cortex/desk-src/app/PAYLOAD-STAMP.json').site_build")
+          bash "$GITHUB_WORKSPACE/tools/release/release-carries-one-build.sh" "$TAG" --repo "$GITHUB_REPOSITORY" --build "$BUILD_HERE" --platform win
           bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
           case "$rel" in
             4) : ;;   # does not exist yet; the create below makes it a draft

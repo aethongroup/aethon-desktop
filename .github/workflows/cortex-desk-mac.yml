@@ -395,6 +395,14 @@ jobs:
           # relative tools/... path resolves to work/tools/... Measured 2026-12-13 on run 49095198403: the
           # dmgs built, hashed and were never published because this line died with "No such file or
           # directory" and the step exited 3, "could not read whether cortex-desktop-v5.87.2 exists".
+          # ONE VERSION MAY NOT CARRY TWO BUILDS. The version for this product is a counter bumped by hand in
+          # cortex/desk-src/package.json, so two different payload builds can legitimately carry the same number -
+          # and until now nothing refused the second one. The release already records the build each leg
+          # packaged, in build-identity-<platform>.json, so this reads them and refuses when this run's build is
+          # not the one the version already names, printing both ids. It runs before anything is uploaded: a
+          # refusal here leaves the object as it was rather than adding a second cut's bytes to it.
+          BUILD_HERE=$(node -p "require(process.env.GITHUB_WORKSPACE + '/cortex/desk-src/app/PAYLOAD-STAMP.json').site_build")
+          bash "$GITHUB_WORKSPACE/tools/release/release-carries-one-build.sh" "$TAG" --repo "$GITHUB_REPOSITORY" --build "$BUILD_HERE" --platform mac
           bash "$GITHUB_WORKSPACE/tools/release/release-exists.sh" "$TAG" "$GITHUB_REPOSITORY" && rel=0 || rel=$?
           # --target, BECAUSE THE LEGS MUST AGREE ON WHAT THE TAG POINTS AT. Without it the tag lands on the
           # default branch HEAD at the moment of creation, and the linux leg then refuses the object it finds:
@@ -451,6 +459,15 @@ jobs:
           else
             echo "the release body already carries the macOS provenance block"
           fi
+          # THE OTHER TWO LEGS ASK WHOSE OBJECT THIS IS, AND THIS ONE DID NOT. Measured 2027-01-01: the linux and
+          # windows legs refused cortex-desktop-v5.162.45 with "RELEASE OBJECT IS NOT THIS BUILD'S" while this leg
+          # uploaded two dmgs onto the same draft and went green - the only leg of the three that filled an object
+          # without the check the other two have, which is why a cut could be green here and wrong everywhere
+          # else. The bundle comparison above answers a different question (is the program inside the same?);
+          # this answers the one the object is: whose release is this, and does its target name the commit this
+          # run publishes. It runs after the uploads, where linux runs it, so a refusal leaves the bytes on the
+          # draft for a reader rather than discarding what was built.
+          bash "$GITHUB_WORKSPACE/tools/release/provenance-step.sh" "$TAG" --repo "$GITHUB_REPOSITORY"
 
       # The mac leg no longer publishes, and must not: cortex-desk-publish.yml is the one publisher for this
       # family, and a second caller is how two legs each decided a release was complete from what they could

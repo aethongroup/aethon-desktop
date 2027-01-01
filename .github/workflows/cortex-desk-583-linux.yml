@@ -233,6 +233,14 @@ jobs:
           # A draft is invisible to the route by construction, so a failed or cancelled run leaves
           # nothing servable and there is no cleanup step to remember. Publishing is a later step.
           # Three states, not two: only a literal not-found may create.
+          # ONE VERSION MAY NOT CARRY TWO BUILDS. The version for this product is a counter bumped by hand in
+          # cortex/desk-src/package.json, so two different payload builds can legitimately carry the same number -
+          # and until now nothing refused the second one. The release already records the build each leg
+          # packaged, in build-identity-<platform>.json, so this reads them and refuses when this run's build is
+          # not the one the version already names, printing both ids. It runs before anything is uploaded: a
+          # refusal here leaves the object as it was rather than adding a second cut's bytes to it.
+          BUILD_HERE=$(node -p "require(process.env.GITHUB_WORKSPACE + '/cortex/desk-src/app/PAYLOAD-STAMP.json').site_build")
+          bash "$GITHUB_WORKSPACE/tools/release/release-carries-one-build.sh" "$TAG" --repo "$GITHUB_REPOSITORY" --build "$BUILD_HERE" --platform linux
           bash tools/release/release-exists.sh "$TAG" aethongroup/aethon-desktop && rel=0 || rel=$?
           if [ "$rel" = 0 ]; then
             echo "release $TAG already exists; uploading this platform's assets to it"
