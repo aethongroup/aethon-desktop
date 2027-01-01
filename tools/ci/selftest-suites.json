@@ -557,6 +557,7 @@
     "tools/release/apk-launcher-icon.py",
     "tools/release/apk-versioncode.py",
     "tools/release/assert-router-shapes-offline.test.mjs",
+    "tools/release/asset-sidecar-check.py",
     "tools/release/asset-spellings.test.mjs",
     "tools/release/build-id-same.sh",
     "tools/release/bump-version.mjs",
