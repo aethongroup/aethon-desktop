@@ -520,7 +520,7 @@ Rules:
 - Games and apps: fully working logic in inline JS, touch friendly.
 - Finish the whole file, never cut it short.`;
 
-const VOICE_SYS = ' You are on a live phone call right now, speaking out loud. Answer the question fully in speech: give the result first, then the two or three steps that justify it, then stop. Short by discipline, not by a cap - when the question has an answer in it, the answer and the reasons for it are what to say, and nothing else. No lists, no headings, no markdown, no emoji, no code unless he asks for code. Never open with "Sure", "Certainly", "Of course", or a summary of what you are about to say - answer. Say numbers and names plainly so they can be heard. Start by restating, in one short sentence, what you were given: the quantities, the rates and the dates. Then, whenever a number has to be calculated, write the calculation as an expression in double square brackets and never write the result yourself: the system replaces each bracket with the value it computed and you use that value. Numbers: [[108*13.2]], [[round(1875*0.45359237,1)]]. Dates: [[date(2026-03-03)+47d+25d]], which comes back as the date and its weekday. Only those forms are understood; anything else is refused and your answer is not sent. Egyptian Arabic when he speaks Arabic, English when he speaks English.';
+const VOICE_SYS = ' You are on a live phone call right now, speaking out loud. Answer the question fully in speech: give the result first, then the two or three steps that justify it, then stop. Short by discipline, not by a cap - when the question has an answer in it, the answer and the reasons for it are what to say, and nothing else. No lists, no headings, no markdown, no emoji, no code unless he asks for code. Never open with "Sure", "Certainly", "Of course", or a summary of what you are about to say - answer. Say numbers and names plainly so they can be heard. Start by restating, in one short sentence, what you were given: the quantities, the rates and the dates. Then, whenever a number has to be calculated, write the calculation as an expression in double square brackets and never write the result yourself: the system replaces each bracket with the value it computed and you use that value. A bracket holds a calculation only: never put a comparison, an equation or a reason inside one - [[91=91]] and [[7=7]] are not calculations, and they reach the ear as 91 equals 91. Write the reason in words and use a bracket only where a number belongs. Numbers: [[108*13.2]], [[round(1875*0.45359237,1)]]. Dates: [[date(2026-03-03)+47d+25d]], which comes back as the date and its weekday. Only those forms are understood; anything else is refused and your answer is not sent. Egyptian Arabic when he speaks Arabic, English when he speaks English.';
 
 /* ---------------- provider accounting ----------------
    One row per provider attempt. The reason it exists: when the question was "how many AI calls does
@@ -909,7 +909,10 @@ async function brain(env, body, ctx) {
                                  : 'I could not work that part out reliably, so I will not guess it. Ask me another way.',
                            label + tag + ' REFUSED=shipped-nothing');
         }
-        return sseTextOf(cp.text, label + tag);
+        /* The answer a person hears has the tautology removed; the log keeps the text the model wrote, so the
+           difference between what was written and what was said stays visible on the same header. */
+        const spoken = stripTautologies(cp.text, cp.log);
+        return sseTextOf(spoken, label + tag + (spoken !== cp.text ? ' TAUTOLOGY-STRIPPED' : ''));
       }
       return sseOf(r, label);
     } catch (e) {
@@ -1059,6 +1062,98 @@ function computePass(text) {
     catch (err) { log.push(e.trim() + '=REFUSED'); return e.trim(); }
   });
   return { text: out, log };
+}
+
+/* A REASON THAT IS DELETED BY BEING COMPUTED. The call prompt tells the model to put each calculation in a
+   bracket and never write the result itself, and computePass replaces every bracket with its bare value. A
+   reason written inside a bracket therefore arrives with its reasoning removed: "because [[91/13]] equals 7"
+   reaches the ear as "7 equals 7", and "[[13*7]] = ninety-one" as "91 equals ninety-one". Measured on the live
+   worker on 1 Jan 2027, three runs of the same question: "91 equals 91", "which equals 7", "91 equals
+   ninety-one" - each one a right answer explained by a tautology.
+   So a tautological clause is removed before the answer is spoken, and what the person hears keeps the number
+   and loses only the false reason. When the clause was the whole answer, the bare computed value is what is
+   said instead of a truncated sentence. A sentence that states a real, multi-step reason does not match the
+   pattern and is left exactly as it is; the controls in tools/release/lucid-spoken-reason.test.mjs hold both
+   halves of that - the planted tautologies must go, and a genuine explanation must survive untouched. */
+const NUM_ONES = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
+  eighteen: 18, nineteen: 19 };
+const NUM_TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+function spokenNum(tok) {
+  /* The call path speaks Arabic as often as English, and an Arabic answer writes its figures in
+     Arabic-Indic digits. A guard that only reads Latin digits would pass "٩١ يساوي ٩١" untouched. */
+  const s = String(tok || '').trim().toLowerCase().replace(/,/g, '')
+    .replace(/[\u0660-\u0669]/g, c => String(c.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) - 0x06F0));
+  if (/^\d+(\.\d+)?$/.test(s)) return parseFloat(s);
+  const parts = s.split(/[\s-]+/).filter(Boolean);
+  if (!parts.length) return null;
+  let total = 0, cur = 0, seen = false;
+  for (const p of parts) {
+    if (p in NUM_ONES) { cur += NUM_ONES[p]; seen = true; }
+    else if (p in NUM_TENS) { cur += NUM_TENS[p]; seen = true; }
+    else if (p === 'hundred') { cur = (cur || 1) * 100; seen = true; }
+    else return null;
+  }
+  return seen ? total + cur : null;
+}
+/* "N equals N", "N is N", "which equals N" where both sides are the same value, in digits or in words. */
+const FIGURE = '(\\d[\\d,]*(?:\\.\\d+)?|[\\u0660-\\u0669]+|[a-z]+(?:-[a-z]+)?)';
+const TAUTOLOGY = new RegExp('(?:^|[^\\w])(' + FIGURE.slice(1, -1) + ')\\s+(?:equals|is equal to|is|makes|يساوي|بتساوي|تساوي|يساوى)\\s+(' + FIGURE.slice(1, -1) + ')(?![\\w])', 'gi');
+function tautologySpans(sentence) {
+  const out = [];
+  TAUTOLOGY.lastIndex = 0;
+  let m;
+  while ((m = TAUTOLOGY.exec(sentence))) {
+    const a = spokenNum(m[1]), b = spokenNum(m[2]);
+    if (a === null || b === null || a !== b) continue;
+    out.push({ start: m.index, end: m.index + m[0].length });
+  }
+  return out;
+}
+function tidySpoken(s) {
+  return String(s)
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .replace(/,\s*,/g, ',')
+    .replace(/(?:,\s*)?\b(?:and|but|while|which|because|since)\s*([.!?])/gi, '$1')
+    .replace(/^[\s,;]+/, '')
+    .trim();
+}
+function stripTautologies(text, log) {
+  const src = String(text || '');
+  const values = [];
+  (log || []).forEach(l => { const v = String(l).split('=')[1]; if (v && v !== 'REFUSED' && !values.includes(v)) values.push(v); });
+  const sentences = src.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const kept = [];
+  for (const sentence of sentences) {
+    const spans = tautologySpans(sentence);
+    if (!spans.length) { kept.push(sentence); continue; }
+    /* A "because" clause that contains a tautology is not a reason any more: the whole clause goes, and the
+       answer keeps the sentence that carries its number. */
+    const because = sentence.search(/\b(?:because|since)\b|لأن|لان|بسبب/i);
+    if (because >= 0 && spans.some(sp => sp.start > because)) {
+      const head = tidySpoken(sentence.slice(0, because));
+      kept.push(/[.!?]$/.test(head) ? head : head + '.');
+      continue;
+    }
+    let out = sentence;
+    for (const sp of spans.slice().sort((x, y) => y.start - x.start)) {
+      const before = out.slice(0, sp.start);
+      const after = out.slice(sp.end);
+      const cutBefore = before.replace(/(?:\s*,?\s*(?:and|but|while|which|that))?\s*$/i, '');
+      const cutAfter = after.replace(/^\s*,?\s*/, '');
+      out = cutBefore + (cutBefore && cutAfter && !/^[.!?]/.test(cutAfter) ? ', ' : '') + cutAfter;
+    }
+    kept.push(tidySpoken(out));
+  }
+  const stripped = tidySpoken(kept.join(' '));
+  /* WHAT IS LEFT MUST STILL ANSWER. A sentence without a figure in it, or one too short to be an answer, is
+     not a shorter answer - it is the answer gone. The computed value is what gets said then. */
+  const words = stripped.split(/\s+/).filter(Boolean);
+  const hasFigure = /\d/.test(stripped) || words.some(w => spokenNum(w) !== null);
+  if (!words.length || words.length < 3 || !hasFigure) return values.length ? values.join(', ') : stripped;
+  return stripped;
 }
 
 /* ---- the arithmetic LUCID does itself --------------------------------------------------------
