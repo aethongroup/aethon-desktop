@@ -302,6 +302,48 @@ jobs:
             ensure_app
             capture "the subjects list" frames/4-subjects.png "$HOME_LABELS"
             require_label "six subjects" "the subjects list"
+            SUBJECTS_LABELS="$SCREEN"
+
+            # THE NESTING HE ASKED FOR ON 1 JANUARY 2027, PHOTOGRAPHED ON THE INSTALLED PACKAGE. «تقدمي في المواد
+            # والأدوات في الكود» then «غير كدا لا»: progress belongs inside each subject and the tools belong inside
+            # the code screen. A render is not an install, so these three frames come from the published bytes on
+            # the device: the subject's own header with its progress control, the screen that control opens, and the
+            # tools sheet drawn over the code area. Each is held to a label only that screen carries, and a label
+            # that is not on the glass is named rather than guessed at, the same rule as the four above.
+            tap_any "a subject" "الانجليزي" "English" "ورد" "Word" || true
+            sleep 3
+            ensure_app
+            capture "a subject's own page" frames/5-subject.png "$SUBJECTS_LABELS"
+            require_label "ابدأ الدرس" "a subject's own page"
+            SUBJECT_LABELS="$SCREEN"
+
+            # THE PROGRESS CONTROL IS THE SUBJECT'S, NOT A PLACE IN THE BAR. It carries the subject's own percentage
+            # and its accessible name is تقدمي; the bar no longer has a progress destination at all, which the frames
+            # above show by the five labels it carries.
+            tap_any "the subject's progress control" "تقدمي" "%" || true
+            sleep 3
+            ensure_app
+            capture "the subject's progress" frames/6-progress.png "$SUBJECT_LABELS"
+            require_label "اللي خلصته في المادة دي" "the subject's progress"
+
+            tap_any "back to the subject" "رجوع" "Back" || true
+            sleep 2
+            tap_any "back to the subjects" "رجوع" "Back" || true
+            sleep 2
+            ensure_app
+            tap_any "the code screen" "الكود" "Code" || true
+            sleep 3
+            ensure_app
+            capture "the code screen" frames/7-code.png "$SUBJECT_LABELS"
+            CODE_LABELS="$SCREEN"
+
+            # THE TOOLS ARE A CONTROL INSIDE THE CODE SCREEN, NOT A PLACE IN THE BAR. Its label is الأدوات, and what
+            # it opens is the library drawn over the code area.
+            tap_any "the tools control inside the code" "الأدوات" "Tools" || true
+            sleep 3
+            ensure_app
+            capture "the tools over the code" frames/8-tools.png "$CODE_LABELS"
+            require_label "الأدوات" "the tools over the code"
 
             timeout 60 adb logcat -d > frames/logcat.txt || true
             ls -l frames
