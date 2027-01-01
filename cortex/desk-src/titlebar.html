@@ -32,19 +32,32 @@ html:not([data-os="darwin"]) .t{padding-inline-start:96px}
    the OS draws the caption buttons (main.js sets titleBarStyle: hidden with titleBarOverlay there), and a
    bar that draws its own three dots beside them is two sets of controls on one window - the defect the
    gate named in its own words: "the app still draws 3 macOS-style window dot(s) where the OS draws the
-   caption buttons". On macOS and Linux nothing draws caption buttons for us, so the program's own three
-   dots stay: they are the only controls on those two. */
+   caption buttons". On macOS nothing draws caption buttons for us, so the program's own three dots stay:
+   they are the only controls there.
+
+   LINUX IS NOT LIKE MACOS, AND THIS FILE SAID IT WAS. The packaged 5.162.45 AppImage was measured on
+   2027-01-01 (run 53124231683, step "Drive the app's real UI over CDP"): the window chrome reported
+   {"os":"linux","hasWcs":true,"dots":3,"shown":3,"wcsDisplay":"flex"}, so the host draws its own caption
+   buttons and the app was painting three more into the same window - two sets of controls in one place,
+   which is the repeated-buttons defect by name. The rule is the one his reading gives: draw the dots only
+   where the host draws none. Frameless or fullscreen, where the host offers nothing, the app keeps its own
+   dots, because then they are the only way to close a window. */
 html[data-os="win32"] .wcs{display:none}
+html[data-os="linux"] .wcs{display:none}
 
 /* THE CORNER IS RESERVED WHERE THE OS PUTS ITS BUTTONS. 138px at the inline end on win32 holds the space
    the system's close, minimise and maximise draw into - the gate refuses anything under 100px, and 138 is
-   three caption buttons at the runner's scale, measured from the failing frame. Linux keeps the whole
-   width, because there the program draws its own controls and no overlay takes a corner. */
+   three caption buttons at the runner's scale, measured from the failing frame. Linux reserves 150px for the
+   same reason: it was 0 while this file believed the app drew its own controls there, and the measured run
+   above says the host draws them. The gate asserts exactly 150 on linux, so the number is the gate's. */
 html[data-os="win32"] #bar{padding-inline-end:138px}
-html[data-os="linux"] #bar{padding-inline-end:0}
+html[data-os="linux"] #bar{padding-inline-end:150px}
 /* With no dots at the inline start on win32, the title's inset there is the bar's own padding, not 96px of
    room for controls that are not drawn. */
 html[data-os="win32"] .t{padding-inline-start:13px}
+/* And the same on linux: no dots at the inline start means the title takes the bar's own padding, not 96px
+   of room for controls the app no longer draws. */
+html[data-os="linux"] .t{padding-inline-start:13px}
 
 /* HIS FINAL READING (2026-12-25). The order reads minimise, maximise, close on Windows and Linux, and the two
    end dots exchange their colours: close takes the colour the minimise dot had, minimise takes the colour the
