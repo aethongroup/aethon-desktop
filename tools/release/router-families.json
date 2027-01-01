@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31T16:00:17.467Z",
+  "generated": "2027-01-01T10:53:24.997Z",
   "families": {
     "forge": {
       "windows": [
@@ -225,16 +225,20 @@
     },
     "almahdy": {
       "windows": [
-        null
+        "almahdy-desk-v"
       ],
       "linux": [
-        null
+        "almahdy-desk-v"
       ],
       "linux-deb": [
-        null
+        "almahdy-desk-v"
       ],
-      "mac": [],
-      "mac-intel": [],
+      "mac": [
+        "almahdy-desk-v"
+      ],
+      "mac-intel": [
+        "almahdy-desk-v"
+      ],
       "android": [
         "almahdy-android-v"
       ],
@@ -605,7 +609,9 @@
       ]
     },
     "almahdy": {
-      "desk": null,
+      "desk": [
+        "almahdy-desk-v"
+      ],
       "mac": null,
       "android": [
         "almahdy-android-v"
