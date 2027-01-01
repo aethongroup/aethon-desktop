@@ -45,51 +45,31 @@
    "unavailable": {
     "web": {
      "status": "not_available",
-     "code": "android_only",
+     "code": "no_web_build",
      "kind": "product_decision",
-     "reason": "The yard app is available only for Android.",
+     "reason": "The yard app is a phone app and a desktop app. There is no browser version to download, and that is the product rather than a missing release.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/web",
      "route_error": "not_available"
     },
-    "windows": {
-     "status": "not_available",
-     "code": "android_only",
-     "kind": "product_decision",
-     "reason": "The yard app is available only for Android.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/windows",
-     "route_error": "not_available"
-    },
-    "linux": {
-     "status": "not_available",
-     "code": "android_only",
-     "kind": "product_decision",
-     "reason": "The yard app is available only for Android.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/linux",
-     "route_error": "not_available"
-    },
-    "linux-deb": {
-     "status": "not_available",
-     "code": "android_only",
-     "kind": "product_decision",
-     "reason": "The yard app is available only for Android.",
-     "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/linux-deb",
-     "route_error": "not_available"
-    },
     "mac": {
-     "status": "not_available",
-     "code": "android_only",
-     "kind": "product_decision",
-     "reason": "The yard app is available only for Android.",
+     "status": "not_published",
+     "code": "not_published",
+     "kind": "missing_build",
+     "reason": "No build is published for this platform.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/mac",
-     "route_error": "no_release"
+     "route_error": "no_release",
+     "owner": "the Al-Mahdi desk lane - almahdy-desk.yml, which publishes the Windows, Linux and deb packages under almahdy-desk-v<version> and builds no Mac leg",
+     "blocked_on": "no mac leg exists: the desk lane builds the exe, the AppImage and the deb, and nothing for macOS"
     },
     "mac-intel": {
-     "status": "not_available",
-     "code": "android_only",
-     "kind": "product_decision",
-     "reason": "The yard app is available only for Android.",
+     "status": "not_published",
+     "code": "not_published",
+     "kind": "missing_build",
+     "reason": "No build is published for this platform.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/mac-intel",
-     "route_error": "no_release"
+     "route_error": "no_release",
+     "owner": "the Al-Mahdi desk lane - almahdy-desk.yml, which publishes the Windows, Linux and deb packages under almahdy-desk-v<version> and builds no Mac leg",
+     "blocked_on": "no mac leg exists: the desk lane builds the exe, the AppImage and the deb, and nothing for macOS"
     }
    }
   },
