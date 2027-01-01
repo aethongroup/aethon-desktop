@@ -81,6 +81,17 @@ route_same() {
   [ -n "$a" ] && [ -n "$b" ] && [ "$a" = "$b" ]
 }
 
+# A story route, and nothing else. This row used to accept any route that differed from the home as a
+# story, and on 1 Jan round 1 passed on `#/q/1`: the tap opened the Quran, the route was read correctly,
+# and the row called it a story. A story in this app is `#/s/<id>` and nothing else is evidence that one
+# opened, however different it looks from the home.
+route_is_story() {
+  case "$(route_id "${1:-}")" in
+    '#/s/'*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # Whether this row can see routes in the app's log at all. With the page as the first reader this is no
 # longer the difference between a measurement and a could-not-run, but it is still what the row prints
 # when neither reader answered, so a run says which one was blind.

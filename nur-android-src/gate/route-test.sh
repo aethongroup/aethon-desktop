@@ -74,6 +74,23 @@ route_same "page hash=#/q/109 len=2" "log history=https://app.local/#/q/109?vers
   && ok "a query string is not part of the route's identity" \
   || bad "the same route with a query string was called a different screen"
 
+# 6. A route that is not a story is not a story. Run 53111999860 round 1 read `#/q/1` - correctly, from the
+#    page - and the row passed, because the condition only asked whether the route differed from the home.
+case_
+route_is_story "page hash=#/s/adam len=2" && ok "a story route is a story route" \
+  || bad "a story route was not recognised as one"
+case_
+route_is_story "page hash=#/q/1 len=2" && bad "the Quran was called a story" \
+  || ok "the Quran is not a story route"
+case_
+route_is_story "log history=https://app.local/#/s/adam canBack=true" && ok "a story route read from the log is a story route" \
+  || bad "a story route read from the log was not recognised"
+case_
+for r in "page hash=#/ len=1" "page hash=(empty) len=2" "" "page hash=#/prayer len=2"; do
+  route_is_story "$r" && bad "a non-story reading ($r) was called a story"
+done
+case_ ; ok "home, an empty hash, an unreadable reading and another screen are none of them a story"
+
 echo
 if [ "$FAILS" != 0 ]; then echo "FAIL: $FAILS case(s) did not behave as they say they do"; exit 1; fi
 echo "PASS: $CASES planted case(s)"

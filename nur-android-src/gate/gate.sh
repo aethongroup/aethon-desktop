@@ -701,16 +701,68 @@ fi
 HOME_ROUTE=$(route_now)
 HOME_NODES=$(nodes_of "$HOME_SIG")
 echo "    home route: ${HOME_ROUTE:-neither reader could say}; home text nodes: ${HOME_NODES:-unread}"
+# THE WAY IN. The stories sit behind a door a person can open: "استكشف المزيد" on the home, then القصص
+# in #/more. This row walks that door rather than deep-linking to #/stories, because a row that jumps
+# straight at the screen proves the screen and not the route to it - and on 53111999860 the row started
+# on a home that carried no story at all and tapped a settings row looking for one.
+STORIES_RC=0
+if [ "$RELAUNCH_OK" = 1 ]; then
+  MORE=$(python3 nur-android-src/gate/screen.py --labelled ev/home.xml "استكشف المزيد" 2>/dev/null)
+  [ -n "$MORE" ] || MORE=$(python3 nur-android-src/gate/screen.py --labelled ev/home.xml "Explore more" 2>/dev/null)
+  if [ -z "$MORE" ]; then
+    echo "  NOT MEASURED - the home carries no way into #/more (looked for استكشف المزيد and Explore more in ev/home.xml), so the walk to the stories never started"
+    STORIES_RC=3
+  else
+    set -- $MORE; adb shell input tap "$1" "$2"; sleep 4
+    MORE_ROUTE=$(route_now)
+    if [ "$(route_id "${MORE_ROUTE:-}")" != "#/more" ]; then
+      echo "  NOT MEASURED - the home's way in did not land on #/more: the app is on '$(route_id "${MORE_ROUTE:-}")' (${MORE_ROUTE:-neither reader could say})"
+      STORIES_RC=3
+    else
+      echo "    the way in: the home's Explore more landed on #/more"
+      dump_page ev/more.xml
+      ST=$(python3 nur-android-src/gate/screen.py --labelled ev/more.xml "القصص" 2>/dev/null)
+      [ -n "$ST" ] || ST=$(python3 nur-android-src/gate/screen.py --labelled ev/more.xml "Stories" 2>/dev/null)
+      if [ -z "$ST" ]; then
+        echo "  NOT MEASURED - #/more carries no stories tile (looked for القصص and Stories in ev/more.xml)"
+        STORIES_RC=3
+      else
+        set -- $ST; adb shell input tap "$1" "$2"; sleep 4
+        ST_ROUTE=$(route_now)
+        if [ "$(route_id "${ST_ROUTE:-}")" != "#/stories" ]; then
+          echo "  NOT MEASURED - the stories tile did not land on #/stories: the app is on '$(route_id "${ST_ROUTE:-}")' (${ST_ROUTE:-neither reader could say})"
+          STORIES_RC=3
+        else
+          echo "    the stories tile landed on #/stories"
+        fi
+      fi
+    fi
+  fi
+fi
+# The baseline for the round trip is the stories screen, not the home: the row walked here, so back
+# from a story has to come back to what it left.
+if [ "$STORIES_RC" = 0 ] && [ "$RELAUNCH_OK" = 1 ]; then
+  dump_page ev/stories.xml
+  if settled_sig "stories screen" ev/stories.xml; then
+    HOME_SIG=$SETTLED_SIG; HOME_READINGS=$SETTLED_N
+  else
+    HOME_SIG=$SETTLED_SIG; HOME_READINGS=$SETTLED_N
+  fi
+  HOME_ROUTE=$(route_now)
+  HOME_NODES=$(nodes_of "${HOME_SIG:-}")
+  echo "    stories screen: ${HOME_SIG:-nothing}; route: ${HOME_ROUTE:-neither reader could say}; text nodes: ${HOME_NODES:-unread}"
+fi
 BACK_RC=0
 # A loop that breaks before its first round leaves BACK_RC at 0, and 0 is the pass code: the first
 # version of this row printed "PASS: two round trips" for a relaunch that never came back and zero
 # round trips taken. The state is set here, not left to the loop.
 [ "$RELAUNCH_OK" = 1 ] || BACK_RC=5
+[ "$STORIES_RC" = 0 ] || BACK_RC=$STORIES_RC
 for round in 1 2; do
   [ "$RELAUNCH_OK" = 1 ] || break
   anr_guard ev/anr.xml
   case $? in
-    0) dump_page ev/home.xml || true ;;
+    0) dump_page ev/stories.xml || true ;;
     3) echo "  round $round: NOT MEASURED - Android is showing a 'not responding' dialog for the app and it has no Wait control, so nothing was tapped and back from a story was not measured"
        BACK_RC=9; break ;;
   esac
@@ -729,9 +781,13 @@ for round in 1 2; do
       ;;
   esac
   if [ "$PAGE_OPENED" = 0 ]; then
-    CARD=$(python3 nur-android-src/gate/screen.py --first-card ev/home.xml 2>/dev/null)
+    # The card picker is strict: only a node the page names as a story card. On 53111999860 round 2 the
+    # loose rule answered "اللغة العربية" - the settings language row, which opens a dialog and changes no
+    # route - and the row went on to measure nothing. A region that is not a named card is not a card, so
+    # when the page names none the row says NOT MEASURED and taps nothing.
+    CARD=$(python3 nur-android-src/gate/screen.py --story-card-strict ev/stories.xml 2>/dev/null)
     if [ -z "$CARD" ]; then
-      echo "  round $round: NOT MEASURED - the page named no story card (page-probe exit $BJRC: $(printf '%s' "$BJ" | cut -c1-140)) and ev/home.xml carries no card either"
+      echo "  round $round: NOT MEASURED - the page named no story card (page-probe exit $BJRC: $(printf '%s' "$BJ" | cut -c1-140)) and ev/stories.xml carries no card either"
       BACK_RC=3; break
     fi
     set -- $CARD; CX=$1; CY=$2; shift 2
@@ -765,10 +821,10 @@ for round in 1 2; do
   # full page load, so the app's own route line is the proof it opened; without it nothing is pressed.
   STORY_ROUTE=$(route_now)
   STORY_SIG=$(sig "ev/story-$round.xml" 2>/dev/null)
-  if [ -z "${STORY_ROUTE:-}" ] || route_same "$STORY_ROUTE" "$HOME_ROUTE"; then
+  if [ -z "${STORY_ROUTE:-}" ] || route_same "$STORY_ROUTE" "$HOME_ROUTE" || ! route_is_story "$STORY_ROUTE"; then
     # One retry on a freshly read card: a tap can land before the grid is interactive, and that costs
     # a retry rather than a red or a green nobody earned.
-    echo "  round $round: NOTE - no story route after the first tap ('${STORY_ROUTE:-none}' against home '${HOME_ROUTE:-none}'); asking the page once more, and the tree after that"
+    echo "  round $round: NOTE - no story route after the first tap ('${STORY_ROUTE:-none}' against home '${HOME_ROUTE:-none}', and a story is #/s/<id>); asking the page once more, and the tree after that"
     dump_ui "ev/story-$round-b.xml"
     # The page again, before the tree: a card the page opens is the same card a person presses, and
     # the retry is worth spending on the reader that can actually name it.
@@ -777,7 +833,7 @@ for round in 1 2; do
       *'"opened": true'*) echo "    retry: the page opened a story card itself: $(printf '%s' "$BJ2" | cut -c1-160)"; sleep 5 ;;
       *) echo "    retry: the page named no card (page-probe exit $BJ2RC: $(printf '%s' "$BJ2" | cut -c1-140)); the tree is the fallback" ;;
     esac
-    CARD=$(python3 nur-android-src/gate/screen.py --first-card "ev/story-$round-b.xml" 2>/dev/null)
+    CARD=$(python3 nur-android-src/gate/screen.py --story-card-strict "ev/story-$round-b.xml" 2>/dev/null)
     if [ -n "$CARD" ]; then
       set -- $CARD; CX=$1; CY=$2; shift 2
       echo "    retry: opening the card at $CX,$CY (\"$*\")"
@@ -797,7 +853,11 @@ for round in 1 2; do
       esac
     fi
   fi
-  if [ -z "${STORY_ROUTE:-}" ] || route_same "$STORY_ROUTE" "$HOME_ROUTE"; then
+  if [ -z "${STORY_ROUTE:-}" ] || route_same "$STORY_ROUTE" "$HOME_ROUTE" || ! route_is_story "$STORY_ROUTE"; then
+    if [ -n "${STORY_ROUTE:-}" ] && ! route_is_story "$STORY_ROUTE" && ! route_same "$STORY_ROUTE" "$HOME_ROUTE"; then
+      echo "  round $round: NOT MEASURED - the tap opened a route that is not a story: the app is on $(route_id "$STORY_ROUTE") (read from the $(route_source "$STORY_ROUTE")), and a story in this app is #/s/<id>. The tap landed on something else, so whether a story opens was not measured and back was not pressed"
+      BACK_RC=9; break
+    fi
     if [ -n "${STORY_SIG:-}" ] && [ "${STORY_SIG:-}" != "${HOME_SIG:-}" ]; then
       RSEEN=$(routes_seen)
       if [ -z "${STORY_ROUTE:-}" ]; then
@@ -807,7 +867,7 @@ for round in 1 2; do
       fi
       BACK_RC=8; break
     fi
-    echo "  round $round: NOT MEASURED - the tap opened nothing across two attempts: the screen is still the home page (${STORY_SIG:-none}) and no page load was logged after it, so back from a story was never reached"
+    echo "  round $round: NOT MEASURED - the tap opened nothing across two attempts: the screen is still the stories screen (${STORY_SIG:-none}) and no page load was logged after it, so back from a story was never reached"
     BACK_RC=3; break
   fi
   echo "    story route: ${STORY_ROUTE:-neither reader could say} (from the $(route_source "${STORY_ROUTE:-}"))"
@@ -838,8 +898,8 @@ for round in 1 2; do
     BACK_RC=4; break
   fi
   if ! route_same "$BACK_ROUTE" "$HOME_ROUTE" || [ "${BACK_NODES:-0}" -lt 10 ]; then
-    echo "  round $round: FAIL - back from a story did not return to the home page"
-    echo "    home was:  route '${HOME_ROUTE:-none}', $HOME_SIG (from $HOME_READINGS readings)"
+    echo "  round $round: FAIL - back from a story did not return to the stories screen"
+    echo "    the stories screen was: route '${HOME_ROUTE:-none}', $HOME_SIG (from $HOME_READINGS readings)"
     echo "    back gave: route '${BACK_ROUTE:-none}', ${BACK_SIG:-nothing} (from ${SETTLED_N:-0} readings)"
     # The app prints its own route on every back; naming it here means the next reader can tell a
     # different page from the same page rendered differently without re-running anything.
@@ -847,7 +907,7 @@ for round in 1 2; do
     echo "    route after back, from the page: $(page_route || true)"
     BACK_RC=1; break
   fi
-  echo "  round $round: PASS - the card opened a story and back returned to the same home page"
+  echo "  round $round: PASS - the card opened a story and back returned to the stories screen it was opened from"
 done
 # The control, on the real instrument. A decision that can only ever say "still here" is the same sin
 # pointed the other way, so before this row is allowed to go green it has to show it can still go red:
