@@ -2952,6 +2952,59 @@ jobs:
       # so a future edit that excludes the unversioned names and switches the comparison off goes red here.
       - name: The spelling check would refuse a release whose assets disagree
         run: node tools/release/asset-spellings.test.mjs
+      - name: Every desktop installer carries the unblock a person runs
+        # HIS RULE, 2026-12-27: every computer app ships with an unblock made for it. Every build this fleet
+        # publishes is unsigned, so the first thing a person meets on Windows, macOS or Linux is the operating
+        # system refusing the file - SmartScreen, Gatekeeper, an AppImage with no execute bit - and a sentence on
+        # a page is not an unblock, because the person is looking at a dialog.
+        #
+        # WHY HERE AND NOT IN A LEG. CORTEX writes the pair from each leg, because each of its legs is the party
+        # that uploaded its own installer. In this workflow the legs create nothing: they stage their files and
+        # finalize makes the release whole or not at all, so finalize is the only job that can see the installers
+        # on the release and write the unblock beside the one it is about. The files are still written per
+        # platform, by the same tools/release/unblock-for-leg.sh CORTEX runs, so there is one generator and one
+        # upload path, not a second shape of either.
+        #
+        # THE NAME FOLLOWS THE TAG, THE WORDS FOLLOW THE PRODUCT. unblock-gate.sh reads the product from the tag
+        # ("maktab-library-desktop-v1.0.1" -> maktab) and refuses a release whose unblock files do not start with
+        # it, while the person reading the file wants the product's own name - "Maktab Library", not "maktab". The
+        # two arguments below are exactly that split: derived from TAG for the file names, $PRODUCT for the text.
+        # Where they differ from inputs.slug the difference is printed rather than hidden, because a caller whose
+        # slug disagrees with its tag is a cut that will refuse the moment it adopts the publish gate.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          set -uo pipefail
+          [ -n "${GH_TOKEN:-}" ] || { echo "::error::REFUSING: secrets.RELEASE_TOKEN is empty, so the asset list cannot be read and whether this release carries its unblock was not measured"; exit 1; }
+          # THE PRODUCT AS THE TAG SPELLS IT - the same two trims unblock-gate.sh does, kept identical on purpose.
+          FROM_TAG="${TAG%%-v*}"; FROM_TAG="${FROM_TAG%%-*}"
+          [ -n "$FROM_TAG" ] || { echo "::error::FAIL: the tag $TAG names no product, so the unblock files cannot be named after one"; exit 1; }
+          if [ -n "${SLUG:-}" ] && [ "$(printf '%s' "$SLUG" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$FROM_TAG" | tr 'A-Z' 'a-z')" ]; then
+            echo "NOTE: the caller's slug is $SLUG and the tag $TAG names $FROM_TAG; the unblock files follow the tag, which is what the publish gate reads."
+          fi
+          names=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/tmp/unblock-view.err) \
+            || { echo "::error::COULD-NOT-RUN: could not read the assets of $TAG, so whether an unblock is needed was not measured: $(head -1 /tmp/unblock-view.err)"; exit 1; }
+          wrote=0
+          for plat in win mac linux; do
+            case "$plat" in
+              win)   pat='\.exe$' ;;
+              mac)   pat='\.dmg$' ;;
+              linux) pat='\.(AppImage|deb)$' ;;
+            esac
+            # A PLATFORM THAT DID NOT SHIP HAS NOTHING TO UNBLOCK. A mac unblock on a release with no dmg tells the
+            # gate and a reader that mac is on it, which is the one thing these files must never say.
+            if ! printf '%s\n' "$names" | grep -Eq "$pat"; then
+              echo "no $plat installer on $TAG, so no $plat unblock is written"
+              continue
+            fi
+            bash tools/release/unblock-for-leg.sh "$FROM_TAG" "$VERSION" "$plat" "$TAG" "$PRODUCT" \
+              || { echo "::error::FAIL: the $plat unblock is not on $TAG, and this release does not go out without it"; exit 1; }
+            wrote=$((wrote+1))
+          done
+          [ "$wrote" -gt 0 ] || { echo "::error::COULD-NOT-RUN: no desktop installer was found on $TAG among win, mac and linux, so nothing was written - which is not the same as a release that needs none"; exit 1; }
+          echo "$wrote platform(s) on $TAG now carry their unblock pair"
+
       - name: Publish only when every platform's assets are on the release
         env:
           # The publish is the release write, so it is done with RELEASE_TOKEN and never with the job token.
