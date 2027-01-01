@@ -614,6 +614,10 @@
         "id_def": 4,
         "stamp_manifest": "tools/release/stamp-identity.mjs",
         "stamped_in_tree": true,
+        "derive": {
+         "tree": ".",
+         "note": "the web tree is the served tree: every file in lucid-web is published"
+        },
         "owner": "aethon-desktop",
         "meta_also": [
           "build"
@@ -784,6 +788,10 @@
         "regex": "const CACHE = 'cortex-([^']+)'",
         "content_addressed": true,
         "stamped_in_tree": true,
+        "derive": {
+         "tree": "public",
+         "note": "the served subset: public/ is what the host serves, while src/ and scripts/ are inputs to it"
+        },
         "generator": "cd cortex/site-src && node build.mjs",
         "generator_note": "public/version.json is generated and not tracked (cortex/site-src/.gitignore:23 - committed it is stale by construction), so a clean clone has no version carrier for the restamp to edit. This command is the same one the gate's generated-tree rule runs; it writes all four carriers from the tree's own bytes.",
         "served": [
@@ -998,6 +1006,10 @@
         "regex": "const C=\"(forge-v[0-9a-z]+)\"",
         "content_addressed": false,
         "stamped_in_tree": true,
+        "derive": {
+         "tree": ".",
+         "note": "the served tree lives in aethongroup/forge; this repository holds a desk copy of it, so this field describes the copy rather than the product"
+        },
         "excluded": [
           "version.json",
           "manifest-files.json",
@@ -1110,6 +1122,10 @@
         "regex": "var CACHE = 'eon-v([^']+)'",
         "content_addressed": true,
         "stamped_in_tree": true,
+        "derive": {
+         "tree": ".",
+         "note": "the web tree is the served tree: every file in eon-web is published"
+        },
         "fingerprint": {
           "_note": "EON derived its own build id before this tool did: aethongroup/eon tools/derive-build.mjs calls contentFingerprint in tools/sync-builds.mjs, which hashes the served bytes with the id literals blanked and publishes 8 hex. Two derivations of one id is the defect this tool exists to remove, and the two could never agree - ours excluded i18n/* (96 packs of served content, so a pack-only fix did not move our id at all) and _-prefixed files, and included sw.js and index.html, which eon's rule skips because they are carriers. This block is eon's rule, declared here beside every other product's regex and exclusions, so there is one derivation and it names the same bytes eon's own deploy names. Recorded on 13 December 2026 with the owner's decision: adopt eon's rule rather than move a live id (450380cd) to settle an argument about hashing. Where this block is present it is the authority for the tree id and the excluded list below no longer applies to it.",
           "_differs": "The file list comes from git in that tree, not from a directory walk as eon's own tool does. On a clean tree the two are identical; with junk present ours is the answer that describes the build, which is the rule the rest of this fleet is on.",
@@ -1258,6 +1274,10 @@
         "id_def": 4,
         "stamp_manifest": "tools/release/stamp-identity.mjs",
         "stamped_in_tree": true,
+        "derive": {
+         "tree": ".",
+         "note": "the web tree is the served tree: every file in ident-web is published"
+        },
         "owner": "aethon-desktop",
         "deploy_owns": [
           "source_commit"
@@ -1307,6 +1327,10 @@
         ],
         "id_def": 5,
         "stamped_in_tree": true,
+        "derive": {
+         "tree": ".",
+         "note": "the web tree is the served tree: every file in datum-tv/web is published"
+        },
         "owner": "aethon-desktop"
       }
     }

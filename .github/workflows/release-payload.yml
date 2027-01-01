@@ -552,6 +552,17 @@ jobs:
             echo "the generator ran and the packed tree still carries no $WEBDIR/version.json; the version check will fall back to the source number and will say that it did"
           fi
 
+      - name: The generator the product declares runs before anything reads what it writes
+        # CORTEX could not be packed from a clean checkout: public/version.json is generated and untracked, this
+        # workflow never ran build.mjs, and the check below then refused with "neither the stamped copy nor the
+        # packed tree's version file exists" - correct, and for a reason the pack created. products.json declares
+        # the command; this runs it, and a generator that fails fails the job instead of leaving a missing file
+        # for the next step to describe. A product that declares none is not a failure: its carriers are committed.
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/release/run-generator.sh --product "$PRODUCT" --root . --tree "$WEBDIR"
+
       - name: The packed tree is the version this payload will claim
         shell: bash
         # THE COMPARISON HAS TO HAPPEN BEFORE THE RELEASE EXISTS, AND IT READS THE NUMBER THE PACK WROTE.
