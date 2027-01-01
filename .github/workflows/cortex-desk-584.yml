@@ -923,7 +923,13 @@ jobs:
             exit 0
           fi
           cp win/build-identity-win.json build-identity-win.json
-          gh release upload "$TAG" build-identity-win.json --repo "$GITHUB_REPOSITORY" --clobber
+          # THE DOCUMENT CARRIES A CHECKSUM LIKE EVERY OTHER ASSET. This leg is the one that told the other two so
+          # ("build-identity-mac.json was published without a checksum, so its download route serves null", and then
+          # the same about build-identity-linux.json) - and its own document went up without one, which the pre-cut
+          # sweep found in the tree at cortex-desk-584.yml:925 before the next cut could spend three legs on it.
+          sha256sum build-identity-win.json > build-identity-win.json.sha256
+          cat build-identity-win.json.sha256
+          gh release upload "$TAG" build-identity-win.json build-identity-win.json.sha256 --repo "$GITHUB_REPOSITORY" --clobber
           # Read it back, because an upload that exits 0 is the client's word. Three answers, three sentences:
           # present is a pass, absent after 60s is a FAIL, and a release this step cannot read is COULD-NOT-RUN -
           # a gate that goes quiet when it cannot look is the shape this repository keeps paying for.
