@@ -87,6 +87,22 @@ judge() {  # $1 log path, $2 declared, $3 memory
     emit "RETRY_MEMORY=$rr"
     echo "  one retry is asked for, with $rr MB of guest RAM instead of $mem"
   fi
+  # A GUEST THAT COULD NOT DRAW FAST ENOUGH IS ALSO A REASON TO RETRY. Measured 2026-12-31, run 53023637892:
+  # the gate was stopped at its 22-minute ceiling with TILE_HITS=60, KILL_HITS=0 and RENDER_HITS=0. Neither
+  # branch below fired, so the step "Retry once, with a guest that has room to draw" was SKIPPED - the retry
+  # written for exactly this case could not fire on it, because it asked for tile evictions AND a kill in the
+  # same window. Tile evictions on their own are still not a verdict about the app, and they are not a reason
+  # to publish either; they are a reason to try once more on a guest with fewer pixels to draw.
+  if [ "${tile:-0}" -gt 0 ] && [ "${kills:-0}" -eq 0 ] && [ "${renderer:-0}" -eq 0 ]; then
+    echo "NOT MEASURED: chromium ran out of tile memory ${tile} time(s) with no app process killed and no"
+    echo "  renderer failure, so this guest could not draw fast enough for the gate to finish inside its"
+    echo "  ceiling. That is the machine: the rows above measured a screen this emulator kept evicting."
+    echo "  Guest RAM does not buy back tile budget (measured 2026-12-12), so the retry is asked for at the"
+    echo "  same memory and the caller's smaller panel, not at more RAM."
+    emit RETRY_NEEDED=true
+    emit "RETRY_MEMORY=$mem"
+    echo "  one retry is asked for, with $mem MB (unchanged) and the panel this call site asks for"
+  fi
   if [ "${tile:-0}" -gt 0 ] && [ "${kills:-0}" -gt 0 ]; then
     echo "NOT MEASURED: chromium ran out of tile memory ${tile} time(s) and the guest killed an app"
     echo "  process ${kills} time(s) inside the same window, so a row that reports something absent from"
@@ -140,15 +156,31 @@ if [ "${LOG:-}" = "--self-test" ]; then
   bash "$0" --log "$T/render.txt" --declared "" --memory 3072 >/dev/null 2>&1 || true
   if grep -q '^RETRY_NEEDED=true$' "$GITHUB_ENV"; then echo "  ok: a renderer that cannot bind a texture asks for the retry"
   else echo "  FAIL: a renderer that cannot bind a texture did not ask for the retry"; fail=$((fail+1)); fi
+  # THIS CASE USED TO ASSERT THE OPPOSITE, and the opposite is what skipped the retry on run 53023637892:
+  # tile evictions with no kill and no renderer failure, gate stopped at its ceiling, retry skipped. Tile
+  # pressure alone is not a verdict about the app - and it is a reason to try once more on a guest with
+  # fewer pixels, which is what the step it gates is for.
   printf 'W/chromium: tile memory limits exceeded\n' > "$T/tile.txt"
   export GITHUB_ENV="$T/env-tile"
   : > "$GITHUB_ENV"
   judge "$T/tile.txt" '' 3072 >/dev/null 2>&1
   n=$((n+1))
-  if ! grep -q 'RETRY_NEEDED' "$GITHUB_ENV"; then
-    echo 'ok   tile pressure alone does not ask for a retry'
+  if grep -q '^RETRY_NEEDED=true$' "$GITHUB_ENV" && grep -q '^RETRY_MEMORY=3072$' "$GITHUB_ENV"; then
+    echo 'ok   tile pressure alone asks for one retry, at the same memory'
   else
-    fail=$((fail+1)); echo 'FAIL tile pressure alone does not ask for a retry'
+    fail=$((fail+1)); echo 'FAIL tile pressure alone asks for one retry, at the same memory'
+  fi
+  # The other direction: a window with none of the three reasons must not spend a retry.
+  printf 'I/ActivityManager: Displayed com.aethon.nur/.MainActivity: +1s
+' > "$T/clean.txt"
+  export GITHUB_ENV="$T/env-clean"
+  : > "$GITHUB_ENV"
+  judge "$T/clean.txt" '' 3072 >/dev/null 2>&1
+  n=$((n+1))
+  if ! grep -q 'RETRY_NEEDED' "$GITHUB_ENV"; then
+    echo 'ok   a clean window asks for no retry'
+  else
+    fail=$((fail+1)); echo 'FAIL a clean window asks for no retry'
   fi
   if [ "$fail" = 0 ]; then echo "gate-logcat-verdict self-test: $n passed"; exit 0; fi
   echo "gate-logcat-verdict self-test: FAILED ($fail of $n)"; exit 1
