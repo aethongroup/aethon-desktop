@@ -882,7 +882,12 @@ jobs:
           # rc FIRST, then the capture, because `out=$(...); rc=$?` never reads a failure: the capture itself
           # exits non-zero and errexit takes the step before the assignment. tools/ci/lint-workflow-shell.py names
           # this exact line, and it is the defect class the lint exists for.
-          rc=0; out=$(node tools/release/apk-cut-scope.mjs "$BEFORE" "$SHA") || rc=$?
+          # THE PAGE THE PACKAGE CARRIES IS COMPARED HERE, not only the files this push touched. Measured
+          # 2027-01-01: the diff said SKIPPED because the push moved neither the shell nor the page, while the
+          # package carried 1.5.352's page and the site served 1.5.354 - four page fixes on the web and on no
+          # phone. version.json is the page the deploy just served; apk.json is the page the published package
+          # carries, written by the cut and nothing else.
+          rc=0; out=$(node tools/release/apk-cut-scope.mjs "$BEFORE" "$SHA" --page alhayat-room/app/version.json --pointer alhayat-room/app/apk.json) || rc=$?
           if [ "$rc" != "0" ]; then
             echo "::error::COULD-NOT-RUN: $out -- whether the shell moved was not measured, so nothing was dispatched and nothing is claimed about this push"
             exit 3
