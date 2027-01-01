@@ -80,3 +80,48 @@ force-pushed. It had not. `tools/release/push-with-retry.sh` has no force and no
 4. **`.github/workflows/main-rewrite-guard.yml` fails within a minute of a real rewrite**, naming both SHAs
    and the actor. It has never fired for a real one; if it goes red, first check whether the before-commit
    exists at all, because a push that never arrived looks similar from a distance and is a different fault.
+
+## A path missing from your checkout is a fact about your checkout
+
+**A sparse checkout answers "what do I have", never "what does the tree have".** On 2027-01-01 the same
+mistake was made twice in one night, by a lane that had already written it down here. First: a patch for
+`stash-directions/` refused to apply because those files were not in the clone's sparse set, and the
+conclusion drawn was "the folder is not on main" - it was, and the folder on main was byte-identical to the
+one the patch was cut from. Second: a contents-API read answered 404 for
+`stash-android-src/docs/PHASE-3-DOWNLOAD-ENGINE.md` because the request budget had run out, and the
+conclusion drawn was "that patch has not landed" - it had, thirty seconds earlier, from that very patch.
+
+Both conclusions were about the request, not about the repository, and both cost a round trip. The rule:
+
+1. Ask about a commit, not a path. `git fetch origin` then
+   `git cat-file -e origin/main:<path>` costs nothing, cannot run out, and answers about the tree the push
+   will land on. If it says the path is there, read who put it there with
+   `git log --oneline -1 origin/main -- <path>` - if the parent of that commit did not have the file, the
+   commit that adds it is new, whoever made it.
+2. A 404 from an unauthenticated request is a fact about your rate limit. A 403 is the same thing said
+   louder. Neither is a finding about the tree, and neither belongs in a report as one.
+3. Before concluding a patch is needed, run `git apply --check` on a checkout of the head you are cutting
+   against, with every path the patch touches inside the sparse set. A missing path fails the check with
+   "No such file or directory", which reads exactly like a conflict and is not one.
+
+The cost of getting this wrong is not a wasted command. It is a lane reporting that work is missing when it
+is present, or re-cutting a patch that already landed - and a second version of one idea is worse than a
+missing patch, because the next reader has to work out which one is real.
+
+## A patch that changes a pack carries the pack's re-stamp in the same commit
+
+The locale packs beside `stash-android-src/app/assets/locales/` each carry a provenance record of their own
+bytes, and the build's premises check it before anything compiles: a record that describes bytes its pack no
+longer has is refused, not summed. On 2027-01-01 a re-cut patch added keys to `ar.properties` and failed its
+premises with `ar (record describes sha 704bb8eca6ac, pack is 27872438c36e)` - the code was fine, the record
+was stale, and the build never got as far as the tests.
+
+So: any patch that touches a `.properties` pack runs the repository's own writer in the same commit, never a
+hand-edited record:
+
+    python3 tools/i18n/pack-provenance.py --root . --packs stash-android-src/app/assets/locales \
+      --en en.properties --write
+
+and any patch that adds a key also needs its `keyset_drift` entry in
+`tools/release/i18n-key-parity-stash.json`, inserted textually - the parity check reads 97 packs, not two, and
+a key that lands in English and Arabic only is drift that has to be counted rather than left to be discovered.
