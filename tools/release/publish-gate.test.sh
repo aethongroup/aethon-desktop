@@ -150,4 +150,12 @@ case17() { feedcase /tmp/publish-gate-f17 '[]' dispatched; }
 # and says so rather than going quiet. The run below is in progress and was created before this release existed.
 case18() { feedcase /tmp/publish-gate-f18 '[{"databaseId":910001,"createdAt":"2026-12-27T08:00:00Z","status":"in_progress","conclusion":null,"event":"workflow_dispatch","url":"https://github.com/aethongroup/aethon-desktop/actions/runs/910001"}]' already-in-flight; }
 
+# ---- ONE BUILD IS NOT ONE TREE. Step 6 compares each leg's source_commit, and that comparison is only worth
+# having if the field names one fact on every leg. The case it exists for is a leg that packaged the same build
+# from a different tree: same version, same container, same build id, a different source commit. The release must
+# stay a draft. Planted rather than argued, because a check that only ever sees agreeing legs proves nothing.
+case19() { mkfix /tmp/publish-gate-f19
+  printf '{"product":"LUCID","container":"mac","build":"v77aa11b","version":"1.10.73","source_commit":"1a2b3c4d5e"}' > /tmp/publish-gate-f19/assets/build-identity-mac.json
+  run /tmp/publish-gate-f19 --apply; echo "   draft flag now: $(cat /tmp/publish-gate-f19/draft)"; }
+
 for n in "$@"; do echo "=== CASE $n"; "case$n"; echo; done

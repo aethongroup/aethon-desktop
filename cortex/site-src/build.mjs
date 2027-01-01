@@ -152,11 +152,23 @@ if (!/^\d+\.\d+\.\d+$/.test(pkgVersion || '')) {
   console.error('build: FAIL - cortex/site-src/package.json carries no x.y.z version (read ' + JSON.stringify(pkgVersion) + '), so /version.json would publish none');
   process.exit(1);
 }
-const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-if (!/^[0-9a-f]{40}$/.test(sourceCommit)) {
-  console.error('build: FAIL - could not read the commit these sources came from (got ' + JSON.stringify(sourceCommit) + ')');
+/* THE COMMIT MOVES WHEN THE BYTES MOVE, NOT WHEN A BUILD RUNS. `source_commit` is read as the tree the
+   packaged web came from: every desk leg hands it to desk-identity --commit, and the publish gate refuses a
+   release whose legs disagree about it. So it has to be a fact about the bytes, not about the checkout that
+   happened to build them. Until 2027-01-01 it was `git rev-parse HEAD`, which made one site build name a
+   different commit on every commit after it: on the 5.162.45 cut the Windows leg - the one leg that builds the
+   site itself - said d2c72e9c while the mac and linux legs, which package the payload, said b7c268c0, and
+   publish-gate.sh refused all three for disagreeing. The rule is the one desk-copy already applies: when the
+   id does not move, the bytes did not move, and the commit that produced them is the one the previous build
+   recorded. The record is public/manifest-files.json - committed, written by this build, and neutralised
+   before the id is derived (measured 2027-01-01: adding the field to it leaves the id at v4f1961160402). */
+const headCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+if (!/^[0-9a-f]{40}$/.test(headCommit)) {
+  console.error('build: FAIL - could not read the commit these sources came from (got ' + JSON.stringify(headCommit) + ')');
   process.exit(1);
 }
+let sourceCommit = headCommit;
+const prevManifest = (() => { try { return JSON.parse(readFileSync('public/manifest-files.json', 'utf8')); } catch { return {}; } })();
 const bid = (flag) => execFileSync('python3', [new URL('../../tools/release/build-id.py', import.meta.url).pathname, 'cortex', flag, 'public'], { encoding: 'utf8' }).trim();
 const serverId = bid('--server-of');
 /* THE WIDTH IS THE DECLARATION, NOT SEVEN TYPED HERE. This pattern refused a correct twelve-hex server id, so
@@ -320,6 +332,27 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
   }
   stamped = true;
   console.log('build id: ' + stamp);
+  /* AND THE COMMIT, DECIDED ONCE THE ID IS KNOWN. The id is a hash of the bytes, so an id that did not move
+     means the bytes did not move - and then the commit these bytes came from is the one the previous build
+     recorded, whatever commit this build happens to run in. The other branch is the honest one for a real
+     content change: new bytes, so this checkout is the tree they came from. version.json is rewritten rather
+     than written twice because the carry is only decidable after the id exists, and build-id.py neutralises
+     version.json before hashing, so correcting it here cannot move the id it was derived under. */
+  if (prevManifest.build === stamp && /^[0-9a-f]{40}$/.test(prevManifest.source_commit || '')) {
+    sourceCommit = prevManifest.source_commit;
+    const vp = 'public/version.json';
+    const doc = JSON.parse(readFileSync(vp, 'utf8'));
+    if (doc.source_commit !== sourceCommit) {
+      doc.source_commit = sourceCommit;
+      doc.builtAt = commitDate(sourceCommit);
+      writeFileSync(vp, JSON.stringify(doc, null, 2) + '\n');
+    }
+    if (sourceCommit !== headCommit) {
+      console.log('source commit: the id did not move (' + stamp + '), so these bytes keep the commit they came from: ' + sourceCommit + ' (this checkout is ' + headCommit + ')');
+    }
+  } else {
+    console.log('source commit: ' + sourceCommit + ' - a new id (' + stamp + '), so the tree that built it is this one');
+  }
   /* THE SHEET THIS BUILD IS ABOUT TO SHIP MUST PARSE TO ITS LAST RULE. On 2026-12-26 the room shipped a
      stylesheet whose comment closed itself early: 982 of 1088 rules reached the page, the build printed ok, the
      page loaded, and the change it was cut for was simply absent. A browser does not report a dropped tail, so
@@ -333,7 +366,7 @@ writeFileSync('public/version.json', JSON.stringify({ product: 'cortex', build: 
     process.stdout.write(out);
     if (r.status !== 0) { console.error('build: FAIL - the sheet this build would ship does not parse (' + sheet + ')'); process.exit(1); }
   }
-  const { count: fileCount, fingerprint } = writeManifest('public', stamp);
+  const { count: fileCount, fingerprint } = writeManifest('public', stamp, sourceCommit);
   console.log('content fingerprint: ' + fingerprint);
   console.log('manifest-files.json: ' + fileCount + ' files');
 }

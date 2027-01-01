@@ -12,7 +12,7 @@
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
-export function writeManifest(dir, stamp) {
+export function writeManifest(dir, stamp, sourceCommit) {
   const walk = (d, base = '') => readdirSync(d).flatMap((name) => {
     const full = d + '/' + name;
     const rel = base ? base + '/' + name : name;
@@ -34,6 +34,15 @@ export function writeManifest(dir, stamp) {
     if (!n.equals(readFileSync(dir + '/' + f))) stamped[f] = createHash('sha256').update(n).digest('hex');
   }
   const fingerprint = createHash('sha256').update(files.map((f) => f + ':' + (stamped[f] || manifest[f])).join('\n')).digest('hex');
-  writeFileSync(dir + '/manifest-files.json', JSON.stringify({ build: stamp, fingerprint, count: files.length, files: manifest, stamped }, null, 0) + '\n');
+  /* THE COMMIT TRAVELS WITH THE ID, and it is not allowed to be lost by a caller that does not pass one.
+     i18n_restamp.mjs rewrites this manifest too; a writer that dropped the field on the way through would
+     turn a recorded commit into null every time a pack was restamped, and the next build would take its own
+     HEAD back as the answer. So an absent argument keeps the commit this id already carries, and a new id
+     carries none rather than inheriting one from bytes it did not describe. */
+  let prev = {};
+  try { prev = JSON.parse(readFileSync(dir + '/manifest-files.json', 'utf8')); } catch { prev = {}; }
+  const commit = /^[0-9a-f]{40}$/.test(String(sourceCommit || '')) ? String(sourceCommit)
+    : (prev.build === stamp && /^[0-9a-f]{40}$/.test(String(prev.source_commit || '')) ? String(prev.source_commit) : null);
+  writeFileSync(dir + '/manifest-files.json', JSON.stringify({ build: stamp, source_commit: commit, fingerprint, count: files.length, files: manifest, stamped }, null, 0) + '\n');
   return { count: files.length, fingerprint };
 }

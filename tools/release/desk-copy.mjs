@@ -149,26 +149,28 @@ if (MODE === 'sync') {
      commit and this field came out empty. An empty provenance field is read as "no source" rather than
      "not recorded", which is the same class of defect as a count that prints zero when it could not read:
      the tree's own HEAD is the commit these bytes came from, so it is the fallback. */
-  /* THE COMMIT MOVES WHEN THE BYTES MOVE, NOT WHEN A BUILD RUNS. This field is read as the tree the packaged
-     web was built from - cortex-desk-584.yml hands it to desk-identity --commit - so a sync that copied
-     nothing has nothing new to record and keeps the commit the record already names. Before this every build
-     wrote its own HEAD, which made both records of this copy change on every commit: measured 2026-12-24 on
-     aethon-desktop 61c2c0a, the build rewrote PAYLOAD-STAMP.json and version.json, the whole difference was
-     this one field (234 vs 234 bytes, 222 vs 222), and the second-tree job was red with "the build writes
-     files the repository does not hold" while 0 files had been copied and both ids were unchanged. A record
-     that cannot stay in step with the build for more than one commit is not a record of anything. */
+  /* THE SITE TREE IS THE AUTHORITY FOR WHICH COMMIT ITS BYTES CAME FROM. This field is read as the tree the
+     packaged web was built from - every desk leg hands it to desk-identity --commit, and publish-gate.sh
+     refuses a release whose legs disagree about it - so the sync records what the tree it copied from says.
+     The carry-forward below survives only as a fallback for a site tree that names none, because it was the
+     thing that made the field wrong: measured 2027-01-01 on the 5.162.45 cut, the desk copy carried
+     b7c268c0 while the payload it packaged named 689f0f536c, and the gate refused all three legs for
+     disagreeing - the site build keeps its commit when its bytes do not move, so a copy that copies nothing
+     is a copy whose bytes are still the ones that commit produced, and the site tree's value is that commit
+     or it is stale. A record that keeps its own old value against the tree's is a record of nothing. */
   const copied = missing.length + differ.length;
   let recordedCommit = '';
   try { recordedCommit = JSON.parse(readFileSync(STAMP, 'utf8')).source_commit || ''; } catch { recordedCommit = ''; }
-  let sourceCommit = '';
-  if (copied === 0 && /^[0-9a-f]{40}$/.test(recordedCommit)) {
+  const siteCommit = /^[0-9a-f]{40}$/.test(String(siteVersion.source_commit || '')) ? String(siteVersion.source_commit) : '';
+  let sourceCommit = siteCommit;
+  if (!sourceCommit && copied === 0 && /^[0-9a-f]{40}$/.test(recordedCommit)) {
     sourceCommit = recordedCommit;
-    console.log(`nothing was copied from the site tree, so the record keeps the commit these bytes came from: ${sourceCommit}`);
-  } else {
-    sourceCommit = siteVersion.source_commit || '';
-    if (!sourceCommit) {
-      try { sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(); } catch { sourceCommit = ''; }
-    }
+    console.log(`nothing was copied from the site tree and it names no commit, so the record keeps the one these bytes came from: ${sourceCommit}`);
+  } else if (!sourceCommit) {
+    try { sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(); } catch { sourceCommit = ''; }
+  }
+  if (siteCommit && siteCommit !== recordedCommit) {
+    console.log(`the site tree names ${siteCommit} and this copy recorded ${recordedCommit || 'none'} for the same build; recording the tree's commit`);
   }
   writeFileSync(STAMP, JSON.stringify({
     what: 'the CORTEX site build this desk copy was synced from',
