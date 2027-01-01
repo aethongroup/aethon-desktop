@@ -492,8 +492,13 @@ jobs:
           # first commit above just made; the record travels in one commit of its own so the number is true.
           REC="$GITHUB_WORKSPACE/$(dirname "$FILL_DIR")/i18n-fill-record.json"
           if [ -f "$REC" ]; then
-            LANDED=$(git rev-parse --short HEAD)
-            if node -e 'const fs=require("fs");const [p,c]=process.argv.slice(1);const j=JSON.parse(fs.readFileSync(p,"utf8"));j._landed_in=c;fs.writeFileSync(p,JSON.stringify(j,null,1)+"\n")' "$REC" "$LANDED"; then
+            # THE STAMP IS THE BYTES, AND THE COMMIT IS A NOTE BESIDE THEM. This used to write _landed_in and
+            # nothing else - a short sha of a branch commit that reaches main by squash or rebase and therefore
+            # never exists there, so the next fill refused the record and paid for the same cells again
+            # (measured 2026-12-31, run 52964072673, prism). stampRecord writes the packs digest and the full
+            # commit in one write, so no caller can produce a record that carries only the weaker identity.
+            LANDED=$(git rev-parse HEAD)
+            if node --input-type=module -e "import {stampRecord} from '$GITHUB_WORKSPACE/tools/release/i18n-record.mjs'; import fs from 'node:fs'; const [p,c,d]=process.argv.slice(1); const j=JSON.parse(fs.readFileSync(p,'utf8')); fs.writeFileSync(p, JSON.stringify(stampRecord(j,d,c),null,1)+'\n');" "$REC" "$LANDED" "$FILL_DIR"; then
               git add "$REC"
               git commit -q -m "i18n: the record names the commit its packs landed in ($LANDED)"
               echo "record: $REC stamped $LANDED"
@@ -575,8 +580,13 @@ jobs:
           # first commit above just made; the record travels in one commit of its own so the number is true.
           REC="$GITHUB_WORKSPACE/$(dirname "$FILL_DIR")/i18n-fill-record.json"
           if [ -f "$REC" ]; then
-            LANDED=$(git rev-parse --short HEAD)
-            if node -e 'const fs=require("fs");const [p,c]=process.argv.slice(1);const j=JSON.parse(fs.readFileSync(p,"utf8"));j._landed_in=c;fs.writeFileSync(p,JSON.stringify(j,null,1)+"\n")' "$REC" "$LANDED"; then
+            # THE STAMP IS THE BYTES, AND THE COMMIT IS A NOTE BESIDE THEM. This used to write _landed_in and
+            # nothing else - a short sha of a branch commit that reaches main by squash or rebase and therefore
+            # never exists there, so the next fill refused the record and paid for the same cells again
+            # (measured 2026-12-31, run 52964072673, prism). stampRecord writes the packs digest and the full
+            # commit in one write, so no caller can produce a record that carries only the weaker identity.
+            LANDED=$(git rev-parse HEAD)
+            if node --input-type=module -e "import {stampRecord} from '$GITHUB_WORKSPACE/tools/release/i18n-record.mjs'; import fs from 'node:fs'; const [p,c,d]=process.argv.slice(1); const j=JSON.parse(fs.readFileSync(p,'utf8')); fs.writeFileSync(p, JSON.stringify(stampRecord(j,d,c),null,1)+'\n');" "$REC" "$LANDED" "$FILL_DIR"; then
               git add "$REC"
               git commit -q -m "i18n: the record names the commit its packs landed in ($LANDED)"
               echo "record: $REC stamped $LANDED"

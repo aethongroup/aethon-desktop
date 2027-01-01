@@ -12,6 +12,7 @@ import { fillRefusal } from './i18n_plural_forms.mjs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { refusalSentence, classifyRefusal, clearsFor } from './door-refusal.mjs';
 import { judgeCounts, refusalOrder, defaultRecordPath, unmarkedCells, markPackProvenance } from './i18n-fill-report.mjs';
+import { packsDigest, stampRecord } from './i18n-record.mjs';
 
 /* THIS FILE'S SELF-TEST RUNS ONLY WHEN THIS FILE IS THE PROGRAM.
    The guard used to be the flag alone, which is true for every importer as well: a module imported by a
@@ -303,22 +304,8 @@ const BRAND_LIST = (() => {
 const brandCheck = (k, out) => (BRAND_LIST
   ? BRAND_LIST.some((b) => k.includes(b) && !out.includes(b))
   : (k.match(/[A-Z]{3,}/g) || []).some((b) => !out.includes(b)));
-/* THE RECORD CARRIES THE BYTES IT DESCRIBES. The stamp check asked git whether the commit the record names is in
-   this checkout, so the answer depended on how deep the clone was: the fill workflow checks out at fetch-depth 50,
-   and once the commit a record names is older than that the record is refused and the run pays for every cell it
-   already bought - the exact hole the record exists to close. A digest of the packs needs no history: it compares
-   the bytes on disk with the bytes the record says it describes, so the answer is the same in a shallow clone, a
-   full one, or a tree with no .git at all. The commit stamp stays, for records written before this, and it is the
-   fallback rather than the rule. */
-function packsDigest(dir) {
-  const h = createHash('sha256');
-  const files = fs.readdirSync(dir).filter((f) => /\.json$/.test(f)).sort();
-  for (const f of files) {
-    const one = createHash('sha256').update(fs.readFileSync(resolve(dir, f))).digest('hex');
-    h.update(f + '\u0000' + one + '\n');
-  }
-  return 'sha256:' + h.digest('hex');
-}
+/* packsDigest lives in i18n-record.mjs now: the workflow's write-back needs the same digest, and a
+   second copy of it is how the two writers came to disagree about what a record is judged by. */
 /* Pure, so the self-test can prove every branch without a repository: digest first, commit second, refuse when
    neither is present. */
 function recordVerdict(prov, haveDigest, gitHasCommit) {
@@ -401,6 +388,11 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   ok(poolRefusalFrom(200, { results: [{ out: 'Hola' }] }) === null, 'an answered batch must not stop the run');
   /* THE RECORD IS JUDGED BY ITS BYTES WHEN IT CARRIES THEM, so a shallow clone cannot make a record unreadable. */
   ok(recordVerdict({ _packs_digest: 'sha256:abc', _landed_in: 'deadbee' }, 'sha256:abc', false).ok === true, 'a record whose digest matches the packs is used even when git does not have the commit it names');
+  /* THE CASE THE WORKFLOW'S OWN STAMP CREATED, 2026-12-31: a record carrying a commit this tree cannot find AND
+     a digest that matches its packs. It must be judged by the digest, and the verdict must say so - ok alone
+     would pass if the commit arm had answered instead. */
+  ok(recordVerdict({ _packs_digest: 'sha256:abc', _landed_in: '1619b4f' }, 'sha256:abc', false).by === 'digest',
+    'a record carrying both a commit this tree does not have and a matching digest is judged by the digest, not by the commit');
   ok(recordVerdict({ _packs_digest: 'sha256:abc', _landed_in: 'deadbee' }, 'sha256:def', true).ok === false, 'a record whose digest does not match the packs is refused even when git does have the commit');
   ok(recordVerdict({ _landed_in: 'deadbee' }, null, true).ok === true, 'a record from before the digest still uses its commit stamp when the tree has that commit');
   ok(recordVerdict({ _landed_in: 'deadbee' }, null, false).ok === false, 'a record from before the digest is refused when the tree does not have the commit, which is the shallow-clone case');
@@ -413,6 +405,11 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
     const two = packsDigest(d);
     ok(one.startsWith('sha256:') && one !== two, 'the digest changes when a pack byte changes');
     ok(packsDigest(d) === two, 'the digest is stable for the same bytes');
+    const stamped = stampRecord({}, d, 'f'.repeat(40));
+    ok(stamped._packs_digest === two && stamped._landed_in === 'f'.repeat(40),
+      'stampRecord writes the digest and the whole commit together, so a record it writes cannot carry only the weaker identity');
+    ok(recordVerdict(stamped, two, false).by === 'digest',
+      'and a record it wrote is judged by its digest even when this tree has never seen the commit');
     fs.rmSync(d, { recursive: true, force: true });
   }
   /* THE MARKER A JSON PACK CAN CARRY. Proved both ways: a machine pack written as JSON comes out carrying
@@ -669,6 +666,17 @@ if (prov && provExisted) {
   if (!verdict.ok) {
     console.error('REFUSED RECORD: ' + provFile + ' ' + verdict.why + '. Not used: this run has no memory and will pay for those cells again, and the record it writes will carry a digest of its own packs.');
     prov = {};
+    /* AND IT WRITES THAT DIGEST NOW, NOT ONLY AT THE END. Measured 2026-12-31: under a closed cap every run
+       refused this record and then died at the door before the end-of-run write, so no digest was ever
+       written and every later run was refused for the same reason. A run that fills nothing can still leave
+       the next one able to be judged on content. */
+    try {
+      prov = stampRecord(prov, dir, null);
+      fs.writeFileSync(provFile, JSON.stringify(prov, null, 1));
+      console.log('record: refused, and re-stamped with the digest of the packs it was compared against (' + prov._packs_digest + '), so the next run is judged on bytes even if this one fills nothing');
+    } catch (e) {
+      console.error('record: the refused record could not be re-stamped (' + e.message + '), so the next run will be refused for the same reason');
+    }
   } else if (verdict.by === 'digest') {
     console.log('record digest: the packs in ' + dir + ' are the bytes ' + provFile + ' describes, so the record is used without asking git about a commit this checkout may not carry');
   }
