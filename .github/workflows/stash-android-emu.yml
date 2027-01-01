@@ -611,11 +611,12 @@ jobs:
             echo "guest abi: $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
             echo "guest sdk: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
             echo "guest cores: $(adb shell nproc | tr -d '\r'), guest RAM: $(adb shell cat /proc/meminfo | awk '/^MemTotal:/ {printf \"%d MB\", $2/1024}' | tr -d '\r')"
-            if ! adb install -r shipping.apk > /tmp/install.txt 2>&1; then
-              echo "FAIL: the APK the feed points to did not install on an arm64-v8a guest: $(tail -3 /tmp/install.txt)"
-              exit 1
-            fi
-            echo "PASS: the shipping APK installed on an arm64-v8a guest"
+            # ONE LINE, ONE SHELL. This runner splits a script: block into one `sh -c` per line, so the
+            # if/then/fi this used to be was four lines that could not run: the `if` died with "end of file
+            # unexpected (expecting fi)" and the `fi` with "fi unexpected", and nothing was installed or
+            # checked. The check lives in tools/android/install-apk.sh, which says 0 installed, 1 not
+            # installed, 4 could not look - and prints the install log when it refuses.
+            bash tools/android/install-apk.sh --apk shipping.apk --guest arm64-v8a
             # 60 SECONDS, AND THE REASON IF IT DIES. Ten seconds answered "gone" for the gate build on
             # 2026-12-29 and could not say why, so a probe written that way repeats the defect it was sent
             # to answer. launch-and-watch.sh prints one verdict line and, when the process is gone, the
@@ -714,11 +715,12 @@ jobs:
             echo "guest abi: $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
             echo "guest sdk: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
             echo "guest cores: $(adb shell nproc | tr -d '\r'), guest RAM: $(adb shell cat /proc/meminfo | awk '/^MemTotal:/ {printf \"%d MB\", $2/1024}' | tr -d '\r')"
-            if ! adb install -r shipping.apk > /tmp/install.txt 2>&1; then
-              echo "FAIL: the APK the feed points to did not install on an arm64-v8a guest: $(tail -3 /tmp/install.txt)"
-              exit 1
-            fi
-            echo "PASS: the shipping APK installed on an arm64-v8a guest"
+            # ONE LINE, ONE SHELL. This runner splits a script: block into one `sh -c` per line, so the
+            # if/then/fi this used to be was four lines that could not run: the `if` died with "end of file
+            # unexpected (expecting fi)" and the `fi` with "fi unexpected", and nothing was installed or
+            # checked. The check lives in tools/android/install-apk.sh, which says 0 installed, 1 not
+            # installed, 4 could not look - and prints the install log when it refuses.
+            bash tools/android/install-apk.sh --apk shipping.apk --guest arm64-v8a
             # 60 SECONDS, AND THE REASON IF IT DIES. Ten seconds answered "gone" for the gate build on
             # 2026-12-29 and could not say why, so a probe written that way repeats the defect it was sent
             # to answer. launch-and-watch.sh prints one verdict line and, when the process is gone, the
