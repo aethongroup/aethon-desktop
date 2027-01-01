@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Every `gh release create` names the commit its tag goes on.
 
-Measured 2026-12-30: 207 `gh release create` sites in this tree, 164 of them in workflows that are not retired,
-and none of those 164 passes --target. Without it gh tags the repository's default branch HEAD at the moment it
+Measured 2026-12-30: 164 of the `gh release create` sites in workflows that are not retired named no --target.
+Measured 2027-01-01: 145 do, after the twelve live draft creates were fixed; the rest is the baseline below. Without it gh tags the repository's default branch HEAD at the moment it
 runs - not the commit the job checked out and built. That is the shape that produced nur-android-v1.0.12: the
 tree was built from 4053139f9, the tag landed on 4858d7233, and the provenance step then refused a release whose
 bytes and tag named two different facts. It is also why the 1.0.21 leftover tag could not be moved: a create
@@ -13,7 +13,7 @@ release, so a create must say which commit it means. The other half (a publisher
 record rather than from its own idea of it) is per-lane: nur-android names github.sha, which is the commit its
 own build record carries, and nur-publish-from-build names BUILD_SHA, the build run's commit. Both are right.
 
-A baseline, because 164 is tonight's debt and a red that names 164 sites is a red nobody fixes. The list may
+A baseline, because 145 is a real debt and a red that names 145 sites is a red nobody fixes. The list may
 only shrink: a site that is fixed must leave the file, and a new site without --target is a finding.
 
   tools/ci/lint-release-create-target.py                # check

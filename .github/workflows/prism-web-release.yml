@@ -251,7 +251,7 @@ jobs:
             else
               echo "note: the tag ref was not created here ($(head -1 /tmp/prism-tag.out 2>/dev/null || true)); the release is created against whatever the tag resolves to, and the guard resolves the branch"
             fi
-            gh release create "$TAG" --repo ${{ github.repository }} --draft --title "PRISM web $B" \
+            gh release create "$TAG" --repo ${{ github.repository }} --draft --target "$GITHUB_SHA" --title "PRISM web $B" \
               --notes "PRISM web build $B, the build the live site serves. Published by the deploy chain; this is the release the download router reads for prism/web."
             echo "object target after creation: $(gh release view "$TAG" --repo ${{ github.repository }} --json targetCommitish --jq .targetCommitish 2>/dev/null || echo unreadable) (this run's commit $GITHUB_SHA)"
           elif [ "$rel" != 0 ]; then

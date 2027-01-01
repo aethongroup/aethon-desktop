@@ -248,7 +248,7 @@ jobs:
             # by the shared PAT seven minutes before the run that filled it, and the row that said so was printed
             # and ignored. A re-run that means to reuse an object sets PROVENANCE_REUSE_OBJECT=1.
             bash tools/release/provenance-step.sh "$TAG" --preflight --repo "${GITHUB_REPOSITORY}"
-            gh release create "$TAG" --draft --repo "$GITHUB_REPOSITORY" --title "FORGE macOS $FORGE_VERSION" --notes "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so macOS may ask you to right-click and choose Open the first time."
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --title "FORGE macOS $FORGE_VERSION" --notes "FORGE for macOS, Apple silicon and Intel, carrying the live DATUM web app. The window draws its own three dots - red, yellow, green, close first - and shows no glyph on them in any state. The updater asks aethon-dl. Not notarized, so macOS may ask you to right-click and choose Open the first time."
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether "$TAG" exists, so nothing was created and nothing was uploaded"; exit 3
           fi

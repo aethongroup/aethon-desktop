@@ -555,7 +555,7 @@ jobs:
           # breaks whoever holds it - so this begins with the next cut and the older rows stay as they are.
           ASSET="DATUM-TV-$V.apk"
           cp datum-tv-release.apk "$ASSET"
-          gh release create "$TAG" "$ASSET" --draft --title "DATUM TV $V" \
+          gh release create "$TAG" "$ASSET" --draft --target "$GITHUB_SHA" --title "DATUM TV $V" \
             --notes "DATUM TV $V. The shell is CORTEX's updater over this repository's bundled site; the identity document is at assets/version.json. $PROOF"
           gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$ASSET" \
             || { echo "FAIL: $ASSET is not on draft $TAG, so the release stays a draft"; exit 1; }

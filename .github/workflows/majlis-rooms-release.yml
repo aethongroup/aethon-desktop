@@ -205,7 +205,7 @@ jobs:
             # script. So every run took the else branch and the branch above it was a comment with syntax. Removed
             # rather than left to look optional; the sentence below is the same one it always wrote.
             bash tools/release/install-evidence.sh --body "$NOTES_FILE" --version "$TAG" --not-measured
-            gh release create "$TAG" "$APK" --draft --repo "$GITHUB_REPOSITORY" --latest=false \
+            gh release create "$TAG" "$APK" --draft --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --latest=false \
               --title "Majlis Rooms $TAG" \
               --notes-file "$NOTES_FILE"
           fi

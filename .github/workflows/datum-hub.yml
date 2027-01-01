@@ -1058,7 +1058,7 @@ jobs:
           # the fact rather than assumed. Moving the file out of artifacts/ first is what keeps it from being
           # attached twice.
           mv artifacts/build-identity-linux.json .
-          gh release create "$TAG" artifacts/* --draft \
+          gh release create "$TAG" artifacts/* --draft --target "$GITHUB_SHA" \
             --title "DATUM hub $VERSION" \
             --notes-file /tmp/release-notes.md
           gh release upload "$TAG" build-identity-linux.json --repo "$GITHUB_REPOSITORY"

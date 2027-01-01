@@ -646,7 +646,7 @@ jobs:
           # asset list - FORGE's mac 1.0.39 was public at 15:08:51Z while its dmgs were still being written at
           # 15:09:16, and every hash anyone had recorded for that tag was wrong. The router resolves
           # /latest/ident/web to a file, so a window like that hands out a name that does not answer yet.
-          gh release create "$TAG" "$OUT" "$OUT.sha256" --repo "$GITHUB_REPOSITORY" --draft \
+          gh release create "$TAG" "$OUT" "$OUT.sha256" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "IDENT web $VERSION" \
             --notes "The IDENT web build this deploy served. Version $VERSION, build $BUILD, server $SERVER, built from $GITHUB_SHA. It is the same tree the site serves, packaged so the download router can hand it out as a file."
           # Read the draft back by name before it becomes public: an upload that exited 0 is the client's word,

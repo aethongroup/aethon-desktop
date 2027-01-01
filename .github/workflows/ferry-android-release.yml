@@ -501,7 +501,7 @@ jobs:
               echo ""
               echo "$INSTALL_LINE"
             } > "$GITHUB_WORKSPACE/release-notes.md"
-            gh release create "$TAG" --draft "$APK" "$APK.sha256" \
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" "$APK" "$APK.sha256" \
               --repo "$GITHUB_REPOSITORY" --verify-tag \
               --title "FERRY $VERSION" \
               --notes-file "$GITHUB_WORKSPACE/release-notes.md"

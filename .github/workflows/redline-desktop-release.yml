@@ -587,7 +587,17 @@ jobs:
             # the release is read back public.
             IS_DRAFT=$(gh release view "$TAG" -R aethongroup/redline-downloads --json isDraft --jq '.isDraft')
           else
-            gh release create "$TAG" -R aethongroup/redline-downloads --draft --title "REDLINE $TAG" --notes-file notes.md redline/out/*
+            # THE TAG MUST POINT AT A COMMIT THAT EXISTS IN THE REPOSITORY THE RELEASE LIVES IN - see the same note
+            # in redline-android-release.yml. $GITHUB_SHA is a commit in this repository and nothing in
+            # aethongroup/redline-downloads, and no job pushes a commit there, so the target named is that
+            # repository's head, read once here at the moment of the create, checked to exist, and printed.
+            TARGET=$(gh api "repos/aethongroup/redline-downloads/commits/HEAD" --jq .sha 2>/dev/null || true)
+            if [ -z "$TARGET" ] || ! gh api "repos/aethongroup/redline-downloads/commits/$TARGET" >/dev/null 2>&1; then
+              echo "FAIL: no commit could be read in aethongroup/redline-downloads, so $TAG would point at nothing. Nothing was uploaded."
+              exit 1
+            fi
+            echo "PASS: $TAG will point at $TARGET, a commit that exists in aethongroup/redline-downloads (the build came from $GITHUB_SHA in $GITHUB_REPOSITORY)"
+            gh release create "$TAG" -R aethongroup/redline-downloads --draft --target "$TARGET" --title "REDLINE $TAG" --notes-file notes.md redline/out/*
             IS_DRAFT=true
           fi
           if [ "$IS_DRAFT" = "true" ]; then

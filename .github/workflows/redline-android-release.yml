@@ -433,7 +433,19 @@ jobs:
             done
             gh release upload "$TAG" -R "$DOWNLOADS_REPO" "/tmp/$NAME" "/tmp/$NAME.sha256"
           else
-            gh release create "$TAG" -R "$DOWNLOADS_REPO" --draft --title "REDLINE $TAG" --notes "$NOTES" "/tmp/$NAME" "/tmp/$NAME.sha256"
+            # THE TAG MUST POINT AT A COMMIT THAT EXISTS IN THE REPOSITORY THE RELEASE LIVES IN. $GITHUB_SHA names
+            # a commit here, in $GITHUB_REPOSITORY, and means nothing in $DOWNLOADS_REPO - so --target "$GITHUB_SHA"
+            # on this line would fail or point at nothing. No job pushes a commit to $DOWNLOADS_REPO either, so
+            # there is no commit there that the content "came from": what is named is that repository's own head,
+            # read once here at the moment of the create, checked to exist, and printed, so the tag's target is a
+            # stated fact. The build's own commit stays named where it belongs, in the body, by name-the-commit.sh.
+            TARGET=$(gh api "repos/$DOWNLOADS_REPO/commits/HEAD" --jq .sha 2>/dev/null || true)
+            if [ -z "$TARGET" ] || ! gh api "repos/$DOWNLOADS_REPO/commits/$TARGET" >/dev/null 2>&1; then
+              echo "FAIL: no commit could be read in $DOWNLOADS_REPO, so $TAG would point at nothing. Nothing was uploaded."
+              exit 1
+            fi
+            echo "PASS: $TAG will point at $TARGET, a commit that exists in $DOWNLOADS_REPO (the build came from $GITHUB_SHA in $GITHUB_REPOSITORY)"
+            gh release create "$TAG" -R "$DOWNLOADS_REPO" --draft --target "$TARGET" --title "REDLINE $TAG" --notes "$NOTES" "/tmp/$NAME" "/tmp/$NAME.sha256"
             # Published only once the apk and its digest are on it, against the repository the release lives in.
             bash tools/release/publish-platforms.sh "$TAG" --repo "$DOWNLOADS_REPO" --family redline-android > /tmp/publish-gate.txt 2>&1 || { rc=$?; cat /tmp/publish-gate.txt; LV=$(node tools/ci/log-verdict.mjs --log /tmp/publish-gate.txt --exit 3 --json 2>/dev/null || true); case "$LV" in *'"line":null'*) echo "FAIL: publish-platforms refused to publish $TAG (exit $rc), so it stays a draft" ;; "") echo "COULD-NOT-RUN: the publisher exited $rc and the log reader could not answer, so the cause was not measured; $TAG stays a draft and nothing was published." ;; *) echo "COULD-NOT-RUN: the publisher could not read the release, so nothing about $TAG was measured; it stays a draft and nothing was published. The reader said: $LV" ;; esac; exit "$rc"; }; cat /tmp/publish-gate.txt
           fi
