@@ -544,8 +544,40 @@ jobs:
           echo "HOLD: superseded - a later commit is already live, so nothing was deployed from this run" >> "$GITHUB_STEP_SUMMARY"
           exit 1
 
-      - name: Deploy the Worker
+      # THE BELT AT THE WRIST, NOT ONLY AT THE DOOR. The tip guard reads the tip once, when the run starts, and the
+      # lineage check above asks a different question: not "has the branch moved" but "does the live Worker already
+      # serve a commit that contains mine". Those two answers differ in exactly the case that ships yesterday's tree -
+      # the branch moved while this run was building and nothing has deployed since, so lineage says not superseded
+      # and this job would publish a tree main has already left, with a readback afterwards that reports the older
+      # tree as the ship. So the same question is asked here, at the point of use, one step before the upload.
+      #
+      # A REFUSAL HERE IS RED, unlike the hold at the top of the run: nothing has been attempted yet, and a run that
+      # would publish an abandoned tree is a fault a person should see, not a warning to read past.
+      - name: This run's head is still the tip, at the moment it would publish
+        id: tipnow
         if: env.HELD != '1' && steps.lineage.outputs.superseded != '1'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          TIP=$(curl -fsS -m 20 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${{ github.repository }}/git/ref/heads/${{ github.ref_name }}" 2>/dev/null \
+            | python3 -c 'import json,sys; print((json.load(sys.stdin).get("object") or {}).get("sha",""))' 2>/dev/null || true)
+          rc=0
+          node tools/release/deploy-tip-guard.mjs --head "$GITHUB_SHA" --tip "${TIP:-}" --branch "${{ github.ref_name }}" || rc=$?
+          case "$rc" in
+            0|3) echo "still_tip=1" >> "$GITHUB_OUTPUT" ;;
+            5) echo "still_tip=0" >> "$GITHUB_OUTPUT"
+               echo "::error title=REFUSED - the branch moved while this run was building::REFUSED: this run would publish $GITHUB_SHA, and ${{ github.ref_name }} is now at ${TIP:-unreadable}. Nothing was deployed from this run, and the newer commit is published by its own run - or by re-dispatching the branch, which reads the tip again."
+               echo "REFUSED: the branch moved while this run was building - this run is for $GITHUB_SHA and the tip is now ${TIP:-unreadable}. Nothing was deployed." >> "$GITHUB_STEP_SUMMARY"
+               exit 1 ;;
+            *) echo "COULD-NOT-MEASURE: the tip guard exited $rc at the moment of publish, so whether the branch moved while this run was building was not measured - deploying, because a guard that could not answer must not hold a deploy"
+               echo "still_tip=1" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: Deploy the Worker
+        if: env.HELD != '1' && steps.lineage.outputs.superseded != '1' && steps.tipnow.outputs.still_tip != '0'
         # CF_API_TOKEN is the account's Worker deploy token, the one dl-worker-deploy.yml deploys aethon-dl
         # with. The repository's CLOUDFLARE_API_TOKEN is scoped to other services and answers "No access to
         # the specified service" for this one (run 49616483758, 15 Dec). pipefail is here because the first
