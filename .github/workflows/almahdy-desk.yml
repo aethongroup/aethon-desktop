@@ -319,3 +319,19 @@ jobs:
             echo "$ASSETS" | grep -qi "\.$kind$" || { echo "FAIL: $TAG carries no .$kind, so this release is not the three packages it claims"; exit 1; }
           done
           echo "PASS: $TAG carries the AppImage, the deb and the exe"
+
+      - name: Every desktop installer carries the unblock a person runs
+        # HIS RULE, 2026-12-27: every computer app ships with an unblock made for it. The three packages this job
+        # just published are unsigned, so the first thing a person meets is SmartScreen on the .exe, and on the
+        # AppImage nothing at all happens when they double-click it because no download sets the execute bit.
+        # A sentence on a page is not an unblock - they are looking at a dialog - so the files that DO it are
+        # written here, from this release's own version and asset names, and attached beside the installer.
+        # It runs after the read-back, so the installers are on the release before anything is written beside them.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          VERSION="${{ inputs.version }}"
+          TAG="almahdy-desk-v$VERSION"
+          bash tools/release/unblock-for-release.sh "$TAG" "$VERSION" "ALMAHDY"
