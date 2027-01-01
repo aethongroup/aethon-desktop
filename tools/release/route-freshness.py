@@ -1108,18 +1108,75 @@ def carry_probe(carry_names, repo="aethongroup/aethon-desktop", limit=8):
     return hole, consistent, unmeasured
 
 
+def read_build_stamp():
+    """The generation's own clock, as build.json states it. Returns (stamp_or_None, error_or_None)."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(BUILD, headers={"User-Agent": "route-freshness"}),
+                                    timeout=20) as r:
+            return (str((json.loads(r.read().decode() or "{}") or {}).get("generated") or "") or None), None
+    except Exception as e:
+        return None, str(e)
+
+
+def source_clock(build_stamp, dup_stamp, now=None):
+    """WHICH DOCUMENT ANSWERS "HAS THE GENERATOR RUN": build.json, and how old each document is.
+
+    build.json is the document a generation writes on every publish, so it is the clock. duplicate-names.json
+    is a DAILY full read that every generation in between carries forward, so its age answers a different
+    question - how stale the duplicate report is - and it must never decide whether the generator ran.
+
+    Measured 2027-01-01 04:48: build.json 2027-01-01T02:34:04.520Z (14 min old), duplicate-names.json
+    2026-12-31T21:22:12.738Z (326 min old), every route serving the newest published release - and this
+    check printed "PAST the cadence the generator is asked for ... so the generator has stopped" about a
+    feed that had been published fourteen minutes earlier.
+    """
+    now = now or datetime.now(timezone.utc)
+    t_build = _stamp(str(build_stamp or ""))
+    t_dup = _stamp(str(dup_stamp or ""))
+    return {
+        "stamp": (str(build_stamp) if build_stamp else None),
+        "t": t_build,
+        "age": ((now - t_build).total_seconds() / 60.0) if t_build is not None else None,
+        "dup_stamp": (str(dup_stamp) if dup_stamp else None),
+        "dup_t": t_dup,
+        "dup_age": ((now - t_dup).total_seconds() / 60.0) if t_dup is not None else None,
+    }
+
+
+def source_age_line(age, limit, kind, lane, cadence, cadence_note):
+    """The one line that says whether the generator has run, from the age of build.json."""
+    if cadence is None:
+        return (f"SOURCE AGE: {age:.0f} min old, within the {limit} min limit for a {kind} source on the {lane} - "
+                f"but whether that is the generator's cadence or a stopped generator is UNMEASURED: {cadence_note}")
+    if age <= cadence:
+        return (f"SOURCE AGE: {age:.0f} min old, within the {limit} min limit for a {kind} source on the {lane}, and "
+                f"within the cadence the generator is asked for ({cadence} min: {cadence_note}) - so this age is the "
+                f"clock working, not a stopped generator")
+    return (f"SOURCE AGE: {age:.0f} min old, within the {limit} min limit for a {kind} source on the {lane}, but "
+            f"PAST the cadence the generator is asked for ({cadence} min: {cadence_note}) - so the generator has "
+            f"stopped, or its clock is being missed")
+
+
 def source_stamp_guard(dupfeed):
     """Return None to carry on, or 3 when the source cannot be trusted for a verdict this run."""
     if not dupfeed:
         return None
-    gen = str(dupfeed.get("generated") or "")
-    t = _stamp(gen)
-    if t is None:
-        print(f"SOURCE STAMP UNREADABLE: duplicate-names.json generated={gen!r}, so this run cannot "
-              f"say how old its source is - not a green")
+    build_stamp, build_err = read_build_stamp()
+    clock = source_clock(build_stamp, dupfeed.get("generated"))
+    if clock["t"] is None:
+        print(f"SOURCE STAMP UNREADABLE: build.json generated={build_stamp!r}"
+              + (f" (the read failed: {build_err})" if build_err else "")
+              + ", so how old this run's source is cannot be measured - not a green")
         return 3
-    age = (datetime.now(timezone.utc) - t).total_seconds() / 60.0
-    print(f"SOURCE: duplicate-names.json generated {gen} ({age:.0f} min old)")
+    gen, t, age = clock["stamp"], clock["t"], clock["age"]
+    print(f"SOURCE: build.json generated {gen} ({age:.0f} min old)")
+    if clock["dup_t"] is None:
+        print(f"DUPLICATE SOURCE STAMP UNREADABLE: duplicate-names.json generated={clock['dup_stamp']!r}, so how "
+              f"stale the duplicate report is cannot be measured and the duplicate question is not answered "
+              f"this run - not a green")
+        return 3
+    print(f"DUPLICATE SOURCE: duplicate-names.json generated {clock['dup_stamp']} "
+          f"({clock['dup_age']:.0f} min old) - a separate fact from the generator's clock above")
     gen_runs = generator_runs()
     print_generator_row(gen_runs)
     # THE SECOND AGE. A document's own stamp cannot tell a stopped generator from a quiet night, so the age
@@ -1158,19 +1215,13 @@ def source_stamp_guard(dupfeed):
     # What actually says how stale this report is, in its own words, is carried_forward: the names this
     # generation did not read and carried instead. That is the number to bound, and it is state against
     # state rather than a clock.
-    feed_stamp = None
-    try:
-        with urllib.request.urlopen(urllib.request.Request(BUILD, headers={"User-Agent": "route-freshness"}),
-                                    timeout=20) as r:
-            feed_stamp = str((json.loads(r.read().decode() or "{}") or {}).get("generated") or "") or None
-    except Exception as e:
-        print(f"FEED STAMP UNREADABLE: build.json could not be read ({e}), so how far the feed has moved "
-              f"past this source was not measured this run")
-    if feed_stamp:
-        tf = _stamp(feed_stamp)
-        gap = ((tf - t).total_seconds() / 60.0) if (tf is not None and t is not None) else None
-        print(f"FEED: build.json generated {feed_stamp} | source read at {gen}"
-              + (f" | the feed has moved {gap:.0f} min past the source" if gap is not None else ""))
+    # HOW FAR THE DUPLICATE REPORT SITS FROM THE FEED is still worth printing: it says how much of the
+    # duplicate question was answered by a document older than the feed it describes. It is not the clock,
+    # and it does not make the generator stale.
+    _lag = clock["dup_age"] - age          # positive when the duplicate report is OLDER than the feed
+    print(f"DUPFEED: duplicate-names.json is {abs(_lag):.0f} min "
+          f"{'behind' if _lag > 0 else 'ahead of'} the feed it describes "
+          f"(feed {gen}, duplicate report {clock['dup_stamp']})")
     carried = (dupfeed.get("carried_forward") or {})
     carried_total = sum(int(carried.get(k) or 0) for k in ("payload", "installer"))
     print(f"CARRY: {carried_total} name(s) carried forward unread this generation "
@@ -1208,14 +1259,15 @@ def source_stamp_guard(dupfeed):
               f"{RF_MAX_CARRIED} - the full read that answers the duplicate question is not keeping up "
               f"with the feed, so the counts below describe a set that excludes them")
         return 1
-    if age > limit:
+    if clock["dup_age"] > limit:
         # A STALE SOURCE IS A RED, NOT A COULD-NOT-RUN. Measured 2026-12-15/16: the source was frozen at
         # 2026-12-15T05:22:51.934Z because the deploy that publishes it had failed, this branch answered exit 3
         # for hours, and a could-not-run is the one verdict nobody acts on - the lane went quiet instead of
         # saying its input had died. The line names the file, the stamp it is frozen at and its age, so a reader
         # knows which input to chase without reading this code.
-        print(f"FAIL: the duplicate report is stale - duplicate-names.json is frozen at generated {gen}, "
-              f"{age:.0f} min old, past the {limit} min limit for a {kind} source. The check is measuring nothing "
+        print(f"FAIL: the duplicate report is stale - duplicate-names.json is frozen at generated "
+              f"{clock['dup_stamp']}, {clock['dup_age']:.0f} min old, past the {limit} min limit for a {kind} "
+              f"source. The check is measuring nothing "
               f"until that file is regenerated; the generator is tools/release/duplicate-names.mjs and it is "
               f"published by the downloads-page deploy.")
         # The red above is the same red for two different faults. Name which one this is, from the run
@@ -1231,22 +1283,13 @@ def source_stamp_guard(dupfeed):
                 for _r in _recent:
                     _jobs = run_jobs(_r["id"])
                     _pub[_r["id"]] = classify_publish(_jobs) if _jobs is not None else "unknown"
-        _word, _lines = staleness_verdict(age, limit, gen_runs, t, crons_state, published=_pub)
+        _word, _lines = staleness_verdict(clock["dup_age"], limit, gen_runs, clock["dup_t"], crons_state,
+                                          published=_pub)
         for _l in _lines:
             print(_l)
         return 1
     _cad, _cad_note = generation_cadence(crons_state)
-    if _cad is None:
-        print(f"SOURCE AGE: {age:.0f} min old, within the {limit} min limit for a {kind} source on the {lane} - "
-              f"but whether that is the generator's cadence or a stopped generator is UNMEASURED: {_cad_note}")
-    elif age <= _cad:
-        print(f"SOURCE AGE: {age:.0f} min old, within the {limit} min limit for a {kind} source on the {lane}, and "
-              f"within the cadence the generator is asked for ({_cad} min: {_cad_note}) - so this age is the clock "
-              f"working, not a stopped generator")
-    else:
-        print(f"SOURCE AGE: {age:.0f} min old, within the {limit} min limit for a {kind} source on the {lane}, but "
-              f"PAST the cadence the generator is asked for ({_cad} min: {_cad_note}) - so the generator has stopped, "
-              f"or its clock is being missed")
+    print(source_age_line(age, limit, kind, lane, _cad, _cad_note))
     if last is not None and t < last:
         print(f"SOURCE WENT BACKWARDS: {state.get('last_generated')} -> {gen} - the deploy is older than "
               f"one already seen, so every number below describes an older state; not a green")
@@ -1900,10 +1943,11 @@ def main():
         k = self_test_growth_rule()
         m = self_test_generator_age()
         n = self_test_verdict_rules()
+        o = self_test_source_clock()
         if c:
             return c
         return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0 and g == 0 and h == 0 and i == 0
-                      and j == 0 and k == 0 and m == 0 and n == 0) else 2
+                      and j == 0 and k == 0 and m == 0 and n == 0 and o == 0) else 2
     try:
         # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
         # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
@@ -2730,6 +2774,55 @@ def self_test_growth_rule():
         bad += 0 if ok else 1
         print("SELF-TEST growth rule: %-50s -> exit %s (want %s) %s" % (label, got, want, "PASS" if ok else "FAIL"))
     return 2 if bad else 0
+
+
+def self_test_source_clock():
+    """The clock that answers "has the generator run" is build.json, not the duplicate report.
+
+    Measured 2027-01-01 04:48: build.json 2027-01-01T02:34:04.520Z and duplicate-names.json
+    2026-12-31T21:22:12.738Z, with every route serving the newest published release - and this check printed
+    "PAST the cadence the generator is asked for ... so the generator has stopped" about a feed fourteen
+    minutes old, because it read the duplicate document's age as the generator's. Both directions are held
+    here: a stale duplicate report beside a fresh feed is not a stopped generator, and a stale build.json is.
+    """
+    now = datetime(2027, 1, 1, 2, 48, 30, tzinfo=timezone.utc)
+    fresh = "2027-01-01T02:34:04.520Z"   # 14 min before `now`
+    stale = "2026-12-31T21:22:12.738Z"   # 326 min before `now`
+    bad = 0
+    for label, b, d, want_past in (
+            ("a fresh feed beside a stale duplicate report", fresh, stale, False),
+            ("a stale feed beside a fresh duplicate report", stale, fresh, True),
+            ("a stale feed beside a stale duplicate report", stale, stale, True),
+            ("a fresh feed beside a fresh duplicate report", fresh, fresh, False)):
+        c = source_clock(b, d, now)
+        line = source_age_line(c["age"], 1560, "full read", "hourly run", 300, "37 */4 * * *")
+        past = "PAST the cadence" in line
+        ok = (past == want_past) and c["stamp"] == b
+        bad += 0 if ok else 1
+        print("SELF-TEST source clock: %-52s -> %s (want past=%s) %s"
+              % (label, "PAST" if past else "within", want_past, "PASS" if ok else "FAIL"))
+    c = source_clock(fresh, stale, now)
+    ok = abs(c["age"] - 14) < 1 and abs(c["dup_age"] - 326) < 1 and c["dup_stamp"] == stale
+    bad += 0 if ok else 1
+    print("SELF-TEST source clock: %-52s -> feed %.0f min / duplicate %.0f min %s"
+          % ("both ages kept apart, the feed's is the clock", c["age"], c["dup_age"], "PASS" if ok else "FAIL"))
+    # An unreadable feed stamp is a could-not-measure: it is never a green and never a claim about the feed.
+    c = source_clock(None, stale, now)
+    ok = c["t"] is None and c["age"] is None
+    bad += 0 if ok else 1
+    print("SELF-TEST source clock: %-52s -> %s %s"
+          % ("an unreadable build.json stamp", "unmeasured" if ok else "claimed", "PASS" if ok else "FAIL"))
+    # A cadence that could not be read says so, and does not borrow the word for a stopped generator.
+    line = source_age_line(14, 1560, "full read", "hourly run", None, "no cron set could be read")
+    ok = "UNMEASURED" in line and "PAST the cadence" not in line
+    bad += 0 if ok else 1
+    print("SELF-TEST source clock: %-52s -> %s %s"
+          % ("an unread cadence says UNMEASURED", "ok" if ok else "wrong", "PASS" if ok else "FAIL"))
+    if bad:
+        return 2
+    print("SELFTEST OK: build.json is the generator's clock and the duplicate report's age is a separate fact, "
+          "so a stale duplicate report beside a fresh feed is not a stopped generator")
+    return 0
 
 
 def self_test_generator_age():
