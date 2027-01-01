@@ -78,5 +78,16 @@
   "instrument": "tools/release/i18n_english_identical.mjs",
   "rulings": "tools/release/i18n-identical-allowlist.json",
   "ruled_2026_12_11": "LUCID's 71 identical strings were ruled on: 4 are exempt (Smart XO and Reflex as names, 3D, AI and ON as identifiers) and the other 67 are work - the ordinary nouns, the placeholder phrases (Canvas {n}, {n} chats, Hi {name}) which are translated with the placeholder set intact and proven, and the sentence that is still English in six locales."
+ },
+ "measurements": {
+  "rule": "A measurement is not prose. A number with its unit or its percent sign reads the same in every language, and translating it would make one reading look like several different ones: a locale that renders \"30 fps\" as \"30 images par seconde\" and another that renders it as \"30 fps\" are the same measurement, and a gate that counts them differently counts its own glyphs. Listed as whole strings rather than tokens because the number is part of the measurement - \"fps\" alone is in units, \"30 fps\" is this class. It is not a place for a word: \"Frame pacing\" is a phrase a person reads and it stays a hole, which is what the self-test proves.",
+  "values": [
+   "1% low",
+   "0.1% low",
+   "30 fps",
+   "60 fps, best"
+  ],
+  "ruled_at": "2027-01-01",
+  "ruled_by": "the user, via main"
  }
 }
