@@ -3,8 +3,8 @@
   "webVersion": "1.5.354",
   "date": "2027-01-01",
   "notes": {
-    "ar": "تاب الفصل رجع تاني، والنسخة دي بتحط الصفحة اللي بيفتحها: الدرس والكود. 1.5.351 شالتها بالغلط لأن حد قرا حجم الصفحة بدل ما يقرا الصفحة.",
-    "en": "The class tab is back. This version carries the page it opens - the lessons and the code editor. 1.5.351 removed it because a size was read instead of the page."
+    "ar": "النسخة دي فيها ثلاث صلاحات في الصفحة اللي جوّه التطبيق: شريط الكونسول بقى بيبان كامل بدل ما كان نصه مستخبي ورا التلاشي، وبانر «تحديث جاهز» مش هيفضل مفتوح على نسخة قديمة من المستند، والأزرار بقت على مقاسها - مفيش زرار أطول من الشريط اللي هو فيه، ولا زرار أعرض من اللازم على الكمبيوتر، والأزرار الصغيرة بقت كبيرة كفاية إن الإصبع يجيبها.",
+    "en": "This version carries three fixes to the page inside the app: the console strip now shows all of its lines instead of being cut off by the fade, the update banner no longer stays up over a stale copy of the document, and the buttons match the strips they sit in - nothing taller than its header, nothing far too wide on a computer, and the small targets are now big enough to hit."
   },
   "id_def": 4
 }
