@@ -123,6 +123,13 @@ input{font-family:inherit}
 .view{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 18px calc(var(--navh,76px) + var(--gap-sect,20px) + 24px + var(--sa-b));scrollbar-width:none;scroll-padding-bottom:calc(var(--navh,76px) + 24px);
   -webkit-mask-image:linear-gradient(to top,transparent calc(88px + var(--sa-b,0px)),#000 calc(164px + var(--sa-b,0px)));
   mask-image:linear-gradient(to top,transparent calc(88px + var(--sa-b,0px)),#000 calc(164px + var(--sa-b,0px)))}
+/* THE FADE DOES NOT REACH THE CONSOLE. The mask above softens the fold on a list that scrolls, and on the code screen
+   it ate the result: measured on the live page 2027-01-01 at 390x844, the five console lines sat between y=696 and
+   y=805 inside a band that starts fading at 680 and is fully transparent below 756 - a student saw two of five lines
+   and had to discover a 77px scroll to read the rest. At 1440x900 the view does not scroll at all (scrollHeight ==
+   clientHeight == 833), so the last two lines were simply gone. The code screen is a card with its own edges and its
+   own scroll, so it loses nothing by ending flat; every other screen keeps the fade it was drawn for. */
+.view[data-route="code"]{-webkit-mask-image:none;mask-image:none}
 .view::-webkit-scrollbar{display:none}
 /* bottom nav */
 .nav{position:absolute;left:calc(12px + var(--sa-l));right:calc(12px + var(--sa-r));bottom:calc(12px + var(--sa-b));height:64px;display:flex;align-items:center;justify-content:space-around;

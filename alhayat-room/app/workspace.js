@@ -56,6 +56,11 @@ window.WS = (() => {
   }
   let st = null;
   let saveTimer = null;
+  /* THE LAST RUN'S OUTPUT, KEPT OUTSIDE THE MARKUP. render() rebuilds the card and wire() re-finds #wsOut, so leaving
+     the code screen and coming back used to hand a student an empty console and a lost result - measured on the live
+     page 2027-01-01: run, open الغرفة, come back, the five lines were gone. The record names the file it came from,
+     because the console has no file name on it and a result from another file would be a lie. */
+  let lastOut = null;
   /* WHAT THE + FILE AND + FOLDER BUTTONS ARE ASKING FOR, when they are asking.
      They used to call prompt(). A native dialog is not a thing every shell has: the phone's WebViewClient sets a
      plain WebChromeClient with no onJsPrompt, so prompt() returns null there and both buttons did nothing at all -
@@ -1297,7 +1302,7 @@ let confirming = null;
     const r = await CODE.run(l, n.t, window.AH_ROOM_BASE || "", document.documentElement.lang || "ar");
     if (btn) btn.classList.remove("busy");
     if (r && r.ok) {
-      if (r.frame) { out("", true); if (el.out) el.out.innerHTML = `<iframe class="ws-frame" sandbox="allow-scripts"></iframe>`; const f = el.out.querySelector("iframe"); if (f) f.srcdoc = r.frame; return; }
+      if (r.frame) { lastOut = { text: "", ok: true, frame: r.frame, path: state().active }; paintOut(); return; }
       out(r.out || "", true);
     } else {
       out((r && r.err) || t("ws_run_failed"), false);
@@ -1305,9 +1310,33 @@ let confirming = null;
   }
   function out(text, ok) {
     if (!el.out) return;
+    lastOut = { text: String(text == null ? "" : text), ok: !!ok, frame: null, path: state().active };
+    paintOut();
+    reveal();
+  }
+  /* THE RESULT IS BROUGHT TO THE PERSON. Measured on the live page 2027-01-01 at 390x844: after a run the console
+     sat 77px below the end of the screen, so the last lines were only found by a scroll nobody had a reason to try.
+     The view's own scroll-padding-bottom (the bar's band) is what puts it above the bar rather than under it. It is
+     called again when the screen is drawn with a result already in hand, because coming back to الكود put the view
+     at the top and left the console under the bar again - so a next frame, after the card has its height. */
+  function reveal() {
+    try { requestAnimationFrame(() => { try { el.out.scrollIntoView({ block: "nearest" }); } catch (e) {} }); } catch (e) {}
+  }
+  /* ONE PAINTER FOR THE CONSOLE, WHETHER THE RESULT JUST ARRIVED OR IS BEING PUT BACK. */
+  function paintOut() {
+    if (!el.out || !lastOut) return;
+    /* a result belongs to the file that produced it: opening another file starts a clean console rather than showing
+       one file's output under another file's code */
+    if (lastOut.path && state().active && lastOut.path !== state().active) { lastOut = null; el.out.hidden = true; if (el.hint) el.hint.hidden = false; return; }
     el.out.hidden = false;
-    el.out.classList.toggle("bad", !ok);
-    el.out.innerHTML = ok && text === "" ? "" : `<span class="lbl">${t("console")}</span><pre>${esc(text)}</pre>`;
+    el.out.classList.toggle("bad", !lastOut.ok);
+    if (lastOut.frame) {
+      el.out.innerHTML = `<iframe class="ws-frame" sandbox="allow-scripts"></iframe>`;
+      const f = el.out.querySelector("iframe");
+      if (f) f.srcdoc = lastOut.frame;
+    } else {
+      el.out.innerHTML = lastOut.ok && lastOut.text === "" ? "" : `<span class="lbl">${t("console")}</span><pre>${esc(lastOut.text)}</pre>`;
+    }
     /* THE RESULT AND THE HINT DO NOT SHARE THE BOTTOM OF THE CARD. The hint tells a student how to run; once
        there is a result, the result is the thing to read, so the hint goes and the console takes its place
        rather than sitting above it and pushing it off the card. The console is scrolled to its end on every
@@ -1509,6 +1538,9 @@ let confirming = null;
         try { wire.__ro.observe(cardEl); } catch (e) {}
       }
     }
+    /* the console comes back with the screen: the same file's last result, or an empty console if another file is
+       the one open now */
+    if (lastOut) { paintOut(); reveal(); }
     const active = state().active && node(state().active) ? state().active : null;
     /* THE HEADER'S RUN CONTROL FOLLOWS THE FILE THAT IS OPEN. On the code screen the control is drawn by the view
        (app.js), and the view does not re-render when a file is opened or closed in this card - so the card tells it,
