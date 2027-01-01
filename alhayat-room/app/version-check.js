@@ -57,12 +57,14 @@
     var age = now - last;
     return !(age >= 0 && age < FOUR_HOURS);
   }
+  /* force: read the document itself - no four-hour window, no stored ETag, no 304. It exists for the one case the
+     cadence cannot answer: a stored document that disagrees with the page about the build id (see offer()). */
   function fetchDoc(url, opts) {
     opts = opts || {};
     var now = Date.now(), st = readState();
-    if (!due(st, now, !!opts.manual)) return Promise.resolve({ kind: 'skipped', doc: st.doc || null });
-    var init = { cache: 'no-cache' };
-    if (st.etag) init.headers = { 'If-None-Match': st.etag };
+    if (!opts.force && !due(st, now, !!opts.manual)) return Promise.resolve({ kind: 'skipped', doc: st.doc || null });
+    var init = { cache: opts.force ? 'reload' : 'no-cache' };
+    if (st.etag && !opts.force) init.headers = { 'If-None-Match': st.etag };
     return global.fetch(url, init).then(function (r) {
       if (r.status === 304) { writeState({ lastCheckAt: now, etag: st.etag || '', doc: st.doc || null }); return { kind: 'not-modified', doc: st.doc || null }; }
       if (r.status === 429) { writeState({ lastCheckAt: st.lastCheckAt || 0, etag: st.etag || '', doc: st.doc || null, refusedAt: now, refusedStatus: 429 }); return { kind: 'refused', status: 429, doc: st.doc || null }; }
@@ -105,6 +107,16 @@
     if (servedBuild && mine) {
       if (servedBuild === mine) return { offer: false, by: 'build', why: 'the served build is this page' };
       if (served && page && cmp(served, page) < 0) return { offer: false, by: 'build', why: 'the served build is older than this page, so this is not an update' };
+      /* SAME VERSION, DIFFERENT ID: NOT YET AN UPDATE. A build id is a content hash and cannot be ordered, so at an
+         unchanged version number a differing id is two very different things: a host serving newer bytes under the
+         same number (a real update), or a document this device stored hours ago that no longer describes the page it
+         is running (a stale copy of the truth). Measured on the live page 2027-01-01: the page was build
+         vc0abd1a33efe, the stored document was from 16:04Z and named v551df211e87f at the same 1.5.352, and the
+         banner said "تحديث جاهز" for three hours and would have said it for four more - the four-hour window meant
+         the wrong copy was never re-read, and the banner survived the host being corrected. So the caller is told
+         the answer is unsettled and must re-read the document before this is called an update. */
+      if (served && page && cmp(served, page) === 0) return { offer: true, by: 'build', unsettled: true,
+        why: 'the served build differs at the same version, so the document is re-read before this is called an update' };
       return { offer: true, by: 'build', why: 'the served build differs from this page' };
     }
     var byVersion = !!(served && page && cmp(served, page) > 0);

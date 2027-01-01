@@ -3409,11 +3409,20 @@ async function checkForUpdate(manual) {
   }
   const reg = await navigator.serviceWorker?.getRegistration();
   if (reg) { try { await reg.update(); } catch {} }
-  const v = await serverVersion(manual);
+  let v = await serverVersion(manual);
   /* BY CONTENT, NOT BY NUMBER. A deploy that changes the bytes under an unchanged version is announced now,
      because the served content id differs from this page's; the version numbers decide only where one side
      carries no id, and the decision says which. */
-  const decision = v ? AethonVersionCheck.offer(v, APP_BUILD, APP_VERSION) : { offer: false };
+  let decision = v ? AethonVersionCheck.offer(v, APP_BUILD, APP_VERSION) : { offer: false };
+  /* A DIFFERENT ID AT THE SAME VERSION IS A QUESTION, NOT AN ANSWER. The document this device holds may be hours old
+     and no longer describe the page it is running, so the document is read again - once, without the cadence and
+     without the stored ETag - and the decision is made on what the host serves now. Measured on the live page
+     2027-01-01: a document stored at 16:04Z named build v551df211e87f for 1.5.352 while the page was vc0abd1a33efe,
+     and the banner offered that update until the stored copy expired. */
+  if (v && decision.offer && decision.unsettled) {
+    const fresh = await AethonVersionCheck.fetchDoc("version.json", { force: true });
+    if (fresh && fresh.doc) { v = fresh.doc; decision = AethonVersionCheck.offer(v, APP_BUILD, APP_VERSION); }
+  }
   if (v && decision.offer) {
     state.banner = v;
     state.updateState = "ready";
