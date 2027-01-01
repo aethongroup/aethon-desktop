@@ -170,6 +170,31 @@ jobs:
             --version "$SHELL_V"
           echo "packaged page: $(wc -c < alhayat-room-android-src/app/src/main/assets/app.html) bytes, sha256 $(sha256sum alhayat-room-android-src/app/src/main/assets/app.html | cut -d' ' -f1)"
 
+      - name: The classroom page in this package is the pinned one
+        # THE PAGE IS PINNED IN THE TREE, NOT FETCHED AT BUILD TIME. A release build that reads a live site can
+        # package a page nobody tested, and 1.5.349 proved the cost from the other side: the cut shipped without
+        # the classroom page at all - assets/app.html was 5,820,518 bytes of the room shell, there was no
+        # 933,314-byte file anywhere in the APK and no mention of alhayat-789 - and every guard passed, because
+        # none of them knew the page was supposed to be there. The numbers below come from the live page on
+        # 2026-01-01 (933,314 bytes, sha256 9ff00030...), pinned in assets/classroom.pin.json.
+        run: |
+          set -euo pipefail
+          PIN=alhayat-room-android-src/app/src/main/assets/classroom.pin.json
+          PAGE=alhayat-room-android-src/app/src/main/assets/classroom.html
+          test -f "$PAGE" || { echo "FAIL: $PAGE is not in the tree, so this package would ship without the classroom page - which is exactly what 1.5.349 did"; exit 1; }
+          WANT_B=$(python3 -c "import json;print(json.load(open('$PIN'))['bytes'])")
+          WANT_S=$(python3 -c "import json;print(json.load(open('$PIN'))['sha256'])")
+          SRC=$(python3 -c "import json;print(json.load(open('$PIN'))['source'])")
+          GOT_B=$(wc -c < "$PAGE"); GOT_S=$(sha256sum "$PAGE" | cut -d' ' -f1)
+          echo "classroom page: $GOT_B bytes, sha256 $GOT_S (pinned: $WANT_B / $WANT_S from $SRC)"
+          test "$GOT_B" = "$WANT_B" || { echo "FAIL: the classroom page is $GOT_B bytes, the pin says $WANT_B"; exit 1; }
+          test "$GOT_S" = "$WANT_S" || { echo "FAIL: the classroom page's sha256 is $GOT_S, the pin says $WANT_S"; exit 1; }
+          if grep -q "alhayat-server-v2" "$PAGE"; then
+            echo "FAIL: the classroom page carries alhayat-server-v2. That is the code the room refuses because it is published inside the app, so a page shipping it would mint a code the server rejects."
+            exit 1
+          fi
+          echo "ok  the classroom page is the pinned one, and it carries no published code"
+
       - name: The page inside the package is the version this run was asked for
         run: |
           set -euo pipefail
@@ -333,6 +358,22 @@ jobs:
           ./build-apk.sh --stacktrace
           ls -l app/build/outputs/apk/release/
           test -f app/build/outputs/apk/release/app-release.apk || { echo "FAIL: the build finished and there is no app-release.apk"; exit 1; }
+
+      - name: The classroom page inside the built APK is the pinned one
+        if: ${{ inputs.feed_only != true }}
+        # MEASURED ON THE ARTIFACT, LIKE THE ROOM PAGE ABOVE. The tree was right and the APK was wrong on 1.5.349:
+        # the package carried the shell page and nothing else. So the classroom page is taken back out of the APK
+        # this run built and compared with the pin - the bytes a phone will actually open.
+        run: |
+          set -euo pipefail
+          APK=alhayat-room-android-src/app/build/outputs/apk/release/app-release.apk
+          unzip -l "$APK" | grep -q "assets/classroom.html" || { echo "FAIL: the APK carries no assets/classroom.html, so the package would open a classroom page that is not in it"; exit 1; }
+          unzip -p "$APK" assets/classroom.html > /tmp/inapk-classroom.html
+          WANT_S=$(python3 -c "import json;print(json.load(open('alhayat-room-android-src/app/src/main/assets/classroom.pin.json'))['sha256'])")
+          GOT_S=$(sha256sum /tmp/inapk-classroom.html | cut -d' ' -f1)
+          echo "classroom page inside the APK: $(wc -c < /tmp/inapk-classroom.html) bytes, sha256 $GOT_S"
+          test "$GOT_S" = "$WANT_S" || { echo "FAIL: the classroom page inside the APK has sha256 $GOT_S, the pin says $WANT_S"; exit 1; }
+          echo "ok  the APK carries the pinned classroom page"
 
       - name: The page inside the built APK, held to the guards
         if: ${{ inputs.feed_only != true }}
