@@ -31,7 +31,7 @@ say() { printf '%s\n' "$*"; }
 # exists and is not listed fails too, with the sentence saying to add it.
 REQUIRED="alhayat-android-publish alhayat-room-android-publish almahdy-android cortex-android-build
 datum-tv-android eon-android-build ferry-android-release forge-android ident-android lucid-build-android
-nur-android orion-android prism-android-build redline-android-release"
+majlis-android nur-android orion-android prism-android-build redline-android-release"
 
 extract() { # $1 = workflow file; prints the icon step's run body, dedented by 10 spaces
   python3 - "$1" <<'PY'
@@ -58,9 +58,15 @@ for j in range(start, len(lines)):
         break
 if b is None:
     sys.exit('the launcher-icon step in %s has no run: |' % sys.argv[1])
+# THE STEP ENDS AT THE NEXT STEP, NAMED OR NOT. This looked only for a line starting "      - name:" and
+# walked straight through a following step that has no name - a `- uses: actions/checkout@v4` with its with:
+# block - so the extracted body carried YAML that bash then ran, and the fixture reported "the step exited 127,
+# not 0" about a workflow whose gate was fine. Measured 2027-01-01 on majlis-android.yml, whose checkout step
+# after the icon gate is unnamed. A step boundary is any line indented six spaces starting "- ", which is what
+# the runner reads as the next item of the steps list.
 end = len(lines)
 for j in range(b, len(lines)):
-    if lines[j].startswith('      - name:'):
+    if lines[j].startswith('      - '):
         end = j
         break
 print('\n'.join(l[10:] if l.startswith(' ' * 10) else l.lstrip() for l in lines[b:end]))

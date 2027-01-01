@@ -229,7 +229,12 @@ jobs:
         shell: bash
         run: |
           set +e
-          apk="${{ steps.build.outputs.apk }}"
+          # THE PATH IS NAMED HERE RATHER THAN READ FROM AN OUTPUT. tools/ci/icon-gate-step-fixture.sh runs this
+          # step's own body and plants a pixel at the APK it finds in the trace, and an output is a name the
+          # fixture cannot resolve - so a step that reads one is a gate nobody can prove by making it fail. It
+          # failed exactly that way on 2027-01-01: "the step's own trace named no APK inside the workspace".
+          # alhayat-room names the built file under $GITHUB_WORKSPACE for this reason, and so does this now.
+          apk=$(ls "$GITHUB_WORKSPACE"/MAJLIS-Android-*.apk 2>/dev/null | head -1)
           tree="$GITHUB_WORKSPACE/majlis-src"
           if [ ! -f "$apk" ]; then
             echo "COULD-NOT-RUN: $apk is not in this workspace, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -564,6 +569,10 @@ jobs:
             MAJLIS-Android-*.apk
             MAJLIS-Android-*.apk.sha256
           if-no-files-found: warn
+          # THE FRAMES AND THE DUMP ARE PROOF, NOT OUTPUT. Two weeks is long enough to read a run's own evidence
+          # back while the change is still being argued about, and short enough that a product cutting every day
+          # does not keep ninety days of screenshots in the repository's storage for ever.
+          retention-days: 14
 
       - name: Publish, only from a real key and only when asked
         if: steps.key.outputs.have_key == 'yes' && inputs.publish == 'true'
@@ -575,7 +584,10 @@ jobs:
           APK="${{ steps.build.outputs.apk }}"
           TAG="majlis-rooms-v${{ inputs.version }}"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && { echo "FAIL: release $TAG already exists. A published version is not replaced; cut a new number."; exit 1; }
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+          # --target, because a tag with no target is a tag the next reader has to guess at: GitHub would point it
+          # at whatever the default branch held when the release was created, which is not necessarily the commit
+          # these bytes were built from. Every other product's publish names it; this one did not.
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "MAJLIS Rooms ${{ inputs.version }} for Android" \
             --notes "MAJLIS Rooms ${{ inputs.version }} for Android, built from aethongroup/majlis main at $GITHUB_SHA by the product's own android/build.sh. The app draws its own screens: no WebView, no remote page in the shipped path." \
             "$APK" "$APK.sha256"
