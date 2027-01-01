@@ -69,6 +69,48 @@ if [ "${NEEDS_DEPLOY_RESULT}" = "skipped" ] && [ "${GITHUB_REF:-}" != "refs/head
   } >> "$GITHUB_STEP_SUMMARY"
   exit 0
 fi
+# A RUN THAT DID NOT GENERATE MUST HAVE MARKED SOMETHING, OR IT IS NOT AN ARRIVAL.
+# The arrival branch below says a run whose decide, page, deploy and site all skipped is an arrival: it marked
+# the feed dirty, and the scheduled writer generates for that mark. That is true when the mark job SUCCEEDED.
+# Measured twice on 2026-12-31 - run 53029566539 (dispatch 19:59:51Z) and run 53002530570 (dispatch 16:47:44Z)
+# - the mark job ended FAILURE, every other job skipped, and the branch below called it an arrival, so the run
+# concluded GREEN. The mark job's own annotation says what happened: "It marked nothing and returned. writer=1
+# is the generation path; mark_only=true is how a caller asks for the mark alone."
+#
+# WHAT THESE RUNS ARE, so the next reader does not chase the wrong cause: mark=failure, verdict=success, every
+# generation job skipped, and a green verdict sitting on top of a job that failed one line above it. The mark
+# job's guard is gated on `github.event_name == 'workflow_dispatch' && inputs.mark_only != 'true'`, so a
+# dispatch carrying mark_only=true SKIPS that step and marks green - these two carried no mark_only at all,
+# which is why they reached the step and failed there. The defect is the verdict's, not the caller's: the
+# verdict never asked what the mark job did. It asks now, and when the answer is not success it says so and
+# quotes that job's own words rather than guessing at them.
+if [ "${NEEDS_PAGE_RESULT}" = "skipped" ] && [ "${NEEDS_DECIDE_RESULT}" = "skipped" ] \
+   && [ "${NEEDS_DEPLOY_RESULT}" = "skipped" ] && [ "${NEEDS_SITE_RESULT}" = "skipped" ] \
+   && [ "${NEEDS_PAGE_OUTPUT_DEPLOYED}" != "yes" ] && [ "${NEEDS_MARK_RESULT:-skipped}" != "success" ]; then
+  MARK_WORDS=""
+  for u in $(gh api "repos/${GH_REPOSITORY}/actions/runs/${GH_RUN_ID}/jobs?per_page=100" \
+               --jq '[.jobs[] | select(.name=="mark") | .check_run_url] | .[]' 2>/dev/null || true); do
+    MARK_WORDS="${MARK_WORDS}$(gh api "${u#https://api.github.com/}" --jq '.[].message' 2>/dev/null || true)"$'\n'
+  done
+  echo "COULD-NOT-RUN: this run neither generated nor marked. The mark job ended as '${NEEDS_MARK_RESULT:-skipped}' and decide, page, deploy and site all skipped, so there is no generation here and no mark for the writer to generate for. The mark job's own words:"
+  if [ -n "${MARK_WORDS:-}" ]; then
+    printf '%s\n' "$MARK_WORDS" | grep -v '^$' | sed -n '1,5p' | sed 's/^/    /' || true
+  else
+    echo "    (the mark job's annotations could not be read, so why it ended that way was not measured here)"
+  fi
+  {
+    echo "### Nothing generated and nothing marked"
+    echo ""
+    echo "The mark job ended as \`${NEEDS_MARK_RESULT:-skipped}\` and decide, page, deploy and site all skipped. This run is not an arrival: it wrote no generation and left no mark, so there is nothing for the writer to generate for and this run is not evidence about the feed."
+    echo ""
+    if [ -n "${MARK_WORDS:-}" ]; then
+      echo '```'
+      printf '%s' "$MARK_WORDS"
+      echo '```'
+    fi
+  } >> "$GITHUB_STEP_SUMMARY"
+  exit 3
+fi
 # AN ARRIVAL MARKS AND RETURNS, AND ITS SKIPS ARE THE DESIGN RATHER THAN A HOLE IN IT.
 # Under the one-writer change a push, a release and a plain dispatch run only the mark job: decide, page,
 # deploy, site, edge and alias all skip because there is no generation to measure. Measured 2026-12-28 on
