@@ -1141,11 +1141,14 @@ const RoomLink = (function () {
           this.onState({ state: 'online' });
           resolve(this);
         };
+        /* ONE READER FOR EVERY FRAME, AND IT HAS A NAME. The server sends three kinds of thing that
+           matter here - a message, the room's document, and a refusal - and a refusal is the one this
+           page used to drop on the floor: a student whose class had ended saw their own message sit
+           there and no reason for it. The switch lives in window.__AH_socketFrame (the block at the
+           end of this page) so that what is drawn, and what is dropped, can be tested from outside
+           without a phone. */
         ws.onmessage = (ev) => {
-          let msg;
-          try { msg = JSON.parse(ev.data); } catch (e) { return; }
-          if (msg.type === 'msg') this.onMessage(msg.topic, fromB64(msg.payload));
-          else if (msg.type === 'doc') this.onMessage('__doc', null, msg);
+          try { if (window.__AH_socketFrame) window.__AH_socketFrame(ev, this); } catch (e) {}
         };
         ws.onclose = () => {
           if (!settled) { settled = true; reject(new Error('the room socket closed before it opened')); return; }
@@ -6052,10 +6055,27 @@ async function classMint(code, life) {
   const res = await fetch(clServer() + '/r/' + encodeURIComponent(room) + '/mint', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ code: clNorm(code), life: life || 'term' }),
+    /* THE ROOM TRAVELS IN THE BODY, NAMED, RATHER THAN BEING LEFT TO THE SERVER. The class Worker has
+       two ways to read a mint: a body whose room is the 18-hex id in the path is the class's own id,
+       bound to its code by a digest written on the first mint; a body with no room falls back to the
+       older rule, where the path alone has to equal the hash of the code. The second is the path this
+       page is getting off, and a wrong shape there does not fail - it just quietly uses it. So the
+       room is named here, and it is the class code hashed once, which is what lets a student who was
+       read a code out find the class without a link. */
+    body: JSON.stringify({ code: clNorm(code), room, life: life || 'term' }),
   });
   const body = await res.json().catch(() => null);
-  if (!res.ok || !body || !body.token) throw new Error((body && body.why) || ('the server answered ' + res.status));
+  /* A REFUSED MINT IS AN ANSWER, NOT A DEAD SERVER. The Worker refuses with {ok:false, why} and an
+     HTTP status - the code is published, the class has ended, that code is not this room's - and the
+     sentence is the server's own. It goes on screen as it came, and the caller can tell a refusal
+     from a network failure because only a refusal carries the flag below. */
+  if (!res.ok || !body || !body.token) {
+    const why = (body && body.why) || ('the server answered ' + res.status);
+    try { if (window.__AH_classRefusal) window.__AH_classRefusal(why); } catch (e) {}
+    const err = new Error(why);
+    err.refused = !!(body && typeof body.why === 'string');
+    throw err;
+  }
   return { room: body.room || room, token: body.token };
 }
 
@@ -6189,11 +6209,15 @@ async function endClass() {
   }
   clEndAsked = false;
   try {
-    const room = await clRoom(code);
+    /* THE ROOM THIS DEVICE MADE, NOT A ROOM RE-DERIVED FROM THE CODE. They agree today, and the
+       stored one is the truth if they ever stop agreeing - ending the wrong room would leave a class
+       open while telling the teacher it is closed. */
+    const room = st.get('bench.room', '') || await clRoom(code);
     const res = await fetch(clServer() + '/r/' + encodeURIComponent(room) + '/end', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: clNorm(code) }),
     });
-    if (!res.ok) throw new Error('the server answered ' + res.status);
+    const ended = await res.json().catch(() => null);
+    if (!res.ok) throw new Error((ended && ended.why) || ('the server answered ' + res.status));
     clToast(clT('class.ended'));
   } catch (e) {
     clToast(clT('class.mintFailed') + ' ' + (e && e.message ? e.message : e), 4000);
@@ -6217,7 +6241,9 @@ async function enterWithCode() {
     if (window.__AH_joinRoom && await window.__AH_joinRoom(room, name)) { clMsg(null); return; }
     clMsg('srv.offline');
   } catch (e) {
-    clMsg('class.badCode');
+    /* THE SERVER'S SENTENCE BEATS THE PAGE'S GUESS. A refusal already put its own why on screen; the
+       page's "that code is not right" is only for a code the server did not describe. */
+    if (!(e && e.refused)) clMsg('class.badCode');
   }
 }
 
@@ -6764,5 +6790,149 @@ if ('serviceWorker' in navigator && secureOrigin) {
 }
 
 </script>
+<script>
+/* ================================================================================================
+   THE CLASS'S OWN EDGE: what the server says when it refuses, and what this page is when it is
+   inside another program's window.
+
+   Three things live here, and each one exists because of a way the page used to lie by staying
+   quiet.
+
+   1. ONE FRAME READER. Every frame the class server sends passes through window.__AH_socketFrame.
+      A message is a message; the room's document is the document; a refusal is the server's own
+      sentence, drawn where a student can read it; and anything else - a type this build has never
+      heard of - is dropped before the room's own reader can mistake it for content. Dropping it is
+      the point: a page that draws whatever arrives will one day draw somebody's control frame as a
+      chat message.
+
+   2. THE REFUSAL LINE. The class Worker refuses a write after the class has ended with
+      {type:'refusal', ok:false, why:'this class has ended; ask your teacher for a new code'}, and it
+      refuses a mint over HTTP with {ok:false, why}. Both sentences are the server's, and both are
+      shown exactly as they arrived - not a spinner, not "try again", not silence. The line sits at
+      the top of the page in the document's own flow, so it moves the page rather than covering a
+      button.
+
+   3. THE FRAME CONTRACT. The room app opens this page in an iframe as classroom.html?embed=1 and
+      hands it the app's colour as a postMessage ({type:'ah-accent', h, s, l, hex}). Inside a frame
+      the page keeps its own status lines to itself: the app draws the chrome, and a second header,
+      footer and toast under it read as a page inside a page.
+   ================================================================================================ */
+(function () {
+  'use strict';
+
+  /* ---- 1. the one frame reader ------------------------------------------------------------- */
+  function b64Bytes(str) {
+    var raw = atob(String(str || ''));
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  window.__AH_socketFrame = function (ev, link) {
+    var msg;
+    try { msg = JSON.parse(ev && ev.data); } catch (e) { return; }
+    if (!msg || typeof msg !== 'object') return;
+    var why = typeof msg.why === 'string' ? msg.why : '';
+    if (msg.type === 'msg') {
+      if (link && link.onMessage) link.onMessage(msg.topic, b64Bytes(msg.payload));
+      return;
+    }
+    if (msg.type === 'doc') {
+      if (link && link.onMessage) link.onMessage('__doc', null, msg);
+      return;
+    }
+    if (msg.type === 'refusal' || msg.ok === false) {
+      /* The sentence is the server's. If it sent none, say that rather than invent one. */
+      window.__AH_classRefusal(why || 'the server refused that');
+      if (link && link.onState) link.onState({ state: 'refused', why: why });
+      return;
+    }
+    if (msg.type === 'auth') return;   /* ok:true - the socket is this room's from here on */
+    /* ANY OTHER TYPE IS NOT THIS CLIENT'S TO READ. It stops here. */
+  };
+
+  /* ---- 2. the refusal line ------------------------------------------------------------------ */
+  var BOX = 'ah-class-refusal';
+  function box() {
+    var el = document.getElementById(BOX);
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = BOX;
+    el.setAttribute('role', 'alert');
+    el.setAttribute('dir', 'auto');
+    el.style.cssText = [
+      'position:sticky', 'top:0', 'z-index:60', 'display:none',
+      'margin:0', 'padding:12px 44px 12px 16px', 'box-sizing:border-box',
+      'background:#2a1d10', 'color:#ffdca8', 'border-bottom:2px solid #ffb454',
+      'font:600 14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif',
+      'text-align:start', 'white-space:pre-wrap'
+    ].join(';');
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.textContent = '\u00d7';
+    x.setAttribute('aria-label', 'close');
+    x.style.cssText = 'position:absolute;inset-inline-end:8px;top:8px;width:32px;height:32px;' +
+      'border:0;border-radius:8px;background:transparent;color:#ffdca8;font-size:20px;line-height:1;cursor:pointer';
+    x.onclick = function () { el.style.display = 'none'; };
+    el.appendChild(document.createTextNode(''));
+    el.appendChild(x);
+    var host = document.getElementById('app') || document.body;
+    host.insertBefore(el, host.firstChild);
+    return el;
+  }
+  window.__AH_classRefusal = function (why) {
+    var el = box();
+    el.firstChild.nodeValue = String(why == null ? '' : why);
+    el.style.display = 'block';
+    /* The join screen is where a person who could not get in is standing, so the same sentence goes
+       there too: the banner is at the top of the page and the join card is what they are reading. */
+    try {
+      var join = document.getElementById('screen-join');
+      if (join && !join.classList.contains('hidden') && window.__AH_setJoinMsg) {
+        window.__AH_setJoinMsg(String(why == null ? '' : why));
+      }
+    } catch (e) {}
+  };
+  window.__AH_classRefusalClear = function () {
+    var el = document.getElementById(BOX);
+    if (el) el.style.display = 'none';
+  };
+
+  /* ---- 3. the frame contract ---------------------------------------------------------------- */
+  var q = String(location.search || '') + '&' + String(location.hash || '');
+  var EMBED = /[?&#]embed=1(&|$)/.test(q);
+  if (EMBED) {
+    document.documentElement.classList.add('ah-embed');
+    var css = document.createElement('style');
+    css.textContent = [
+      'html.ah-embed .join-top{display:none!important}',
+      'html.ah-embed .foot{display:none!important}',
+      'html.ah-embed #toast{display:none!important}',
+      'html.ah-embed #screen-join{padding-top:6px}'
+    ].join('\n');
+    document.head.appendChild(css);
+  }
+  window.addEventListener('message', function (e) {
+    var d = e && e.data;
+    if (!d || typeof d !== 'object' || d.type !== 'ah-accent') return;
+    var root = document.documentElement;
+    var hex = typeof d.hex === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(d.hex) ? d.hex : '';
+    var h = Number(d.h), sat = Number(d.s), l = Number(d.l);
+    if (hex) root.style.setProperty('--accent', hex);
+    else if (isFinite(h) && isFinite(sat) && isFinite(l)) {
+      root.style.setProperty('--accent', 'hsl(' + h + ',' + sat + '%,' + l + '%)');
+    }
+    if (isFinite(l)) {
+      root.style.setProperty('--accent-ink', l > 62 ? '#0b0f14' : '#ffffff');
+      root.style.setProperty('--accent-soft', 'hsla(' + (isFinite(h) ? h : 210) + ',' +
+        (isFinite(sat) ? sat : 60) + '%,' + l + '%,.18)');
+    }
+    /* The app that framed us knows we are up, so its own probe does not have to guess. */
+    try { if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'ah-classroom-accent-applied' }, '*'); } catch (e2) {}
+  });
+  try { if (EMBED && window.parent && window.parent !== window) window.parent.postMessage({ type: 'ah-classroom-ready' }, '*'); } catch (e3) {}
+})();
+</script>
+
 </body>
 </html>
