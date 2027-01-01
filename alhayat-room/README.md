@@ -109,3 +109,17 @@ The rule that follows from it, and the one to read before editing anything here:
 should not cut a new app must not move the version, and a page change that should cut one must move it.**
 The version in `alhayat-room/app/version.json` is the number the APK will carry, so it is not a label for
 the page alone - it is the pair's number.
+
+## A fault that is recorded rather than chased
+
+On 2027-01-01 the APK build in `alhayat-room-android-publish.yml` died at step 16, "Build the release APK",
+twice on the same commit: runs 53110528971 (08:03:23Z) and 53111109435 (08:08:56Z), both on f38e00924c. The
+gates below it did the right thing - step 19 the icon gate and step 27 the provenance check both answered
+COULD-NOT-RUN rather than claiming anything about an APK that was never built - and a green run at 08:18 from
+the same shape of tree published 1.5.350, so this is a build fault and not a gate fault.
+
+The cause is not in hand: the logs endpoint returned the job header and not that step's output. It has not
+recurred, so it is recorded rather than chased. **If it recurs, the sentence to fetch is step 16's own**, and
+the retrieval route has to be one that returns step output for a run whose log archive does not.
+
+A recurring fault with a recorded shape is cheap to chase. A one-off is not worth a retrieval expedition.
