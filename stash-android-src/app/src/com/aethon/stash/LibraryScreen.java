@@ -48,6 +48,7 @@ public class LibraryScreen {
     private LinearLayout sortChips;
     private TextView countLine;
     private TextView storageLine;
+    private TextView largestLine;
 
     public LibraryScreen(MainActivity a) { this.a = a; }
 
@@ -96,6 +97,8 @@ public class LibraryScreen {
         c.addView(countLine);
         storageLine = UI.text(a, "", 11, Theme.dim(), false);
         c.addView(storageLine);
+        largestLine = UI.text(a, "", 11, Theme.dim(), false);
+        c.addView(largestLine);
         if (items.size() > 0) {
             TextView where = UI.text(a, Library.displayPath(a), 12, Theme.accent(), false);
             where.setSingleLine(true);
@@ -166,6 +169,10 @@ public class LibraryScreen {
         addChip(kindChips, L10n.t("lib.fav"), view.favoritesOnly, new Runnable() {
             public void run() { view.favoritesOnly = !view.favoritesOnly; paintChips(); paintRows(); }
         });
+        // The two windows the phase page still called missing. They live behind one chip rather than beside
+        // the kinds, because a row of nine chips is a row nobody reads.
+        addChip(kindChips, view.hasWindows() ? L10n.t("lib.filters_on") : L10n.t("lib.filters"), view.hasWindows(),
+                new Runnable() { public void run() { filters(); } });
 
         sortChips.removeAllViews();
         for (int i = 0; i < LibraryView.SORTS.length; i++) {
@@ -183,6 +190,40 @@ public class LibraryScreen {
         addChip(sortChips, view.desc ? "\u2193" : "\u2191", false, new Runnable() {
             public void run() { view.desc = !view.desc; paintChips(); paintRows(); }
         });
+    }
+
+    /**
+     * The size and date windows, one choice at a time.
+     *
+     * Presets rather than two sliders: a person looking for "the big ones" or "what came in this week" is
+     * choosing between those two questions, and a slider asks them to say a number the app then has to
+     * explain. Each item sets one dimension and clears the other, so the list never ends up filtered by a
+     * size the person set three taps ago and forgot.
+     */
+    private void filters() {
+        final long now = System.currentTimeMillis();
+        String[] items = {
+                L10n.t("lib.filters_clear"),
+                L10n.t("lib.size_over10"), L10n.t("lib.size_over100"), L10n.t("lib.size_under1"),
+                L10n.t("lib.date_today"), L10n.t("lib.date_7"), L10n.t("lib.date_30")
+        };
+        new AlertDialog.Builder(a)
+                .setTitle(L10n.t("lib.filters"))
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        if (which == 0) view.clearWindows();
+                        else if (which == 1) view.sizeAtLeast(10 * LibraryView.MB);
+                        else if (which == 2) view.sizeAtLeast(100 * LibraryView.MB);
+                        else if (which == 3) view.sizeAtMost(LibraryView.MB);
+                        else if (which == 4) view.addedWithin(1, now);
+                        else if (which == 5) view.addedWithin(7, now);
+                        else if (which == 6) view.addedWithin(30, now);
+                        paintChips();
+                        paintRows();
+                    }
+                })
+                .setNegativeButton(L10n.t("sheet.cancel"), null)
+                .show();
     }
 
     private void addChip(LinearLayout host, String label, boolean on, final Runnable action) {
@@ -216,6 +257,8 @@ public class LibraryScreen {
         }
         storageLine.setText(byKind.toString());
         storageLine.setVisibility(byKind.length() > 0 ? View.VISIBLE : View.GONE);
+        largestLine.setText(largestText(items));
+        largestLine.setVisibility(largestLine.getText().length() > 0 ? View.VISIBLE : View.GONE);
 
         if (items.size() == 0) {
             rowsHost.addView(UI.emptyState(a, R.drawable.ic_folder, L10n.t("empty.lib.title"),
@@ -229,6 +272,21 @@ public class LibraryScreen {
             return;
         }
         for (int i = 0; i < shown.size() && i < 400; i++) rowsHost.addView(row(shown.get(i)));
+    }
+
+    /**
+     * The biggest files, which is the half of storage analysis a person acts on. Only when there are at least
+     * two: with one file in the library, "the largest file" is the file, and a line saying so is noise.
+     */
+    private String largestText(List<MediaItem> all) {
+        if (all == null || all.size() < 2) return "";
+        List<MediaItem> top = LibraryStats.largest(all, 3);
+        StringBuilder b = new StringBuilder(L10n.t("lib.largest"));
+        for (int i = 0; i < top.size(); i++) {
+            b.append(i == 0 ? " " : ", ");
+            b.append(top.get(i).name).append(" (").append(Fmt.bytes(top.get(i).size)).append(')');
+        }
+        return b.toString();
     }
 
     private static long statsOf(List<MediaItem> list) {

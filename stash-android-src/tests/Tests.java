@@ -297,6 +297,51 @@ public class Tests {
         eq("percent-no-whole", String.valueOf(LibraryView.percent(10, 0)), "0");
         eq("percent-clamped", String.valueOf(LibraryView.percent(200, 100)), "100");
         eq("percent-negative", String.valueOf(LibraryView.percent(-5, 100)), "0");
+
+        // ---- the size and date windows, which are the last two filters the screen was missing
+        LibraryView fv = new LibraryView();
+        ok("window-none-at-start", !fv.hasWindows(), "the screen started filtered");
+        fv.sizeAtLeast(10 * LibraryView.MB);
+        ok("window-size-set", fv.hasWindows(), "a size window did not register");
+        ok("window-size-value", fv.minSize == 10 * LibraryView.MB && fv.maxSize == Long.MAX_VALUE, "the size window was wrong");
+        fv.sizeAtMost(LibraryView.MB);
+        ok("window-size-at-most", fv.maxSize == LibraryView.MB && fv.minSize == 0, "the upper window did not replace the lower one");
+        long now = 1700000000000L;
+        fv.addedWithin(7, now);
+        ok("window-date-set", fv.addedSince == now - 7 * LibraryView.DAY && fv.addedUntil == Long.MAX_VALUE, "the date window was wrong");
+        fv.clearWindows();
+        ok("window-clear", !fv.hasWindows() && fv.minSize == 0 && fv.addedSince == 0, "clearing left a window behind");
+        fv.addedWithin(0, now);
+        ok("window-zero-days-means-none", !fv.hasWindows(), "zero days set a window instead of clearing it");
+        fv.addedWithin(7, 0);
+        ok("window-no-clock-means-none", !fv.hasWindows(), "a window was set against a clock that is not running");
+
+        MediaItem big = mi("big.mp4", MediaKind.VIDEO, 20 * LibraryView.MB, 1);
+        MediaItem small = mi("small.mp4", MediaKind.VIDEO, 100, 1);
+        MediaItem fresh = mi("fresh.mp4", MediaKind.VIDEO, 100, 1);
+        fresh.addedAt = now - 2 * LibraryView.DAY;
+        MediaItem old = mi("old.mp4", MediaKind.VIDEO, 100, 1);
+        old.addedAt = now - 40 * LibraryView.DAY;
+        java.util.List<MediaItem> four = new java.util.ArrayList<MediaItem>();
+        four.add(big); four.add(small); four.add(fresh); four.add(old);
+        LibraryView wv = new LibraryView();
+        wv.sizeAtLeast(10 * LibraryView.MB);
+        eq("window-filters-by-size", String.valueOf(wv.apply(four).size()), "1");
+        eq("window-size-keeps-the-big-one", wv.apply(four).get(0).name, "big.mp4");
+        wv.clearWindows(); wv.addedWithin(7, now);
+        eq("window-filters-by-date", String.valueOf(wv.apply(four).size()), "1");
+        eq("window-date-keeps-the-fresh-one", wv.apply(four).get(0).name, "fresh.mp4");
+        wv.addedWithin(30, now);
+        eq("window-thirty-days", String.valueOf(wv.apply(four).size()), "1");
+        // a window and a search combine rather than replace each other
+        wv.clearWindows(); wv.sizeAtLeast(10 * LibraryView.MB); wv.text = "fresh";
+        eq("window-and-search-combine", String.valueOf(wv.apply(four).size()), "0");
+        wv.text = "big";
+        eq("window-and-search-combine-positive", String.valueOf(wv.apply(four).size()), "1");
+        // the query carries the windows, so the screen cannot filter with one hand and show with the other
+        wv.clearWindows(); wv.addedWithin(7, now); wv.sizeAtLeast(1024);
+        MediaQuery wq = wv.query();
+        ok("window-reaches-the-query", wq.addedSince == now - 7 * LibraryView.DAY && wq.minSize == 1024, "the windows did not reach the query");
     }
 
     public static void main(String[] a) throws Exception {

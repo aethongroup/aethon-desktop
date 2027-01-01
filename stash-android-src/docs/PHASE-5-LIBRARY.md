@@ -31,13 +31,13 @@ for the icon and one for the player, so a `.mkv` could be a video to one and a f
 | 7 | Recent files | "Recent" means new to the library (`addedAt`), not newly touched on disk, so a backup tool touching every file does not reorder the screen. | unit |
 | 8 | Recent playback | Opening a file records when, and the library can order by it. | unit, and the screen sets it on open and offers the order (Played) |
 | 9 | Search | Words match a name in the letters people type: ta marbuta and ha are the same, the alef forms are one, vowel marks and tatweel are ignored, Latin is case-insensitive. Every word must appear. | unit, and the search field on the screen runs it |
-| 10 | Filters | Kind, favourite, size window, modified-time window, and they combine. | unit; kind and favourite are on the screen, the two windows are not (NOT DONE on the screen) |
+| 10 | Filters | Kind, favourite, size window, modified-time window, and they combine. | unit, and the screen offers all four: kind chips, a favourites chip, and a filters sheet with a size window and an added-in window. The added window is its own dimension rather than the modified window, because a backup tool that rewrites every file must not make the library look new |
 | 11 | Sorting | Size, name, kind, added, recent, each with a direction. Ties always fall back to path, ascending, whichever way the column is sorted. | unit, and the screen offers all six with a direction that turns round when the chosen order is tapped again |
 | 12 | Categories | The kind filter is a bitmask over the five kinds, so any combination is one query. | unit; the screen offers one kind at a time through the bitmask, not yet a combination |
 | 13 | Metadata | Duration, picture size and rotation for video and audio, read once per new file, never for an unchanged one. | NOT MEASURED (needs a device to read a real file) |
 | 14 | Duplicate detection | Files of different sizes are never compared. Same-size files are hashed within a budget; only byte-confirmed groups are marked confirmed, and the group keeps the favourite. | unit for the grouping; NOT DONE for the hasher (nothing computes a digest yet) and no UI |
 | 15 | File details | A screen that shows path, size, kind, duration, where it came from and when it was added. | unit for the rows, and the screen shows them in a details sheet; a value the index does not know is shown as unknown rather than as a zero |
-| 16 | Storage analysis | Bytes and counts per kind, the largest files, and what deleting the duplicate groups would free. | unit; the screen prints bytes and counts per kind. The largest-files list and the duplicate saving are not on the screen (NOT DONE) |
+| 16 | Storage analysis | Bytes and counts per kind, the largest files, and what deleting the duplicate groups would free. | unit, and the screen prints bytes and counts per kind and names the three largest files once there are two to compare. What deleting the duplicate groups would free is not on the screen (NOT DONE: there is no confirmed group to price) |
 
 ## The requirements
 
@@ -53,7 +53,7 @@ for the icon and one for the player, so a `.mkv` could be a video to one and a f
 
 ## What this phase does not claim
 
-- The screen reads the index now, but two of the sixteen features still have no UI: the largest-files list and the duplicate saving, and the size and date windows have no control. The page says so above rather than counting them as done.
+- The screen reads the index now, and the only feature with no UI is the duplicate saving, which waits on a hasher before there is anything to show. Reading files outside the app's own folder still has no permission request, so a library in a shared folder is a folder the app may not be allowed to list.
 - Duplicate detection still has no hasher, so no group can be confirmed on a device, and nothing computes a digest yet.
 - No device row has run. Everything above marked unit was measured on a plain JVM with real files in a
   temporary folder, which is why the scan rules could be proven at all without an emulator.
@@ -64,4 +64,4 @@ for the icon and one for the player, so a `.mkv` could be a video to one and a f
 
 - `PREMISES: 8 passed, 0 failed, 0 not measured`
 - `GATE OK: 8815 dex classes, 3208 jar references, no unresolved classes, payloads present`
-- `RESULT pass=587 fail=0` (528 before the screen patch; 59 new checks for the controls, the favourite, the played time, the delete guard, the details rows, the storage line and the two new orders)
+- `RESULT pass=603 fail=0` (528 before the screen patches; 59 for the controls, the favourite, the played time, the delete guard, the details rows, the storage line and the two new orders, then 16 for the size and added-in windows)

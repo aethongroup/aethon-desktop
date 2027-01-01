@@ -33,6 +33,12 @@ public final class MediaQuery {
     /** Modified time window. Zero and MAX_VALUE mean unbounded. */
     public long since = 0;
     public long until = Long.MAX_VALUE;
+    /**
+     * When a file joined the library, which is a different question from when it was last touched: a backup
+     * tool that rewrites every file changes the modified window and must not change what is new here.
+     */
+    public long addedSince = 0;
+    public long addedUntil = Long.MAX_VALUE;
     public int sort = SORT_RECENT;
     public boolean desc = true;
 
@@ -84,6 +90,8 @@ public final class MediaQuery {
         if ((kinds & (1 << it.kind)) == 0) return false;
         if (it.size < minSize || it.size > maxSize) return false;
         if (it.modified < since || it.modified > until) return false;
+        long added = it.addedAt > 0 ? it.addedAt : it.modified;
+        if (added < addedSince || added > addedUntil) return false;
         String[] want = tokens(text);
         if (want.length == 0) return true;
         String have = norm(it.name);

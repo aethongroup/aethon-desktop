@@ -24,6 +24,18 @@ public final class LibraryView {
     /** New to the library, not newly touched on disk: that is what "recent" means to a person. */
     public int sort = MediaQuery.SORT_ADDED;
     public boolean desc = true;
+    /** The size window. Zero and MAX_VALUE mean unbounded, which is what "any size" is. */
+    public long minSize = 0;
+    public long maxSize = Long.MAX_VALUE;
+    /** The date window on when a file joined the library. Zero and MAX_VALUE mean unbounded. */
+    public long since = 0;
+    public long until = Long.MAX_VALUE;
+    /** The window on when a file joined the library, which is what "added in the last week" asks. */
+    public long addedSince = 0;
+    public long addedUntil = Long.MAX_VALUE;
+
+    public static final long MB = 1024L * 1024L;
+    public static final long DAY = 24L * 60L * 60L * 1000L;
 
     /** The order chips, in the order they are drawn. Six, because the index can answer six. */
     public static final int[] SORTS = {
@@ -38,6 +50,12 @@ public final class LibraryView {
         q.favoritesOnly = favoritesOnly;
         q.sort = sort;
         q.desc = desc;
+        q.minSize = minSize;
+        q.maxSize = maxSize;
+        q.since = since;
+        q.until = until;
+        q.addedSince = addedSince;
+        q.addedUntil = addedUntil;
         return q;
     }
 
@@ -48,6 +66,34 @@ public final class LibraryView {
     public LibraryView onlyKind(int kind) {
         kinds = kind < 0 || kind >= MediaKind.COUNT ? MediaQuery.ALL_KINDS : (1 << kind);
         return this;
+    }
+
+    /** Every file at least this big, or every file at most this big when cap is true. */
+    public LibraryView sizeAtLeast(long bytes) { minSize = Math.max(0, bytes); maxSize = Long.MAX_VALUE; return this; }
+    public LibraryView sizeAtMost(long bytes) { maxSize = Math.max(0, bytes); minSize = 0; return this; }
+
+    /**
+     * Files that joined the library in the last n days. It counts from the library's own addedAt, not from
+     * the file's modified time: a backup tool that touches every file must not make the library look new.
+     */
+    public LibraryView addedWithin(int days, long now) {
+        if (days <= 0 || now <= 0) { addedSince = 0; addedUntil = Long.MAX_VALUE; return this; }
+        addedSince = now - days * DAY;
+        addedUntil = Long.MAX_VALUE;
+        return this;
+    }
+
+    /** No size window and no date window: the state the screen starts in. */
+    public LibraryView clearWindows() {
+        minSize = 0; maxSize = Long.MAX_VALUE; since = 0; until = Long.MAX_VALUE;
+        addedSince = 0; addedUntil = Long.MAX_VALUE;
+        return this;
+    }
+
+    /** Whether any window is set, so the screen can say the list is filtered. */
+    public boolean hasWindows() {
+        return minSize > 0 || maxSize != Long.MAX_VALUE || since > 0 || until != Long.MAX_VALUE
+                || addedSince > 0 || addedUntil != Long.MAX_VALUE;
     }
 
     /** Whether a kind chip reads as chosen. "All" is chosen when every kind is. */
