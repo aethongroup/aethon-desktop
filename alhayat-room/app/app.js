@@ -256,7 +256,7 @@ const t = (k) => (window.I18N[state.lang] || window.I18N.ar)[k] || k;
 const cnt = (n, noun) => window.AH_NUM.count(n, noun, state.lang);
 const unit = (n, noun) => window.AH_NUM.form(n, noun, state.lang);
 /* Latin runs inside Arabic text get isolated so punctuation does not jump */
-const LATIN = /([A-Za-z][A-Za-z0-9'\u2019]*(?:[ \t]+[A-Za-z][A-Za-z0-9'\u2019]*)*)/g;
+const LATIN = /([A-Za-z][A-Za-z0-9'\u2019.,:;!?()\[\]\-\/+&%$#@=_~]*(?:[ \t]+[A-Za-z0-9'\u2019.,:;!?()\[\]\-\/+&%$#@=_~]+)*)/g;
 /* COPY THE EXACT BYTES. His words, 2026-12-23: «لما ادوس على حاجة اقدر انسخ اي كود». Every code block on every screen
    carries a copy control, and it copies the block's own text rather than what the DOM renders: a lesson example is a
    column of lines, so innerText loses the indentation and mangles a line that mixes an Arabic comment with Latin code.
@@ -307,6 +307,7 @@ document.addEventListener("click", async (ev) => {
    than escaping it a second time. escH is declared further down; this body runs at render time, after it. */
 const bidi = (x) => escH(String(x == null ? "" : x)).replace(LATIN, '<bdi dir="ltr">$1</bdi>');
 const tt = (o) => bidi((o && (o[state.lang] || o.ar || o.en)) || "");
+const tdir = (x) => /[\u0600-\u06FF]/.test(String(x == null ? "" : x)) ? (state.lang === "ar" ? "rtl" : "ltr") : "auto";
 
 /* The rotation walks this order, one curated hue after the next, and turns back
    at each end. Only hue and the lightness needed to hold its brightness move;
@@ -1555,7 +1556,7 @@ function subjectsHero() {
   return `<section class="hero hero-band">
     <div class="hero-main">
       <div class="hero-k">${n.k}</div>
-      <h2 class="hero-t" dir="auto">${n.t}</h2>
+      <h2 class="hero-t" dir="${tdir(n.t)}">${n.t}</h2>
       ${n.m ? `<div class="hero-m" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><span dir="auto">${n.m}</span></div>` : ""}
     </div>
     <aside class="hero-side">
@@ -1575,7 +1576,7 @@ function heroHTML() {
      same bug in the other direction. */
   return `<section class="hero">
     <div class="hero-k">${n.k}</div>
-    <h2 class="hero-t" dir="auto">${n.t}</h2>
+    <h2 class="hero-t" dir="${tdir(n.t)}">${n.t}</h2>
     ${n.m ? `<div class="hero-m" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><span dir="auto">${n.m}</span></div>` : ""}
     <div class="hero-act"><button class="hero-btn" data-go="${n.go}">${n.a}</button></div>
   </section>
@@ -1818,7 +1819,7 @@ window.ahRefFilter = function (q) {
       const got = Object.keys((state.progress[l.id] || {}).ex || {}).length;
       return `<button class="les ${d === 1 ? "done" : ""}" data-go="lesson/${l.id}">
         ${d === 1 ? `<span class="no">✓</span>` : ""}
-        <span class="tt"><b dir="auto">${tt(l.title)}</b><small>${cnt(l.ex.length, "exercise")} · ${cnt(l.mins, "minute")}${got ? " · " + got + " " + t("answered") : ""}</small>
+        <span class="tt"><b dir="${tdir(l.title)}">${tt(l.title)}</b><small>${cnt(l.ex.length, "exercise")} · ${cnt(l.mins, "minute")}${got ? " · " + got + " " + t("answered") : ""}</small>
           <span class="bar" style="height:3px;margin-top:6px"><i style="width:${Math.round(d * 100)}%"></i></span></span>
         <span class="go">${fwdArrow()}</span></button>`;
     }).join("")}</div>`).join("")}
@@ -1857,7 +1858,7 @@ function lessonHero(l, p) {
   return `<section class="hero hero-band">
     <div class="hero-main">
       <div class="hero-k">${n.k}</div>
-      <h2 class="hero-t" dir="auto">${n.t}</h2>
+      <h2 class="hero-t" dir="${tdir(n.t)}">${n.t}</h2>
       ${n.m ? `<div class="hero-m" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><span dir="auto">${n.m}</span></div>` : ""}
       <div class="hero-act"><button class="hero-btn" ${n.jump !== undefined ? `data-jump="${n.jump}"` : `data-go="${n.go}"`}>${n.a}</button></div>
     </div>
@@ -1882,7 +1883,7 @@ function viewLesson(id) {
   return `<button class="back" data-go="subject/${l.subject}">${backArrow()}${t("back")}</button>
   ${lessonHero(l, p)}
   <div class="second one">
-  <div class="les-hd"><h2 dir="auto">${tt(l.title)}</h2>
+  <div class="les-hd"><h2 dir="${tdir(l.title)}">${tt(l.title)}</h2>
     <div class="meta"><span class="chip">${cnt(l.mins, "minute")}</span><span class="chip">${cnt(l.ex.length, "exercise")}</span></div>
     <div class="goal"><b>${t("goal")}:</b> ${tt(l.goal)}</div>
   </div>
@@ -1927,7 +1928,7 @@ function orderFor(key, n) {
 }
 
 function exerciseHtml(lessonId, e, i, done) {
-  const head = `<div class="qn">${String(i + 1).padStart(2, "0")}</div><div class="qh" dir="auto">${tt(e.q)}</div>`;
+  const head = `<div class="qn">${String(i + 1).padStart(2, "0")}</div><div class="qh" dir="${tdir(e.q)}">${tt(e.q)}</div>`;
   if (e.type === "task") {
     const key = lessonId + ":" + i;
     return `<div class="exq" data-ex="${key}" data-task="1">${head}
@@ -1995,7 +1996,7 @@ function viewProgress() {
     <div class="srows plain">
     ${doneAll.length ? doneAll.map((l) => `<div class="srow" data-go="lesson/${l.id}">
       <span class="ic done-ic" aria-hidden="true">✓</span>
-      <div class="tx"><b dir="auto">${tt(l.title)}</b><small>${cnt(l.ex.length, "exercise")} · ${cnt(l.mins, "minute")}</small></div>
+      <div class="tx"><b dir="${tdir(l.title)}">${tt(l.title)}</b><small>${cnt(l.ex.length, "exercise")} · ${cnt(l.mins, "minute")}</small></div>
       <span class="srow-go" aria-hidden="true">${CHEV}</span>
     </div>`).join("")
       : `<div class="srow" style="cursor:default"><div class="tx"><b style="font-weight:600;color:var(--txt-55)">${t("nothing_done")}</b><small>${t("nothing_done_hint")}</small></div></div>`}
