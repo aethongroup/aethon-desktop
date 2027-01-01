@@ -899,10 +899,17 @@ for round in 1 2; do
     echo "  round $round: NOT MEASURED - neither reader could say the app's route on one side (home '${HOME_ROUTE:-none}', back '${BACK_ROUTE:-none}'), so whether back returned to the home page was not measured"
     BACK_RC=4; break
   fi
-  if ! route_same "$BACK_ROUTE" "$HOME_ROUTE" || [ "${BACK_NODES:-0}" -lt 10 ]; then
-    echo "  round $round: FAIL - back from a story did not return to the stories screen"
+  # THE TREE CANNOT COUNT A WEBVIEW'S TEXT. This row also required ten text nodes on the screen it came
+  # back to, a floor calibrated on the old home's 24; the stories screen is a WebView with five, so a back
+  # that landed exactly where it left was called a failure on 1.0.24 (run 53161459306: it left on
+  # 'page hash=#/stories' and came back to 'page hash=#/stories', and the row read FAIL). The page can
+  # count its own cards, so the page answers, and the tree's node count stays in the line as context.
+  BACK_PAINT=$(python3 nur-android-src/gate/page-probe.py --pkg "$PKG" eval "JSON.stringify({cards:document.querySelectorAll('.story-card').length,tiles:document.querySelectorAll('#main [data-go]').length,hash:location.hash||''})" 2>/dev/null)
+  BACK_CARDS=$(printf '%s' "$BACK_PAINT" | grep -oE '"cards":[0-9]+' | grep -oE '[0-9]+' | head -1)
+  if ! route_same "$BACK_ROUTE" "$HOME_ROUTE" || [ "${BACK_CARDS:-0}" -lt 1 ]; then
+    echo "  round $round: FAIL - back from a story did not return to the stories screen (the page reports ${BACK_CARDS:-no count} story card(s) there: $(printf '%s' "$BACK_PAINT" | cut -c1-160))"
     echo "    the stories screen was: route '${HOME_ROUTE:-none}', $HOME_SIG (from $HOME_READINGS readings)"
-    echo "    back gave: route '${BACK_ROUTE:-none}', ${BACK_SIG:-nothing} (from ${SETTLED_N:-0} readings)"
+    echo "    back gave: route '${BACK_ROUTE:-none}', ${BACK_SIG:-nothing} (from ${SETTLED_N:-0} readings), and the page says ${BACK_PAINT:-nothing}"
     # The app prints its own route on every back; naming it here means the next reader can tell a
     # different page from the same page rendered differently without re-running anything.
     echo "    route after back, from the app's own log: $(cat /tmp/nur-back.log /tmp/nur-relaunch.log 2>/dev/null | grep -m1 -oE 'history=[^ ]+ canBack=[a-z]+' || echo 'not in this log')"
