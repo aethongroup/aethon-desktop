@@ -14,6 +14,12 @@ on:
     paths:
       - 'cortex/site-src/**'
       - 'tools/release/build-id.py'
+      # gate-exit.sh decides whether this job's exit code is a refusal or a warning, so a change to it changes
+      # this job's answer. stamp-twice.sh and check-manifest-hashes.mjs need no entry: the steps run them with
+      # working-directory cortex/site-src (./tools/stamp-twice.sh, node tools/live-web/check-manifest-hashes.mjs),
+      # so they live inside cortex/site-src/** and are already covered. A 'tools/stamp-twice.sh' entry would name
+      # a file that does not exist.
+      - 'tools/release/gate-exit.sh'
       - '.github/workflows/cortex-stamp-invariant.yml'
   pull_request:
     # The same paths as the push trigger. This is a check a lane needs before merging, so it runs
@@ -22,6 +28,12 @@ on:
     paths:
       - 'cortex/site-src/**'
       - 'tools/release/build-id.py'
+      # gate-exit.sh decides whether this job's exit code is a refusal or a warning, so a change to it changes
+      # this job's answer. stamp-twice.sh and check-manifest-hashes.mjs need no entry: the steps run them with
+      # working-directory cortex/site-src (./tools/stamp-twice.sh, node tools/live-web/check-manifest-hashes.mjs),
+      # so they live inside cortex/site-src/** and are already covered. A 'tools/stamp-twice.sh' entry would name
+      # a file that does not exist.
+      - 'tools/release/gate-exit.sh'
       - '.github/workflows/cortex-stamp-invariant.yml'
   workflow_dispatch:
 

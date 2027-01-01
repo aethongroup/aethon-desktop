@@ -30,6 +30,14 @@ on:
       - 'tools/ci/pin-freshness.py'
       - 'tools/ci/pin-freshness-test.sh'
       - 'tools/release/stamp-id.mjs'
+      # THE TOOLS THAT DECIDE A VERDICT, not only the ones that compute an id. gate-exit.sh turns a
+      # could-not-run into a warning and verdict-ledger.sh writes what this job concluded, so a change to either
+      # changes this job's answer without changing a line of it; manifest-vs-served.py and the i18n packer are
+      # run by the two-tree build. None of the four was in this list.
+      - 'tools/release/gate-exit.sh'
+      - 'tools/release/manifest-vs-served.py'
+      - 'tools/ci/verdict-ledger.sh'
+      - 'tools/i18n/pack_source.mjs'
       # The reader is a path this job reads, and it is a separate file on purpose: on 2026-12-22 a rewrite
       # of stamp-id.mjs took its modes away and this job went red on every push for six hours without a
       # path that would have run on the rewrite.
@@ -80,6 +88,14 @@ on:
       - 'tools/ci/pin-freshness.py'
       - 'tools/ci/pin-freshness-test.sh'
       - 'tools/release/stamp-id.mjs'
+      # THE TOOLS THAT DECIDE A VERDICT, not only the ones that compute an id. gate-exit.sh turns a
+      # could-not-run into a warning and verdict-ledger.sh writes what this job concluded, so a change to either
+      # changes this job's answer without changing a line of it; manifest-vs-served.py and the i18n packer are
+      # run by the two-tree build. None of the four was in this list.
+      - 'tools/release/gate-exit.sh'
+      - 'tools/release/manifest-vs-served.py'
+      - 'tools/ci/verdict-ledger.sh'
+      - 'tools/i18n/pack_source.mjs'
       # The reader is a path this job reads, and it is a separate file on purpose: on 2026-12-22 a rewrite
       # of stamp-id.mjs took its modes away and this job went red on every push for six hours without a
       # path that would have run on the rewrite.

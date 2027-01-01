@@ -36,6 +36,13 @@ on:
       - main
     paths:
       - 'alhayat-android-src/**'
+      # THE TOOLS ARE PATHS TOO. This workflow runs twenty-four of them, and none was in this list, so a fix to
+      # any of them landed on main and this pipeline kept the verdict it had from before the fix. There is no
+      # 'site-src/**' or 'harness/**' entry because neither is a path in this repository: 'harness' is this same
+      # repository checked out a second time at that path (line 182), and 'site-src' is aethongroup/bench-alhayat
+      # checked out at that path (line 842) - a paths filter matches files in this tree, so an entry for either
+      # would match nothing and read as coverage.
+      - 'tools/**'
   workflow_dispatch:
     inputs:
       plant_icon_difference:
