@@ -5642,6 +5642,24 @@ const addAliasRows = () => {
     for (const os of Object.keys(all[oldName].platforms || {})) {
       const row = all[oldName].platforms[os];
       if (!row) continue;
+      /* A PLATFORM THE PRODUCT NEVER PUBLISHED IS NOT RETIRED, AND SAYING SO IS A LIE THE ROUTER DOES NOT
+         TELL. Retired means there was a build and it was taken away; a platform the product never shipped has
+         nothing to take away. Measured 2027-01-01: alhayat/web read state "retired" with retired_of
+         alhayat-room and a successor link, while the router answered {"state":"withheld","code":
+         "served_at_its_own_site","kind":"product_decision","message":"The Al-Hayat course runs on its own
+         site. There is no separate web package."} - and the router's own product table says
+         `alhayat: { ..., web: null }`, no family at all, with no alhayat-web release in the thousand newest
+         releases. So the page took a product-level retirement and stamped it on a platform that never
+         carried a build: the copy was more opinionated than its source, which is the one thing a copy must
+         never be.
+         The row keeps what the router says instead - its state, its code and its reason, in the generator's
+         own words - and the PRODUCT keeps its retirement banner, because alhayat being retired end to end is
+         true and worth saying loudly. What is false is saying it per platform.
+         The test is the router's own family list, not a list of names here: a platform with no family cannot
+         have had a build, and the day alhayat ships a web package the family appears and this row becomes a
+         real retirement without anyone editing this file. */
+      const family = R.prefixesFor((R.PRODUCTS || {})[oldName], os);
+      if (!family || !family.length) continue;
       const door = `/dl/${spec.to}/${os}`;
       /* THE ROW SAYS WHEN THE FILE IT POINTS AT WAS PUBLISHED. A retired row owns no file, so it has no
          published date of its own - and a row that cannot say when its file was published is a row the feed
