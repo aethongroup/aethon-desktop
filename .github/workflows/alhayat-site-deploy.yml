@@ -131,7 +131,7 @@ jobs:
         # nothing asked the deployment whether it answers.
         run: |
           set -uo pipefail
-          DEPLOYED_AT=$(grep -oE 'https://[a-z0-9]+\.alhayat\.pages\.dev' /tmp/wrangler.log | head -1 || true)
+          DEPLOYED_AT=$(grep -oE 'https://[a-z0-9-]+\.alhayat-789\.pages\.dev' /tmp/wrangler.log | head -1 || true)
           [ -n "$DEPLOYED_AT" ] || { echo "FAIL: wrangler printed no deployment address, so nothing can be asked what it serves"; exit 1; }
           echo "the deployment this run made: $DEPLOYED_AT"
           bash tools/release/deploy-readback.sh --address "$DEPLOYED_AT" --output /tmp/wrangler.log --expect-functions no --probe /version.json 2>&1 | tee /tmp/readback-alhayat.txt
