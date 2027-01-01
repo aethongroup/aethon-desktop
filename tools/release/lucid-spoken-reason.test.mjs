@@ -16,8 +16,8 @@ import { readFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../../lucid-web/_worker.js', import.meta.url), 'utf8');
 const mod = await import('data:text/javascript;base64,' +
-  Buffer.from(src + '\nexport { stripTautologies, spokenNum };\n', 'utf8').toString('base64'));
-const { stripTautologies, spokenNum } = mod;
+  Buffer.from(src + '\nexport { stripTautologies, spokenNum, registerMarkers };\n', 'utf8').toString('base64'));
+const { stripTautologies, spokenNum, registerMarkers } = mod;
 
 let bad = 0;
 const ok = (c, name, got) => { console.log((c ? 'ok    ' : 'FAIL  ') + name + (c ? '' : ' -> ' + JSON.stringify(got))); if (!c) bad++; };
@@ -86,6 +86,16 @@ ok(/return sseTextOf\(spoken, label \+ tag/.test(src), 'and ships what the strip
    left on it. */
 ok(/if \(voice\) \{\n\s+const raw = await readSseText\(r\);/.test(src), 'every voice answer is collected for the compute pass', 'gate still on voice && hard');
 ok(!/if \(voice && hard\) \{\n\s+const raw = await readSseText\(r\);/.test(src), 'and the old hard-only gate is gone', 'old gate still present');
+
+/* THE REGISTER. Two sentences the live worker actually said on 1 Jan 2027, planted as faults so a later
+   answer that drifts back is a failing case rather than a matter of taste. */
+const levantine = 'أنت نازل القاهرة بكرة الصبح وبدك تتفادى الزحمة.';
+const msaWritten = 'الطرق السريعة المؤدية للمدخل بتشهد تكدس بعد الساعة ستة ونص.';
+const egyptianGood = 'قوله بصراحة إنك مقدرش تستغنى عنه، وروح له البيت واتكلموا في حتة هادية.';
+ok(registerMarkers(levantine).includes('بدك'), 'Levantine بدك is caught', registerMarkers(levantine));
+ok(registerMarkers(msaWritten).includes('المؤدية'), 'the written-MSA phrase is caught', registerMarkers(msaWritten));
+ok(registerMarkers(egyptianGood).length === 0, 'and a plainly Egyptian answer raises nothing', registerMarkers(egyptianGood));
+ok(/REGISTER=/.test(src), 'the register check rides on the same header as the compute log', 'not wired');
 
 console.log(bad ? '\n' + bad + ' case(s) failed' : '\nall cases pass');
 process.exit(bad ? 1 : 0);

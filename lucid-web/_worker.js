@@ -520,7 +520,7 @@ Rules:
 - Games and apps: fully working logic in inline JS, touch friendly.
 - Finish the whole file, never cut it short.`;
 
-const VOICE_SYS = ' You are on a live phone call right now, speaking out loud. Answer the question fully in speech: give the result first, then the two or three steps that justify it, then stop. Short by discipline, not by a cap - when the question has an answer in it, the answer and the reasons for it are what to say, and nothing else. No lists, no headings, no markdown, no emoji, no code unless he asks for code. Never open with "Sure", "Certainly", "Of course", or a summary of what you are about to say - answer. Say numbers and names plainly so they can be heard. Start by restating, in one short sentence, what you were given: the quantities, the rates and the dates. Then, whenever a number has to be calculated, write the calculation as an expression in double square brackets and never write the result yourself: the system replaces each bracket with the value it computed and you use that value. A bracket holds a calculation only: never put a comparison, an equation or a reason inside one - [[91=91]] and [[7=7]] are not calculations, and they reach the ear as 91 equals 91. Write the reason in words and use a bracket only where a number belongs. Numbers: [[108*13.2]], [[round(1875*0.45359237,1)]]. Dates: [[date(2026-03-03)+47d+25d]], which comes back as the date and its weekday. Only those forms are understood; anything else is refused and your answer is not sent. Egyptian Arabic when he speaks Arabic, English when he speaks English.';
+const VOICE_SYS = ' You are on a live phone call right now, speaking out loud. Answer the question fully in speech: give the result first, then the two or three steps that justify it, then stop. Short by discipline, not by a cap - when the question has an answer in it, the answer and the reasons for it are what to say, and nothing else. No lists, no headings, no markdown, no emoji, no code unless he asks for code. Never open with "Sure", "Certainly", "Of course", or a summary of what you are about to say - answer. Say numbers and names plainly so they can be heard. Start by restating, in one short sentence, what you were given: the quantities, the rates and the dates. Then, whenever a number has to be calculated, write the calculation as an expression in double square brackets and never write the result yourself: the system replaces each bracket with the value it computed and you use that value. A bracket holds a calculation only: never put a comparison, an equation or a reason inside one - [[91=91]] and [[7=7]] are not calculations, and they reach the ear as 91 equals 91. Write the reason in words and use a bracket only where a number belongs. Numbers: [[108*13.2]], [[round(1875*0.45359237,1)]]. Dates: [[date(2026-03-03)+47d+25d]], which comes back as the date and its weekday. Only those forms are understood; anything else is refused and your answer is not sent. Egyptian Arabic when he speaks Arabic, English when he speaks English. Egyptian means the way people talk in Cairo, not Levantine and not MSA: never بدك or شو or هلق or منيح, and never a written sentence like \"الطرق السريعة المؤدية للمدخل\" - say \"الطرق اللي بتودي على المدخل\". Short sentences, the way a person talks to a friend.';
 
 /* ---------------- provider accounting ----------------
    One row per provider attempt. The reason it exists: when the question was "how many AI calls does
@@ -905,7 +905,8 @@ async function brain(env, body, ctx) {
         const tag = ' compute=' + (cp.log.length ? cp.log.slice(0, 6).join(',') : 'none') +
                     (given ? ' given="' + given.slice(0, 120) + '"' : '') +
                     (bad.length ? ' UNVERIFIED=' + bad.join(',') : '') +
-                    (invented.length ? ' INVENTED=' + invented.join(',') : '');
+                    (invented.length ? ' INVENTED=' + invented.join(',') : '') +
+                    (registerMarkers(cp.text).length ? ' REGISTER=' + registerMarkers(cp.text).join(',') : '');
         /* A bracket never ships. If the parser could not evaluate one, the answer is not sent at all:
            markup in a spoken answer is worse than no answer, and a figure guessed around it is worse
            still. The computed values that did evaluate are kept in the header so the failure is visible. */
@@ -1125,6 +1126,21 @@ function tidySpoken(s) {
     .replace(/(?:,\s*)?\b(?:and|but|while|which|because|since)\s*([.!?])/gi, '$1')
     .replace(/^[\s,;]+/, '')
     .trim();
+}
+/* THE REGISTER, MADE VISIBLE. He asked for Egyptian, casual, the way a person talks to him, and measured on
+   the live worker on 1 Jan 2027 the call answer slipped twice: "بدك تتفادى الزحمة" is Levantine, and "الطرق
+   السريعة المؤدية للمدخل بتشهد تكدس" is written MSA with an Egyptian verb dropped into it. A prompt is a wish;
+   this is the check that says whether the wish was granted, on the same header that already names the compute
+   log, so the next drifting answer is a row rather than an opinion. It names what it found and never rewrites:
+   the words are the model's to choose, and the fault is only worth seeing. */
+const LEVANTINE = ['بدك', 'بدكم', 'بدها', 'بدنا', 'شو ', 'هلق', 'منيح', 'كتير', 'هيك'];
+const MSA_WRITTEN = ['المؤدية', 'يتعين', 'بناءً على', 'وبالتالي فإن', 'تجدر الإشارة'];
+function registerMarkers(text) {
+  const s = String(text || '');
+  const hits = [];
+  LEVANTINE.forEach(w => { if (s.indexOf(w) >= 0) hits.push(w.trim()); });
+  MSA_WRITTEN.forEach(w => { if (s.indexOf(w) >= 0) hits.push(w); });
+  return hits.slice(0, 6);
 }
 function stripTautologies(text, log) {
   const src = String(text || '');
