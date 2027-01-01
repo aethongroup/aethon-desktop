@@ -3781,8 +3781,6 @@ async function loadPreviousDuplicates() {
 
 // previousFeed was loaded above, before the release list was read, because it decides how much of that
 // list to read. Nothing about it changed in between.
-/* TEMPORARY INSTRUMENT 2027-01-01: where majlis/android loses 1.2.3. Remove once it has answered. */
-const _majBefore = JSON.parse(JSON.stringify(((resolved.majlis || {}).android) || null));
 const orderReport = previousFeed ? applyPrevious(resolved, previousFeed) : null;
 /* THE PASS RUNS AFTER applyPrevious, NOT BEFORE IT. Carried-forward rows are applied to `resolved` at this
    line, so a check placed earlier looked only at freshly resolved cells - and the row that froze the document,
@@ -3799,9 +3797,6 @@ const orderReport = previousFeed ? applyPrevious(resolved, previousFeed) : null;
    whether the tag exists anywhere: in the listing it is a draft and today's behaviour stands; not in the listing
    it is WITHDRAWN, it is recorded, and the row steps to the next candidate - which costs a second read only in
    that case. No candidate is ever scanned speculatively. */
-{ const _maj = ((resolved.majlis || {}).android) || null;
-  const _v = (x) => x && { version: x.version, tag: x.tag, ok: x.ok, why: x.why, stale: !!x.stale, regression: !!x.regression, held: !!x.held };
-  throw new Error('ROWTRACE majlis/android before applyPrevious: ' + JSON.stringify(_v(_majBefore)) + ' || after applyPrevious: ' + JSON.stringify(_v(_maj)) + ' || majlis-rooms releases the list holds: ' + JSON.stringify((feeds['aethongroup/aethon-desktop']||[]).filter(r=>/^majlis-rooms-v/.test(r.tag_name)).map(r=>r.tag_name+'@'+r.published_at))); }
 const WITHDRAWN = [];
 const _tagSeen = new Map();
 async function releaseExistsByTag(repo, tag) {
@@ -5097,7 +5092,6 @@ ${absentExplained.map(absenceSection).join('\n')}
 const quarantined = [];
 const RUN_ID = process.env.GITHUB_RUN_ID || null;
 function quarantine(product, os, verdict, detail, url) {
-  if (product === 'majlis' && os === 'android') console.log('ROWTRACE quarantine majlis/android: ' + verdict + ' - ' + detail);
   const prevRow = ((previousFeed && previousFeed.products && previousFeed.products[product]
     && previousFeed.products[product].platforms) || {})[os] || null;
   const foundBy = { run: RUN_ID, commit: COMMIT, generator: GENERATOR };
