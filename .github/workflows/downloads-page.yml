@@ -539,6 +539,41 @@ jobs:
             echo "the poller could not be nudged; the mark stands and feed-due.yml's own clock will read it" >&2
           fi
 
+      # A PUSH THAT CHANGES WHAT THE FEED IS GENERATED FROM MAKES THE FEED DUE, AND ASKS FOR A WRITER ITSELF.
+      #
+      # feed-due decides due-ness from the release list: a release published after the live feed's stamp makes it
+      # due, and nothing else does. That is true of releases and false of the feed's own rules. Measured
+      # 2027-01-01: a wording change in availability-reasons.json was committed, this job marked the feed dirty,
+      # feed-due ran on its clock and answered NOT DUE because no release had been published since the stamp, and
+      # the change sat in the repository while the host served the old sentences. The poller was asking a copy of
+      # the fact instead of the fact.
+      #
+      # THE GUARD IS THE WHOLE DESIGN, and it lives in tools/release/feed-input-push.mjs with its own cases: a
+      # push touching a feed INPUT asks for a writer; a push touching only the feed's OUTPUTS does not, because
+      # the writer's own commit would then ask for another writer and the loop would never end; a push touching
+      # both is due once, on the input's account; and a path nobody has classified does neither and is printed.
+      - name: A push that changes a feed input asks for a writer
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMITS: ${{ toJSON(github.event.commits) }}
+        run: |
+          set -uo pipefail
+          rc=0
+          verdict=$(node tools/release/feed-input-push.mjs --commits-json "$COMMITS") || rc=$?
+          echo "$verdict"
+          case "$rc" in
+            0)
+              if gh workflow run downloads-page.yml --repo "$GITHUB_REPOSITORY" --ref main -f writer=1; then
+                echo "asked for a writer: this push changed what the feed is generated from"
+              else
+                echo "the writer could not be asked for; the mark stands and feed-due.yml's clock will read it" >&2
+              fi
+              ;;
+            1) echo "no writer asked for: this push did not change what the feed is generated from" ;;
+            *) echo "COULD-NOT-RUN: the decision could not be made (exit $rc), so no writer was asked for" >&2 ;;
+          esac
+
 
   # Every desktop and mobile build dispatches this workflow, and until 2026-12-10 every one of them
   # checked all 74 download links with a HEAD and then deployed the project again whether or not the
