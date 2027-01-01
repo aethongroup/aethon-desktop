@@ -65,7 +65,11 @@ TAG=t999-promote-test
 printf '<html><body>%s</body></html>' "$TAG" > "$DIST/index.html"
 printf 'worker\n' > "$DIST/_worker.js"
 printf '{"product":"almahdy","version":"9.9.9","b":"%s","id":"vTESTID"}' "$TAG" > "$DIST/version.json"
-printf "const C='mahdy-%s';\n" "$TAG" > "$DIST/sw.js"
+# THE CACHE NAME CARRIES THE PAGE'S HASH, which is the rule the deploy script enforces since 2026-12-29: a label that
+# moves only with the version produced a byte-identical worker across two deploys under one version, so the browser
+# kept the old build. A fixture naming only the label is the stale shape, and it fails on the rule it was written for.
+SWPAGE=$(md5sum < "$DIST/index.html" | cut -d' ' -f1 | cut -c1-12)
+printf "const C='mahdy-%s-%s';\n" "$TAG" "$SWPAGE" > "$DIST/sw.js"
 for f in manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png mark-512.png _routes.json 404.html; do printf 'x' > "$DIST/$f"; done
 printf 'css\n' > "$DIST/fonts/fonts.css"
 printf 'tess\n' > "$DIST/tess/ara.traineddata"
@@ -193,6 +197,8 @@ case_bootcnr()  { CASE_ARGS=(--publish); run_case "a boot guard that could not m
 # The other half of the same line: a boot guard that cannot decide its own cases must stop the deploy, not be read as a
 # measurement. Without this case the self-test call was covered by nothing at all.
 case_bootself() { CASE_ARGS=(--publish); run_case "a boot guard that cannot decide its own cases" 9 STUB_BOOT_SELFTEST=fail; }
+case_swcache()  { local f="$DIST/sw.js" bak=$TMP/sw.bak; cp "$f" "$bak"; printf "const C='mahdy-%s';\n" "$TAG" > "$f";
+  CASE_ARGS=(--publish); run_case "a cache name that does not carry the page hash" 7; rc=$?; cp "$bak" "$f"; return $rc; }
 case_clean()    { CASE_ARGS=(--publish); run_case "a clean deploy" 0; }
 
 suite() {
@@ -206,13 +212,14 @@ suite() {
   case_depid  || fails=$((fails+1))
   case_record || fails=$((fails+1))
   case_dirty  || fails=$((fails+1))
+  case_swcache || fails=$((fails+1))
   case_smokecnr || fails=$((fails+1))
   case_bootcnr  || fails=$((fails+1))
   case_bootself || fails=$((fails+1))
   case_apihtml || fails=$((fails+1))
   case_apihtml401 || fails=$((fails+1))
   case_clean  || fails=$((fails+1))
-  [ "$fails" = 0 ] && echo "PROMOTE TEST OK: all 14 cases passed" || echo "PROMOTE TEST FAILED: $fails case(s)"
+  [ "$fails" = 0 ] && echo "PROMOTE TEST OK: all 15 cases passed" || echo "PROMOTE TEST FAILED: $fails case(s)"
   [ "$fails" = 0 ]
 }
 
@@ -221,7 +228,7 @@ if [ "$MODE" = run ]; then suite; exit $?; fi
 # --self-test: take each refusal out of the script and require its case to go red.
 ORIG=$DEPLOY_SH
 self_fails=0
-for spec in "8:case_noid" "9:case_gate" "10:case_wrfail" "11:case_noline" "12:case_noaddr" "13:case_depid" "14:case_dirty" "6:case_smokecnr" "6:case_bootcnr"; do
+for spec in "7:case_swcache" "8:case_noid" "9:case_gate" "10:case_wrfail" "11:case_noline" "12:case_noaddr" "13:case_depid" "14:case_dirty" "6:case_smokecnr" "6:case_bootcnr"; do
   code=${spec%%:*}; fn=${spec##*:}
   mut=$TMP/deploy-mut.sh
   sed "s/exit $code\b/exit 0/" "$ORIG" > "$mut"
