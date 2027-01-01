@@ -1123,11 +1123,10 @@ public class MainActivity extends Activity {
                             StringBuilder sb = new StringBuilder(n + " children");
                             for (int i = 0; i < n && i < 12; i++) {
                                 android.view.accessibility.AccessibilityNodeInfo c = null;
-                                try {
-                                    c = (android.os.Build.VERSION.SDK_INT >= 26)
-                                            ? p.createAccessibilityNodeInfo(r.getChildId(i))
-                                            : r.getChild(i);
-                                } catch (Throwable ignored) { }
+                                /* the framework resolves a virtual child through the provider that made it, so
+                                   this is the page's own node and not a copy; getChildId is not on every
+                                   compileSdk this project builds with, and getChild is on all of them */
+                                try { c = r.getChild(i); } catch (Throwable ignored) { }
                                 if (c == null) continue;
                                 CharSequence t = c.getText() != null ? c.getText() : c.getContentDescription();
                                 if (t != null && t.length() > 0) {
