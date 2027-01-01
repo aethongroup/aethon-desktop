@@ -72,6 +72,16 @@ on:
         required: false
         default: 'main'
         type: string
+      first_run:
+        # A PRODUCT WITH NO RECORD IS NOT FILLED BLIND. Measured 2027-01-01: four of the five products have no
+        # i18n-fill-record.json in the tree at all (eon, cortex, ident, sentrix; prism has one), so each of their
+        # runs pays again for cells an earlier run already bought and leaves no memory behind. The guard below
+        # refuses a fill whose product has no record; this input is how a product that has genuinely never been
+        # filled starts its first one, and the write-back commits the record at the end of that run.
+        description: 'Set to 1 only when this product has never been filled: its record does not exist yet, so this run starts one from nothing and pays for every cell it fills'
+        required: false
+        default: ''
+        type: string
       override_reason:
         # A DISPATCH THAT REPEATS A FAILURE IS NOT A RETRY. The preflight refuses a run whose product failed
         # inside the last twelve hours with nothing succeeding since, unless this says what changed. Empty is
@@ -127,6 +137,7 @@ jobs:
       BUDGET_IN: ${{ inputs.budget_minutes }}
       BRANCH_IN: ${{ inputs.branch }}
       OVERRIDE_REASON: ${{ inputs.override_reason }}
+      FIRST_RUN_IN: ${{ inputs.first_run }}
     steps:
       - name: Which product tonight, when nobody named one
         shell: bash
@@ -316,6 +327,27 @@ jobs:
           set -uo pipefail
           node tools/release/i18n-rate-skip.test.mjs 2>&1 | tee /tmp/proof.log
           exit ${PIPESTATUS[0]}
+
+      - name: A product with no record is not filled blind
+        # A FILL WITH NO RECORD CANNOT AVOID REPEATING ITSELF, and until now nothing stopped one. Measured
+        # 2027-01-01: four of the five products (eon, cortex, ident, sentrix) have no record in the tree, so every
+        # run of theirs paid again for cells already bought and the loss was invisible - prism has one and the
+        # other four do not, which means the fix exists and was applied once. A product whose record cannot be
+        # found is a product whose next run will be unaccountable, and that stops the run rather than costing
+        # money quietly. first_run=1 is the one way through, for a product that has genuinely never been filled.
+        run: |
+          set -uo pipefail
+          REC="$(dirname "$FILL_DIR")/i18n-fill-record.json"
+          if [ -f "$REC" ]; then
+            echo "record: $REC is in the tree, so this run can be judged on what it already knows"
+            exit 0
+          fi
+          if [ "${FIRST_RUN_IN:-}" = "1" ]; then
+            echo "::warning title=first run for $PRODUCT::$REC does not exist and first_run=1 was passed, so this run starts a record from nothing: it will pay for every cell it fills, and the write-back must commit the record or the next run repeats it"
+            exit 0
+          fi
+          echo "::error title=no record for $PRODUCT::$REC is not in the tree, so this fill would pay again for cells already bought and leave no memory behind. Restore the record, or dispatch with first_run=1 if this product has never been filled."
+          exit 3
 
       - name: Fill
         # The script writes the packs it fills into the checkout; nothing is committed from here.
