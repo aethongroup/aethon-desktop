@@ -102,6 +102,11 @@ on:
         required: false
         default: ''
         type: string
+      source_sha:
+        description: 'Optional. The commit on main to cut from (git rev-parse main). Empty means the dispatch ref, which is what every cut before this input did - and on 2027-01-01 that refused a cut: the payload was packed from fa4e53b, main had moved to 4dd26b58 by the time the cut was dispatched, and the preflight stopped it because one version would then sit on two trees. The desktop leg has taken source_sha all along; this is the same input reaching the last leg that was exempt from it.'
+        required: false
+        default: ''
+        type: string
       publish:
         description: Attach the signed APK to the release. Leave false to build and keep it as an artifact only.
         required: false
@@ -133,13 +138,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.source_sha || github.sha }}
       - uses: actions/checkout@v4
         with:
           # THE HARNESS, FROM THIS RUN'S OWN COMMIT. The composite actions that run this product's gates take
           # their scripts from whatever workspace called them, so the harness has to be in it: the action
           # copies harness/tools over tools/ and refuses to run a checker it cannot vouch for.
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.source_sha || github.sha }}
           path: harness
       - name: The token this job needs, read before it is used
         # This job reads the secret and refuses when it is empty; the guard is the same refusal in one
@@ -180,15 +185,20 @@ jobs:
           echo "versionCode $CODE derived from $VERSION_IN (20000 + patch)"
           echo "VCODE=$CODE" >> "$GITHUB_ENV"
 
-      - name: The tree is the commit this run was created for
+      - name: The tree is the commit this cut is for
+        # THE CUT'S COMMIT, NOT THE RUN'S. When source_sha is given the tree on disk is that commit while the
+        # run record says the dispatch ref, so the two differ by design and this comparison must name the
+        # one the cut is for.
         shell: bash
+        env:
+          SRC: ${{ inputs.source_sha || github.sha }}
         run: |
           HEAD_SHA=$(git rev-parse HEAD)
-          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
-            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+          if [ "$HEAD_SHA" != "$SRC" ]; then
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this cut is for $SRC"
             exit 1
           fi
-          echo "building $GITHUB_SHA, which is what the run record says"
+          echo "building $SRC, which is the commit this cut is for"
       - name: The payload was packed from this tree, or this stops here in one line
         # WHERE THE REFUSAL BELONGS. On 31 Dec 2026 run 52973162216 spent forty seconds, a checkout, a Java
         # toolchain and a node install before it said "The payload must be the tree this APK is cut from" -
@@ -199,6 +209,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          SRC: ${{ inputs.source_sha || github.sha }}
         run: |
           set -e
           BODY=$(gh release view "${{ inputs.payload_tag }}" --repo "${{ github.repository }}" --json body --jq .body || true)
@@ -218,9 +229,9 @@ jobs:
             exit 1
           fi
           echo "payload   ${{ inputs.payload_tag }} packed from $PACKED"
-          echo "this run  is cutting from            $GITHUB_SHA"
-          if [ "$PACKED" != "$GITHUB_SHA" ]; then
-            echo "REFUSED: the payload was packed from $PACKED and this run is cutting from $GITHUB_SHA. Pack a payload from this tree, or dispatch on $PACKED. Nothing was built."
+          echo "this cut  is from                    $SRC"
+          if [ "$PACKED" != "$SRC" ]; then
+            echo "REFUSED: the payload was packed from $PACKED and this cut is from $SRC. Pack a payload from this tree, or dispatch with source_sha=$PACKED. Nothing was built."
             exit 1
           fi
           echo "PASS: the payload and the tree are the same commit, so the rest of this run is about one thing"
@@ -634,7 +645,7 @@ jobs:
           # checked: 1.9.95 was published carrying a branch-only experiment whose tag did not contain it,
           # and six hours later that APK was trusted as a known-good control on the strength of its name.
           # This file is the artifact saying what it was built from, and the release step reads it back.
-          python3 - "${{ github.sha }}" "${APK_VERSION}" "${VCODE}" "${{ inputs.payload_tag }}" "${{ github.run_id }}" <<'PY'
+          python3 - "${{ inputs.source_sha || github.sha }}" "${APK_VERSION}" "${VCODE}" "${{ inputs.payload_tag }}" "${{ github.run_id }}" <<'PY'
           import json, sys, datetime
           commit, version, code, payload, run = sys.argv[1:6]
           ident = {
