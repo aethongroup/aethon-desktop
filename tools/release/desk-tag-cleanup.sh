@@ -13,7 +13,10 @@
 #
 # So there are FOUR outcomes here, and every one of them says which it is:
 #   published   the release exists and is not a draft: the tag stays, and this run cleans nothing
-#   draft       the release exists and is a draft: it published nothing, so the draft and the tag both go
+#   draft       the release exists, is a draft, and carries no assets: this run published nothing and so did
+#               every other leg, so the draft and the tag both go
+#   filled      the release exists, is a draft, and carries assets from other legs: it stays, and this run says
+#               how many it is leaving behind - a cleanup that deletes a shared object is not a cleanup
 #   absent      no release of that name: the tag, if any, is deleted
 #   unreadable  gh could not answer: exit 3, with the reason, because nothing was decided
 #
@@ -41,10 +44,28 @@ trap 'rm -f "$err"' EXIT
 if out=$(gh release view "$TAG" --repo "$REPO" --json isDraft 2>"$err"); then
   case "$out" in
     *'"isDraft":true'*)
-      # release-mutation: draft - a draft published nothing, so it and its tag both go
+      # A DRAFT IS NOT THEREFORE EMPTY. Measured 2027-01-01: the cortex windows leg refused its own step and this
+      # cleanup deleted cortex-desktop-v5.162.45 - the same draft the mac leg had just uploaded two dmgs to, in
+      # the same cut. The draft belongs to the cut, not to the run: "this run published nothing" says nothing
+      # about what the other legs put there, and a cleanup that reads it as "nothing is on it" destroys work
+      # that succeeded. So the asset list is read before anything is deleted, and a draft carrying anything at
+      # all stays, with a sentence naming how much it is holding.
+      assets=$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets|length' 2>"$err") \
+        || { echo "COULD-NOT-RUN: release $TAG is a draft and its asset list could not be read, so whether other legs filled it was not measured: $(head -1 "$err")"; exit 3; }
+      case "${assets:-}" in
+        ''|*[!0-9]*)
+          echo "COULD-NOT-RUN: release $TAG is a draft and its asset count read '${assets:-empty}', which is not a number, so whether other legs filled it was not measured and nothing was deleted"
+          exit 3 ;;
+      esac
+      if [ "$assets" -gt 0 ]; then
+        # release-mutation: none - the draft stays, and so does its tag
+        echo "the draft $TAG carried $assets asset(s) from other legs, so it stays: this run published nothing, and deleting it would delete their uploads with it"
+        exit 0
+      fi
+      # release-mutation: draft - an empty draft published nothing, so it and its tag both go
       gh release delete "$TAG" --repo "$REPO" --yes >/dev/null 2>>"$err" \
         || { echo "COULD-NOT-RUN: release $TAG is a draft and could not be deleted: $(head -1 "$err")"; exit 3; }
-      echo "deleted the draft release $TAG: this run published nothing"
+      echo "deleted the draft release $TAG: this run published nothing and the draft carried no assets"
       ;;
     *'"isDraft":false'*)
       echo "release $TAG is published, so its tag stays: nothing to clean up"
