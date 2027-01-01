@@ -1841,3 +1841,6 @@
 {"surface":"datum-dl","deployment_id":"37b8fbb8-e5dd-495b-8c6f-cd7ebd8e3b25","commit":"cf32ecbcdbae654b2013b32d3c71b6a97928242d","run_id":53024694601,"workflow":"downloads-page.yml","at":"2026-12-31T19:32:18.246Z"}
 {"surface":"datum-dl","deployment_id":"c880cd51-f367-45a1-ad88-ac4dcc9c7862","commit":"09f1151af89c6a4a54896d09f8b613859d92aa76","run_id":53037716132,"workflow":"downloads-page.yml","at":"2026-12-31T21:12:40.896Z"}
 {"surface":"datum-dl","deployment_id":"87ef1250-8dfc-4653-832c-8a560fde757c","commit":"a8a9afafc5e19b96224b1ee106f689e21bd3612f","run_id":53038172414,"workflow":"downloads-page.yml","at":"2026-12-31T21:25:35.939Z"}
+{"surface":"lucid-aethon","deployment_id":"c71af7ef-9640-4dc1-b79f-6b0b8daf67aa","commit":"09f1151af89c6a4a54896d09f8b613859d92aa76","run_id":53037437181,"workflow":"lucid-web-deploy.yml","at":"2026-12-31T21:10:22.804Z"}
+{"surface":"nur-bpc","deployment_id":"80201e3f-8260-40f4-9571-d96d08d39424","commit":"8cf75211ab96a8f8835ce3a485b68f5bd33ec55b","by":"host-watch","deployed_from":"aethongroup/nur-web","workflow":"heads","at":"2026-12-31T18:54:53.667Z"}
+{"surface":"datum-dl","deployment_id":"aa2e7b02-11ee-4b17-846a-9f6e0af22774","commit":"6862bab6af895a79cc744757e3043c54bd6f6b95","run_id":53076343122,"workflow":"downloads-page.yml","at":"2027-01-01T02:41:24.932Z"}
