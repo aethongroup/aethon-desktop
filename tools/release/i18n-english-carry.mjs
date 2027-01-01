@@ -52,7 +52,8 @@ if (has('--self-test')) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'english-carry-'));
   fs.mkdirSync(path.join(dir, 'tools', 'release'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'tools', 'release', 'i18n-stays-english.json'),
-    JSON.stringify({ identifiers: { tokens: [] }, units: { tokens: [] }, feature_names: { names: [] } }));
+    JSON.stringify({ identifiers: { tokens: [] }, units: { tokens: [] }, feature_names: { names: [] },
+      measurements: { values: ['1% low', '0.1% low', '30 fps', '60 fps, best'] } }));
   let pass = 0, fail = 0;
   const check = (name, ok, detail) => {
     if (ok) { pass++; console.log('PASS: ' + name); }
@@ -69,6 +70,18 @@ if (has('--self-test')) {
   check('with the list present the same run does not stop on it',
     !/invariant-token list was not read/.test(present.stdout + present.stderr),
     (present.stdout + present.stderr).trim().slice(0, 240));
+  /* THE MEASUREMENTS CLASS, BOTH WAYS, on a table this test writes: the four ruled strings must be explained
+     and a phrase that is not a measurement must stay a hole. A class that explains whatever it is given is the
+     shape that makes a gate green about nothing. */
+  fs.writeFileSync(path.join(dir, 'table.json'), JSON.stringify({
+    de: { '30 fps': '30 fps', '1% low': '1% low', '60 fps, best': '60 fps, best', 'Frame pacing': 'Frame pacing' },
+  }));
+  const t = spawnSync(process.execPath, [process.argv[1], '--table', 'table.json', '--report', '--json', 'out.json'], { cwd: dir, encoding: 'utf8' });
+  let out = {};
+  try { out = JSON.parse(fs.readFileSync(path.join(dir, 'out.json'), 'utf8')); } catch (e) { out = {}; }
+  const row = (out.locales || [])[0] || {};
+  check('the measurements class explains a number with its unit', row.explained === 3, 'explained ' + row.explained + ' of 4 (' + t.stdout.trim().slice(0, 120) + ')');
+  check('and leaves a phrase that is not a measurement as a hole', row.unexplained === 1 && (row.unexplained_keys || []).includes('Frame pacing'), JSON.stringify(row.unexplained_keys));
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(`english-carry self-test: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
@@ -102,11 +115,17 @@ const letters = (s) => [...s].some((c) => /\p{L}/u.test(c));
 /* A value is explained when the key itself is not prose: no letters at all, a bare identifier from the
  * rulings, or a name followed by a version number. A sentence that happens to contain a brand is not
  * explained by it - the rest of the sentence is still untranslated prose. */
+/* A MEASUREMENT IS NOT PROSE. "30 fps" and "1% low" are numbers with their unit, and the class is a list of
+ * whole strings because the number is part of the measurement: "fps" alone is a unit token, "30 fps" is a
+ * reading. Ruled 2027-01-01 after the 0.8.59 read found 345 of the 3,725 unexplained cells were four of them.
+ * The self-test proves the class is closed: a word or a phrase that lands in it by accident still counts as a
+ * hole, because "Frame pacing" is something a person reads. */
+const MEASURED = new Set(((rules.measurements && rules.measurements.values) || []).map((v) => String(v).toLowerCase()));
 const explained = (key) => {
   const t = String(key).replace(/<[^>]+>/g, '').trim();
   if (!letters(t)) return true;
   const low = t.toLowerCase();
-  if (IDENT.has(low) || FEATURES.has(low)) return true;
+  if (IDENT.has(low) || FEATURES.has(low) || MEASURED.has(low)) return true;
   if (/^[\p{L}\d ._-]+\s+\d+(\.\d+)*$/u.test(t) && IDENT.has(t.split(/\s+/)[0].toLowerCase())) return true;  // "DATUM firmware 1.0"
   return false;
 };
