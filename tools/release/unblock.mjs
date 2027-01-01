@@ -223,6 +223,16 @@ echo "Now run: $APP"
 `;
 }
 
+/* THE VERSION IS IN THE FILE NAME. It was not, and the duplicate-name audit red the fleet for it on
+ * 2027-01-01: alhayat-linux-unblock.sh and CORTEX-windows-unblock.cmd each existed twice, same size, different
+ * bytes, because the version lives inside the file and the name never changed. A name that does not carry the
+ * version is a name that means two different files, so a link to the older one silently serves the newer one.
+ * The version is slugged rather than typed, and it is refused when it is empty: a file called
+ * "<product>-linux-unblock-.sh" is the same defect wearing the fix. */
+export function versionSlug(version) {
+  return String(version || '').trim().replace(/[^A-Za-z0-9.]/g, '-').replace(/-{2,}/g, '-').replace(/^-|-$/g, '');
+}
+
 export function filesFor({ product, label, version, platform, asset }) {
   /* TWO NAMES, BECAUSE THERE ARE TWO READERS. `product` is the name the file is called after and it has to be the
    * one the publish gate will look for - that gate reads the product from the release tag (unblock-gate.sh, from_tag),
@@ -230,23 +240,25 @@ export function filesFor({ product, label, version, platform, asset }) {
    * or the release can never publish. `label` is what the person reads inside the file, and there it is the product's
    * own name. They are the same string for most products; passing a label only changes the words, never a file name. */
   const s = slug(product);
+  const v = versionSlug(version);
+  if (!v) throw new Error('no version, so the unblock file name would not say which release it is for');
   const ctx = { product: label || product, version, asset };
   if (platform === 'win') {
     return [
-      { name: `${s}-windows-unblock.txt`, body: windowsText(ctx) },
-      { name: `${s}-windows-unblock.cmd`, body: windowsCmd(ctx) }
+      { name: `${s}-windows-unblock-${v}.txt`, body: windowsText(ctx) },
+      { name: `${s}-windows-unblock-${v}.cmd`, body: windowsCmd(ctx) }
     ];
   }
   if (platform === 'mac') {
     return [
-      { name: `${s}-macos-unblock.txt`, body: macText(ctx) },
-      { name: `${s}-macos-unblock.command`, body: macCommand(ctx) }
+      { name: `${s}-macos-unblock-${v}.txt`, body: macText(ctx) },
+      { name: `${s}-macos-unblock-${v}.command`, body: macCommand(ctx) }
     ];
   }
   if (platform === 'linux') {
     return [
-      { name: `${s}-linux-unblock.txt`, body: linuxText(ctx) },
-      { name: `${s}-linux-unblock.sh`, body: linuxScript(ctx) }
+      { name: `${s}-linux-unblock-${v}.txt`, body: linuxText(ctx) },
+      { name: `${s}-linux-unblock-${v}.sh`, body: linuxScript(ctx) }
     ];
   }
   throw new Error(`unknown platform ${platform}`);
@@ -257,9 +269,9 @@ export function filesFor({ product, label, version, platform, asset }) {
 export function expectedNames(product) {
   const s = slug(product);
   return {
-    win: [`${s}-windows-unblock.txt`, `${s}-windows-unblock.cmd`],
-    mac: [`${s}-macos-unblock.txt`, `${s}-macos-unblock.command`],
-    linux: [`${s}-linux-unblock.txt`, `${s}-linux-unblock.sh`]
+    win: [`${s}-windows-unblock-${v}.txt`, `${s}-windows-unblock-${v}.cmd`],
+    mac: [`${s}-macos-unblock-${v}.txt`, `${s}-macos-unblock-${v}.command`],
+    linux: [`${s}-linux-unblock-${v}.txt`, `${s}-linux-unblock-${v}.sh`]
   };
 }
 
@@ -298,11 +310,18 @@ function selfTest() {
   const names = readdirSync(dir).sort();
   check('every platform writes a text file and a runnable file', names.length === 6);
   check('the product name is slugged, so no file name carries a space', names.every((n) => !n.includes(' ')));
-  check('the runnable files are named so a person can tell which is which', names.some((n) => n.endsWith('-windows-unblock.cmd')) && names.some((n) => n.endsWith('-macos-unblock.command')) && names.some((n) => n.endsWith('-linux-unblock.sh')));
+  check('the runnable files are named so a person can tell which is which', names.some((n) => n.includes('-windows-unblock-')) && names.some((n) => n.includes('-macos-unblock-')) && names.some((n) => n.includes('-linux-unblock-')));
+  check('every file name carries the version, so one name never means two files', names.every((n) => n.includes(`-unblock-${versionSlug(version)}.`)));
+  check('two versions produce different names for the same product and platform',
+    JSON.stringify(filesFor({ product, version, platform: 'linux', asset: assets.linux }).map((f) => f.name))
+    !== JSON.stringify(filesFor({ product, version: '1.5.263', platform: 'linux', asset: assets.linux }).map((f) => f.name)));
+  let emptyRefused = false;
+  try { filesFor({ product, version: '', platform: 'linux', asset: assets.linux }); } catch { emptyRefused = true; }
+  check('a missing version is refused rather than named into the file', emptyRefused);
 
   /* THE SHELL FILES HAVE TO PARSE. A .command that does not parse is a file that opens a terminal, prints a
    * syntax error and closes - the exact "nothing happened" a person reports. */
-  for (const n of ['Al-Hayat-Room-macos-unblock.command', 'Al-Hayat-Room-linux-unblock.sh']) {
+  for (const n of [`Al-Hayat-Room-macos-unblock-${versionSlug(version)}.command`, `Al-Hayat-Room-linux-unblock-${versionSlug(version)}.sh`]) {
     total++;
     try {
       execFileSync('bash', ['-n', join(dir, n)], { stdio: 'pipe' });
@@ -312,11 +331,12 @@ function selfTest() {
     }
   }
 
-  const win = readFileSync(join(dir, 'Al-Hayat-Room-windows-unblock.cmd'), 'utf8');
-  const mac = readFileSync(join(dir, 'Al-Hayat-Room-macos-unblock.command'), 'utf8');
-  const lin = readFileSync(join(dir, 'Al-Hayat-Room-linux-unblock.sh'), 'utf8');
-  const macTxt = readFileSync(join(dir, 'Al-Hayat-Room-macos-unblock.txt'), 'utf8');
-  const winTxt = readFileSync(join(dir, 'Al-Hayat-Room-windows-unblock.txt'), 'utf8');
+  const vs = versionSlug(version);
+  const win = readFileSync(join(dir, `Al-Hayat-Room-windows-unblock-${vs}.cmd`), 'utf8');
+  const mac = readFileSync(join(dir, `Al-Hayat-Room-macos-unblock-${vs}.command`), 'utf8');
+  const lin = readFileSync(join(dir, `Al-Hayat-Room-linux-unblock-${vs}.sh`), 'utf8');
+  const macTxt = readFileSync(join(dir, `Al-Hayat-Room-macos-unblock-${vs}.txt`), 'utf8');
+  const winTxt = readFileSync(join(dir, `Al-Hayat-Room-windows-unblock-${vs}.txt`), 'utf8');
 
   /* THE ROUTES ARE THE POINT, AND EACH ONE IS THE ROUTE ITS VENDOR DOCUMENTS TODAY. A file that says
    * "allow it in your settings" without naming the setting is a paragraph again. */

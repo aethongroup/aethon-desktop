@@ -3234,9 +3234,15 @@ function repoShapeCases() {
 function unblockCases() {
   const pass = [];
   const check = (name, cond) => pass.push([name, !!cond]);
-  const win = unblockNoteFor('windows', { tag: 'v1', unblock: { win: 'P-windows-unblock.txt' } }, 'o/r');
+  const win = unblockNoteFor('windows', { tag: 'v1', unblock: { win: 'P-windows-unblock-1.2.3.txt' } }, 'o/r');
   check('a Windows row gets SmartScreen, not the Mac shortcut', /More info, then Run anyway/.test(win) && !/macOS|right-click/i.test(win));
-  check('and it links the release asset the release actually carries', /href="https:\/\/github\.com\/o\/r\/releases\/download\/v1\/P-windows-unblock\.txt"/.test(win));
+  check('and it links the release asset the release actually carries, versioned name and all', /href="https:\/\/github\.com\/o\/r\/releases\/download\/v1\/P-windows-unblock-1\.2\.3\.txt"/.test(win));
+  /* AND A RELEASE FROM BEFORE THE VERSION WAS IN THE NAME STILL LINKS. The page reads the release's own asset
+     list, so both shapes have to resolve or the older releases lose their unblock the day this landed. */
+  const bare = unblockNoteFor('windows', { tag: 'v1', unblock: { win: 'P-windows-unblock.txt' } }, 'o/r');
+  check('a bare, pre-2027-01-01 name still links', /P-windows-unblock\.txt"/.test(bare));
+  check('the picker takes a versioned name', /-windows-unblock(?:-[0-9][^/]*)?\.txt$/i.test('CORTEX-windows-unblock-5.162.45.txt'));
+  check('the picker does not take the sha256 sidecar as the unblock', !/-windows-unblock(?:-[0-9][^/]*)?\.txt$/i.test('CORTEX-windows-unblock-5.162.45.txt.sha256'));
   const mac = unblockNoteFor('mac', { tag: 'v1' }, 'o/r');
   check('a Mac row gets Open Anyway and never the right-click route macOS 15 removed', /Open Anyway/.test(mac) && !/right-click/i.test(mac));
   check('a row whose release carries no unblock file links nothing rather than a 404', !/href=/.test(mac));
@@ -5792,16 +5798,21 @@ for (const product of Object.keys(PRODUCTS)) {
         const bad = disagreement(product, os, platforms[os], namesForRow, R.bestAsset);
         if (bad) rowDoorDisagreements.push(bad);
         /* THE UNBLOCK FILE THIS RELEASE CARRIES, NAMED FROM THE RELEASE ITSELF. tools/release/unblock.mjs
-           generates <Product>-windows-unblock.txt, -macos-unblock.txt and -linux-unblock.txt beside each
-           installer, but not every release has been through it, and a page that links a file the release
-           does not carry hands a person a 404 in the moment they are already stuck. So the row records
-           only the names present in this release's own asset list, and the page links exactly those. */
+           generates <Product>-windows-unblock-<version>.txt, -macos-unblock-<version>.txt and
+           -linux-unblock-<version>.txt beside each installer, but not every release has been through it, and a
+           page that links a file the release does not carry hands a person a 404 in the moment they are already
+           stuck. So the row records only the names present in this release's own asset list, and the page links
+           exactly those. THE VERSION IN THE NAME IS WHY THESE PATTERNS ARE NOT ANCHORED ON "-unblock.txt": from
+           2027-01-01 the name carries the release it belongs to, and a pattern that still demanded the bare
+           suffix would have silently stopped linking every unblock on every row - the page would look fine and
+           hand nobody the file they need. Both shapes match here, because the older releases still carry the
+           bare names and a row must link what its own release holds. */
         if (namesForRow) {
           const pickUnblock = (re) => namesForRow.find((n) => re.test(n)) || null;
           const carried = {
-            win: pickUnblock(/-windows-unblock\.txt$/i),
-            mac: pickUnblock(/-macos-unblock\.txt$/i),
-            linux: pickUnblock(/-linux-unblock\.txt$/i)
+            win: pickUnblock(/-windows-unblock(?:-[0-9][^/]*)?\.txt$/i),
+            mac: pickUnblock(/-macos-unblock(?:-[0-9][^/]*)?\.txt$/i),
+            linux: pickUnblock(/-linux-unblock(?:-[0-9][^/]*)?\.txt$/i)
           };
           const present = Object.fromEntries(Object.entries(carried).filter(([, v]) => v));
           if (Object.keys(present).length) platforms[os].unblock = present;

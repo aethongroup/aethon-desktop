@@ -13,9 +13,9 @@ mkfix() {
     {name:"LUCID-1.10.73.dmg"},{name:"LUCID.Setup.1.10.73.exe.sha256"},{name:"LUCID-1.10.73.dmg.sha256"},
     {name:"build-identity-win.json"},{name:"build-identity-linux.json"},
     {name:"build-identity-linux-deb.json"},{name:"build-identity-mac.json"},
-    {name:"LUCID-windows-unblock.txt"},{name:"LUCID-windows-unblock.cmd"},
-    {name:"LUCID-macos-unblock.txt"},{name:"LUCID-macos-unblock.command"},
-    {name:"LUCID-linux-unblock.txt"},{name:"LUCID-linux-unblock.sh"}]}' > "$1/release.json"
+    {name:"LUCID-windows-unblock-1.10.73.txt"},{name:"LUCID-windows-unblock-1.10.73.cmd"},
+    {name:"LUCID-macos-unblock-1.10.73.txt"},{name:"LUCID-macos-unblock-1.10.73.command"},
+    {name:"LUCID-linux-unblock-1.10.73.txt"},{name:"LUCID-linux-unblock-1.10.73.sh"}]}' > "$1/release.json"
   for c in win linux linux-deb mac; do
     printf '{"product":"LUCID","container":"%s","build":"v77aa11b","version":"1.10.73","source_commit":"77aa11b0c1"}' "$c" > "$1/assets/build-identity-$c.json"
   done
@@ -27,9 +27,10 @@ mkfix() {
            LUCID.Setup.1.10.73.exe.sha256 LUCID-1.10.73.dmg.sha256; do printf 'x' > "$1/assets/$a"; done
   # THE UNBLOCK FILES ARE PART OF A RELEASE THAT MAY GO PUBLIC, so the passing fixtures carry them. Without
   # this every pass case below would be refused by the unblock check added on 2026-12-27, and the fixture
-  # would be describing a release shape that can no longer ship.
-  for a in LUCID-windows-unblock.txt LUCID-windows-unblock.cmd LUCID-macos-unblock.txt \
-           LUCID-macos-unblock.command LUCID-linux-unblock.txt LUCID-linux-unblock.sh; do
+  # would be describing a release shape that can no longer ship. THEY CARRY THE VERSION FROM 2027-01-01: the
+  # duplicate-name audit red eight unversioned names, so the fixture names the release it belongs to.
+  for a in LUCID-windows-unblock-1.10.73.txt LUCID-windows-unblock-1.10.73.cmd LUCID-macos-unblock-1.10.73.txt \
+           LUCID-macos-unblock-1.10.73.command LUCID-linux-unblock-1.10.73.txt LUCID-linux-unblock-1.10.73.sh; do
     echo "$a for LUCID 1.10.73" > "$1/assets/$a"
   done
   # THE RELEASE LIST THE REAL API WOULD SERVE. The version-forward guard pages the whole list through
@@ -108,8 +109,8 @@ case14() { mkcancel /tmp/publish-gate-f14 900007 cancelled ""
 
 case15() { mkfix /tmp/publish-gate-f15
   # The release a person can download an installer from but cannot run: the files are there, the unblock is not.
-  for a in LUCID-windows-unblock.txt LUCID-windows-unblock.cmd LUCID-macos-unblock.txt \
-           LUCID-macos-unblock.command LUCID-linux-unblock.txt LUCID-linux-unblock.sh; do
+  for a in LUCID-windows-unblock-1.10.73.txt LUCID-windows-unblock-1.10.73.cmd LUCID-macos-unblock-1.10.73.txt \
+           LUCID-macos-unblock-1.10.73.command LUCID-linux-unblock-1.10.73.txt LUCID-linux-unblock-1.10.73.sh; do
     rm -f "/tmp/publish-gate-f15/assets/$a"
   done
   jq '.assets |= map(select(.name | test("unblock") | not))' /tmp/publish-gate-f15/release.json > /tmp/x \

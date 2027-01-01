@@ -8,9 +8,14 @@
 # that refuses.
 #
 # WHAT IT CHECKS, per desktop container in the expectations file:
-#   win    <product>-windows-unblock.txt and .cmd
-#   mac    <product>-macos-unblock.txt and .command
-#   linux  <product>-linux-unblock.txt and .sh
+#   win    <product>-windows-unblock-<version>.txt and .cmd
+#   mac    <product>-macos-unblock-<version>.txt and .command
+#   linux  <product>-linux-unblock-<version>.txt and .sh
+# THE VERSION IS PART OF THE NAME, from 2027-01-01. Without it one name meant two files - the duplicate-name audit
+# red eight of them in one pass, each pair the same size and different bytes - and a link to the older release
+# silently served the newer one. The version is read from the tag when a tag is given and from the expectations
+# file when it is not; neither one carrying it is COULD-NOT-RUN, because a gate that guessed would either refuse
+# every correct release or accept a name that means nothing.
 # The product name is matched case-insensitively, because the tag family is lower-case (lucid) and the product
 # label is not (LUCID), and a gate that needed the caller to spell it one way would be a second list.
 #
@@ -52,6 +57,20 @@ check() { # check <expect> <assets> <product>
   containers=$(jq -r '.[].container' "$expect" 2>/dev/null | sort -u) || { echo "COULD-NOT-RUN: the expectations file could not be parsed"; return 3; }
   [ -n "$containers" ] || { echo "COULD-NOT-RUN: the expectations file names no containers"; return 3; }
 
+  # THE VERSION IN THE FILE NAME, from the artifact first and the expectations file second.
+  local ver=""
+  if [ -n "$TAG" ]; then
+    case "$TAG" in
+      *-v[0-9]*) ver="${TAG##*-v}" ;;
+    esac
+  fi
+  if [ -z "$ver" ]; then
+    ver=$(jq -r '[.[] | .version // empty] | map(select(. != "")) | first // ""' "$expect" 2>/dev/null)
+  fi
+  [ -n "$ver" ] || { echo "COULD-NOT-RUN: neither the tag '$TAG' nor the expectations file carries a version, so the unblock file name cannot be built - and a name without a version is the defect this gate exists to stop"; return 3; }
+  ver=$(printf '%s' "$ver" | tr -c 'A-Za-z0-9.' '-' | sed 's/-\{2,\}/-/g; s/^-//; s/-$//')
+  [ -n "$ver" ] || { echo "COULD-NOT-RUN: the version '$ver' has no letters or digits in it, so no file name can be built from it"; return 3; }
+
   local missing=0 looked=0 c
   # THE PRODUCT COMES FROM THE EXPECTATIONS FILE WHEN THE CALLER DOES NOT NAME IT. It was derived from the
   # installer's file name first, and that is how a gate ends up looking for "LUCID-1.10.168-linux-unblock.txt":
@@ -82,7 +101,7 @@ check() { # check <expect> <assets> <product>
   # installer is not on the release has nothing to unblock, and requiring its pair made the mac exception
   # unreachable: measured 2026-12-27, LUCID 1.10.179's mac leg was never given a runner, publish-gate.sh excused
   # it on the run's own annotation, and this gate then refused the release for "mac carries no
-  # LUCID-macos-unblock.txt" - a check that cannot pass on the one path it exists to allow. An absent installer
+  # LUCID-macos-unblock-1.10.168.txt" - a check that cannot pass on the one path it exists to allow. An absent installer
   # is the publish gate's business and it refuses it there unless the record excuses it.
   while IFS=$'\t' read -r c _asset; do
     local kinds="" label=""
@@ -111,7 +130,7 @@ check() { # check <expect> <assets> <product>
     local pair
     for pair in $kinds; do
       local kind="${pair%%:*}" ext="${pair##*:}"
-      local want="${slug}-${kind}-unblock.${ext}"
+      local want="${slug}-${kind}-unblock-${ver}.${ext}"
       if ! grep -qixF "$want" "$assets"; then
         echo "MISSING: $c carries no $want"
         missing=$((missing+1))
@@ -121,7 +140,7 @@ check() { # check <expect> <assets> <product>
     # person a version number that is not the file they downloaded. The version is the caller's to pass in
     # the text; here only the presence of a version-shaped token is checked, because the number itself lives
     # in the expectations file as `version` on some lanes and in the tag on others.
-    if grep -qixF "${slug}-${label}-unblock.txt" "$assets"; then
+    if grep -qixF "${slug}-${label}-unblock-${ver}.txt" "$assets"; then
       :
     fi
   done < <(jq -r '.[] | [.container, (.asset // "")] | @tsv' "$expect" 2>/dev/null)
@@ -150,35 +169,35 @@ self_test() {
   }
 
   cat > "$dir/expect.json" <<'EOF'
-[{"container":"win","asset":"LUCID.Setup.1.10.168.exe"},
- {"container":"linux","asset":"LUCID-1.10.168.AppImage"}]
+[{"container":"win","asset":"LUCID.Setup.1.10.168.exe","version":"1.10.168"},
+ {"container":"linux","asset":"LUCID-1.10.168.AppImage","version":"1.10.168"}]
 EOF
   cat > "$dir/all.txt" <<'EOF'
 LUCID.Setup.1.10.168.exe
 LUCID-1.10.168.AppImage
-LUCID-windows-unblock.txt
-LUCID-windows-unblock.cmd
-LUCID-linux-unblock.txt
-LUCID-linux-unblock.sh
+LUCID-windows-unblock-1.10.168.txt
+LUCID-windows-unblock-1.10.168.cmd
+LUCID-linux-unblock-1.10.168.txt
+LUCID-linux-unblock-1.10.168.sh
 EOF
   cat > "$dir/partial.txt" <<'EOF'
 LUCID.Setup.1.10.168.exe
 LUCID-1.10.168.AppImage
-LUCID-windows-unblock.txt
-LUCID-windows-unblock.cmd
-LUCID-linux-unblock.txt
+LUCID-windows-unblock-1.10.168.txt
+LUCID-windows-unblock-1.10.168.cmd
+LUCID-linux-unblock-1.10.168.txt
 EOF
   cat > "$dir/none.txt" <<'EOF'
 LUCID.Setup.1.10.168.exe
 LUCID-1.10.168.AppImage
 EOF
   cat > "$dir/mac-expect.json" <<'EOF'
-[{"container":"mac","asset":"LUCID-1.10.168-arm64.dmg"}]
+[{"container":"mac","asset":"LUCID-1.10.168-arm64.dmg","version":"1.10.168"}]
 EOF
   cat > "$dir/mac.txt" <<'EOF'
 LUCID-1.10.168-arm64.dmg
-LUCID-macos-unblock.txt
-LUCID-macos-unblock.command
+LUCID-macos-unblock-1.10.168.txt
+LUCID-macos-unblock-1.10.168.command
 EOF
 
   case_ "every desktop container carries its pair" "$dir/expect.json" "$dir/all.txt" "LUCID" 0
@@ -201,8 +220,8 @@ EOF
   # never publish: the gate refused the very release publish-gate.sh had just excused.
   cat > "$dir/winonly.txt" <<'EOF'
 LUCID.Setup.1.10.168.exe
-LUCID-windows-unblock.txt
-LUCID-windows-unblock.cmd
+LUCID-windows-unblock-1.10.168.txt
+LUCID-windows-unblock-1.10.168.cmd
 EOF
   case_ "a container whose installer is absent is skipped, not refused" "$dir/expect.json" "$dir/winonly.txt" "LUCID" 0
   case_ "an absent mac installer needs no mac unblock" "$dir/mac-expect.json" "$dir/winonly.txt" "LUCID" 0
@@ -213,6 +232,21 @@ EOF
   case_ "the tag names the product when no caller does" "$dir/expect.json" "$dir/all.txt" "" 0 "" "lucid-desktop-v1.10.168"
   case_ "a tag that disagrees with the installers refuses" "$dir/expect.json" "$dir/all.txt" "" 1 "disagree" "prism-desktop-v1.10.168"
   case_ "a declaration that contradicts the tag refuses" "$dir/expect.json" "$dir/all.txt" "PRISM" 1 "disagree" "lucid-desktop-v1.10.168"
+  # THE VERSION IN THE NAME, BOTH WAYS. A name without one is exactly the eight duplicates the audit found, so it
+  # must not satisfy the gate; and a caller that supplies neither a tag nor a version must not be guessed at.
+  cat > "$dir/oldnames.txt" <<'EOF'
+LUCID.Setup.1.10.168.exe
+LUCID-1.10.168.AppImage
+LUCID-windows-unblock.txt
+LUCID-windows-unblock.cmd
+LUCID-linux-unblock.txt
+LUCID-linux-unblock.sh
+EOF
+  case_ "a version-less unblock name does not satisfy the gate" "$dir/expect.json" "$dir/oldnames.txt" "LUCID" 1 "MISSING"
+  cat > "$dir/expect-nover.json" <<'EOF'
+[{"container":"win","asset":"LUCID.Setup.1.10.168.exe"}]
+EOF
+  case_ "neither tag nor expectations carrying a version is could-not-run" "$dir/expect-nover.json" "$dir/all.txt" "LUCID" 3 "COULD-NOT-RUN"
 
   echo "self-test: $ok/$total"
   [ "$ok" = "$total" ]
