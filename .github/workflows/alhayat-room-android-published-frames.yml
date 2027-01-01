@@ -149,13 +149,13 @@ jobs:
             done
             curl -fsS -m 2 http://127.0.0.1:8100/state >/dev/null 2>&1 || { echo "::error::COULD-NOT-RUN: the room server never answered on 127.0.0.1:8100, so the app would have had nothing to talk to"; exit 3; }
 
-            adb shell am start -n "$ACT" --es base http://10.0.2.2:8100
+            adb shell am start -n "$ACT" --es base http://10.0.2.2:8100 --ez pagemap true
             sleep 4
             ensure_app() {
               F=$(adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1)
               case "$F" in
                 *com.alhayat.room*) echo "in front: the app" ;;
-                *) echo "NOT IN FRONT: ${F:-nothing} - relaunching the app"; adb shell am start -n "$ACT" --es base http://10.0.2.2:8100 >/dev/null 2>&1; sleep 3 ;;
+                *) echo "NOT IN FRONT: ${F:-nothing} - relaunching the app"; adb shell am start -n "$ACT" --es base http://10.0.2.2:8100 --ez pagemap true >/dev/null 2>&1; sleep 3 ;;
               esac
             }
             # A LABEL THAT IS NOT THERE IS NAMED. tap_any tries the candidates in order, Arabic first because
@@ -165,7 +165,7 @@ jobs:
             tap_any() {
               what="$1"; shift
               for label in "$@"; do
-                if python3 tools/android/tap-text.py "$label"; then echo "tapped $what by label \"$label\""; return 0; fi
+                if python3 tools/android/page-map.py --tap "$label" --timeout 8; then echo "tapped $what by label \"$label\" (from the page's own map)"; return 0; fi
               done
               echo "TAP-LABEL-MISSING: $what - none of these labels is on this screen: $*"
               MISSING="$MISSING; $what ($*)"
@@ -188,6 +188,9 @@ jobs:
             # submit control is pressed by one of its likely names; if none is there, the label list is printed
             # and the run says so rather than tapping a coordinate.
             say_screen "the door"
+            # WHAT THE PAGE ITSELF SAYS IS ON IT. This is the map every tap is taken from, so the run prints it
+            # before the first tap: if it is empty, the run says that here rather than blaming a label later.
+            python3 tools/android/page-map.py --list || echo "::warning::the page wrote no map, so every tap in this run will miss"
             tap_any "name field" "الاسم" "Name" "field:name" || true
             adb shell input text "saeed"
             # THE KEYBOARD IS PUT AWAY WITHOUT LEAVING THE APP. The first run pressed back here and the app

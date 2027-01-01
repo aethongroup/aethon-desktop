@@ -359,6 +359,11 @@ public class MainActivity extends Activity {
         setContentView(web);
         watchAccessibility();
         keepTreeWarm(web);
+        /* THE MAP IS OFF UNLESS IT IS ASKED FOR. A DOM walk every two seconds and a logcat line with it is a
+           cost a student's phone should not pay for a harness's benefit, so it runs only when the app was
+           started with --ez pagemap true - which the frames lane does and nothing on a phone does. The
+           extra is read at launch, so it cannot be turned on later from outside. */
+        if (getIntent() != null && getIntent().getBooleanExtra("pagemap", false)) keepMapFresh(web);
         web.loadUrl("http://127.0.0.1:" + port + path);
         /* Did this launch follow an update? Asked after the page is handed its URL, so the notice lands
            over a page that is on its way, and answered from the installed package rather than from a
@@ -1088,7 +1093,9 @@ public class MainActivity extends Activity {
         h.postDelayed(new Runnable() {
             @Override public void run() {
                 try {
-                    if (v.isAttachedToWindow() && v.isShown()) {
+                    android.view.accessibility.AccessibilityManager am =
+                            (android.view.accessibility.AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
+                    if (am != null && am.isEnabled() && v.isAttachedToWindow() && v.isShown()) {
                         v.sendAccessibilityEvent(
                                 android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
                         reportTree(v);
@@ -1146,6 +1153,50 @@ public class MainActivity extends Activity {
                 }
             }
         }, 250);
+    }
+
+    /* THE PAGE SAYS WHERE ITS OWN CONTROLS ARE, AND THE APP WRITES IT DOWN.
+       Why this exists beside the accessibility tree: a screen reader is a client that stays connected, so the
+       page's tree is built once and kept - that is the fix above, and it is for people. A harness connects,
+       reads once and leaves; chromium needs two to three seconds to serialise this page, so a one-shot dump
+       reads a tree that has not arrived (measured 2027-01-02, run 53214984933: rich at 23:20:19 and 23:22:33,
+       one string at every tap attempt between). The harness is not the product, so it does not get to weaken
+       the product's tree; it gets a measurement instead. Every two seconds the page is asked for its own
+       visible controls and their boxes, in physical pixels, and the answer goes to logcat with the WebView's
+       own origin on the screen. A tap taken from that is the page's own layout at that moment, not a guessed
+       coordinate, and it does not depend on any accessibility client at all. */
+    private static final String MAP_JS =
+        "(function(){try{var o=[],els=document.querySelectorAll('button,a,input,textarea,[data-go],[data-act],[role=button]'),"
+      + "dpr=window.devicePixelRatio||1,i,el,r,cs,t;"
+      + "for(i=0;i<els.length&&o.length<80;i++){el=els[i];r=el.getBoundingClientRect();"
+      + "if(r.width<8||r.height<8||r.bottom<0||r.top>(window.innerHeight||0))continue;"
+      + "cs=window.getComputedStyle(el);if(cs.visibility==='hidden'||cs.display==='none'||cs.opacity==='0')continue;"
+      + "t=(el.getAttribute('aria-label')||el.textContent||el.placeholder||el.value||'').replace(/\\s+/g,' ').trim();"
+      + "if(!t)continue;"
+      + "o.push([t.slice(0,40),Math.round((r.left+r.width/2)*dpr),Math.round((r.top+r.height/2)*dpr)]);}"
+      + "return JSON.stringify({w:window.innerWidth,h:window.innerHeight,dpr:dpr,c:o});}catch(e){return JSON.stringify({err:String(e)});}})()";
+
+    private void keepMapFresh(final WebView v) {
+        final android.os.Handler h = new android.os.Handler(getMainLooper());
+        h.postDelayed(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (v.isAttachedToWindow() && v.isShown()) {
+                        final int[] loc = new int[2];
+                        v.getLocationOnScreen(loc);
+                        final String origin = loc[0] + "," + loc[1];
+                        v.evaluateJavascript(MAP_JS, new android.webkit.ValueCallback<String>() {
+                            @Override public void onReceiveValue(String json) {
+                                android.util.Log.i("AlHayatMap", "origin=" + origin + " map=" + json);
+                            }
+                        });
+                    }
+                } catch (Throwable t) {
+                    android.util.Log.w("AlHayatMap", "map tick failed: " + t);
+                }
+                h.postDelayed(this, 2000);
+            }
+        }, 2000);
     }
 
     private void watchAccessibility() {
