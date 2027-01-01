@@ -5919,6 +5919,31 @@ for (const product of Object.keys(PRODUCTS)) {
     platforms
   };
   if (DESCRIPTION[product]) body.description = DESCRIPTION[product];
+  /* A ROW THAT APPEARS WHERE THE PREVIOUS DOCUMENT WITHHELD IS A CHANGE SOMEBODY SHOULD BE ABLE TO SEE.
+     Measured 2026-12-31: the document generated 19:25Z told every reader that MAJLIS has no Android row -
+     as a product decision, with a reason - while majlis-android-v1.1.0 had been published with an APK five
+     and a half hours earlier. The next generation wrote the row, and nothing anywhere said the feed had
+     changed its mind about a product. A line costs nothing when nothing changes, and it is the only place
+     the transition exists: a checker reading one document cannot see what the document before it said.
+     NOT A REFUSAL. A withholding that becomes a row is often legitimate - here the row was right and the
+     router had been wrong - so this names the change and says whether a release arrived to explain it. */
+  {
+    const prevProduct = (((previousFeed || {}).products || {})[product]) || {};
+    const prevUnavailable = prevProduct.unavailable || {};
+    const prevStamp = Date.parse(String(prevProduct.generated || ''));
+    for (const os of Object.keys(platforms)) {
+      const was = prevUnavailable[os];
+      if (!was || was.state !== 'withheld') continue;
+      const publishedSince = [].concat(...Object.values(feeds)).filter((r) => {
+        const t = Date.parse(String((r && (r.published_at || r.created_at)) || ''));
+        return Number.isFinite(t) && (!Number.isFinite(prevStamp) || t > prevStamp);
+      }).length;
+      const why = was.code || was.status || 'withheld';
+      console.log(publishedSince > 0
+        ? `row appeared: ${product}/${os} was withheld in the previous document (${why}) and is a row now, and ${publishedSince} release(s) were published after that document was generated - routine`
+        : `row appeared: ${product}/${os} was withheld in the previous document (${why}) and is a row now, and NO release was published after that document was generated - this is a change of mind, not a release arriving`);
+    }
+  }
   if (Object.keys(unavailable).length) body.unavailable = unavailable;
   /* A product with no build has to say so in the feed. Until 2026-12-11 it did not: orion-sim was
      written with "platforms": {} and nothing else, and an empty map is indistinguishable from a typo, a
