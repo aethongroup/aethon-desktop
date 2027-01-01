@@ -67,6 +67,12 @@ check('the two routes report the same generated for one document',
 check('the two routes report the same staleAfter for one document',
   aggStale.body && osStale.body && aggStale.body.staleAfter === osStale.body.staleAfter && aggStale.body.staleAfter === aged.staleAfter,
   `agg ${aggStale.body && aggStale.body.staleAfter} os ${osStale.body && osStale.body.staleAfter} doc ${aged.staleAfter}`);
+/* ---------------------------------------------------------------- the document's own age
+   The age must be stated beside the row, not left to the reader's subtraction. The aged fixture above was
+   generated on 2026-12-24, so its age is thousands of seconds; the fresh one below is generated now. */
+check('the per-OS route states the document\'s age in seconds, beside the row',
+  osStale.body && typeof osStale.body.ageSeconds === 'number' && osStale.body.ageSeconds > 3600,
+  osStale.text.slice(0, 200));
 check('and they do not disagree about the verdict itself',
   !!(aggStale.body && osStale.body) && aggStale.body.stale === osStale.body.stale,
   `agg ${aggStale.body && aggStale.body.stale} os ${osStale.body && osStale.body.stale}`);
@@ -80,10 +86,19 @@ const osFresh = await answer(fresh, '/version/forge/windows');
 check('a fresh document answers on both routes',
   aggFresh.status === 200 && osFresh.status === 200,
   aggFresh.status + '/' + osFresh.status + ' ' + aggFresh.text.slice(0, 200));
+check('and both routes state the same age for one document',
+  !!(aggFresh.body && osFresh.body) && typeof aggFresh.body.ageSeconds === 'number' &&
+  Math.abs(aggFresh.body.ageSeconds - osFresh.body.ageSeconds) <= 5,
+  `agg ${aggFresh.body && aggFresh.body.ageSeconds} os ${osFresh.body && osFresh.body.ageSeconds}`);
+
 check('and both call it fresh, with the same stamp',
   !!(aggFresh.body && osFresh.body) && aggFresh.body.stale === false && osFresh.body.stale === false &&
   aggFresh.body.generated === osFresh.body.generated && aggFresh.body.staleAfter === osFresh.body.staleAfter,
   `agg ${aggFresh.body && aggFresh.body.stale}/${aggFresh.body && aggFresh.body.generated} os ${osFresh.body && osFresh.body.stale}/${osFresh.body && osFresh.body.generated}`);
+
+check('a document generated now states an age near zero, not the staleAfter arithmetic',
+  osFresh.body && typeof osFresh.body.ageSeconds === 'number' && osFresh.body.ageSeconds < 120,
+  osFresh.text.slice(0, 200));
 
 /* ---------------------------------------------------------------- a document with no deadline
    The field the publish path can drop. It must not become a fleet-wide refusal, and it must not be
@@ -102,6 +117,11 @@ check('and both report staleAfter: null rather than inventing one',
 check('and both report stale: null - unknown, not fresh and not stale',
   !!(aggNone.body && osNone.body) && aggNone.body.stale === null && osNone.body.stale === null,
   `agg ${JSON.stringify(aggNone.body && aggNone.body.stale)} os ${JSON.stringify(osNone.body && osNone.body.stale)}`);
+const noStamp = docWith({ generated: undefined, staleAfter: undefined, forgeVersion: '1.0.59' });
+const osNoStamp = await answer(noStamp, '/version/forge/windows');
+check('a document with no generated stamp reports ageSeconds: null - missing, not zero',
+  osNoStamp.status === 200 && osNoStamp.body && osNoStamp.body.ageSeconds === null,
+  osNoStamp.status + ' ' + osNoStamp.text.slice(0, 200));
 check('and the per-OS route still hands out a row, so a dropped field cannot take the fleet down',
   osNone.status === 200 && osNone.body && !!osNone.body.version, osNone.status + ' ' + osNone.text.slice(0, 200));
 

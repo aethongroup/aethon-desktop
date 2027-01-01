@@ -543,9 +543,19 @@ function documentStaleness(doc) {
   var generated = doc && doc.generated ? String(doc.generated) : null;
   var staleAfter = doc && doc.staleAfter ? String(doc.staleAfter) : null;
   var at = staleAfter ? Date.parse(staleAfter) : NaN;
+  /* THE DOCUMENT'S OWN AGE, IN SECONDS, BESIDE ITS ROWS. A reader was being asked to work this out by
+     subtracting `generated` from its own clock, and on 2026-12-31 a reader that did not bother - or that
+     trusted staleAfter, which sat a day out - treated a three-hour-old document as current. Age stated
+     here cannot be got wrong by arithmetic nobody did: it is computed once, at the moment the row is
+     answered, from the same `generated` the row already carries. A document with no readable generated
+     stamp answers null, like stale: a missing value is missing, not zero.
+     It is deliberately not a verdict. `stale` is the deadline question and stays separate; this is the
+     measurement, and a row can be young and behind (the release list moved) or old and complete. */
+  var genAt = generated ? Date.parse(generated) : NaN;
   return {
     generated: generated,
     staleAfter: staleAfter,
+    ageSeconds: Number.isFinite(genAt) ? Math.max(0, Math.floor((Date.now() - genAt) / 1000)) : null,
     stale: Number.isFinite(at) ? Date.now() > at : null
   };
 }
@@ -3075,7 +3085,7 @@ async function compatibilitySelection(env, os, refresh) {
   var st = documentStaleness(read.ok ? read.doc : null);
   if (st.stale) {
     return { status: 503, body: { error: "document_stale", product: "ident", os: os,
-      generated: st.generated, staleAfter: st.staleAfter, stale: st.stale,
+      generated: st.generated, staleAfter: st.staleAfter, ageSeconds: st.ageSeconds, stale: st.stale,
       message: "The IDENT download document is past its own staleAfter; no compatibility build is offered." } };
   }
   var selected = latestFromDocument(read, "ident", os, repoFor("ident", os));
@@ -3234,6 +3244,7 @@ async function handle(request, env, sentrixCompat) {
             repo: repoFor(product),
             generated: st.generated,
             staleAfter: st.staleAfter,
+            ageSeconds: st.ageSeconds,
             stale: st.stale,
             platforms: docOut,
             message: "the download document was generated at " + (st.generated || "an unknown time") + " and is past its own staleAfter, so it is not an answer about the newest build. Retry."
@@ -3244,6 +3255,7 @@ async function handle(request, env, sentrixCompat) {
           repo: repoFor(product),
           generated: st.generated,
           staleAfter: st.staleAfter,
+          ageSeconds: st.ageSeconds,
           stale: st.stale,
           platforms: docOut,
           absent: absent,
