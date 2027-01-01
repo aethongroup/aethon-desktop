@@ -922,6 +922,19 @@ jobs:
             echo "not publishing: the document the build wrote was read back here; the upload to $TAG belongs to a publish run"
             exit 0
           fi
+          # THE TOKEN PROVES IT CAN READ BEFORE ANYTHING IS UPLOADED. Setting GH_TOKEN fixed the refusal on
+          # run 52951564872, but a variable that is present and cannot read the release is the same defect
+          # wearing a green tick: the upload would go up unverified and the read-back below would have nothing
+          # to look with. GitHub answers 404 both for a release that is not there and for one this token cannot
+          # see, so tools/release/desk-release-read.sh reads the repository first and never reports one as the
+          # other. tools/release/desk-release-read.test.sh proves all four answers, and plants two faults to
+          # watch it go red: a 404 read as a pass, and a check that never reads the repository.
+          rc=0
+          bash tools/release/desk-release-read.sh "$TAG" --repo "$GITHUB_REPOSITORY" || rc=$?
+          case "$rc" in
+            0) : ;;
+            *) echo "this run does not upload to $TAG: the token could not be proved able to read it (reason above), and an upload that cannot be read back is not a release step"; exit 1 ;;
+          esac
           cp win/build-identity-win.json build-identity-win.json
           # THE DOCUMENT CARRIES A CHECKSUM LIKE EVERY OTHER ASSET. This leg is the one that told the other two so
           # ("build-identity-mac.json was published without a checksum, so its download route serves null", and then
