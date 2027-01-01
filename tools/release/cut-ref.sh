@@ -68,8 +68,12 @@ cmd_begin() {
   # and the freshness rule refused the object as unexplained. Deleting a release does not delete its tag. So a cut
   # that names the product tag it will write refuses to begin while that tag exists.
   if [ -n "$product_tag" ]; then
-    if api "repos/$repo/git/ref/tags/$product_tag" >/dev/null 2>&1; then
-      echo "REFUSING: $product_tag already exists as a tag, so this cut would create its release from a tag made by an earlier cut and inherit that tag's date. Delete the release AND the tag first - a draft delete removes the release and not the tag - then begin again."
+    if existing=$(api "repos/$repo/git/ref/tags/$product_tag" --jq .object.sha 2>/dev/null); then
+      # NAME THE LEFTOVER AND ITS DATE. A refusal that only says "already exists" sends the next person looking for
+      # which leftover it is; the tag, the commit it points at and when that commit landed are the three facts that
+      # say whether it is the previous cut's tag or something older.
+      when=$(api "repos/$repo/commits/${existing:-HEAD}" --jq .commit.committer.date 2>/dev/null || true)
+      echo "REFUSING: $product_tag already exists as a tag at ${existing:0:8}${when:+ (that commit landed $when)}, so this cut would create its release from a tag made by an earlier cut and inherit that tag's date. Delete the release AND the tag first - a draft delete removes the release and not the tag - then begin again."
       return 1
     fi
   fi
@@ -122,7 +126,9 @@ self_test() {
 #!/usr/bin/env bash
 case "$*" in
   *"commits/HEAD"*) echo "${FAKE_HEAD:-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}"; exit 0 ;;
-  *"commits/"*) [ "${FAKE_BAD_COMMIT:-0}" = 1 ] && { echo "Not Found" >&2; exit 1; }; echo "{}"; exit 0 ;;
+  *"commits/"*)
+    [ "${FAKE_BAD_COMMIT:-0}" = 1 ] && { echo "Not Found" >&2; exit 1; }
+    echo "${FAKE_COMMIT_DATE:-}"; exit 0 ;;
   *"--method POST"*) [ "${FAKE_CREATE_FAILS:-0}" = 1 ] && exit 1; : > "$FAKE_STATE"; exit 0 ;;
   *"--method DELETE"*) [ "${FAKE_DELETE_FAILS:-0}" = 1 ] && exit 1; rm -f "$FAKE_STATE"; exit 0 ;;
   *"git/ref/tags/"*)
@@ -148,9 +154,11 @@ FAKE
   [ $rc -eq 1 ] || { echo "self-test FAILED: an existing cut ref was reused (rc=$rc)"; fails=$((fails+1)); }
 
   reset
-  out=$(FAKE_REF_EXISTS=1 GH_TOKEN=x bash "$0" begin 5.1.0 --repo o/r --product-tag cortex-desktop-v5.1.0 2>&1); rc=$?
+  out=$(FAKE_REF_EXISTS=1 FAKE_REF_SHA=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb FAKE_COMMIT_DATE=2026-12-30T10:00:00Z GH_TOKEN=x bash "$0" begin 5.1.0 --repo o/r --product-tag cortex-desktop-v5.1.0 2>&1); rc=$?
   [ $rc -eq 1 ] || { echo "self-test FAILED: a cut began while its product tag already existed (rc=$rc) - the release would inherit that tag's date"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'Delete the release AND the tag first' || { echo "self-test FAILED: the product-tag refusal does not say to clear both"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'already exists as a tag at bbbbbbbb' || { echo "self-test FAILED: the product-tag refusal does not name the leftover tag and the commit it points at"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'that commit landed 2026-12-30T10:00:00Z' || { echo "self-test FAILED: the product-tag refusal does not give the leftover's date"; fails=$((fails+1)); }
 
   reset
   out=$(FAKE_BAD_COMMIT=1 GH_TOKEN=x bash "$0" begin 5.1.0 --sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --repo o/r 2>&1); rc=$?

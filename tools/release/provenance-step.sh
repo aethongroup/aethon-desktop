@@ -187,6 +187,11 @@ object_and_run_note() {
   # creation date. So the symptom was a stale object and the cause was an orphan ref. The rule stays; what changed
   # is that a cut now dispatches at its own cut/<version>-<sha8> tag (tools/release/cut-ref.sh) and clears it, so
   # the object cannot inherit a date from a ref nobody meant to keep.
+  # TWO CUTS, TWO REFUSALS, BOTH CORRECT, BOTH FROM AN ORPHAN TAG. Measured 2027-01-01: this rule refused
+  # cortex-desktop-v5.162.45 twice in one afternoon and never once gave a wrong answer - the object each time had
+  # inherited the creation date of a tag that an earlier cut left behind, because deleting a release does not delete
+  # its tag. A rule that catches the same real thing twice without a false positive has earned its place, and the fix
+  # belongs upstream (tools/release/cut-ref.sh refuses to begin while the product tag exists) rather than here.
   # A MINUTE OF GRACE, because a push and the object it creates are not one atomic act.
     if [ -n "$c" ] && [ -n "$k" ] && [ "$c" -ge "$((k - 60))" ]; then fresh=1; fi
   fi
