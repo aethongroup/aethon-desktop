@@ -123,3 +123,25 @@ recurred, so it is recorded rather than chased. **If it recurs, the sentence to 
 the retrieval route has to be one that returns step output for a run whose log archive does not.
 
 A recurring fault with a recorded shape is cheap to chase. A one-off is not worth a retrieval expedition.
+
+### The hold that is recorded as unproved
+
+`alhayat-room-web-deploy.yml`'s tip guard holds a run whose head is not the tip of the branch, and since
+2027-01-01 that hold is a warning and a false output rather than a red run (e3feae78). Nobody has seen it fire,
+and it cannot be made to fire on demand:
+
+- it fires only on a superseded head, and a dispatch can only name a branch or tag, so a dispatched run is the
+  tip by definition;
+- a dispatch would not be a no-op even if it took that path: `tools/ci/room-payload-changed.py` is handed
+  `github.event.before`, which is empty on a dispatch, and its rule is that everything unmeasured answers true -
+  so payload=true and the deploy, the cut and the readback all run. That is a real deploy of the tree that is
+  already served, not a proof about a hold.
+
+Ruled: no temporary branch behind main, and no commit-naming input - both are more machinery than the thing they
+protect. The hold stays unproved until a run is naturally superseded, and what has to be read at that moment is
+the tip job's `is_tip=false`, the "HOLD - superseded" warning annotation, and the job list showing changed, gates
+and tip run with before, deploy, apk-cut, readback and after skipped.
+
+What stands in its place is the check at the point of use: the deploy job asks again whether this run's head is
+still the tip, one step before the upload, and refuses with both commits named. A hold that might not fire is
+survivable only if the thing it guards also checks itself.
