@@ -223,9 +223,14 @@ echo "Now run: $APP"
 `;
 }
 
-export function filesFor({ product, version, platform, asset }) {
+export function filesFor({ product, label, version, platform, asset }) {
+  /* TWO NAMES, BECAUSE THERE ARE TWO READERS. `product` is the name the file is called after and it has to be the
+   * one the publish gate will look for - that gate reads the product from the release tag (unblock-gate.sh, from_tag),
+   * so for a product whose tag says "alhayat" and whose installer says "Al-Hayat.Room" the file name follows the tag
+   * or the release can never publish. `label` is what the person reads inside the file, and there it is the product's
+   * own name. They are the same string for most products; passing a label only changes the words, never a file name. */
   const s = slug(product);
-  const ctx = { product, version, asset };
+  const ctx = { product: label || product, version, asset };
   if (platform === 'win') {
     return [
       { name: `${s}-windows-unblock.txt`, body: windowsText(ctx) },
@@ -337,6 +342,7 @@ const a = args(process.argv.slice(2));
 if (a.selfTest) process.exit(selfTest() ? 0 : 1);
 
 const product = a.product;
+const label = a.label;
 const version = a.version;
 const out = a.out;
 if (!product || !version || !out) {
@@ -353,7 +359,7 @@ for (const p of platforms) {
     console.error(`unblock: no asset name for ${p}, so the file cannot tell the person which AppImage to run`);
     process.exit(64);
   }
-  for (const f of filesFor({ product, version, platform: p, asset })) {
+  for (const f of filesFor({ product, label, version, platform: p, asset })) {
     writeFileSync(join(out, f.name), f.body);
     console.log(`wrote ${join(out, f.name)}`);
     wrote++;
