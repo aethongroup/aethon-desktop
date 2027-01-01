@@ -1,0 +1,38 @@
+name: Al-Hayat site probe (read only)
+# WHY THIS EXISTS. The 789 host serves its root document and /sw.js as application/octet-stream while /version.json
+# is application/json and Pages' own fallback is text/html. That shape says something in the tree sets the type -
+# a Function that never sets one, or a _headers rule - and the tree (aethongroup/bench-alhayat, site/) is not
+# readable by the lane that has to fix it. This probe reads it with the token the deploy already uses and prints
+# only facts: no write, no deploy, no publish. One look decides where the type comes from.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: The site's source, with the token the deploy uses
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/bench-alhayat
+          token: ${{ secrets.RELEASE_TOKEN }}
+          path: site-src
+          fetch-depth: 1
+      - name: What is in the tree, and what sets a content type
+        shell: bash
+        run: |
+          set -uo pipefail
+          cd site-src
+          echo "== HEAD"; git log -1 --format='%H %ad %s' --date=iso
+          echo "== site/ top level"; ls -la site | head -40
+          echo "== _headers?"; if [ -f site/_headers ]; then echo PRESENT; cat site/_headers; else echo ABSENT; fi
+          echo "== _worker.js?"; if [ -f site/_worker.js ]; then echo PRESENT; wc -c site/_worker.js; else echo ABSENT; fi
+          echo "== functions/?"; if [ -d site/functions ]; then echo PRESENT; find site/functions -type f | head -20; else echo ABSENT; fi
+          echo "== wrangler config?"; for f in site/wrangler.jsonc site/wrangler.toml wrangler.jsonc wrangler.toml; do [ -f "$f" ] && { echo "-- $f"; cat "$f"; }; done
+          echo "== every new Response( with three lines of context"
+          grep -rn "new Response(" site --include=*.js --include=*.mjs --include=*.ts -B3 -A3 2>/dev/null | head -120 || echo "none found"
+          echo "== any explicit content-type in the tree"
+          grep -rni "content-type" site --include=*.js --include=*.mjs --include=*.ts 2>/dev/null | head -40 || echo "none found"
+          echo "== probe done"
