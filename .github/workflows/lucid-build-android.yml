@@ -1585,7 +1585,12 @@ jobs:
           #   3 it could not be measured (no digest beside the asset, no identity inside it, release
           #     unreadable) - the job carries on and annotates NOT MEASURED with the reason, so a missing
           #     instrument cannot block a release and cannot pass quietly either
-          bash tools/release/provenance-step.sh "${{ inputs.tag }}" --repo "${{ github.repository }}"
+          # --commit, BECAUSE THIS IS A GATE PUBLISHING ANOTHER RUN'S OBJECT. provenance-step.sh defaults the
+          # commit it publishes to $GITHUB_SHA - right for a leg, wrong here: with source_sha given the object
+          # names the cut (fa4e53b) while $GITHUB_SHA is the dispatch ref (65578531), so every publish after the
+          # first refused "RELEASE OBJECT IS NOT THIS BUILD'S" against an object that was correct. Measured
+          # 2027-01-01, run 53174272883. The script already has --commit for exactly this case.
+          bash tools/release/provenance-step.sh "${{ inputs.tag }}" --commit "$CUT_SHA" --repo "${{ github.repository }}"
           bash tools/release/name-the-commit.sh "${{ inputs.tag }}" --commit "$CUT_SHA" --repo "$GITHUB_REPOSITORY" --soft-3
       - name: Say plainly that a signed build was kept back
         if: steps.build.outputs.signed == 'release' && inputs.publish != 'true'
