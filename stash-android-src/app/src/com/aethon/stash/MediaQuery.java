@@ -17,7 +17,11 @@ import java.util.Locale;
  * Every method here is plain Java: the tests drive it on a JVM with no Android runtime.
  */
 public final class MediaQuery {
-    public static final int SORT_RECENT = 0, SORT_NAME = 1, SORT_SIZE = 2, SORT_KIND = 3, SORT_ADDED = 4;
+    public static final int SORT_RECENT = 0, SORT_NAME = 1, SORT_SIZE = 2, SORT_KIND = 3, SORT_ADDED = 4,
+            /** When the person last opened it. Rows never played sort last, not first. */
+            SORT_PLAYED = 5,
+            /** The file's own modified time, which is what the old screen called "newest". */
+            SORT_MODIFIED = 6;
     /** Every kind, as a bit per {@link MediaKind}. */
     public static final int ALL_KINDS = (1 << MediaKind.COUNT) - 1;
 
@@ -107,6 +111,7 @@ public final class MediaQuery {
                     c = Integer.compare(a.kind, b.kind);
                     if (c == 0) c = norm(a.name).compareTo(norm(b.name));
                 } else if (s == SORT_ADDED) c = Long.compare(a.addedAt, b.addedAt);
+                else if (s == SORT_PLAYED) c = Long.compare(a.playedAt, b.playedAt);
                 else c = Long.compare(a.modified, b.modified);
                 if (c != 0) return down ? -c : c;
                 return a.path.compareTo(b.path);

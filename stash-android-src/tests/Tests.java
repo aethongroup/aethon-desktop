@@ -146,11 +146,165 @@ public class Tests {
         ok("a-clean-wait-returns-true", Retry.waitBeforeRetry(1), "a wait that was not interrupted returned false");
     }
 
+
+    /* Phase 5's screen.
+       The index could search, filter, sort, remember favourites and say what it knew about a file, and the
+       screen went on listing a folder - so none of it was a feature. These prove the join: the controls turn
+       into one MediaQuery, and the four decisions a screen makes (a favourite, a played time, what may be
+       deleted, what a details sheet says) are made here rather than inside a click listener where no test can
+       reach them. */
+    static void libraryViewTests() {
+        // ---- the controls become one query
+        LibraryView v = new LibraryView();
+        ok("view-default-order-is-added", v.sort == MediaQuery.SORT_ADDED, "the screen did not start on added");
+        ok("view-default-is-every-kind", v.kinds == MediaQuery.ALL_KINDS, "the screen did not start on all kinds");
+        v.text = "احمد"; v.onlyKind(MediaKind.VIDEO); v.favoritesOnly = true;
+        v.sort = MediaQuery.SORT_SIZE; v.desc = false;
+        MediaQuery q = v.query();
+        eq("view-query-text", q.text, "احمد");
+        ok("view-query-kind", q.kinds == (1 << MediaKind.VIDEO), "the kind chip did not reach the query");
+        ok("view-query-favourites", q.favoritesOnly, "the favourites chip did not reach the query");
+        ok("view-query-order", q.sort == MediaQuery.SORT_SIZE && !q.desc, "the order chips did not reach the query");
+        v.onlyKind(-1);
+        ok("view-all-kinds", v.kinds == MediaQuery.ALL_KINDS, "the all chip did not restore every kind");
+        ok("view-shows-all", v.showsKind(-1), "the all chip did not read as chosen");
+        ok("view-shows-none", !v.showsKind(MediaKind.AUDIO), "a kind chip read as chosen under all");
+        v.onlyKind(MediaKind.AUDIO);
+        ok("view-shows-one", v.showsKind(MediaKind.AUDIO) && !v.showsKind(-1), "a kind chip did not read as chosen");
+        v.onlyKind(99);
+        ok("view-unknown-kind-is-all", v.kinds == MediaQuery.ALL_KINDS, "an out-of-range kind did not fall back to all");
+
+        // ---- six orders, and the names they are drawn with
+        ok("view-six-orders", LibraryView.SORTS.length == 6, "the screen offers " + LibraryView.SORTS.length);
+        eq("view-sort-key-added", LibraryView.sortKey(MediaQuery.SORT_ADDED), "lib.sort_added");
+        eq("view-sort-key-played", LibraryView.sortKey(MediaQuery.SORT_PLAYED), "lib.sort_played");
+        eq("view-sort-key-name", LibraryView.sortKey(MediaQuery.SORT_NAME), "lib.sort_name");
+        eq("view-sort-key-size", LibraryView.sortKey(MediaQuery.SORT_SIZE), "lib.sort_size");
+        eq("view-sort-key-kind", LibraryView.sortKey(MediaQuery.SORT_KIND), "lib.sort_type");
+        eq("view-sort-key-modified", LibraryView.sortKey(MediaQuery.SORT_MODIFIED), "lib.sort_date");
+        eq("view-kind-key-video", LibraryView.kindKey(MediaKind.VIDEO), "sheet.video");
+        eq("view-kind-key-audio", LibraryView.kindKey(MediaKind.AUDIO), "sheet.audio");
+        eq("view-kind-key-image", LibraryView.kindKey(MediaKind.IMAGE), "kind.image");
+        eq("view-kind-key-document", LibraryView.kindKey(MediaKind.DOCUMENT), "kind.document");
+        eq("view-kind-key-other", LibraryView.kindKey(MediaKind.OTHER), "kind.other");
+
+        // ---- the screen's rows are the index's rows, filtered and ordered
+        MediaItem a = mi("a.mp4", MediaKind.VIDEO, 1000, 5000);
+        MediaItem b = mi("b.mp3", MediaKind.AUDIO, 10, 6000);
+        MediaItem c = mi("c.mp4", MediaKind.VIDEO, 500, 7000);
+        c.favorite = true;
+        java.util.List<MediaItem> all = new java.util.ArrayList<MediaItem>();
+        all.add(a); all.add(b); all.add(c);
+        LibraryView w = new LibraryView();
+        eq("view-shows-everything", String.valueOf(w.apply(all).size()), "3");
+        w.onlyKind(MediaKind.VIDEO);
+        eq("view-kind-filter", String.valueOf(w.apply(all).size()), "2");
+        w.onlyKind(-1); w.favoritesOnly = true;
+        eq("view-favourite-filter", w.apply(all).get(0).name, "c.mp4");
+        w.favoritesOnly = false; w.text = "zzz";
+        eq("view-search-hides-everything", String.valueOf(w.apply(all).size()), "0");
+        w.text = "A.MP4";
+        eq("view-search-is-case-insensitive", w.apply(all).get(0).name, "a.mp4");
+        ok("view-apply-does-not-mutate", all.size() == 3 && all.get(0) == a, "the screen reordered the index's list");
+
+        // ---- played time, which is what "recently played" means
+        MediaItem p1 = mi("old.mp4", MediaKind.VIDEO, 10, 100);
+        MediaItem p2 = mi("new.mp4", MediaKind.VIDEO, 10, 200);
+        ok("played-set", LibraryView.markPlayed(p1, 9000), "a played time was refused");
+        eq("played-value", String.valueOf(p1.playedAt), "9000");
+        ok("played-zero-refused", !LibraryView.markPlayed(p2, 0), "a played time of zero was written");
+        ok("played-null-refused", !LibraryView.markPlayed(null, 5), "a null row was written");
+        java.util.List<MediaItem> played = new java.util.ArrayList<MediaItem>();
+        played.add(p2); played.add(p1);
+        LibraryView byPlayed = new LibraryView();
+        byPlayed.sort = MediaQuery.SORT_PLAYED; byPlayed.desc = true;
+        eq("played-sorts-first", byPlayed.apply(played).get(0).name, "old.mp4");
+        eq("played-never-sorts-last", byPlayed.apply(played).get(1).name, "new.mp4");
+
+        // ---- a favourite is the person's, and the toggle is the whole rule
+        MediaItem f = mi("f.mp4", MediaKind.VIDEO, 10, 1);
+        ok("fav-starts-off", !f.favorite, "a new row was a favourite");
+        ok("fav-on", LibraryView.toggleFavorite(f) && f.favorite, "the toggle did not set it");
+        ok("fav-off", !LibraryView.toggleFavorite(f) && !f.favorite, "the toggle did not clear it");
+        ok("fav-null", !LibraryView.toggleFavorite(null), "a null row reported a favourite");
+
+        // ---- what the app may delete, which is the rule the phase page demands before any delete is offered
+        java.util.List<String> roots = new java.util.ArrayList<String>();
+        roots.add("/storage/emulated/0/Download/STASH");
+        MediaItem inside = mi("x.mp4", MediaKind.VIDEO, 1, 1);
+        inside.path = "/storage/emulated/0/Download/STASH/x.mp4";
+        ok("delete-inside", LibraryView.mayDelete(inside, roots), "a file in the library folder was refused");
+        MediaItem rootItself = mi("STASH", MediaKind.OTHER, 1, 1);
+        rootItself.path = "/storage/emulated/0/Download/STASH";
+        ok("delete-root-refused", !LibraryView.mayDelete(rootItself, roots), "the library folder itself was allowed");
+        MediaItem sibling = mi("x.mp4", MediaKind.VIDEO, 1, 1);
+        sibling.path = "/storage/emulated/0/Download/STASH2/x.mp4";
+        ok("delete-sibling-folder-refused", !LibraryView.mayDelete(sibling, roots),
+                "a folder whose name starts with the library's was treated as inside it");
+        MediaItem outside = mi("x.mp4", MediaKind.VIDEO, 1, 1);
+        outside.path = "/storage/emulated/0/DCIM/x.mp4";
+        ok("delete-outside-refused", !LibraryView.mayDelete(outside, roots), "a file outside the library was allowed");
+        MediaItem parent = mi("x.mp4", MediaKind.VIDEO, 1, 1);
+        parent.path = "/storage/emulated/0/Download/STASH/../x.mp4";
+        ok("delete-dotdot-refused", !LibraryView.mayDelete(parent, roots),
+                "a path that climbs out of the library was allowed");
+        MediaItem folder = mi("sub", MediaKind.OTHER, 1, 1);
+        folder.path = "/storage/emulated/0/Download/STASH/sub/";
+        ok("delete-folder-refused", !LibraryView.mayDelete(folder, roots), "a folder row was allowed");
+        MediaItem empty = mi("x.mp4", MediaKind.VIDEO, 1, 1);
+        empty.path = "";
+        ok("delete-empty-refused", !LibraryView.mayDelete(empty, roots), "a row with no path was allowed");
+        ok("delete-no-roots-refused", !LibraryView.mayDelete(inside, null), "with no roots anything was allowed");
+        ok("delete-null-row-refused", !LibraryView.mayDelete(null, roots), "a null row was allowed");
+        java.util.List<String> twoRoots = new java.util.ArrayList<String>();
+        twoRoots.add("/storage/emulated/0/Download/STASH/");
+        ok("delete-trailing-slash-root", LibraryView.mayDelete(inside, twoRoots), "a root written with a slash was refused");
+
+        // ---- the details sheet, with unknown said as unknown
+        MediaItem d = mi("clip.mp4", MediaKind.VIDEO, 1536, 5000);
+        d.path = "/lib/clip.mp4"; d.addedAt = 6000; d.durationMs = 184000; d.sourceUrl = "https://example.com/v";
+        java.util.List<String[]> rows = LibraryView.details(d);
+        eq("details-rows", String.valueOf(rows.size()), "7");
+        eq("details-first-is-path", rows.get(0)[0], "lib.path");
+        eq("details-path-value", rows.get(0)[1], "/lib/clip.mp4");
+        eq("details-kind", rows.get(1)[1], "sheet.video");
+        eq("details-size", rows.get(2)[1], "1.5 KB");
+        eq("details-duration", rows.get(5)[1], "3:04");
+        eq("details-source", rows.get(6)[1], "https://example.com/v");
+        MediaItem u = mi("mystery.bin", MediaKind.OTHER, 1, 1);
+        java.util.List<String[]> urows = LibraryView.details(u);
+        eq("details-unknown-duration", urows.get(5)[1], "");
+        eq("details-unknown-played", urows.get(4)[1], "");
+        eq("details-unknown-source", urows.get(6)[1], "");
+        eq("details-no-rows-for-null", String.valueOf(LibraryView.details(null).size()), "0");
+
+        // ---- the storage line: what each kind weighs, and nothing for a kind that is empty
+        java.util.List<MediaItem> mixed = new java.util.ArrayList<MediaItem>();
+        mixed.add(mi("v.mp4", MediaKind.VIDEO, 2048, 1));
+        mixed.add(mi("v2.mp4", MediaKind.VIDEO, 1024, 1));
+        mixed.add(mi("s.pdf", MediaKind.DOCUMENT, 512, 1));
+        java.util.List<String[]> st = LibraryView.storageRows(LibraryStats.of(mixed));
+        eq("storage-two-kinds", String.valueOf(st.size()), "2");
+        eq("storage-video-key", st.get(0)[0], "sheet.video");
+        eq("storage-video-value", st.get(0)[1], "3.0 KB · 2");
+        eq("storage-document-key", st.get(1)[0], "kind.document");
+        eq("storage-empty-library", String.valueOf(LibraryView.storageRows(LibraryStats.of(new java.util.ArrayList<MediaItem>())).size()), "0");
+        eq("storage-null", String.valueOf(LibraryView.storageRows(null).size()), "0");
+
+        // ---- a share of the whole, which a storage bar would draw
+        eq("percent-half", String.valueOf(LibraryView.percent(50, 100)), "50");
+        eq("percent-none", String.valueOf(LibraryView.percent(0, 100)), "0");
+        eq("percent-no-whole", String.valueOf(LibraryView.percent(10, 0)), "0");
+        eq("percent-clamped", String.valueOf(LibraryView.percent(200, 100)), "100");
+        eq("percent-negative", String.valueOf(LibraryView.percent(-5, 100)), "0");
+    }
+
     public static void main(String[] a) throws Exception {
         pluralTests();
         refusalTests();
         updaterTests();
         libraryTests();
+        libraryViewTests();
         // 1. file names
         // The two failures that are about the site, not the app: the person must read a sentence in their
         // own language rather than the engine's English, and the sentences live in the locale files.

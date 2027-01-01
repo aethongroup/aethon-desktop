@@ -3,8 +3,11 @@ package com.aethon.stash;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -14,11 +17,37 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * The library, reading the index instead of the folder.
+ *
+ * Until this patch the screen listed one directory with File.listFiles() and sorted it four ways, so a
+ * favourite could not be set, a name could not be searched in the letters people type, and nothing the index
+ * knew - duration, kind, where a file came from, when it was opened - ever reached a person. The controls on
+ * this screen now go through {@link LibraryView}, which turns them into a {@link MediaQuery}, and the rows are
+ * {@link MediaItem}s out of {@link LibraryIndex}, so what the tests prove is what the screen does.
+ *
+ * Three decisions worth naming:
+ * - The rows are repainted, not rebuilt, when the search text or a chip changes, so the keyboard stays up and
+ *   the cursor stays where the person left it.
+ * - Every write goes back through the index: a favourite, a played time, a rename and a delete all end in a
+ *   rescan or a save, because a screen that is right until the app restarts is a screen that lies.
+ * - Delete asks {@link LibraryView#mayDelete} first. The phase page says nothing the library did not index may
+ *   be removed through it, and this is where that is enforced rather than promised.
+ */
 public class LibraryScreen {
     private final MainActivity a;
-    private int sort = Library.BY_DATE;
+    private final LibraryView view = new LibraryView();
+
+    /** The index's rows, refreshed when the screen is built and after anything that changes them. */
+    private List<MediaItem> items = new ArrayList<MediaItem>();
+    private LinearLayout rowsHost;
+    private LinearLayout kindChips;
+    private LinearLayout sortChips;
+    private TextView countLine;
+    private TextView storageLine;
 
     public LibraryScreen(MainActivity a) { this.a = a; }
 
@@ -29,7 +58,29 @@ public class LibraryScreen {
         return "*/*";
     }
 
+    /** The folders the library reads. Deleting is allowed only inside one of them. */
+    private List<String> roots() {
+        List<String> out = new ArrayList<String>();
+        File r = Library.root(a);
+        if (r != null) out.add(r.getAbsolutePath());
+        return out;
+    }
+
+    private void reload() {
+        try { items = LibraryIndex.refresh(a, new MediaProbe()); }
+        catch (Throwable t) {
+            Diag.w("the library index could not be refreshed; the screen shows what it had", t);
+            items = LibraryIndex.load(a);
+        }
+    }
+
+    private void saveIndex() {
+        try { LibraryIndex.save(a, items); }
+        catch (Throwable t) { Diag.w("the library record could not be saved", t); }
+    }
+
     public View build() {
+        reload();
         ScrollView sv = new ScrollView(a);
         LinearLayout c = UI.col(a);
         int p = UI.dp(16);
@@ -37,86 +88,196 @@ public class LibraryScreen {
         sv.addView(c);
 
         c.addView(UI.text(a, L10n.t("lib.title"), 24, Theme.text(), true));
-        File root = Library.root(a);
         c.addView(UI.spacer(a, 8));
 
-        // The folder path is printed once, further down, as the link that opens it. It used to be here as
-        // well, so the screen said the same thing twice and the second time it did nothing.
-        List<File> files = Library.files(root, sort, false);
-        long total = 0;
-        for (int i = 0; i < files.size(); i++) if (files.get(i).isFile()) total += files.get(i).length();
-        // The count line only exists when there is something to count. It read "0 files -" on an empty
-        // library, and an empty library already says "No files yet" below it.
-        if (files.size() > 0) {
-            String size = total > 0 ? Fmt.bytes(total) : "0 B";
-            c.addView(UI.text(a, L10n.t("lib.count", files.size(), size), 12, Theme.dim(), false));
-            // Where the files went, once, and it opens the folder. The empty state says the same thing in
-            // its own note; a library with files in it is exactly when somebody wants to find them.
+        // What the library holds, and what it weighs by kind. Both are the index's own numbers, so an empty
+        // line here means an empty library rather than a screen that has not looked yet.
+        countLine = UI.text(a, "", 12, Theme.dim(), false);
+        c.addView(countLine);
+        storageLine = UI.text(a, "", 11, Theme.dim(), false);
+        c.addView(storageLine);
+        if (items.size() > 0) {
             TextView where = UI.text(a, Library.displayPath(a), 12, Theme.accent(), false);
             where.setSingleLine(true);
             where.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-            final File rootDir = root;
             where.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { openFolder(rootDir); }
+                public void onClick(View v) { openFolder(Library.root(a)); }
             });
             c.addView(where);
         }
         c.addView(UI.spacer(a, 12));
 
-        LinearLayout chips = UI.row(a);
-        String[] keys = {"lib.sort_date", "lib.sort_name", "lib.sort_size", "lib.sort_type"};
-        for (int i = 0; i < keys.length; i++) {
-            final int idx = i;
-            TextView chip = UI.chip(a, L10n.t(keys[i]), sort == i);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMarginEnd(UI.dp(8));
-            chip.setLayoutParams(lp);
-            chip.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { sort = idx; a.show(2); }
-            });
-            chips.addView(chip);
-        }
-        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(a);
-        hs.setHorizontalScrollBarEnabled(false);
-        hs.addView(chips);
-        c.addView(hs);
+        // Search. The index matches in the letters people type - ta marbuta against ha, the alef forms, names
+        // with the vowel marks still in them - so the field can be a plain field.
+        EditText search = new EditText(a);
+        search.setHint(L10n.t("lib.search"));
+        search.setHintTextColor(Theme.dim());
+        search.setTextColor(Theme.text());
+        search.setTextSize(14);
+        search.setBackgroundColor(Color.TRANSPARENT);
+        search.setInputType(InputType.TYPE_CLASS_TEXT);
+        search.setSingleLine(true);
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int st, int n, int af) { }
+            public void onTextChanged(CharSequence s, int st, int b, int ct) { }
+            public void afterTextChanged(Editable e) {
+                view.text = e == null ? "" : e.toString();
+                paintRows();
+            }
+        });
+        c.addView(search);
+        c.addView(UI.spacer(a, 10));
+
+        // Kinds, then favourites, then the order. Chips rather than a sheet, because this is the one screen
+        // where changing the filter is how a person looks for something.
+        kindChips = UI.row(a);
+        android.widget.HorizontalScrollView khs = new android.widget.HorizontalScrollView(a);
+        khs.setHorizontalScrollBarEnabled(false);
+        khs.addView(kindChips);
+        c.addView(khs);
+        c.addView(UI.spacer(a, 8));
+
+        sortChips = UI.row(a);
+        android.widget.HorizontalScrollView shs = new android.widget.HorizontalScrollView(a);
+        shs.setHorizontalScrollBarEnabled(false);
+        shs.addView(sortChips);
+        c.addView(shs);
         c.addView(UI.spacer(a, 12));
 
-        if (files.size() == 0) {
-            c.addView(UI.emptyState(a, R.drawable.ic_folder, L10n.t("empty.lib.title"),
+        rowsHost = UI.col(a);
+        c.addView(rowsHost);
+
+        paintChips();
+        paintRows();
+        return sv;
+    }
+
+    private void paintChips() {
+        kindChips.removeAllViews();
+        addChip(kindChips, L10n.t("lib.all"), view.showsKind(-1), new Runnable() {
+            public void run() { view.onlyKind(-1); paintChips(); paintRows(); }
+        });
+        for (int k = 0; k < MediaKind.COUNT; k++) {
+            final int kind = k;
+            addChip(kindChips, L10n.t(LibraryView.kindKey(k)), view.showsKind(k), new Runnable() {
+                public void run() { view.onlyKind(kind); paintChips(); paintRows(); }
+            });
+        }
+        addChip(kindChips, L10n.t("lib.fav"), view.favoritesOnly, new Runnable() {
+            public void run() { view.favoritesOnly = !view.favoritesOnly; paintChips(); paintRows(); }
+        });
+
+        sortChips.removeAllViews();
+        for (int i = 0; i < LibraryView.SORTS.length; i++) {
+            final int sort = LibraryView.SORTS[i];
+            addChip(sortChips, L10n.t(LibraryView.sortKey(sort)), view.sort == sort, new Runnable() {
+                public void run() {
+                    // Tapping the order already chosen turns it round; tapping another one starts it the way
+                    // people read that column - names A to Z, sizes and times largest and newest first.
+                    if (view.sort == sort) view.desc = !view.desc;
+                    else { view.sort = sort; view.desc = sort != MediaQuery.SORT_NAME; }
+                    paintChips(); paintRows();
+                }
+            });
+        }
+        addChip(sortChips, view.desc ? "\u2193" : "\u2191", false, new Runnable() {
+            public void run() { view.desc = !view.desc; paintChips(); paintRows(); }
+        });
+    }
+
+    private void addChip(LinearLayout host, String label, boolean on, final Runnable action) {
+        TextView chip = UI.chip(a, label, on);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMarginEnd(UI.dp(8));
+        chip.setLayoutParams(lp);
+        chip.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { action.run(); }
+        });
+        host.addView(chip);
+    }
+
+    /** Repaints the list and the count line. The chrome around them stays where it is. */
+    private void paintRows() {
+        if (rowsHost == null) return;
+        rowsHost.removeAllViews();
+        List<MediaItem> shown = view.apply(items);
+        LibraryStats stats = LibraryStats.of(items);
+        if (items.size() > 0) {
+            countLine.setText(L10n.t("lib.count", shown.size(), Fmt.bytes(statsOf(shown))));
+        } else {
+            countLine.setText("");
+        }
+        StringBuilder byKind = new StringBuilder();
+        List<String[]> rows = LibraryView.storageRows(stats);
+        for (int i = 0; i < rows.size(); i++) {
+            if (byKind.length() > 0) byKind.append("  ·  ");
+            byKind.append(L10n.t(rows.get(i)[0])).append(' ').append(rows.get(i)[1]);
+        }
+        storageLine.setText(byKind.toString());
+        storageLine.setVisibility(byKind.length() > 0 ? View.VISIBLE : View.GONE);
+
+        if (items.size() == 0) {
+            rowsHost.addView(UI.emptyState(a, R.drawable.ic_folder, L10n.t("empty.lib.title"),
                     L10n.t("empty.lib.line"), L10n.t("home.paste"), Library.displayPath(a), new Runnable() {
                         public void run() { a.pasteAndGoHome(); }
                     }));
-            return sv;
+            return;
         }
-        for (int i = 0; i < files.size() && i < 400; i++) {
-            final File f = files.get(i);
-            LinearLayout row = UI.row(a);
-            row.setBackground(Theme.glass(16, 0.8f));
-            row.setPadding(UI.dp(12), UI.dp(11), UI.dp(12), UI.dp(11));
-            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rp.bottomMargin = UI.dp(8);
-            row.setLayoutParams(rp);
-            int ic = f.isDirectory() ? R.drawable.ic_folder : (Library.isVideo(f) ? R.drawable.ic_video : (Library.isAudio(f) ? R.drawable.ic_music : R.drawable.ic_folder));
-            row.addView(UI.icon(a, ic, Theme.accent(), 20));
-            row.addView(UI.hspacer(a, 10));
-            LinearLayout col = UI.col(a);
-            TextView nm = UI.text(a, f.getName(), 13, Theme.text(), false);
-            nm.setMaxLines(2);
-            col.addView(nm);
-            String meta = f.isDirectory() ? L10n.t("lib.folder") : (Fmt.bytes(f.length()) + " · " + Fmt.date(f.lastModified()));
-            col.addView(UI.text(a, meta, 11, Theme.dim(), false));
-            row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            row.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { open(f); }
-            });
-            row.setOnLongClickListener(new View.OnLongClickListener() {
-                public boolean onLongClick(View v) { actions(f); return true; }
-            });
-            c.addView(row);
+        if (shown.size() == 0) {
+            rowsHost.addView(UI.text(a, L10n.t("lib.nomatch"), 13, Theme.dim(), false));
+            return;
         }
-        return sv;
+        for (int i = 0; i < shown.size() && i < 400; i++) rowsHost.addView(row(shown.get(i)));
     }
+
+    private static long statsOf(List<MediaItem> list) {
+        long n = 0;
+        for (int i = 0; i < list.size(); i++) if (list.get(i) != null) n += Math.max(0, list.get(i).size);
+        return n;
+    }
+
+    private View row(final MediaItem it) {
+        LinearLayout row = UI.row(a);
+        row.setBackground(Theme.glass(16, 0.8f));
+        row.setPadding(UI.dp(12), UI.dp(11), UI.dp(12), UI.dp(11));
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rp.bottomMargin = UI.dp(8);
+        row.setLayoutParams(rp);
+
+        int ic = it.kind == MediaKind.VIDEO ? R.drawable.ic_video
+                : it.kind == MediaKind.AUDIO ? R.drawable.ic_music : R.drawable.ic_folder;
+        row.addView(UI.icon(a, ic, Theme.accent(), 20));
+        row.addView(UI.hspacer(a, 10));
+
+        LinearLayout col = UI.col(a);
+        TextView nm = UI.text(a, it.name, 13, Theme.text(), false);
+        nm.setMaxLines(2);
+        col.addView(nm);
+        // Size, then the one fact that is worth the line: how long it plays when the index knows, the kind
+        // when it does not, and the date it arrived after that.
+        String meta = Fmt.bytes(it.size);
+        if (it.durationMs > 0) meta += " · " + Fmt.duration((int) (it.durationMs / 1000));
+        else meta += " · " + L10n.t(LibraryView.kindKey(it.kind));
+        if (it.addedAt > 0) meta += " · " + Fmt.date(it.addedAt);
+        col.addView(UI.text(a, meta, 11, Theme.dim(), false));
+        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (it.favorite) {
+            ImageView star = UI.icon(a, R.drawable.ic_star, Theme.accent(), 16);
+            row.addView(star);
+        }
+        row.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { open(it); }
+        });
+        row.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View v) { actions(it); return true; }
+        });
+        return row;
+    }
+
+    private File fileOf(MediaItem it) { return new File(it.path); }
 
     /**
      * Opens the folder the library lives in.
@@ -143,10 +304,6 @@ public class LibraryScreen {
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             a.startActivity(i);
         } catch (Exception e) {
-            // What happened, in a sentence a person can read, and it stays until they dismiss it. This was a
-            // toast: the path itself, which named the package, and on the device it was measured on the toast
-            // was gone in about a second even at LENGTH_LONG. A fallback nobody can read in time may as well
-            // not fire, so it is a dialog with one button.
             new AlertDialog.Builder(a)
                     .setMessage(L10n.t("lib.no_folder"))
                     .setPositiveButton(a.getString(android.R.string.ok), null)
@@ -154,9 +311,13 @@ public class LibraryScreen {
         }
     }
 
-    private void open(File f) {
-        if (f.isDirectory()) return;
-        if (Library.isVideo(f) || Library.isAudio(f)) { MainActivity.startPlayer(a, f); return; }
+    private void open(MediaItem it) {
+        File f = fileOf(it);
+        if (!f.exists() || f.isDirectory()) { a.show(2); return; }
+        // Opening is what "recently played" means, so it is recorded before the player takes over, and the
+        // record is written now: a crash in the player must not lose the fact that the person opened this.
+        if (LibraryView.markPlayed(it, System.currentTimeMillis())) saveIndex();
+        if (it.kind == MediaKind.VIDEO || it.kind == MediaKind.AUDIO) { MainActivity.startPlayer(a, f); return; }
         try {
             Intent i = new Intent(Intent.ACTION_VIEW);
             Uri u = FileProviderLite.uriFor(f);
@@ -166,21 +327,49 @@ public class LibraryScreen {
         } catch (Exception e) { a.toast(L10n.t("err_generic")); }
     }
 
-    private void actions(final File f) {
-        String[] items = {L10n.t("lib.open"), L10n.t("lib.share"), L10n.t("lib.rename"), L10n.t("lib.delete")};
+    private void actions(final MediaItem it) {
+        String[] items = {
+                L10n.t("lib.open"), L10n.t("lib.share"),
+                it.favorite ? L10n.t("lib.fav_off") : L10n.t("lib.fav_mark"),
+                L10n.t("lib.details"), L10n.t("lib.rename"), L10n.t("lib.delete")
+        };
         new AlertDialog.Builder(a)
-                .setTitle(f.getName())
+                .setTitle(it.name)
                 .setItems(items, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
-                        if (which == 0) open(f);
-                        else if (which == 1) share(f);
-                        else if (which == 2) rename(f);
-                        else confirmDelete(f);
+                        if (which == 0) open(it);
+                        else if (which == 1) share(it);
+                        else if (which == 2) {
+                            LibraryView.toggleFavorite(it);
+                            saveIndex();
+                            paintRows();
+                        } else if (which == 3) details(it);
+                        else if (which == 4) rename(it);
+                        else confirmDelete(it);
                     }
                 }).show();
     }
 
-    private void share(File f) {
+    /** The details sheet: what the index knows about this row, with unknown said as unknown. */
+    private void details(MediaItem it) {
+        List<String[]> rows = LibraryView.details(it);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < rows.size(); i++) {
+            String key = rows.get(i)[0];
+            String value = rows.get(i)[1];
+            if (value == null || value.length() == 0) value = L10n.t("lib.unknown");
+            if (b.length() > 0) b.append('\n');
+            b.append(L10n.t(key)).append(": ").append(value);
+        }
+        new AlertDialog.Builder(a)
+                .setTitle(it.name)
+                .setMessage(b.toString())
+                .setPositiveButton(a.getString(android.R.string.ok), null)
+                .show();
+    }
+
+    private void share(MediaItem it) {
+        File f = fileOf(it);
         try {
             Intent i = new Intent(Intent.ACTION_SEND);
             i.setType(mime(f));
@@ -190,9 +379,10 @@ public class LibraryScreen {
         } catch (Exception e) { a.toast(L10n.t("err_generic")); }
     }
 
-    private void rename(final File f) {
+    private void rename(final MediaItem it) {
+        final File f = fileOf(it);
         final EditText in = new EditText(a);
-        in.setText(f.getName());
+        in.setText(it.name);
         in.setSelectAllOnFocus(true);
         in.setInputType(InputType.TYPE_CLASS_TEXT);
         new AlertDialog.Builder(a)
@@ -205,7 +395,7 @@ public class LibraryScreen {
                         if (name.length() == 0) return;
                         String target = name.endsWith("." + ext) ? name : name + (ext.length() > 0 ? "." + ext : "");
                         File dst = new File(f.getParentFile(), target);
-                        if (f.renameTo(dst)) a.show(2);
+                        if (f.renameTo(dst)) { reload(); paintRows(); a.show(2); }
                         else a.toast(L10n.t("err_generic"));
                     }
                 })
@@ -213,17 +403,26 @@ public class LibraryScreen {
                 .show();
     }
 
-    private void confirmDelete(final File f) {
+    private void confirmDelete(final MediaItem it) {
+        // The guard comes first, before the question: asking "Delete this?" about a file the app is not
+        // allowed to delete would be a dialog that can only end in a refusal.
+        if (!LibraryView.mayDelete(it, roots())) {
+            new AlertDialog.Builder(a)
+                    .setMessage(L10n.t("lib.delete_own"))
+                    .setPositiveButton(a.getString(android.R.string.ok), null)
+                    .show();
+            return;
+        }
         new AlertDialog.Builder(a)
-                .setMessage(L10n.t("lib.delete") + " " + f.getName() + "?")
+                .setMessage(L10n.t("lib.delete") + " " + it.name + "?")
                 .setPositiveButton(L10n.t("lib.delete"), new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
-                        // The button says Delete over one item and one file is what goes. A folder is
-                        // refused and says so: "Deleted" over a folder that is still there is the app
-                        // claiming something it did not do.
-                        if (Library.delete(f)) {
+                        // One row, one file. A folder is refused and says so: "Deleted" over a folder that is
+                        // still there is the app claiming something it did not do.
+                        if (Library.delete(fileOf(it))) {
                             a.toast(L10n.t("toast_deleted"));
-                            a.show(2);
+                            reload();
+                            paintRows();
                         } else {
                             a.toast(L10n.t("err_generic"));
                         }

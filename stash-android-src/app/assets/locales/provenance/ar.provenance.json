@@ -2,11 +2,11 @@
  "locale": "ar",
  "pack": "ar.properties",
  "reviewed": false,
- "keys": 139,
- "translated": 139,
+ "keys": 156,
+ "translated": 156,
  "echoed": 0,
  "origin": {},
  "reviewed_keys": [],
- "pack_sha256": "d7bef63b6dd7ea7f9d6bb4e5786e1b97bb9b9ba4dd42b6fb811213e55969f535",
- "pack_bytes": 8579
+ "pack_sha256": "7e4068d8a709db72c956ff3f87bb462d35e012d7e7cd5139033aebc720c81060",
+ "pack_bytes": 9172
 }
