@@ -883,7 +883,10 @@ var PRODUCTS = {
     // a published APK sat on a release. Both prefixes stay: an old tag is still the right answer for an old route.
     android: ["majlis-android-v", "majlis-rooms-v"]
   },
-  almahdy: { desk: null, mac: null, android: ["almahdy-android-v"], web: null },
+  // Declared 2027-01-01: almahdy-desk-v1.0.48 was published with a Windows exe, a Linux AppImage and a deb, and this
+  // table said the product had no desktop family, so the generator refused the whole feed on one unrouted release
+  // (run 53122209704) and then again on the router deploy (53124740888). The family is the tag the lane publishes.
+  almahdy: { desk: ["almahdy-desk-v"], mac: null, android: ["almahdy-android-v"], web: null },
   // STASH is Android only, and its 1.0.0 and 1.0.1 assets were deleted from their tags while 1.0.2
   // stayed. Two links in the user's chat point at the deleted ones, so the family gets a route and
   // the replacement we hand out is a route of ours rather than a raw github.com path.
