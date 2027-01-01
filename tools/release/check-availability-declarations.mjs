@@ -108,30 +108,56 @@ function judge(cell) {
 /* 4. HOW OLD IS THE CLAIM. A declaration that says "no build is published for this platform" is a statement
    about the world, and the world moves: the alhayat-room defect at the top of this file was seven declarations
    measured on 2026-12-11 and still winning over builds published on 2026-12-15. Nothing measured their age.
-   The rule, from main on 2026-12-31: a missing_build older than fourteen days is a PRINTED FINDING rather
-   than a silent declaration, and the age is counted from the date the CLAIM was measured (the cell's own
-   declared field), never from the date the sentence was typed - a sentence copied yesterday from an 11
-   December measurement is twenty days old, and keying on authorship would let a copy reset the clock.
+   The rule, from main on 2026-12-31: a declaration older than its limit is a PRINTED FINDING rather than a
+   silent declaration, and the age is counted from the date the CLAIM was measured (the cell's own declared
+   field), never from the date the sentence was typed - a sentence copied yesterday from an 11 December
+   measurement is twenty days old, and keying on authorship would let a copy reset the clock.
    An entry with no declared date is UNKNOWN: printed in its own list, never counted as fresh, and it FAILS,
    because a rule that cannot be computed from the file is not a rule - it is a convention that two people
-   reconstruct differently and a third reconstructs wrong. */
-const AGE_LIMIT_DAYS = 14;
+   reconstruct differently and a third reconstructs wrong.
+
+   THE LIMIT IS PER KIND, because the kinds age at different speeds and one number for all of them would have
+   to be either wrong for the fast kind or noise for the slow one. Every number below is a claim about how
+   long the fact behind it can stay true without anyone looking, and the file says why:
+     missing_build 14 - a build can appear any day, and the desk lanes have cut on consecutive days, so a
+       fortnight without one is a claim nobody has re-read rather than a slow pipeline.
+     gap 60 - "no macOS image has been built yet" stays true until somebody schedules a mac leg, which is a
+       planning event. The two oldest gaps here (hub measured 2026-12-17, datum-tv 2026-12-16) had stood
+       fifteen and sixteen days when this limit was set, with nothing about them moving. Two months does not
+       print every fortnight and still cannot outlive two quarters unread.
+     product_decision 180 - a decision about what the product IS. It changes when the product changes, not
+       when a release ships, so it is re-read twice a year.
+     release_policy 90 - a policy tied to a release state: prerelease_only ends the day a stable release
+       ships. A quarter is long enough for that to happen and short enough that the policy cannot outlive it.
+   A kind that is not in this table is UNAGED and fails the run. A kind nobody ages is the same defect this
+   whole list exists for, wearing a new name. */
+const AGE_LIMITS = {
+  missing_build: 14,
+  gap: 60,
+  product_decision: 180,
+  release_policy: 90,
+};
 function ageFindings(cells, today = new Date()) {
-  const findings = [], unknown = [];
+  const findings = [], unknown = [], unaged = [];
   const day = 24 * 60 * 60 * 1000;
   const midnight = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
   for (const { product, os, cell } of cells) {
-    if (cell.kind !== 'missing_build') continue;
+    const kind = String(cell.kind || '(no kind)');
+    const limit = AGE_LIMITS[kind];
+    if (!Number.isFinite(limit)) {
+      unaged.push(`${product}/${os}: kind ${kind} has no limit in AGE_LIMITS, so no run would ever revisit this declaration`);
+      continue;
+    }
     const declared = String(cell.declared || '');
     const at = /^\d{4}-\d{2}-\d{2}$/.test(declared) ? Date.parse(`${declared}T00:00:00Z`) : NaN;
     if (!Number.isFinite(at)) {
-      unknown.push(`${product}/${os}: missing_build with no usable declared date (${declared || 'absent'}), so how old its claim is cannot be computed and it is not counted as fresh`);
+      unknown.push(`${product}/${os}: ${kind} with no usable declared date (${declared || 'absent'}), so how old its claim is cannot be computed and it is not counted as fresh`);
       continue;
     }
     const days = Math.round((midnight - at) / day);
-    if (days > AGE_LIMIT_DAYS) findings.push(`${product}/${os}: missing_build declared ${declared}, ${days} days old - past the ${AGE_LIMIT_DAYS}-day limit, so it prints as a finding rather than standing silently`);
+    if (days > limit) findings.push(`${product}/${os}: ${kind} declared ${declared}, ${days} days old - past the ${limit}-day limit for a ${kind}, so it prints as a finding rather than standing silently`);
   }
-  return { findings, unknown, limit: AGE_LIMIT_DAYS };
+  return { findings, unknown, unaged, limits: AGE_LIMITS };
 }
 
 async function check(cells, { worker }) {
@@ -173,13 +199,19 @@ async function real() {
      run where nothing is old, and that is the silence this list exists to break. */
   const a = ageFindings(cells);
   for (const line of a.unknown) console.log(`UNKNOWN: ${line}`);
+  for (const line of a.unaged) console.log(`UNAGED: ${line}`);
   for (const line of a.findings) console.log(`AGED: ${line}`);
-  const aged = a.findings.length, unknown = a.unknown.length;
-  console.log(`${aged} missing_build declaration(s) past the ${a.limit}-day limit, ${unknown} with no usable date, out of ${cells.filter((c) => c.cell.kind === 'missing_build').length} missing_build cell(s).`);
+  const byKind = (k) => cells.filter((c) => c.cell.kind === k).length;
+  console.log(`${a.findings.length} declaration(s) past their own limit, ${a.unknown.length} with no usable date, ${a.unaged.length} of a kind nothing ages, out of ${cells.length} cell(s): `
+    + Object.entries(AGE_LIMITS).map(([k, v]) => `${k} ${byKind(k)} at ${v} days`).join(', '));
 
   if (r.failures.length) return 1;
-  if (unknown) {
-    console.log('FAIL: a missing_build cell carries no usable declared date, so the fourteen-day rule cannot be computed for it. Date the entry rather than letting it stand undated.');
+  if (a.unknown.length) {
+    console.log('FAIL: a declaration carries no usable declared date, so the age rule cannot be computed for it. Date the entry rather than letting it stand undated.');
+    return 1;
+  }
+  if (a.unaged.length) {
+    console.log('FAIL: a declaration kind has no limit in AGE_LIMITS, so no run would ever revisit it. Give the kind a limit with a reason, or do not declare it.');
     return 1;
   }
   if (r.unread.length) {
@@ -246,27 +278,33 @@ async function control() {
   console.log(`the control was caught (${r.failures.length} finding(s)), so this check can fail`);
 
   /* THE AGE RULE'S OWN CONTROL, in the same place and for the same reason: a rule with no failing case is a
-     rule that answers a question it never asked. Four planted cells, in memory only, on a fixed "today":
-     one at the limit (must not print), one a day past it (must print), one undated (must be unknown, and
-     must never be counted as fresh), and one that is not a missing_build at all (must be ignored, so the
-     rule cannot start aging product decisions). */
+     rule that answers a question it never asked. Planted cells, in memory only, on a fixed "today", for every
+     kind and its own limit: one at the limit (must not print), one a day past it (must print), an undated
+     cell (unknown, and never counted as fresh), and a kind with no limit (unaged, which must fail rather
+     than pass quietly). */
   const today = new Date('2026-12-31T12:00:00Z');
-  const plant = (days, extra = {}) => ({
+  const plant = (kind, days) => ({
     product: 'control', os: 'mac', cell: {
-      kind: 'missing_build',
+      kind,
       declared: days === null ? undefined : new Date(Date.UTC(2026, 11, 31) - days * 86400000).toISOString().slice(0, 10),
-      ...extra,
     },
   });
-  const age = ageFindings([plant(14), plant(15), plant(null), { product: 'control', os: 'web', cell: { kind: 'product_decision', declared: '2020-01-01' } }], today);
-  const agedNames = age.findings.map((l) => l.split(':')[0]).join(',');
-  const ageOk = age.findings.length === 1 && agedNames === 'control/mac' && age.unknown.length === 1
-    && age.findings[0].includes('15 days old');
+  const age = ageFindings([
+    plant('missing_build', 14), plant('missing_build', 15),
+    plant('gap', 60), plant('gap', 61),
+    plant('product_decision', 180), plant('product_decision', 181),
+    plant('release_policy', 90), plant('release_policy', 91),
+    plant('gap', null),
+    { product: 'control', os: 'web', cell: { kind: 'no_such_kind', declared: '2026-12-31' } },
+  ], today);
+  const cleanAtLimit = !age.findings.some((l) => /\b(14|60|180|90) days old/.test(l));
+  const pastNamed = ['15 days old', '61 days old', '181 days old', '91 days old'].every((s) => age.findings.some((l) => l.includes(s)));
+  const ageOk = age.findings.length === 4 && age.unknown.length === 1 && age.unaged.length === 1 && cleanAtLimit && pastNamed;
   if (!ageOk) {
-    console.log(`FAIL: the age control wanted exactly one finding at 15 days, one unknown, and nothing for the 14-day cell or the product decision; got findings [${age.findings.join(' | ')}] and unknown [${age.unknown.join(' | ')}]`);
+    console.log(`FAIL: the age control wanted one finding per kind a day past its own limit (4), one unknown, one unaged kind, and nothing at any limit; got findings [${age.findings.join(' | ')}], unknown [${age.unknown.join(' | ')}], unaged [${age.unaged.join(' | ')}]`);
     return 1;
   }
-  console.log('the age control: 14 days does not print, 15 days prints and names the cell, an undated cell is unknown rather than fresh, and a product decision is not aged');
+  console.log('the age control: each kind prints a day past its own limit and not at it (missing_build 14/15, gap 60/61, product_decision 180/181, release_policy 90/91), an undated cell is unknown rather than fresh, and a kind with no limit is unaged rather than passed');
   return 0;
 }
 
