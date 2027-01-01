@@ -972,7 +972,9 @@ jobs:
           grep -q "package: name='com.aethon.lucid'" /tmp/badging.txt || { echo "FAIL: the APK is not com.aethon.lucid"; exit 1; }
           unzip -p "$APK" assets/public/sw.js | grep -qE 'const C = "' || { echo "FAIL: the APK carries no bundled web build id"; exit 1; }
           unzip -p "$APK" assets/public/index.html | grep -q DATUM || { echo "FAIL: the APK's bundled web does not say DATUM"; exit 1; }
-          # Prove the APK carries its own build identity, and that the identity names THIS run's commit.
+          # Prove the APK carries its own build identity, and that the identity names THE COMMIT THIS CUT IS FOR.
+          # It read the run's commit, which with source_sha given is the dispatch ref and not the tree - so a
+          # correct identity was called a disagreement on 2027-01-01 (run 53158708527, step 31).
           # Without this, a tag could name any commit and nothing would go red for it.
           unzip -p "$APK" assets/build-identity.json > /tmp/ident.json 2>/dev/null || { echo "FAIL: the APK carries no build identity, so nothing can prove which commit it came from"; exit 1; }
           cat /tmp/ident.json
@@ -980,7 +982,7 @@ jobs:
           # passed as arguments. They used to be interpolated inside the python source, which handed python
           # the literal '${VCODE}' and failed the step with ValueError on run 48906799766 - after the APK had
           # already built correctly.
-          python3 - "${{ github.sha }}" /tmp/ident.json "${APK_VERSION}" "${VCODE}" <<'PY'
+          python3 - "${{ inputs.source_sha || github.sha }}" /tmp/ident.json "${APK_VERSION}" "${VCODE}" <<'PY'
           import json, sys
           want, path, ver, code = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
           d = json.load(open(path))
