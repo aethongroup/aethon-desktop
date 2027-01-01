@@ -567,29 +567,67 @@ else
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
     sleep 2
   fi
-  FROM=$(( H * 55 / 100 )); TO=$(( H * 12 / 100 ))
+  FROM=$(( H * 55 / 100 )); TO=$(( H * 8 / 100 ))
+  # THE OVERVIEW IS RE-OPENED BEFORE EVERY SWIPE, AND ITS OWN DUMP SAYS WHETHER IT IS THERE.
+  # Run 53174515339 pressed the key once and swiped four times: the first swipe missed the card and went
+  # home, so the next three were swipes on the launcher's home screen and the row read four failures where
+  # one dismissal had been attempted. The overview is detected from its own accessibility dump - the
+  # "Clear all" control is on it and on nothing else - and not from the resumed record, which stays the
+  # app while the overview is drawn over it (run 53174515339 printed "the overview did not come up" about
+  # a screenshot that plainly showed it).
+  overview_up() {  # $1 = dump path; 0 when the overview is on the glass
+    [ -s "${1:-}" ] || return 1
+    grep -q 'Clear all' "$1" 2>/dev/null && return 0
+    return 1
+  }
+  open_overview() {  # $1 = attempt number; prints what it saw, 0 when the overview answered
+    local n="${1:-1}" d="ev/recents-ui-$n.xml"
+    adb shell uiautomator dump /sdcard/recents.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/recents.xml "$d" >/dev/null 2>&1 || true
+    if ! overview_up "$d"; then
+      adb shell input keyevent KEYCODE_APP_SWITCH >/dev/null 2>&1 || true
+      sleep 3
+      adb shell uiautomator dump /sdcard/recents.xml >/dev/null 2>&1 || true
+      adb pull /sdcard/recents.xml "$d" >/dev/null 2>&1 || true
+    fi
+    if ! overview_up "$d"; then
+      # the gesture the launcher itself answers: up from the bottom edge and hold
+      adb shell input swipe "$CX" "$(( H - 40 ))" "$CX" "$(( H / 2 ))" 600 >/dev/null 2>&1 || true
+      sleep 3
+      adb shell uiautomator dump /sdcard/recents.xml >/dev/null 2>&1 || true
+      adb pull /sdcard/recents.xml "$d" >/dev/null 2>&1 || true
+    fi
+    note "overview look $n: $(grep -o '<node' "$d" 2>/dev/null | wc -l) node(s), $(grep -c 'Clear all' "$d" 2>/dev/null || echo 0) 'Clear all' control(s) in $d"
+    overview_up "$d" && return 0
+    return 1
+  }
   if [ -z "$GONE" ]; then
-    note "screen ${W}x${H}, opening the overview and swiping the card from $CX,$FROM to $CX,$TO"
-    adb shell input keyevent KEYCODE_APP_SWITCH >/dev/null 2>&1 || true
-    sleep 3
-    shot 04-recents
-    OVER=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | sed 's/^ *//')
-    case "$OVER" in
-      *"$PKG"*) note "the overview did not come up: the resumed record is still the app ($OVER)" ;;
-      *) note "in front after the overview key: ${OVER:-the device did not name it}" ;;
-    esac
-    for _try in 1 2 3 4; do
-      [ -n "$GONE" ] && break
-      adb shell input swipe "$CX" "$FROM" "$CX" "$TO" 300 >/dev/null 2>&1 || true
+    note "screen ${W}x${H}, swiping the card from y=$FROM to y=$TO"
+    if open_overview 0; then
+      shot 04-recents
+      for _try in 1 2 3 4; do
+        [ -n "$GONE" ] && break
+        [ "$_try" -gt 1 ] && { open_overview "$_try" || note "the overview was not on the glass for swipe $_try"; sleep 1; }
+        # the card sits right of centre on this launcher; later tries move left in case it is not
+        case "$_try" in
+          1|2) X=$(( W * 72 / 100 )) ;;
+          *)   X=$(( W * 58 / 100 )) ;;
+        esac
+        adb shell input swipe "$X" "$FROM" "$X" "$TO" 250 >/dev/null 2>&1 || true
+        sleep 2
+        adb shell dumpsys activity recents > "ev/recents-after-$_try.txt" 2>/dev/null || true
+        adb shell dumpsys activity activities > "ev/activities-after-$_try.txt" 2>/dev/null || true
+        STILL=$(bash nur-android-gate/recents-id.sh hits "$TASKID" "ev/recents-after-$_try.txt" "ev/activities-after-$_try.txt" 2>/dev/null || echo unread)
+        TOTAL="${STILL:-unread}"
+        note "after swipe $_try from x=$X: task $TASKID is named on $TOTAL line(s) across both dumps"
+        if [ "$TOTAL" = "0" ]; then GONE=1; break; fi
+      done
+    else
+      unmeasured "the overview could not be opened on this image (three ways tried, and the run's own dumps show no 'Clear all' control), so closing the app from recents was not measured; what follows is a reopen after a force-stop"
+      WEAKER=1; GONE=1
+      adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
       sleep 2
-      adb shell dumpsys activity recents > "ev/recents-after-$_try.txt" 2>/dev/null || true
-      adb shell dumpsys activity activities > "ev/activities-after-$_try.txt" 2>/dev/null || true
-      STILL=$(bash nur-android-gate/recents-id.sh hits "$TASKID" "ev/recents-after-$_try.txt" "ev/activities-after-$_try.txt" 2>/dev/null || echo unread)
-      TOTAL="${STILL:-unread}"
-      note "after swipe $_try: task $TASKID is named on $TOTAL line(s) across both dumps"
-      if [ "$TOTAL" = "0" ]; then GONE=1; break; fi
-      FROM=$(( FROM - 150 )); TO=$(( TO - 60 ))
-    done
+    fi
   fi
   if [ -z "$GONE" ]; then
     # The swipe could not be proved, so the faithful test is not available. Killing the process is
