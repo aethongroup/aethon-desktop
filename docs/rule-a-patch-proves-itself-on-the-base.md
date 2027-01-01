@@ -58,3 +58,12 @@ editor inserted at the caret instead of replacing, and it caught that by reading
 
 Reading the pending diff before committing is worth doing and is not proof - it renders context lines, not bytes. Blob
 equality against `origin/main` is proof, and it catches a caret insert, a truncation and a stale base in one check.
+
+## A missing description is not a filename
+
+Written 2027-01-01, the same day a patch that arrived as a plain `.diff` with no Subject header landed on main with the subject
+`land patch-record-judged-by-bytes-33e6127-6d727acd.diff` - the transport's name for the patch rather than a description of the
+work, and now part of the history for good. Same shape as a missing date filled with zero and a missing measurement read as a
+pass: a component answering with the thing it happens to have instead of the thing it was asked. The landing route now refuses a
+patch with no Subject header and no message passed, before it writes anything, and a landed subject is repaired by a follow-up
+commit that says what the commit carried - history is repaired forward, never rewritten.
