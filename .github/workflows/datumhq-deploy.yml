@@ -96,6 +96,24 @@ jobs:
       # wall on the same code - it is a lag, not flakiness, and it is why the read-back below asks for the
       # BUILD ID rather than for a commit. GITHUB_TOKEN is exported because two of its gates read the published releases
       # and answer COULD-NOT-RUN without it - which is a refusal, not a pass.
+      # WHAT THE HOST SERVED BEFORE THIS RUN TOUCHED IT. The readback below asks whether the build that
+      # landed is this run's. It cannot ask whether the STAMP went backwards, because by the time it runs
+      # the answer is this run's own work - so the value it has to be compared against is read here, before
+      # the upload, and nowhere else. An unreadable host is written down as unreadable: the readback then
+      # says the comparison was not made, rather than reporting a pass it did not measure.
+      - name: What the host serves before this upload
+        id: before
+        run: |
+          set -e
+          doc=$(curl -fsSL -m 20 "https://datumhq.pages.dev/version.json?cb=$(date +%s)" 2>/dev/null || true)
+          prev=$(printf '%s' "$doc" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("commit_at",""))' 2>/dev/null || true)
+          echo "prev_stamp=$prev" >> "$GITHUB_OUTPUT"
+          if [ -z "$prev" ]; then
+            echo "STAMP-BEFORE: the host served no readable commit_at before this upload, so whether this run's stamp moves backwards cannot be compared"
+          else
+            echo "STAMP-BEFORE: the host served commit_at $prev before this upload"
+          fi
+
       - name: Deploy, with the site's own gates in front of the upload
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -150,6 +168,66 @@ jobs:
             elapsed=$(( $(date +%s) - START ))
             if [ "$got_build" = "$WANT_BUILD" ]; then
               if [ "$got_stamp" = "$WANT_STAMP" ]; then
+                # THE STAMP IS A THIRD FIELD, AND UNTIL NOW NOTHING CHECKED IT. This step compared the build
+                # id and the source_commit - the two fields either side of the stamp - so on 2027-01-01 a
+                # build went out whose commit_at read 2022-01-01T05:00:00.000Z, five years before the build
+                # that carried it, and every comparison built on that stamp quietly stopped meaning
+                # anything while this step said PASS. A gate with a hole exactly where the thing it guards
+                # lives is worse than no gate, because the green is read as evidence.
+                #
+                # THREE REFUSALS, EACH WITH ITS OWN SENTENCE, because they are three different defects and
+                # one sentence for all three would send the next reader to the wrong place:
+                #   UNPARSEABLE - the stamp is not a timestamp at all;
+                #   BACKWARDS   - the stamp is older than the one the host served before this upload;
+                #   IMPLAUSIBLE - the stamp is more than a day from this same document's pins_at, which the
+                #                 build itself wrote when it read the feed. The document therefore contains
+                #                 the evidence that its own stamp is wrong, which is the cheapest kind of
+                #                 contradiction to check.
+                # A stamp that cannot be compared is reported as not compared, never as a pass: when the
+                # host served nothing readable before this upload there is no previous value, and saying so
+                # is the only honest thing to print.
+                pub=$(printf '%s' "$doc" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("commit_at",""))' 2>/dev/null || true)
+                pins=$(printf '%s' "$doc" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("pins_at",""))' 2>/dev/null || true)
+                prev="${{ steps.before.outputs.prev_stamp }}"
+                verdict=$(python3 -c 'import sys,datetime
+                def parse(s):
+                    try: return datetime.datetime.fromisoformat(s.replace("Z","+00:00")) if s else None
+                    except Exception: return None
+                pub,pins,prev=sys.argv[1:4]
+                p=parse(pub)
+                if p is None: print("UNPARSEABLE"); raise SystemExit(0)
+                out=[]
+                q=parse(prev)
+                if q is not None and p<q: out.append("BACKWARDS")
+                r=parse(pins)
+                if r is not None and abs((p-r).total_seconds())>86400: out.append("IMPLAUSIBLE")
+                print(",".join(out) if out else "OK")' "$pub" "$pins" "$prev" 2>/dev/null || echo UNPARSEABLE)
+                case "$verdict" in
+                  OK)
+                    if [ -z "$prev" ]; then
+                      echo "STAMP: not compared - the host served no readable commit_at before this upload, so only the document's own pins_at ($pins) could be checked against the stamp $pub"
+                    else
+                      echo "STAMP: $pub is not older than the $prev the host served before this upload, and sits within a day of the build's own pins_at $pins"
+                    fi
+                    ;;
+                  UNPARSEABLE)
+                    echo "RED: the host publishes commit_at '$pub', which is not a timestamp. A stamp nobody can parse is not a stamp: every comparison built on it keeps the shape of a check and loses its meaning."
+                    exit 1
+                    ;;
+                  # A stamp that contradicts its own document is the sharper finding, so it is reported first and
+                  # the backwards fact is added to it rather than replacing it: on 2027-01-01 the published stamp
+                  # was 2022-01-01T05:00:00.000Z, five years behind the build's own pins_at AND behind the build
+                  # served before it, and one sentence naming both is what the next reader needs.
+                  *IMPLAUSIBLE*)
+                    echo "RED: the host publishes commit_at $pub while this same document's pins_at says $pins. The build wrote both, so a gap of more than a day between them is the document contradicting itself - and a stamp that disagrees with its own document cannot be compared with any other."
+                    case "$verdict" in *BACKWARDS*) echo "     It is also older than the $prev the host served before this upload, so the stamp moved backwards as well as out of step with its own build." ;; esac
+                    exit 1
+                    ;;
+                  *BACKWARDS*)
+                    echo "RED: the host publishes commit_at $pub, older than the $prev it served before this upload. The build is live and its stamp has moved backwards, so nothing measured against the old stamp can be compared with anything measured against this one."
+                    exit 1
+                    ;;
+                esac
                 echo "PASS: datumhq serves build $got_build with source_commit $got_stamp, read ${elapsed}s after the upload"
                 printf '%s\n' "$doc"
                 exit 0
