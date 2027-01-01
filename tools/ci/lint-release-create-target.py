@@ -82,6 +82,37 @@ def sites(paths):
     return out
 
 
+RETIRED = os.path.join(HERE, 'retired-workflows.json')
+
+
+def publishable_on_its_own(relpath):
+    """True when this workflow can run without a person dispatching it.
+
+    THE DEBT LIST WAS WRITTEN WHEN MISSING A TARGET WAS HARMLESS. Since 2027-01-01 tools/release/provenance-step.sh
+    refuses an object whose target is not a commit the run publishes, so every baseline entry is a publish step
+    that will refuse. That is fine for a retired one-off nobody dispatches and it is a future red run for anything
+    with a push, a schedule, a pull_request or a workflow_run trigger. A record that outlives the reason it was
+    made is the shape this repository keeps paying for, so the exemption is checked against the trigger.
+    """
+    import re
+    path = os.path.join(ROOT, relpath)
+    if not os.path.exists(path):
+        return False
+    try:
+        text = open(path, encoding='utf-8').read()
+    except OSError:
+        return True
+    m = re.search(r'^on:\n(.*?)(?=^\S)', text, re.S | re.M)
+    block = m.group(1) if m else ''
+    if re.search(r'^\s*(push|pull_request|pull_request_target|schedule|repository_dispatch|workflow_run|release):',
+                 block, re.M):
+        return True
+    # An inline trigger list, "on: [push, workflow_dispatch]".
+    first = text.split('\n', 1)[0] if text else ''
+    if re.search(r'^on:\s*\[', text, re.M) and 'workflow_dispatch' not in first:
+        return True
+    return False
+
 def workflow_files():
     return sorted(glob.glob(os.path.join(ROOT, '.github/workflows/*.yml'))
                   + glob.glob(os.path.join(ROOT, '.github/actions/*/action.yml')))
@@ -104,8 +135,23 @@ def main(argv):
     for f in new:
         print('%s: gh release create without --target, so the tag lands on the default branch HEAD rather '
               'than the commit this job built' % f)
-    print('%d site(s) without --target, %d known, %d new, %d stale'
-          % (len(found), len(known & set(found)), len(new), len(gone)))
+    # A BASELINE LINE THAT CAN PUBLISH ON ITS OWN IS NOT DEBT, IT IS A RED RUN SCHEDULED FOR LATER.
+    live = []
+    for f in sorted(known & set(found)):
+        rel = f.split(': ', 1)[0]
+        if publishable_on_its_own(rel):
+            live.append(f)
+    for f in live:
+        print('LIVE: %s is carried as recorded debt, but its workflow has a trigger that runs it without a '
+              'person dispatching it - since provenance refuses an object that is not this build\'s, this site '
+              'is a publish step that will refuse. Give it --target, or retire the workflow, and take the line '
+              'out of the baseline' % f)
+    print('%d site(s) without --target, %d known, %d new, %d stale, %d live'
+          % (len(found), len(known & set(found)), len(new), len(gone), len(live)))
+    if live:
+        print('FAIL: %d baseline line(s) name no target and belong to a workflow that can publish on its own'
+              % len(live))
+        return 1
     if new or gone:
         print('FAIL: %d new site(s) name no target and %d baseline line(s) are stale' % (len(new), len(gone)))
         return 1
