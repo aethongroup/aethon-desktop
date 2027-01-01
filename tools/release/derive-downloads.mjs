@@ -3857,6 +3857,16 @@ async function tagInListing(repo, tag) {
   }
 }
 if (WITHDRAWN.length) console.log(`withdrawn this generation: ${WITHDRAWN.length} row(s) - ${WITHDRAWN.map((w) => w.product + '/' + w.os + ' ' + w.tag).join(', ')}`);
+
+/* TEMPORARY INSTRUMENT 2027-01-01 (second): the majlis/android row at every stage that can rewrite it.
+   Printed as a workflow annotation so it survives a succeeding step. Removed once it has answered. */
+const ROWTRACE = (stage) => {
+  const r = ((((typeof resolved !== 'undefined' && resolved) || {}).majlis || {}).android) || null;
+  const body = r ? { version: r.version || null, tag: r.tag || null, ok: !!r.ok, why: r.why || null,
+    stale: !!r.stale, keptFrom: (r.stale && r.stale.keptFrom) || null, regression: !!r.regression } : null;
+  console.log('::warning title=ROWTRACE majlis/android ' + stage + '::' + JSON.stringify(body));
+};
+ROWTRACE('after the withdrawn-tag pass');
 /* A declared reason wins over a resolved row, and it has to happen here: everything downstream reads
    `resolved` - the link check, the page, the checksum table and the _redirects rules - so marking a
    withdrawn cell "no build" once, before any of them, is the only way all of them agree. That is what
@@ -3955,6 +3965,7 @@ if (orderReport && orderReport.replaced.length) {
   }
 }
 
+ROWTRACE('after the availability/declaration pass');
 // ---- the web line --------------------------------------------------------------------------
 // A web release tag numbers a payload build (prism-web-v275), not the product. Read as a version it
 // put "Web 275" on a card next to "1.0.104" on the same product, which is a build counter wearing a
@@ -5092,6 +5103,7 @@ ${absentExplained.map(absenceSection).join('\n')}
 const quarantined = [];
 const RUN_ID = process.env.GITHUB_RUN_ID || null;
 function quarantine(product, os, verdict, detail, url) {
+  if (product === 'majlis' && os === 'android') console.log('::warning title=ROWTRACE majlis/android quarantine::' + JSON.stringify({ verdict, detail: String(detail).slice(0, 300) }));
   const prevRow = ((previousFeed && previousFeed.products && previousFeed.products[product]
     && previousFeed.products[product].platforms) || {})[os] || null;
   const foundBy = { run: RUN_ID, commit: COMMIT, generator: GENERATOR };
@@ -5513,6 +5525,7 @@ function carryForwardRows() {
 }
 const carriedRowCount = carryForwardRows();
 
+  ROWTRACE('after the router-agreement pass');
   await probeRouterAtGeneration();
 /* ONE CLAIM ABOUT THE ROUTER ON ONE PAGE, AND IT IS THE ONE THIS RUN MEASURED. The page carried two until
    2026-12-23 - a hidden alarm div and a "it answered when this page was generated" line - and a browser
@@ -8370,6 +8383,7 @@ if (ASSETS_OUT) {
        the artifact; both write the same body now. */
     addAliasRows();
     attachRetiredRecord(parity, all);
+    ROWTRACE('at the write');
     writeFileSync(join(OUT, 'versions.json'), JSON.stringify(versionsPayload(), null, 2) + '\n');
 
     /* THE REFUSAL IS NOT MADE HERE ANY MORE. It was, and that made it a property of this branch: the deploy
