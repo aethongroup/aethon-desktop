@@ -11,6 +11,16 @@ name: Land a file (patch, proved both ways)
 # directions: a patch that does not apply stops before the commit, and a sha that does not match the
 # patched file stops before the commit. What it adds is the one thing the editor could not give - a
 # readable answer about what was written.
+#
+# TWO THINGS THIS ROUTE DOES NOT DO, both learned the hard way.
+# 1. A commit made with the job's own GITHUB_TOKEN starts no workflow. GitHub suppresses the events a
+#    workflow's own token would raise, so landing a file that another workflow reacts to leaves that
+#    workflow unrun until something else pushes to main. The commit is real and the file is on main; what
+#    is missing is the run. A landing that needs a run behind it says so, and the run is dispatched.
+# 2. It is not the only way to write a file, and it should not be the first choice for a small one. The
+#    web editor writes a NEW file correctly because a new file starts empty; what it cannot do is replace
+#    a large existing file, because it renders only the visible window. Use the editor for a new small
+#    file, and this route for anything it would have to rewrite.
 on:
   workflow_dispatch:
     inputs:
