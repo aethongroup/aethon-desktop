@@ -188,7 +188,7 @@ jobs:
             # submit control is pressed by one of its likely names; if none is there, the label list is printed
             # and the run says so rather than tapping a coordinate.
             say_screen "the door"
-            tap_any "name field" "field:name" || true
+            tap_any "name field" "الاسم" "Name" "field:name" || true
             adb shell input text "saeed"
             # THE KEYBOARD IS PUT AWAY WITHOUT LEAVING THE APP. The first run pressed back here and the app
             # went to the launcher - the dumps after it read "Search|Gallery|Home|Phone|..." - so every frame
@@ -196,7 +196,7 @@ jobs:
             adb shell input keyevent 111
             sleep 1
             say_screen "the door, name typed"
-            tap_any "pin field" "field:pin" || true
+            tap_any "pin field" "PIN" "field:pin" || true
             adb shell input text "1234" || true
             adb shell input keyevent 111
             sleep 1

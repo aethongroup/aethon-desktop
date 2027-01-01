@@ -358,6 +358,7 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         watchAccessibility();
+        keepTreeWarm(web);
         web.loadUrl("http://127.0.0.1:" + port + path);
         /* Did this launch follow an update? Asked after the page is handed its URL, so the notice lands
            over a page that is on its way, and answered from the installed package rather than from a
@@ -1071,6 +1072,83 @@ public class MainActivity extends Activity {
     /* AND WHEN THE CLIENT ARRIVES LATER, THE PAGE IS TOLD THEN. This is the path a launch-time dump takes: the
        page finishes loading while nothing is watching, the service connects a moment later, and the tree that
        was never built is never asked for. The listener is the one place that can see that happen. */
+    /* THE TREE IS LET GO BETWEEN CLIENTS, SO IT IS ASKED FOR ON A CLOCK AND SAID OUT LOUD.
+       Measured 2027-01-01 on the shipped 1.5.355, run 53208946398: the door's dump at 22:28 carried the whole
+       page - the note, the button, the credit line, the licence - and every dump from 22:32 to 22:44, on the
+       same screen with the same pixels (the frames prove the pixels never moved), carried one string: the app's
+       own header. Nothing between those moments asked the view for its tree again. The page-finish nudge had
+       been spent, and the client-state listener above never fired, because a uiautomator dump connects without
+       switching the manager's own state. So chromium let the tree go, and the client that arrived afterwards
+       found a WebView with no children - which is a reader seeing the app's name and nothing else, and is
+       exactly what a screen reader would have seen too.
+       So the ask is on a clock rather than once, and the tree chromium builds is written to logcat BY CONTENT:
+       a run can then read whether the page reached the tree instead of inferring it from a non-null provider. */
+    private void keepTreeWarm(final WebView v) {
+        final android.os.Handler h = new android.os.Handler(getMainLooper());
+        h.postDelayed(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (v.isAttachedToWindow() && v.isShown()) {
+                        v.sendAccessibilityEvent(
+                                android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+                        reportTree(v);
+                    }
+                } catch (Throwable t) {
+                    android.util.Log.w("AlHayatA11y", "warm tick failed: " + t);
+                }
+                h.postDelayed(this, 1200);
+            }
+        }, 1200);
+    }
+
+    /* WHAT THE TREE CARRIES, IN WORDS. A provider that exists and a provider that carries the page look the
+       same to every check this app had, and only the second one is the fix. The count and the first strings
+       are the difference, and they are printed when they change rather than every tick. */
+    private String lastTreeReport = "";
+    private void reportTree(final WebView v) {
+        v.postDelayed(new Runnable() {
+            @Override public void run() {
+                String s;
+                try {
+                    android.view.accessibility.AccessibilityNodeProvider p = v.getAccessibilityNodeProvider();
+                    if (p == null) {
+                        s = "no provider";
+                    } else {
+                        android.view.accessibility.AccessibilityNodeInfo r = p.createAccessibilityNodeInfo(
+                                android.view.accessibility.AccessibilityNodeProvider.HOST_VIEW_ID);
+                        if (r == null) {
+                            s = "provider with no root";
+                        } else {
+                            int n = r.getChildCount();
+                            StringBuilder sb = new StringBuilder(n + " children");
+                            for (int i = 0; i < n && i < 12; i++) {
+                                android.view.accessibility.AccessibilityNodeInfo c = null;
+                                try {
+                                    c = (android.os.Build.VERSION.SDK_INT >= 26)
+                                            ? p.createAccessibilityNodeInfo(r.getChildId(i))
+                                            : r.getChild(i);
+                                } catch (Throwable ignored) { }
+                                if (c == null) continue;
+                                CharSequence t = c.getText() != null ? c.getText() : c.getContentDescription();
+                                if (t != null && t.length() > 0) {
+                                    String one = t.toString().replace('\n', ' ');
+                                    sb.append(" | ").append(one.length() > 28 ? one.substring(0, 28) : one);
+                                }
+                            }
+                            s = sb.toString();
+                        }
+                    }
+                } catch (Throwable t) {
+                    s = "unreadable: " + t;
+                }
+                if (!s.equals(lastTreeReport)) {
+                    lastTreeReport = s;
+                    android.util.Log.i("AlHayatA11y", "the tree the page built: " + s);
+                }
+            }
+        }, 250);
+    }
+
     private void watchAccessibility() {
         try {
             final android.view.accessibility.AccessibilityManager am =

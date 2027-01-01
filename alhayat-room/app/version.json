@@ -1,10 +1,10 @@
 {
-  "version": "1.5.355",
-  "webVersion": "1.5.355",
-  "date": "2027-01-01",
+  "version": "1.5.356",
+  "webVersion": "1.5.356",
+  "date": "2027-01-02",
   "notes": {
-    "ar": "التنظيم بقى زي ما طلبته: تقدمك بقى جوّه كل مادة - زرار في راس صفحة المادة بالنتيجة بتاعتها، بيفتح تقدم المادة نفسها بس. والأدوات بقت جوّه الكود - زرار في شريط المحرّر بيفتح مكتبة الأدوات فوق مساحة الكود. وشريط تحت بقى خمس خانات: الغرفة، المواد، الكود، المكتبة، الإعدادات.",
-    "en": "The nesting is the one he asked for: progress lives inside each subject - a control in the subject's header carrying that subject's own percentage, opening that subject's progress alone - and the tools live inside the code screen, a control in the editor's toolbar that opens the library over the code area. The bar carries five destinations again: room, subjects, code, library, settings."
+    "ar": "قارئ الشاشة بقى يقرا الصفحة. اللي بيقرا البرنامج بصوت - أو بيقراه من بره - كان بيسمع اسم البرنامج وبس؛ دلوقتي الشاشة اللي قدامك بتوصل له كاملة، وخانة الاسم وخانة الـ PIN بقى لكل واحدة اسمها.",
+    "en": "A screen reader now reads the page. Before this, the accessibility tree carried the app's own header and nothing from inside the page - the subjects, the code, the room were invisible to TalkBack and to anything reading the app from outside. The page now reaches the tree, and the door's two fields each carry their own name."
   },
   "id_def": 4
 }

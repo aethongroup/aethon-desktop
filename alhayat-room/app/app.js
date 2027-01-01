@@ -1998,7 +1998,7 @@ function exerciseHtml(lessonId, e, i, done) {
       <div class="why" ${done ? "" : "hidden"}><b style="color:var(--accent)">${t("correct")}</b> — ${tt(e.why)}</div></div>`;
   }
   return `<div class="exq" data-ex="${lessonId}:${i}">${head}
-    <div class="fill"><input data-fill placeholder="${t("your_answer")}" ${done ? "disabled" : ""}><button data-check>${t("check")}</button></div>
+    <div class="fill"><input data-fill placeholder="${t("your_answer")}" aria-label="${escA(t("your_answer"))}" ${done ? "disabled" : ""}><button data-check>${t("check")}</button></div>
     <div class="why" ${done ? "" : "hidden"}><b style="color:var(--accent)">${t("correct")}</b> — ${tt(e.why)}</div></div>`;
 }
 
@@ -2282,8 +2282,8 @@ function viewWelcome() {
       <div class="hero-main">
         <div class="hero-k">${t("enter_k")}</div>
         <div class="card wel-card">
-          <input id="nameIn" class="namein" placeholder="${t("name_ph")}" maxlength="40" autocomplete="username">
-          <input id="pinIn" class="namein" placeholder="${t("pin_ph")}" inputmode="numeric" maxlength="8" autocomplete="current-password">
+          <input id="nameIn" class="namein" placeholder="${t("name_ph")}" aria-label="${escA(t("name_label"))}" maxlength="40" autocomplete="username">
+          <input id="pinIn" class="namein" placeholder="${t("pin_ph")}" aria-label="${escA(t("pin_label"))}" inputmode="numeric" maxlength="8" autocomplete="current-password">
           <div class="why" id="nameErr" hidden></div>
           <button class="btn" id="nameBtn">${t("enter")}</button>
         </div>
