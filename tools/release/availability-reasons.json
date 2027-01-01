@@ -14,6 +14,7 @@
  "measured": "2026-12-15",
  "source": "platform-availability-decisions. This table holds 31 cells, and its provenance is not one date: alhayat-room's seven and STASH's six were re-measured on 2026-12-15 at 22:28Z against the live router (/version/<product>/<os> on aethon-dl.aethongroup.workers.dev), which is why the room's seven were removed and STASH's six were kept; every other cell still carries the 2026-12-11 measurement against the feed snapshot of 2026-12-11T01:34:40.799Z and has not been checked since. The per-product note says which is which: a product listed in _remeasured was checked tonight, and anything absent from it is 2026-12-11 evidence.",
  "_note_declared_dates": "EVERY missing_build CELL CARRIES THE DATE ITS CLAIM WAS ESTABLISHED, in declared, because the fourteen-day rule is a rule only if it can be computed from this file. The rule: a missing_build older than fourteen days is a printed finding rather than a silent declaration. It keys on the date the CLAIM was measured, never on the date the sentence was typed - a sentence copied yesterday from an 11 December measurement is twenty days old, and keying on authorship would let a copy reset the clock. How each date below was derived, so a reader can check it rather than trust it: stash.windows, stash.mac and stash.mac-intel carry 2026-12-15, the date this file records those cells being re-measured against the live router; maktab-library.mac and mac-intel carry 2026-12-27, the day maktab-library-desktop-v1.0.1 - the release their sentence describes - was published, and the day the entries were written; cortex-full five cells carry 2026-12-19, the day those entries were first written, because nothing records a later measurement of them and the blanket 2026-12-11 snapshot in source cannot date a sentence that did not exist then; ferry.mac and mac-intel carry 2026-12-31, the day this entry was re-measured and its citation moved off a github.com URL onto the route the generation can read. A missing_build cell with no declared date is UNKNOWN: check-availability-declarations.mjs prints unknowns in their own list, never counts them as fresh, and fails rather than let one pass silently. The older fields measured, source and _remeasured are unchanged and still read - declared adds a per-cell date, it does not replace them.",
+ "_note_age_limits": "EVERY DECLARATION IS DATED AND EVERY DATE IS READ, from 2027-01-01. declared is not only on missing_build: every cell of every kind carries it, because a date nobody reads is not a revisit, and a kind nobody ages is the defect this file keeps re-learning. The limits are per kind, in check-availability-declarations.mjs AGE_LIMITS, with the reason for each number written beside it: missing_build 14 days (a build can appear any day), gap 60 (a gap closes when a lane schedules a leg, which is a planning event - the oldest gaps here, hub 2026-12-17 and datum-tv 2026-12-16, had stood a fortnight with nothing moving), product_decision 180 (a decision about what the product is changes when the product changes, not when a release ships), release_policy 90 (a prerelease policy ends the day a stable release ships). A kind with no limit FAILS the run as UNAGED. HOW EACH DATE WAS DERIVED, so a reader can check it rather than trust it: the file records some measurement dates and those are used first - hub 2026-12-17 and datum-tv 2026-12-16 from their own _note, alhayat-room web and STASH web from the 2026-12-15T22:28Z re-measurement, STASH linux and linux-deb from the 2026-12-24 decision, cortex-full 2026-12-19 the day those five entries were written, maktab-library 2026-12-27 the day maktab-library-desktop-v1.0.1 published, ferry 2026-12-31 the day its citation moved to the route, orion-sim 2026-12-30 the day its four prereleases were measured, STASH windows/mac/mac-intel and almahdy mac/mac-intel 2027-01-01. Every cell with no recorded measurement of its own carries 2026-12-11, the feed snapshot this file's own head names as the measurement for everything it did not re-measure - NOT the date the line was last touched. REACH FOR THE FILE'S RECORDED MEASUREMENTS FIRST, NEVER FOR BLAME: git blame is not the instrument here, because nearly every cell reads 2026-12-28 - a restructure rewrote them all - so blame would have reset every clock in this file and looked like diligence while doing it. ONE CONSEQUENCE OF DATING BY MEASUREMENT RATHER THAN BY EDIT, stated here so nobody has to discover it on the day: the 24 product_decision cells that carry no recorded measurement of their own all carry 2026-12-11, so they come due together on 2027-06-10, as one cliff. The dates are true and must not be staggered to flatten the cliff - what the note buys is that whoever meets that morning knows the answer is ONE re-measurement pass over the file, twenty-four cells read against the router in a single sitting, rather than twenty-four separate edits. A cliff nobody saw coming gets ignored wholesale; a cliff with a note in it gets worked.",
  "products": {
   "ident": {
    "unavailable": {}
@@ -23,6 +24,7 @@
     "web": {
      "status": "not_available",
      "code": "served_at_its_own_site",
+     "declared": "2026-12-11",
      "kind": "product_decision",
      "reason": "CORTEX runs on its own site. There is no separate web package.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex/web",
@@ -35,6 +37,7 @@
     "web": {
      "status": "not_available",
      "code": "desktop_only",
+     "declared": "2026-12-11",
      "kind": "product_decision",
      "reason": "REDLINE is a PC overlay. There is no browser build.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/redline/web",
@@ -47,6 +50,7 @@
     "web": {
      "status": "not_available",
      "code": "no_web_build",
+     "declared": "2027-01-01",
      "kind": "product_decision",
      "reason": "The yard app is a phone app and a desktop app. There is no browser version to download, and that is the product rather than a missing release.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/almahdy/web",
@@ -81,6 +85,7 @@
     "web": {
      "status": "not_available",
      "code": "no_web_package",
+     "declared": "2026-12-15",
      "kind": "product_decision",
      "reason": "STASH ships as an Android app. There is no browser build to download, and that is the product rather than a missing release.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/stash/web"
@@ -99,6 +104,7 @@
     "linux": {
      "status": "not_available",
      "code": "native_ui_rewrite",
+     "declared": "2026-12-24",
      "kind": "product_decision",
      "reason": "STASH is a native Android UI over an embedded Python runtime. A desktop build would be a rewrite rather than a port, so it is not part of this product - the absence is the decision, not a queue.",
      "reason_source": "decision, 2026-12-24: this is not a gap and not a build that is late; the platform is not part of the product",
@@ -108,6 +114,7 @@
     "linux-deb": {
      "status": "not_available",
      "code": "native_ui_rewrite",
+     "declared": "2026-12-24",
      "kind": "product_decision",
      "reason": "STASH is a native Android UI over an embedded Python runtime. A desktop build would be a rewrite rather than a port, so it is not part of this product - the absence is the decision, not a queue.",
      "reason_source": "decision, 2026-12-24: this is not a gap and not a build that is late; the platform is not part of the product",
@@ -143,6 +150,7 @@
     "web": {
      "status": "not_available",
      "code": "served_at_its_own_site",
+     "declared": "2026-12-11",
      "kind": "product_decision",
      "reason": "Nur runs on its own site. There is no separate web package.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/nur/web",
@@ -155,6 +163,7 @@
     "web": {
      "status": "not_available",
      "code": "served_at_its_own_site",
+     "declared": "2026-12-11",
      "kind": "product_decision",
      "reason": "The Al-Hayat course runs on its own site. There is no separate web package.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat/web",
@@ -167,6 +176,7 @@
     "web": {
      "status": "not_available",
      "code": "simulator_only",
+     "declared": "2026-12-11",
      "kind": "product_decision",
      "reason": "ORION is an operating system. Its browser surface is a simulator preview, not a downloadable web build.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/orion/web",
@@ -179,6 +189,7 @@
     "web": {
      "status": "not_available",
      "code": "not_offered",
+     "declared": "2026-12-19",
      "kind": "product_decision",
      "reason": "CORTEX Full is the notification-reading package: some countries block installing it from a browser, and plain CORTEX is the package that installs everywhere. So CORTEX Full is not offered as a web build by decision, not because one is owed - the browser install for CORTEX is the CORTEX web app at https://cortex-datum.pages.dev.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/cortex-full/web",
@@ -246,18 +257,21 @@
     "web": {
      "status": "not_available",
      "code": "prerelease_only",
+     "declared": "2026-12-30",
      "kind": "release_policy",
      "reason": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads."
     },
     "windows": {
      "status": "not_available",
      "code": "prerelease_only",
+     "declared": "2026-12-30",
      "kind": "release_policy",
      "reason": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads."
     },
     "linux": {
      "status": "not_available",
      "code": "web_surface_no_installer",
+     "declared": "2026-12-30",
      "kind": "product_decision",
      "reason": "ORION Simulator is a web surface with no installer to make: it exists to drive the device gate, and there is no desktop package to publish.",
      "reason_source": "decision, 2026-12-24: this is not a gap and not a build that is late; the platform is not part of the product",
@@ -266,6 +280,7 @@
     "linux-deb": {
      "status": "not_available",
      "code": "web_surface_no_installer",
+     "declared": "2026-12-30",
      "kind": "product_decision",
      "reason": "ORION Simulator is a web surface with no installer to make: it exists to drive the device gate, and there is no desktop package to publish.",
      "reason_source": "decision, 2026-12-24: this is not a gap and not a build that is late; the platform is not part of the product",
@@ -274,18 +289,21 @@
     "mac": {
      "status": "not_available",
      "code": "prerelease_only",
+     "declared": "2026-12-30",
      "kind": "release_policy",
      "reason": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads. Its releases carry one Windows program each and no macOS asset, so there would be nothing to offer here past that rule."
     },
     "mac-intel": {
      "status": "not_available",
      "code": "prerelease_only",
+     "declared": "2026-12-30",
      "kind": "release_policy",
      "reason": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads. Its releases carry one Windows program each and no macOS Intel asset, so there would be nothing to offer here past that rule."
     },
     "android": {
      "status": "not_available",
      "code": "prerelease_only",
+     "declared": "2026-12-30",
      "kind": "release_policy",
      "reason": "prerelease - not offered: every ORION Simulator release so far is a prerelease (orion-sim-v0.1.0, v0.2.0, v0.2.1, v0.3.4, measured 2026-12-30), and prereleases are not offered as downloads. Its releases carry one Windows program each and no Android asset, so there would be nothing to offer here past that rule."
     }
@@ -296,6 +314,7 @@
     "web": {
      "status": "not_available",
      "code": "not_available",
+     "declared": "2026-12-31",
      "kind": "product_decision",
      "reason": "FERRY has no web build: the page it serves runs on the phone itself.",
      "reason_source": "https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v3ef9d64",
@@ -334,6 +353,7 @@
     "web": {
      "status": "not_available",
      "code": "served_at_its_own_site",
+     "declared": "2026-12-15",
      "kind": "product_decision",
      "reason": "The room runs at https://alhayat-room.aethongroup.workers.dev and installs from there: the APK is a Trusted Web Activity that opens that page, so the browser install is the live app and there is no separate web package to download.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/alhayat-room/web",
@@ -347,6 +367,7 @@
     "mac": {
      "status": "not_published",
      "code": "no_mac_package",
+     "declared": "2026-12-17",
      "kind": "gap",
      "reason": "The hub publishes Linux and Windows packages. No macOS image has been built for it yet.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/mac",
@@ -357,6 +378,7 @@
     "mac-intel": {
      "status": "not_published",
      "code": "no_mac_package",
+     "declared": "2026-12-17",
      "kind": "gap",
      "reason": "The hub publishes Linux and Windows packages. No Intel macOS image has been built for it yet.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/mac-intel",
@@ -367,6 +389,7 @@
     "web": {
      "status": "not_available",
      "code": "desktop_only",
+     "declared": "2026-12-17",
      "kind": "product_decision",
      "reason": "The hub is a desktop program. There is no separate web package.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/hub/web",
@@ -380,6 +403,7 @@
     "windows": {
      "status": "not_published",
      "code": "no_windows_package",
+     "declared": "2026-12-16",
      "kind": "gap",
      "reason": "DATUM TV ships as a web app and an Android build. No Windows package has been published for it.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/windows",
@@ -390,6 +414,7 @@
     "linux": {
      "status": "not_available",
      "code": "television_app",
+     "declared": "2026-12-16",
      "kind": "product_decision",
      "reason": "DATUM TV is a television app. It ships as a web surface and an Android build for the TV, and a desktop package is not part of the product - so this is a decision rather than a build that is behind.",
      "reason_source": "decision, 2026-12-24: this is not a gap and not a build that is late; the platform is not part of the product",
@@ -399,6 +424,7 @@
     "linux-deb": {
      "status": "not_available",
      "code": "television_app",
+     "declared": "2026-12-16",
      "kind": "product_decision",
      "reason": "DATUM TV is a television app. It ships as a web surface and an Android build for the TV, and a desktop package is not part of the product - so this is a decision rather than a build that is behind.",
      "reason_source": "decision, 2026-12-24: this is not a gap and not a build that is late; the platform is not part of the product",
@@ -408,6 +434,7 @@
     "mac": {
      "status": "not_published",
      "code": "no_mac_package",
+     "declared": "2026-12-16",
      "kind": "gap",
      "reason": "No macOS image has been built for DATUM TV yet.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/mac",
@@ -418,6 +445,7 @@
     "mac-intel": {
      "status": "not_published",
      "code": "no_mac_package",
+     "declared": "2026-12-16",
      "kind": "gap",
      "reason": "No Intel macOS image has been built for DATUM TV yet.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/mac-intel",
@@ -428,6 +456,7 @@
     "web": {
      "status": "not_available",
      "code": "served_at_its_own_site",
+     "declared": "2026-12-16",
      "kind": "product_decision",
      "reason": "DATUM TV's web build is the app itself and it is served at https://datum-tv.pages.dev, which is where the browser opens it. The download router carries no separate web package for it.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/datum-tv/web",
@@ -440,6 +469,7 @@
     "web": {
      "status": "not_available",
      "code": "desktop_only",
+     "declared": "2026-12-11",
      "kind": "product_decision",
      "reason": "MAJLIS is a desktop application. There is no browser build of it; the rooms site is a separate product (majlis-rooms).",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/majlis/web",
@@ -452,6 +482,7 @@
     "web": {
      "status": "not_available",
      "code": "no_separate_web_package",
+     "declared": "2026-12-11",
      "kind": "product_decision",
      "reason": "ORBIT is the system's own shell; the browser surface at orion-2t5.pages.dev is a preview of the interface, and there is no separate web package to install.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/orbit/web",
@@ -486,6 +517,7 @@
     "web": {
      "status": "not_available",
      "code": "served_at_its_own_site",
+     "declared": "2026-12-27",
      "kind": "product_decision",
      "reason": "The library runs at its own page, https://maktab-library.pages.dev/. There is no separate web package to download.",
      "reason_source": "https://aethon-dl.aethongroup.workers.dev/version/maktab-library/web",
