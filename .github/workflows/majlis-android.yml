@@ -25,6 +25,10 @@ on:
         description: 'Publish when every gate passes. false builds and gates only.'
         required: false
         default: 'false'
+      plant_icon_difference:
+        description: 'Proof run only: paint one pixel in the committed icon set before the gate, so the gate must refuse. Never with publish=true - a planted run cannot publish.'
+        required: false
+        default: '0'
 
 permissions:
   contents: write
@@ -209,6 +213,64 @@ jobs:
             || { echo "FAIL: the APK's own badging does not say app.majlis at version ${{ inputs.version }}"; exit 1; }
           /tmp/android/android-14/apksigner verify --print-certs "${{ steps.build.outputs.apk }}" | head -3
           sha256sum "${{ steps.build.outputs.apk }}" | tee "${{ steps.build.outputs.apk }}.sha256"
+
+      # THE ICON GATE MAJLIS DID NOT HAVE. Every other product in the fleet carries this step; MAJLIS published
+      # 1.2.3 on 1 Jan with no comparison between the mark inside the APK and the mark in the tree, and the
+      # coverage table said so in a sentence that had gone stale ("the workflow has never run"). Modelled on the
+      # step that refuses in alhayat-room-android-publish.yml, including the two details that were learned the
+      # hard way there: the tool is proved with --self-test before it is trusted, and the exit code is read from
+      # a file rather than from a pipe into tee, because a brace group piped to tee is a subshell and its code
+      # never reaches the case.
+      - name: "The launcher icon inside the built APK is the product's mark ${{ inputs.plant_icon_difference == '1' && '(PLANTED PROOF RUN - a difference is expected, and this step is meant to fail)' || '(a difference fails this job, and so does a cut that could not measure)' }}"
+        id: icon_gate
+        if: always()
+        env:
+          PLANT: ${{ inputs.plant_icon_difference }}
+        shell: bash
+        run: |
+          set +e
+          apk="${{ steps.build.outputs.apk }}"
+          tree="$GITHUB_WORKSPACE/majlis-src"
+          if [ ! -f "$apk" ]; then
+            echo "COULD-NOT-RUN: $apk is not in this workspace, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error title=No built APK for this product::the icon in $apk was not measured"
+            exit 3
+          fi
+          if [ ! -d "$tree" ]; then
+            echo "COULD-NOT-RUN: $tree is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 3
+          fi
+          # A PLANTED RUN CANNOT PUBLISH. The plant paints a pixel in the tree, so the bytes it produced are not the
+          # product's mark; publishing them would ship a wrong icon. Both inputs are named in the refusal.
+          if [ "${PLANT:-}" = "1" ] && [ "${{ inputs.publish }}" = "true" ]; then
+            echo "FAIL: plant_icon_difference=1 and publish=true together - a planted run proves the gate refuses and must never publish the bytes it painted" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [ "${PLANT:-}" = "1" ]; then
+            bash "$GITHUB_WORKSPACE/tools/release/icon-plant.sh" --tree "$tree" --plant | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "${PIPESTATUS[0]}" = "0" ] || { echo "COULD-NOT-RUN: the plant could not be made, so the gate's ability to refuse a difference was not proved" | tee -a "$GITHUB_STEP_SUMMARY"; exit 3; }
+          fi
+          python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --self-test
+          ICON_OUT="$RUNNER_TEMP/icon-report.txt"
+          { echo "### Launcher icon in $apk"
+            echo "tree: $tree (named by this step, not discovered)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --apk "$apk" --tree "$tree" > "$ICON_OUT" 2>&1
+          ICON_RC=$?
+          tee -a "$GITHUB_STEP_SUMMARY" < "$ICON_OUT"
+          case "$ICON_RC" in
+            0) if [ "${PLANT:-}" = "1" ]; then
+                 echo "FAIL: a pixel was planted in the committed set and the comparison still said equal, so this check cannot see a difference it was given" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1
+               fi
+               echo "PASS: the launcher icon in $apk is the mark in $tree" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            1) if [ "${PLANT:-}" = "1" ]; then
+                 echo "FAIL (PLANTED, DELIBERATE): this run's own plant_icon_difference input painted one pixel in the committed icon set, and the comparison caught it. This red is the proof that the gate refuses a difference - it is not a defect in the product, the icons on main are untouched, and the publish step refuses a planted run." | tee -a "$GITHUB_STEP_SUMMARY"
+                 echo "::error title=Planted difference, deliberate red::the icon gate caught the one painted pixel, which is what this run was dispatched to prove"
+                 exit 1
+               fi
+               echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY"; exit 3 ;;
+          esac
 
       # THE HARNESS, FROM THIS RUN'S OWN COMMIT. .github/actions/android-emu copies harness/tools over tools/ and
       # refuses to run a checker it cannot vouch for, so the workspace that calls it has to carry harness/tools. Without
