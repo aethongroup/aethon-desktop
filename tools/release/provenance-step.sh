@@ -9,14 +9,26 @@
 #      instrument outage must not become an outage of its own; that produced a check that could not look and
 #      reported success, which is the fault this whole file exists to prevent. The only way to pass is to have
 #      made the comparison.
-#   5  THE RELEASE OBJECT PREDATES THIS RUN - something other than this run created it, and this run would
+#   5  THE RELEASE OBJECT IS NOT THIS BUILD'S. Four shapes, each with its own sentence: it targets another
+#      commit; it targets a BRANCH (a pointer with a history, never a commit this run can be checked against);
+#      it targets a commit that does not resolve in this repository at all; or it targets this commit but was
+#      created before that commit existed. The commit this run publishes is its own head, read from the event
+#      (or --commit, for a gate publishing another run's object) - never a branch and never a branch's history,
+#      because resolving one is how cortex-desktop-v5.162.45 came to name 2e8432b6, a sha that answers 422 "No
+#      commit found" in three repositories. A record naming a commit nobody can look up is worse than a missing
+#      record: a missing one makes you look.
+#
+#   5  (formerly) THE RELEASE OBJECT PREDATES THIS RUN - something other than this run created it, and this run would
 #      publish into it. That is a provenance hole, not a fact to record: the object's author is whatever
 #      credential made it, and nobody can say what else that credential can do. Measured 2026-12-28:
 #      alhayat-room-android-v1.5.322's object was created 05:45:42Z, five seconds before the push-triggered
 #      runs started and seven minutes before the run that filled it, by the shared PAT every lane holds. The
 #      row was printed and the job carried on, so the only reason anyone knows is that a human read the log.
 #      A re-run that legitimately publishes into an existing object says so with PROVENANCE_REUSE_OBJECT=1,
-#      and the row still prints - a declared reuse is a decision, an undeclared one is a hole.
+#      and the row still prints - a declared reuse is a decision, an undeclared one is a hole. Since 2027-01-01
+#      the declaration is honoured only when the object's target IS this build's commit: before that it skipped
+#      the verdict outright, so it accepted an object created for another commit, another version or another
+#      product's tag as long as the tag name matched.
 #   4  the check does not apply to this release at all (it carries no APK, and the check reads APK bytes) -
 #      publish, and say NOT APPLICABLE in the log. This is not a measurement that failed: a desktop release
 #      was never a thing this check could read, and calling that "unproven" put a false accusation on a
@@ -129,43 +141,42 @@ object_and_run_note() {
   # a matching target created long before the commit is still unexplained, and a fresh object pointing at another
   # commit is somebody else's build. The genuine unattributable-writer case still refuses, because it fails both.
   target=$("$GH_BIN" release view "$TAG" --repo "$REPO" --json targetCommitish --jq .targetCommitish 2>/dev/null || true)
-  # THE COMMIT THIS RUN PUBLISHES. The tag ref only exists once a release is published - a draft has no tag, and
-  # /releases/tags/<tag> answers 404 for one - so at the moment this runs the ref is usually absent and the
-  # commit this run is of is the tree it was created for: $GITHUB_SHA. Measured 2026-12-28, twice in one hour:
-  # reading the tag ref first and giving up when it 404'd is what made a draft this lane had created seconds
-  # earlier look foreign. A missing tag ref is not a missing object.
+  # THE COMMIT THIS RUN PUBLISHES IS ITS OWN HEAD, READ FROM THE EVENT. Not the tag ref, not the release body, and
+  # above all not a branch resolved through its history. Measured 2027-01-01: cortex-desktop-v5.162.45's object
+  # named 2e8432b69c82b964869b6ccaf56f23d3ac9d5b68, and that sha resolves in NO repository - aethon-desktop
+  # answers 422 "No commit found for SHA", and so do overdrive and prism. It was written down by this script: a
+  # branch target was resolved to whatever the branch pointed at just before the object was created, and a
+  # record naming a commit nobody can check is worse than a missing record, because a missing one makes you look.
+  # A gate must pass --commit for the commit it publishes for; a leg passes nothing and means its own head.
   runcommit=${COMMIT:-${GITHUB_SHA:-}}
-  tagcommit=$("$GH_BIN" api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || true)
-  case "${tagcommit:-}" in *[!0-9a-f]*|"") tagcommit="" ;; esac
-  commit=${tagcommit:-$runcommit}
-  case "${commit:-}" in *[!0-9a-f]*|"") commit="" ;; esac
-  # A DESKTOP RELEASE TARGETS A BRANCH, NOT A SHA (alhayat-room-desktop-v1.5.326 targets `main`). The commit such
-  # a release is of is the one its own body names, which is the fact a reader uses.
+  case "${runcommit:-}" in
+    *[!0-9a-f]*|"")
+      echo "THIS RUN CANNOT NAME ITS OWN HEAD: GITHUB_SHA is '${GITHUB_SHA:-empty}' and no --commit was given, so there is no commit this run could be publishing for and nothing was concluded about $TAG from a branch or a guess."
+      PREDATES=1
+      return 0 ;;
+  esac
+  commit=$runcommit
+  # A BRANCH IS NOT A COMMIT. An object that names one is not "old": it is an object whose build cannot be
+  # checked at all, because a branch is a pointer with a history and the history moves.
   case "${target:-}" in
     *[!0-9a-f]*|"")
-      bodycommit=$("$GH_BIN" release view "$TAG" --repo "$REPO" --json body --jq .body 2>/dev/null | grep -oE '[0-9a-f]{40}' | head -1 || true)
-      if [ -n "${bodycommit:-}" ]; then
-        target=$bodycommit
-      else
-        # A BRANCH TARGET WITH NO COMMIT IN ITS BODY, WHICH IS THE WEB SHAPE. prism-web-release creates the object
-        # with no --target, so GitHub records the default branch - "main" - and the body names the build, not a
-        # commit. A branch is not a missing answer: it is a pointer with a history, so ask what it pointed at when
-        # the object was created. Measured 2026-12-29: prism-web-v9667d51dc97b was created 23:31:47Z, the second
-        # commit d0848fa landed, and this guard refused the object its own push had reserved because the target
-        # read "main" - every legitimately pre-created web release was being refused by the check that protects it.
-        resolved=$("$GH_BIN" api "repos/$REPO/commits?sha=${target}&until=${created}&per_page=1" --jq '.[0].sha' 2>/dev/null || true)
-        case "${resolved:-}" in
-          *[!0-9a-f]*|"") : ;;
-          *) target=$resolved ;;
-        esac
-      fi
-      ;;
+      echo "RELEASE OBJECT NAMES A BRANCH, NOT A COMMIT: $TAG targets '${target:-nothing}', and a branch is a pointer with a history rather than a commit this run can be checked against. This run publishes $commit. Create the object with --target \"\$GITHUB_SHA\" so the tag names the commit it was built from, or delete the draft and let a leg that names its target create it."
+      PREDATES=1
+      return 0 ;;
   esac
+  # A COMMIT THAT DOES NOT RESOLVE IS NOT AN OLD OBJECT. The object points at something that is not a commit in
+  # this repository, so nothing about it can be established - not its age, not its author, not its build.
+  if ! "$GH_BIN" api "repos/$REPO/commits/$target" >/dev/null 2>&1; then
+    echo "RELEASE OBJECT NAMES A COMMIT THAT DOES NOT EXIST: $TAG targets $target, and repos/$REPO/commits/$target does not resolve. That is not an old object, it is an unverifiable one: the tag names a commit no reader can look up, so nothing about this release's provenance can be established. This run publishes $commit."
+    PREDATES=1
+    return 0
+  fi
   committime=""
   [ -n "$commit" ] && committime=$("$GH_BIN" api "repos/$REPO/commits/$commit" --jq .commit.committer.date 2>/dev/null || true)
   epoch() { epoch_iso "${1:-}"; }
   own=0
   if [ -n "$commit" ] && [ -n "${target:-}" ]; then case "$commit" in "$target"*) own=1 ;; esac; fi
+  OWN=$own
   fresh=0
   if [ -n "$committime" ]; then
     c=$(epoch "$created"); k=$(epoch "$committime")
@@ -197,9 +208,18 @@ object_and_run_note() {
 # into an object it means to reuse, which is legitimate and common - the row prints and the job carries on.
 predates_verdict() {
   [ "$PREDATES" = "1" ] || return 0
+  # A DECLARED REUSE IS ONLY A REUSE OF THIS BUILD'S OBJECT. Until 2027-01-01 the declaration skipped the verdict
+  # outright: the measurement above still ran, and its answer was thrown away, so a declared reuse accepted an
+  # object created for another commit, another version or another product's tag as long as the tag name matched.
+  # Reuse that accepts anything is not a weaker guard, it is no guard. So the declaration is honoured only when
+  # the object's target IS the commit this run publishes; anything else refuses and names the two commits.
   if [ "${PROVENANCE_REUSE_OBJECT:-}" = "1" ]; then
-    echo "RELEASE OBJECT REUSED BY DECLARATION: PROVENANCE_REUSE_OBJECT=1, so this run is publishing into an object it did not create on purpose."
-    return 0
+    if [ "${OWN:-0}" = "1" ]; then
+      echo "RELEASE OBJECT REUSED BY DECLARATION: PROVENANCE_REUSE_OBJECT=1 and the object's target is this build's commit ${commit:-unknown}, so this run is publishing into an object it did not create on purpose."
+      return 0
+    fi
+    echo "::error::RELEASE OBJECT IS NOT THIS BUILD'S: PROVENANCE_REUSE_OBJECT=1 was declared, but the object's target is ${target:-unreadable} and this run publishes ${commit:-unreadable}, so the declaration does not cover it. A declared reuse is a reuse of this build's object, not permission to publish into any object with the right name."
+    return 5
   fi
   echo "::error::RELEASE OBJECT IS NOT THIS BUILD'S: nothing in this run's own work accounts for $TAG, so this run would be publishing into an object it did not create and the credential that did cannot be read from here. Nothing is published by this step."
   return 5
@@ -365,7 +385,7 @@ G
   chmod +x "$d/gh-branch"
 
   # 1. this build's own pre-created object: green, and it says which object it decided that about
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-ownpush" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  out=$(CAPTURE="$cap" GITHUB_SHA="$C40" GH_TOKEN=stub PROVENANCE_GH="$d/gh-ownpush" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: an object created by this build's own push was refused (rc=$rc) - that is the 1.5.326 shape, and it shipped a release with no body"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'RELEASE OBJECT CREATED BY THIS BUILD' || { echo "self-test FAILED: the own-push case did not say what it decided and why"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT' && { echo "self-test FAILED: the own-push case printed the refusal row as well"; fails=$((fails+1)); }
@@ -385,10 +405,15 @@ G
   out=$(CAPTURE="$cap" GITHUB_SHA="$C41" GH_TOKEN=stub PROVENANCE_GH="$d/gh-draft" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52267037130 "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 5 ] || { echo "self-test FAILED: without --commit, a harness commit that is not the object's was accepted (rc=$rc) - the flag must be what changes the answer"; fails=$((fails+1)); }
 
-  # 1c. A DESKTOP OBJECT TARGETS A BRANCH. Its commit is the one its body names, and the same rule applies.
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-branch" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52256618406 "$0" t-v1 --repo x/y 2>&1); rc=$?
-  [ $rc -eq 0 ] || { echo "self-test FAILED: a desktop object targeting a branch was refused (rc=$rc) - every desktop release targets a branch"; fails=$((fails+1)); }
-  printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT' && { echo "self-test FAILED: the branch-target case printed a refusal row"; fails=$((fails+1)); }
+  # 1c. A DESKTOP OBJECT THAT TARGETS A BRANCH IS NOW A REFUSAL, and that is a deliberate change of answer.
+  # Until 2027-01-01 this case passed: the branch was resolved to the commit it pointed at when the object was
+  # created, which is how an object came to name 2e8432b6 - a sha that resolves in no repository at all. A
+  # branch is a pointer with a history, and a record built on it can name a commit nobody can look up. The
+  # refusal says what to do instead: create with --target "$GITHUB_SHA".
+  out=$(CAPTURE="$cap" GITHUB_SHA="$C40" GH_TOKEN=stub PROVENANCE_GH="$d/gh-branch" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52256618406 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 5 ] || { echo "self-test FAILED: an object targeting a branch was accepted (rc=$rc) - a branch is not a commit, and resolving one is how an uncheckable sha got written down"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RELEASE OBJECT NAMES A BRANCH, NOT A COMMIT' || { echo "self-test FAILED: the branch refusal does not say the target is a branch"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'Create the object with --target' || { echo "self-test FAILED: the branch refusal does not say how to fix it"; fails=$((fails+1)); }
 
   # 1d. A WEB OBJECT TARGETS A BRANCH AND ITS BODY NAMES NO COMMIT, which is what prism-web-release creates.
   # The branch is resolved to the commit it pointed at when the object was created: here, this run's own commit.
@@ -409,8 +434,8 @@ G
   chmod +x "$d/gh-webbranch"
   : > "$cap"
   out=$(CAPTURE="$cap" GITHUB_SHA="$C40" GH_TOKEN=stub PROVENANCE_GH="$d/gh-webbranch" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52408419768 "$0" t-v1 --repo x/y 2>&1); rc=$?
-  [ $rc -eq 0 ] || { echo "self-test FAILED: a branch target that resolved to this run's own commit was refused (rc=$rc) - that is the prism-web-v9667d51dc97b shape"; fails=$((fails+1)); }
-  printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT' && { echo "self-test FAILED: the web branch case printed a refusal row"; fails=$((fails+1)); }
+  [ $rc -eq 5 ] || { echo "self-test FAILED: a web object targeting a branch was accepted (rc=$rc) - the branch resolution that used to pass this case is the defect it encoded"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RELEASE OBJECT NAMES A BRANCH, NOT A COMMIT' || { echo "self-test FAILED: the web branch case does not say the target is a branch"; fails=$((fails+1)); }
 
   # 1e. and the same shape resolving to ANOTHER commit is still refused: a branch that pointed somewhere else
   # when the object was created is somebody else's build.
@@ -430,34 +455,40 @@ esac
 G
   chmod +x "$d/gh-webbranch-other"
   out=$(CAPTURE="$cap" GITHUB_SHA="$C40" GH_TOKEN=stub PROVENANCE_GH="$d/gh-webbranch-other" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52408419768 "$0" t-v1 --repo x/y 2>&1); rc=$?
-  [ $rc -eq 5 ] || { echo "self-test FAILED: a branch target that resolved to another commit did not refuse (rc=$rc)"; fails=$((fails+1)); }
-  printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT THIS BUILD' || { echo "self-test FAILED: the other-branch refusal does not name the target"; fails=$((fails+1)); }
+  [ $rc -eq 5 ] || { echo "self-test FAILED: a branch target that pointed at another commit did not refuse (rc=$rc)"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'RELEASE OBJECT NAMES A BRANCH, NOT A COMMIT' || { echo "self-test FAILED: the other-branch refusal does not say the target is a branch"; fails=$((fails+1)); }
 
   # 2. an object pointing at another commit: still a refusal, and the row names the target
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-other" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  out=$(CAPTURE="$cap" GITHUB_SHA="$C40" GH_TOKEN=stub PROVENANCE_GH="$d/gh-other" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 5 ] || { echo "self-test FAILED: an object pointing at another commit did not refuse (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT THIS BUILD' || { echo "self-test FAILED: the refusal does not name the target it points at"; fails=$((fails+1)); }
   # 3. an object pointing here but created long before this commit existed: unexplained, still a refusal
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-stale" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  out=$(CAPTURE="$cap" GITHUB_SHA="$C40" GH_TOKEN=stub PROVENANCE_GH="$d/gh-stale" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 5 ] || { echo "self-test FAILED: an object created before its commit existed did not refuse (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'NOT ACCOUNTED FOR BY THIS PUSH' || { echo "self-test FAILED: the unexplained-object refusal does not say why it is unexplained"; fails=$((fails+1)); }
   # 4. an object created after the run started is this run's, silently
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-young" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  out=$(CAPTURE="$cap" GITHUB_SHA="$C40" GH_TOKEN=stub PROVENANCE_GH="$d/gh-young" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: a release created after the run started was refused (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'RELEASE OBJECT IS NOT' && { echo "self-test FAILED: a release created after the run started was reported as predating it"; fails=$((fails+1)); }
-  # 5. a declared reuse of somebody else's object still carries on, with the row printed
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_REUSE_OBJECT=1 PROVENANCE_GH="$d/gh-other" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
-  [ $rc -eq 0 ] || { echo "self-test FAILED: a declared reuse was refused (rc=$rc)"; fails=$((fails+1)); }
+  # 5. A DECLARED REUSE OF SOMEBODY ELSE'S OBJECT IS NOW A REFUSAL. Until 2027-01-01 this case passed: the
+  # declaration skipped the verdict outright, so it accepted an object created for another commit, another
+  # version or another product's tag as long as the tag name matched. Reuse that accepts anything is no guard.
+  out=$(CAPTURE="$cap" GITHUB_SHA="$C40" GH_TOKEN=stub PROVENANCE_REUSE_OBJECT=1 PROVENANCE_GH="$d/gh-other" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 5 ] || { echo "self-test FAILED: a declared reuse of another build's object was accepted (rc=$rc) - the declaration must not widen to objects the declaration does not cover"; fails=$((fails+1)); }
+  printf '%s' "$out" | grep -q 'the declaration does not cover it' || { echo "self-test FAILED: the refused declaration does not say the declaration does not cover the object"; fails=$((fails+1)); }
+  # 5b. and the same declaration over THIS build's own object still carries on, with the row printed
+  out=$(CAPTURE="$cap" GITHUB_SHA="$C40" GH_TOKEN=stub PROVENANCE_REUSE_OBJECT=1 PROVENANCE_GH="$d/gh-stale" PROVENANCE_VERIFY="$d/stub0.sh" GITHUB_RUN_ID=52189871385 "$0" t-v1 --repo x/y 2>&1); rc=$?
+  [ $rc -eq 0 ] || { echo "self-test FAILED: a declared reuse of this build's own object was refused (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'RELEASE OBJECT REUSED BY DECLARATION' || { echo "self-test FAILED: a declared reuse did not say so"; fails=$((fails+1)); }
   # 6. the preflight refuses before anything is created, and passes for this build's own object
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-other" GITHUB_RUN_ID=52189871385 "$0" t-v1 --preflight --repo x/y 2>&1); rc=$?
+  out=$(CAPTURE="$cap" GITHUB_SHA="$C40" GH_TOKEN=stub PROVENANCE_GH="$d/gh-other" GITHUB_RUN_ID=52189871385 "$0" t-v1 --preflight --repo x/y 2>&1); rc=$?
   [ $rc -eq 5 ] || { echo "self-test FAILED: the preflight did not refuse another build's object (rc=$rc)"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'stub says' && { echo "self-test FAILED: the preflight ran the verifier"; fails=$((fails+1)); }
-  out=$(CAPTURE="$cap" GH_TOKEN=stub PROVENANCE_GH="$d/gh-ownpush" GITHUB_RUN_ID=52189871385 "$0" t-v1 --preflight --repo x/y 2>&1); rc=$?
+  out=$(CAPTURE="$cap" GITHUB_SHA="$C40" GH_TOKEN=stub PROVENANCE_GH="$d/gh-ownpush" GITHUB_RUN_ID=52189871385 "$0" t-v1 --preflight --repo x/y 2>&1); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: the preflight refused this build's own pre-created object (rc=$rc) - the 1.5.326 shape"; fails=$((fails+1)); }
   rm -rf "$d"
   if [ $fails -gt 0 ]; then echo "self-test FAILED: $fails case(s)"; return 1; fi
-  echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 fails after one retry as COULD-NOT-RUN, a retry that agrees on the second attempt passes, 4 publishes green with NOT APPLICABLE and no accusation, 5 refuses an object that is not this build's in four shapes, --commit answers for a run whose own sha is not the build's and changes nothing when it is not given, the timestamp parser answers the same on every runner, and no ending writes the release body"
+  echo "self-test passed: 0 passes silently, 1 fails the job with an error annotation, 3 fails after one retry as COULD-NOT-RUN, a retry that agrees on the second attempt passes, 4 publishes green with NOT APPLICABLE and no accusation, 5 refuses an object that is not this build's in six shapes (another commit, a branch, an unresolvable commit, one created before its commit existed, and a declared reuse that does not cover the object), --commit answers for a run whose own sha is not the build's and changes nothing when it is not given, the timestamp parser answers the same on every runner, and no ending writes the release body"
   return 0
 }
 
