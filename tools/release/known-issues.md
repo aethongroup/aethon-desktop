@@ -2451,3 +2451,42 @@ cuts - LUCID desktop (windows) and PRISM desktop - and it clears when the instal
 version an existing install already runs.
 
 Queued rather than done tonight because a re-cut is a release, and a release is the owner's call.
+
+## A fixed file name republishes a different file every cut, and the count is kept here rather than in a passing run's log (opened 2027-01-01, not fixed)
+
+The shape: two releases publish a file under one name with different bytes. A download page row links a name, so a
+name that means two files is a row that can serve either one. Since 2027-01-01 the generator writes the version into
+the file name (`unblock.mjs`, landed d45ec4d2), and this count only falls when a real cut ships with that generator.
+
+The standing count, kept here so it does not depend on somebody opening a green run's log:
+
+    https://datum-dl.pages.dev/duplicate-names.json   the measurement itself, rewritten by a generation that reads the whole release list
+    tools/release/route-freshness.py                 compares that document against the reviewed baseline and prints both class counts every pass
+
+Measured 2027-01-01 22:15 EET, source `duplicate-names.json` generated 2027-01-01T18:23:46.947Z, reviewed baseline 2026-12-30T14:43:03Z:
+
+    payload          32   +0 against the reviewed 32
+    installer/other  94   +8 against the reviewed 86
+
+The eight names, each published under one name in two or three releases:
+
+    alhayat-linux-unblock.sh     alhayat-linux-unblock.txt     alhayat-room-desktop-v1.5.354, v1.5.352, v1.5.335
+    alhayat-windows-unblock.cmd  alhayat-windows-unblock.txt   the same three releases
+    CORTEX-linux-unblock.sh      CORTEX-linux-unblock.txt      cortex-desktop-v5.162.45, v5.162.26
+    CORTEX-windows-unblock.cmd   CORTEX-windows-unblock.txt    the same two releases
+
+The rule the check follows, decided by the fleet owner on 2027-01-01 after seeing both shapes put to him: a name
+ENTERING a duplicate class reds the pass, because that is how a route starts pointing at a file that is not the build;
+a count that moves on names already in the class is churn, printed on every pass and not failed. The reason is in the
+check's own docstring - a watch that reads non-zero every hour for a reason nobody will act on is a watch people stop
+reading. That is exactly why the count has to be written here, where a person reads it, and not only into a run's output.
+
+The count may only shrink. It falls when LUCID, CORTEX, ALMAHDY and alhayat-room's next cut after 1.5.354 publish with
+the versioned generator; a cut dispatched before d45ec4d2 landed runs the workflow at its own ref and does not pick it
+up. A future release that adds a same-named file with different bytes is a new entry and reds.
+
+The debt underneath, of which this count is the symptom: every installer this fleet publishes is unsigned, so Windows
+refuses the first run (Mark of the Web, then Smart App Control which a script cannot clear), Linux needs the execute bit
+the AppImage arrives without, and macOS needs Gatekeeper opened. The cure is a signing certificate, which sits with the
+owner and not in this repository. Until it exists every product of ours ships with a manual step, and this count is
+where that stays visible instead of becoming furniture.
