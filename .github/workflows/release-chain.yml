@@ -157,12 +157,19 @@ jobs:
           esac
 
   windows:
-    needs: [preflight, payload]
+    # THE PAYLOAD TAG IS A NEED, NOT ONLY AN INPUT. Measured 2027-01-02 on chain run 53293898928: this job was
+    # dispatched with publish=true and no payload, because the leg takes PT from inputs.payload and this call did
+    # not pass one - the payload_tag job had resolved cortex-payload-v5.162.47-v0d7679fa9750 three jobs earlier and
+    # the windows leg never saw it. The leg refused, correctly ("this is a publishing windows build and no payload
+    # was named"), and the chain stopped with a sentence about a missing input rather than about a broken build.
+    # The linux leg one job below has always passed it; this is that line, on the leg that needed it.
+    needs: [preflight, payload, payload_tag]
     if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.preflight.outputs.legs), 'windows') }}
     uses: ./.github/workflows/cortex-desk-584.yml
     secrets: inherit
     with:
       publish: ${{ format('{0}', inputs.publish) }}
+      payload: ${{ needs.payload_tag.outputs.tag }}
       expected_app_md5: ${{ inputs.app_md5 }}
 
   linux:
