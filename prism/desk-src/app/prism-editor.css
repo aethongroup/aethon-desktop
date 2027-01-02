@@ -148,7 +148,7 @@
      outrank a bare #panel here: without these two element steps its max-height:none wins and the sheet
      grows to its full 1500px content, anchored at bottom:0, so its head sits off the top of the screen. */
   html body #pe-lib, html body #pe-insp {
-    position: fixed; inset-inline: 0; top: auto; z-index: 300; width: 100%; height: auto;
+    position: fixed; inset-inline: 0; top: auto; z-index: 112; width: 100%; height: auto;
     /* the app's fixed mode bar is 54px tall and paints over the sheet's last rows; the sheet ends above it */
     bottom: calc(54px + var(--sab, 0px));
     display: flex; flex-direction: column; overflow: hidden;
@@ -165,11 +165,11 @@
   /* the app's own panel is the Tools sheet here: not on screen until the bar or the inspector asks */
   html body #panel { display: none; }
   html body #panel.pe-tools {
-    display: flex; position: fixed; inset-inline: 0; top: auto; height: 70dvh; z-index: 310;
+    display: flex; position: fixed; inset-inline: 0; top: auto; height: 70dvh; z-index: 115;
     bottom: calc(54px + var(--sab, 0px)); border: 1px solid var(--line); border-radius: 16px 16px 0 0;
     overflow: hidden;
   }
-  .pe-bg { position: fixed; inset: 0; z-index: 290; background: rgba(4, 2, 10, .55); opacity: 0; pointer-events: none; transition: opacity .18s; }
+  .pe-bg { position: fixed; inset: 0; z-index: 110; background: rgba(4, 2, 10, .55); opacity: 0; pointer-events: none; transition: opacity .18s; }
   .pe-bg.on { opacity: 1; pointer-events: auto; }
 
   /* html body: the app's own phone rule for #timeline is #app>#timeline, which outranks a bare selector
