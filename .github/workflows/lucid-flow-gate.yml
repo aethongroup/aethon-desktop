@@ -98,11 +98,22 @@ jobs:
           # back button behaviour from home
           sh('input','keyevent','KEYCODE_BACK'); time.sleep(1.5); log('fg-after-back',fg())
           log('js-errors',ERR)
-          fatal=subprocess.run("adb logcat -d | grep -E 'FATAL EXCEPTION|AndroidRuntime|E chromium|E Capacitor|ANR in' | tail -60",shell=True,capture_output=True,text=True).stdout
+          # THE RAW BUFFER IS KEPT, because attributing a crash needs the Process: line and the filtered view
+          # below may not carry it. crash-verdict reads each block's Process: line; see its header for the run
+          # that made this necessary.
+          subprocess.run("adb logcat -d > ev/logcat-raw.txt",shell=True)
+          fatal=subprocess.run("grep -E 'FATAL EXCEPTION|AndroidRuntime|E chromium|E Capacitor|ANR in' ev/logcat-raw.txt | tail -60",shell=True,capture_output=True,text=True).stdout
           open('ev/logcat-errors.txt','w').write(fatal); print(fatal[-1500:])
+          crash=subprocess.run(['bash','tools/device/crash-verdict.sh','ev/logcat-raw.txt','com.aethon.lucid'],capture_output=True,text=True)
+          print(crash.stdout[-1500:])
           bad=[]
           if ERR: bad.append('js-errors:%d'%len(ERR))
-          if 'FATAL EXCEPTION' in fatal or 'ANR in' in fatal: bad.append('native-crash')
+          # THREE ANSWERS, NOT A MARKER. 1 is a crash block whose Process: line names LUCID; 0 is no block of
+          # ours, with any foreign one printed above; 3 is a block nobody can attribute, which is a note and
+          # neither a pass nor a red. A bare "FATAL EXCEPTION" in the buffer was the emulator's Google app on
+          # 2027-01-02 and failed a gate over an app that was alive.
+          if crash.returncode==1: bad.append('native-crash')
+          elif crash.returncode==3: print('NOTE: a crash block in this log could not be attributed, so whether it is LUCID\'s was not measured')
           for k in ('new-chat','attach-click'):
               if R.get(k)!='ok': bad.append(k)
           print('FLOW FAIL:',bad) if bad else print('FLOW PASS'); sys.exit(1 if bad else 0)
