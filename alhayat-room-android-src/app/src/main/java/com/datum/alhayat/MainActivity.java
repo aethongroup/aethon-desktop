@@ -1174,7 +1174,8 @@ public class MainActivity extends Activity {
       + "t=(el.getAttribute('aria-label')||el.textContent||el.placeholder||el.value||'').replace(/\\s+/g,' ').trim();"
       + "if(!t)continue;"
       + "o.push([t.slice(0,40),Math.round((r.left+r.width/2)*dpr),Math.round((r.top+r.height/2)*dpr)]);}"
-      + "var hd=document.querySelector('#view .hd'),h1=hd?hd.querySelector('h1'):null,g={};"+ "if(hd){var a=hd.getBoundingClientRect();g.hdT=Math.round(a.top);g.hdB=Math.round(a.bottom);}"+ "if(h1){var b=h1.getBoundingClientRect();g.h1T=Math.round(b.top);g.h1B=Math.round(b.bottom);g.h1Name=(h1.textContent||'').trim().slice(0,30);}""return JSON.stringify({w:window.innerWidth,h:window.innerHeight,dpr:dpr,c:o,g:g});}catch(e){return JSON.stringify({err:String(e)});}})()";
+      + "var hd=document.querySelector('#view .hd'),h1=hd?hd.querySelector('h1'):null,g={};"+ "if(hd){var a=hd.getBoundingClientRect();g.hdT=Math.round(a.top);g.hdB=Math.round(a.bottom);}"+ "if(h1){var b=h1.getBoundingClientRect();g.h1T=Math.round(b.top);g.h1B=Math.round(b.bottom);g.h1Name=(h1.textContent||'').trim().slice(0,30);}"
+      + "return JSON.stringify({w:window.innerWidth,h:window.innerHeight,dpr:dpr,c:o,g:g});}catch(e){return JSON.stringify({err:String(e)});}})()";
 
     private void keepMapFresh(final WebView v) {
         final android.os.Handler h = new android.os.Handler(getMainLooper());
