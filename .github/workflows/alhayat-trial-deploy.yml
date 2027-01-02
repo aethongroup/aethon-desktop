@@ -1,0 +1,114 @@
+name: Al-Hayat trial site deploy
+
+# A SEPARATE TRIAL SITE, AND SEPARATE IS THE POINT. He asked for a full site for Al-Hayat - designs and
+# animation across the whole thing - "منفصل عن البرنامج الاصلي للتجربة فقط". So this publishes to its own
+# Pages project on its own host, from its own directory, and touches nothing that belongs to the room:
+# not alhayat-room's site, not its worker, not its releases, not its feed row. The data it shows is
+# copied into alhayat-trial/data at build time from the app's own content files - copied, not reached
+# into, so a change here can never move the live product.
+#
+# The build id is stamped into the page before upload, and the page is read back afterwards: a deploy
+# that did not land is not a deploy, whatever wrangler printed. That is the same rule the room's page
+# follows, and the reason is the same - a person has to be able to tell this deploy from the last one.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'alhayat-trial/**'
+      - '.github/workflows/alhayat-trial-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One trial site, one deploy. A newer push queues rather than cancelling a running upload.
+  group: alhayat-trial-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
+  PROJECT: alhayat-trial
+  SITE: https://alhayat-trial.pages.dev
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The data on this site is the app's own content, copied in
+        # THE TRIAL MUST NOT CARRY ITS OWN COPY OF THE LESSONS IN A FILE SOMEBODY EDITS BY HAND. It shows
+        # the product's real content or it shows nothing, so the content files are copied from the app at
+        # deploy time and the copy is checked: a missing or tiny file fails here rather than shipping a
+        # site whose subjects screen is empty.
+        run: |
+          set -euo pipefail
+          for f in content.js content-lessons.js; do
+            test -s "alhayat-room/app/$f" || { echo "FAIL: alhayat-room/app/$f is missing, so the trial site would have no content to show"; exit 1; }
+            cp "alhayat-room/app/$f" "alhayat-trial/data/$f"
+          done
+          node -e '
+            const fs=require("fs"); const src=fs.readFileSync("alhayat-trial/data/content.js","utf8");
+            if(!/window\.CONTENT\s*=/.test(src)) { console.log("FAIL: the copied content file does not define window.CONTENT"); process.exit(1); }
+            const n=(src.match(/"id"\s*:/g)||[]).length;
+            if(n<50) { console.log("FAIL: the copied content carries only "+n+" ids, which is not the product'"'"'s content"); process.exit(1); }
+            console.log("content copied: "+n+" ids in content.js");
+          '
+
+      - name: Stamp the build id into the page
+        id: stamp
+        run: |
+          set -euo pipefail
+          ID="v$(git rev-parse --short=11 HEAD)"
+          node -e '
+            const fs=require("fs"); const p="alhayat-trial/index.html";
+            const s=fs.readFileSync(p,"utf8");
+            const out=s.replace(/<meta name="build" content="[^"]*">/, `<meta name="build" content="${process.argv[1]}">`);
+            if(out===s && !s.includes(`content="${process.argv[1]}"`)) { console.log("FAIL: the page carries no build meta tag to stamp"); process.exit(1); }
+            fs.writeFileSync(p,out);
+          ' "$ID"
+          grep -q "content=\"$ID\"" alhayat-trial/index.html || { echo "FAIL: the stamp did not land in the page"; exit 1; }
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          echo "build id $ID"
+
+      - name: Deploy it, naming the commit that carries it
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          ( cd alhayat-trial && bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy . \
+              --project-name "$PROJECT" --branch main --commit-hash "$GITHUB_SHA" 2>&1 | tee /tmp/wrangler.log )
+          grep -qE 'Deployment complete|Uploaded|Success' /tmp/wrangler.log || { echo "FAIL: wrangler printed no completion line"; exit 1; }
+
+      - name: Read the live page back - the stamp, and that it is this build
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in $(seq 1 20); do
+            code=$(curl -sS -o /tmp/live.html -w '%{http_code}' --max-time 20 "$SITE/" || true)
+            if [ "$code" = "200" ] && grep -q "content=\"${{ steps.stamp.outputs.id }}\"" /tmp/live.html; then ok=1; break; fi
+            sleep 6
+          done
+          if [ "$ok" != "1" ]; then
+            echo "FAIL: $SITE did not come back carrying build ${{ steps.stamp.outputs.id }} (last http ${code:-none}). A deploy that did not land is not a deploy."
+            head -c 300 /tmp/live.html || true
+            exit 1
+          fi
+          echo "live: $SITE serves build ${{ steps.stamp.outputs.id }}"
+          echo "### Al-Hayat trial site: $SITE · build ${{ steps.stamp.outputs.id }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: The trial marker is on the page, not in a commit message
+        # RULE TWO FROM THE ORDER: it is a trial, so it says so on itself, permanently and quietly. A site
+        # that looks like the product and does not say trial is how a trial copy gets confused with the
+        # real thing, and he has cancelled copies for exactly that.
+        run: |
+          set -euo pipefail
+          grep -q 'name="trial" content="1"' /tmp/live.html || { echo "FAIL: the served page carries no trial marker"; exit 1; }
+          grep -q 'تجريبي' /tmp/live.html || { echo "FAIL: the served page does not say تجريبي"; exit 1; }
+          echo "the served page marks itself as a trial"
