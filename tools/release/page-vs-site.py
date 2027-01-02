@@ -24,7 +24,11 @@ import argparse
 import json
 import re
 import sys
+import os
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import product_identity as identity  # noqa: E402 - one place decides what a product's page is named by
 
 META = re.compile(r'<meta name="build" content="([^"]*)"')
 
@@ -101,8 +105,8 @@ def main():
 
     kind = (args.kind or '').strip()
     if kind == 'content-id':
-        named = document.get('build') or document.get('buildDigest') or ''
-        label = 'build'
+        label, named = identity.content_id(document)
+        named = named or ''
         if not named:
             print(f'COULD-NOT-RUN: {args.site}/version.json names no build and no buildDigest, so the page '
                   'this cut fetched cannot be compared with it as a content id (exit 3).')
@@ -116,9 +120,7 @@ def main():
         # times on a page that was exactly the one the site served: "this cut fetched the page nur-web-v324 and the
         # site names 1.0.24 (version) now". `stamp` is the page's own name and belongs before `version`, which is
         # the app's; comparing stamp against the page stamp is the comparison this check exists to make.
-        named = document.get('webVersion') or document.get('stamp') or document.get('version') or ''
-        label = ('webVersion' if document.get('webVersion') else
-                 'stamp' if document.get('stamp') else 'version')
+        label, named = identity.page_name(document)
         if not named:
             print(f'COULD-NOT-RUN: {args.site}/version.json names no version, so the page this cut fetched '
                   'cannot be compared with it (exit 3).')

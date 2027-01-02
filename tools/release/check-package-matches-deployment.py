@@ -37,11 +37,13 @@ time, and calling that a drift would be a verdict about a page that was never as
 
 import argparse
 import hashlib
-import re
 import json
 import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import product_identity as identity  # noqa: E402 - one place decides what a product's page is named by
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -271,7 +273,7 @@ def self_consistent(asar_dir, as_json=False, kind=""):
 
     kind = (kind or "").strip()
     if kind == "content-id":
-        named = str(record.get("build") or record.get("buildDigest") or "").strip()
+        label_id, named = identity.content_id(record)
         if not named:
             print("COULD-NOT-RUN: this product's shell identity is a content id and the package's "
                   "renderer/version.json names no build and no buildDigest, so the page it carries cannot be "
@@ -289,7 +291,9 @@ def self_consistent(asar_dir, as_json=False, kind=""):
         # nur-web-v324 carries no version, so it cannot be compared with 1.0.24 as a version". The page's name is
         # the stamp, so compare stamp with stamp when the record declares one, and only then fall back to the
         # version rule for a product whose page build really does carry its version.
-        page_name = str(record.get("stamp") or record.get("webVersion") or "").strip()
+        name_field, page_name = identity.page_name(record)
+        if name_field == "version":
+            page_name = ""   # the app's number is not the page's name; the version rule below handles it
         if page_name:
             named, got, label = page_name, stamp, "page stamp"
             same = got == named
