@@ -47,6 +47,11 @@ def main():
     parser.add_argument('--site', default='')
     parser.add_argument('--kind', default='')
     parser.add_argument('--version-json', default='')
+    parser.add_argument('--stamp-expected', default='',
+                        help='the stamp this cut pinned (the fetcher\'s PINNED_STAMP). When set, the page\'s '
+                             'own <meta name="build"> is compared to it and version.json is not read at all: '
+                             'on a host whose version.json belongs to another surface, that document cannot '
+                             'say what page is served.')
     args = parser.parse_args()
 
     try:
@@ -63,6 +68,23 @@ def main():
               'it is a page this build cannot identify, so the package could not say which shell it '
               'carries. The page begins:')
         print(page[:400])
+        return 1
+
+    expected = (args.stamp_expected or '').strip()
+    if expected:
+        # THE PIN IS THE AUTHORITY HERE, NOT THE HOST'S version.json. A host can serve the page this cut
+        # pinned and still answer version.json with another surface's document - alhayat-789.pages.dev
+        # answers its Android updater's (versionCode, versionName, pageStamp, no version), so the old
+        # comparison refused every leg of the 2.6.27 cut with "names no version". The two facts are
+        # different and both matter: the pin proves the bytes are the ones that were tested, and this
+        # proves the page still says what it said when it was tested. A page that has lost its own stamp
+        # is refused above, by name, and is not the same thing as a page that never had one.
+        if build == expected:
+            print(f'page: the page this cut fetched is {build}, which is the stamp this cut pinned ({expected})')
+            return 0
+        print(f'FAIL: this cut pinned {expected} and fetched a page that says {build}. The page moved under '
+              'the pin - either the pin is stale for the tree being cut, or the host is serving a page this '
+              'cut did not test. Neither is a package to publish.')
         return 1
 
     if not args.site:

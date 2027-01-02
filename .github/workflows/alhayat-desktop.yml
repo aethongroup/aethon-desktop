@@ -46,6 +46,15 @@ on:
         required: false
         default: ''
         type: string
+      page_stamp_from:
+        # THE PAGE'S OWN STAMP IS THE IDENTITY HERE, NOT version.json. This host answers /version.json with
+        # its Android updater's document - versionCode, versionName, pageStamp, and no version - so the
+        # version comparison refused all three legs of the 2.6.27 cut with "names no version". The fetcher
+        # pins the page's <meta name="build">; the shared workflow compares the fetched page to that pin.
+        description: 'The fetcher file carrying PINNED_STAMP, so the fetched page is compared to the pin rather than to the site version.json.'
+        required: false
+        default: 'alhayat-desktop/fetch-alhayat-web.py'
+        type: string
       mac_unrun_note:
         description: 'A sentence the release note carries about macOS when its leg has not published yet.'
         required: false
@@ -96,6 +105,9 @@ jobs:
       version: ${{ inputs.version }}
       icon: alhayat-mark/alhayat-mark-1024-clear.png
       fetcher: alhayat-desktop/fetch-alhayat-web.py
+      # The page's own stamp is this product's identity; version.json on this host is the Android
+      # updater's document. Named here, beside the fetcher that carries the pin.
+      page_stamp_from: alhayat-desktop/fetch-alhayat-web.py
       # THE PAGE'S OWN FILES, SERVED FROM ITS OWN ORIGIN. This product names no serve_scheme, so its page loads from
       # file://, where Chromium refuses fetch() of a local file outright - the same defect the room fixed with
       # app://bundle and nur has carried since. The shared server is one file for every caller, not a copy per
