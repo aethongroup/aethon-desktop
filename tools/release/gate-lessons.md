@@ -6700,3 +6700,26 @@ but built from another build did not say so".
   a test cannot fail while it is stashed beside the code it tests. To see it bite, revert the behaviour and
   keep the test - `git stash push <the file that decides>` - and if the two live in one file, the case belongs
   in a file the fix does not touch, or it cannot be shown red at all.
+
+## A tracked document may carry only what the tree decides (2027-01-02)
+
+The rule that generated the day's last three fixes, stated once so the next field it meets is recognised.
+A committed document is compared with a fresh build of the same tree - by the deploy's "the tree is the build
+of its own source" step, by tools/ci/generated-tree-rule.sh, by every lane that regenerates a carrier. Anything
+in it that moves with the RUN instead of with the tree makes that comparison refuse, and the refusal is
+correct: the document a second build produces is not the document the commit carries.
+
+Measured three times in one afternoon on CORTEX's manifest and version:
+
+  - `source_commit` in manifest-files.json was carried forward whenever the id did not move, so the host served
+    a document naming a commit that had not deployed it (e864c77e under a deploy of de6d39e9).
+  - `built_at` in the same file broke the deploy outright: the manifest regenerated at a landing commit carried
+    a local commit's date, the runner's build carried the checkout's date, and run 53282010403 refused with one
+    line different.
+  - `version.json` gets away with both only because the deploy's check excludes exactly those two fields - which
+    is the same rule, applied by hand, and the reason tools/ci/generated-tree-rule.sh needs
+    `--mask-key version.json:source_commit`.
+
+  what a committed document may carry is what the tree decides: ids, hashes, counts, lists, versions. A commit
+  and a clock are facts about the run; they belong in the document the deploy writes, and nowhere a commit has
+  to reproduce.
