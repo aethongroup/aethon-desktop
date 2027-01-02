@@ -379,6 +379,25 @@ jobs:
             adb shell wm size 1440x900 || true
             adb shell wm density 160 || true
             sleep 3
+            # THE APP IS RELAUNCHED AT THE NEW SIZE, NOT JUST REDRAWN. Measured on 1.5.363 (run 53262152407): after the
+            # resize the app showed its own panel - «البرنامج محتاج لحظة. البرنامج مش قادر يبدأ دلوقتي» - over the
+            # launcher, so the frame named "computer" was a failure screen. The guest's display change is not a
+            # relayout the WebView survives; a fresh launch at the new size is.
+            adb shell am force-stop com.alhayat.room || true
+            sleep 1
+            adb shell am start -n "$ACT" --es base http://10.0.2.2:8100 --ez pagemap true || true
+            sleep 6
+            ensure_app
+            tap_any "name field" "الاسم" || true
+            adb shell input text "saeed" || true
+            adb shell input keyevent 111 || true
+            sleep 1
+            tap_any "pin field" "PIN" || true
+            adb shell input text "1234" || true
+            adb shell input keyevent 111 || true
+            sleep 1
+            tap_any "the door's submit" "ادخل" || true
+            sleep 4
             ensure_app
             tap_any "subjects" "المواد" || true
             sleep 2
