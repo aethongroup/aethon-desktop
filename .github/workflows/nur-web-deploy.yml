@@ -1,127 +1,150 @@
+# nur-web deploys from here, because here is where both halves already exist.
+#
+# nur-bpc.pages.dev is a Direct Upload Pages project: no repository, no branch, no build command, and
+# Cloudflare does not convert one in place. So a push to nur-web deploys nothing, and nur-web itself
+# has no workflows and no secrets. aethon-desktop has the workflows and a Cloudflare token that
+# already deploys our Pages projects, so the run lives here and checks nur-web out as a tree.
+#
+# What it does NOT do: reimplement the deploy. It runs nur-web's own ./deploy.sh, every gate in it
+# included, and its dirty-tree refusal runs against a fresh checkout - which is the point, because a
+# deploy of a tree that is not its commit is how a site came to serve bytes no commit held.
+#
+# Two things it deliberately does not do, and the reasons:
+#
+#   1. It does not push anything back to nur-web. deploy.sh commits its own stamp files at the end and
+#      then tries to push them; in a runner that push fails, and the script says so and carries on.
+#      A job that pushes to another repository is a second writer of that repository, and the cost of
+#      not pushing is small and stated: nur-web's main will not name the stamp this run published -
+#      the run does, and the read-back below proves the host serves it. If that provenance has to
+#      live in nur-web's main as well, it needs a write credential for nur-web here, which is a
+#      separate decision and not a side effect of deploying.
+#
+#   2. It does not fire on anything. No schedule, no push trigger, no repository_dispatch: a
+#      cross-repo deploy that starts on another repo's push is how two writers appear. Someone asks
+#      for it, or it does not run.
+#
+# Secrets this needs on aethon-desktop. Neither gap can publish anything, but they stop at different
+# steps, so here is what each missing one actually does:
+#   CLOUDFLARE_API_TOKEN   a Pages token that can deploy the nur project (the same one the other
+#                          Pages deploys here use).
+#   NUR_WEB_READ_TOKEN     read access to aethongroup/nur-web, which is private. A fine-grained token,
+#                          Contents read-only on that one repository, is enough - this job never writes
+#                          to it.
+#
+# Measured, not assumed: without NUR_WEB_READ_TOKEN the run stops at step 2, the checkout, and nothing
+# has been built or uploaded. Without CLOUDFLARE_API_TOKEN it gets through steps 2-4 (checkout, the
+# commit it is about to publish, the toolchain) and stops at step 5, the deploy step's own guard, before
+# ./deploy.sh runs. Both are before anything is published; neither is "the first step".
 name: nur-web deploy
-#
-# THE REPOSITORY THAT HOLDS THE SECRET DOES THE DEPLOY; THE REPOSITORY THAT HOLDS THE SOURCE SUPPLIES THE FILES.
-#
-# Why this file is here rather than in nur-web. Measured 2026-12-28: nur-web holds ZERO repository secrets
-# (GET /repos/aethongroup/nur-web/actions/secrets, total_count 0) and this repository holds CLOUDFLARE_API_TOKEN, so
-# a workflow added to nur-web would fail at the same line nur-web's deploy.sh fails when an agent runs it - "no
-# Cloudflare token ... nothing was uploaded and the site is unchanged" - one layer further out. GitHub never shows a
-# secret's value, so there is nothing to copy across; the only options were to mint a new token in Cloudflare or to
-# run the deploy from the repository that already has one. This is the second.
-#
-# WHAT IT DOES NOT DO: it does not skip a gate to get around a credential. It runs nur-web's own deploy.sh, which is
-# the gate list and the deploy in one script - the census check, the i18n index, the live cut comparison against the
-# origin, the allowlist, then the upload. A deploy that bypassed those to dodge a token would be the worst of both.
-#
-# THE COMMIT IS AN INPUT AND IT IS PRINTED. A deploy that names a branch cannot tell a reader which tree went live;
-# this one takes the sha, refuses anything that is not a full 40-character sha, prints it before the gates and again
-# after the upload, and the version.json the host then serves carries it too.
+
 on:
   workflow_dispatch:
     inputs:
-      commit:
-        description: 'The nur-web commit to deploy - a full 40-character sha, printed in the run before and after the upload'
+      confirm:
+        description: 'Type deploy to publish nur-bpc.pages.dev from aethongroup/nur-web main'
         required: true
-      accept_shrink:
-        # EMPTY MEANS NO ALLOWANCE, and it is per dispatch, so no later deploy inherits it. The guard in
-        # nur-web/deploy_guards.py refuses a served file that loses more than a quarter of itself and more than
-        # 4 KB, which is the right rule for a truncated file and the wrong one for a file that legitimately got
-        # smaller: the regenerated census is 70.8% smaller (114705 -> 33503 bytes) because each row's `missing`
-        # list used to be counted against a key list the packs were never asked for. The guard prints the file
-        # and its delta beside the acceptance, so the run records what it allowed.
-        description: 'Set to 1 to let a single served file legitimately shrink by more than the per-file floor (the guard prints the file and its delta). Empty = no allowance.'
-        required: false
+        type: string
         default: ''
+
 permissions:
-  # NOTHING IN THIS RUN USES THIS REPOSITORY'S OWN TOKEN. The checkout of nur-web and the push of the stamp it
-  # publishes are both authenticated with RELEASE_TOKEN, and the upload with CLOUDFLARE_API_TOKEN; the run's
-  # GITHUB_TOKEN is scoped to this repository and cannot write there, which is why it is not used. It still
-  # declares its read, because a workflow with no block cannot be told apart from one that meant to write.
   contents: read
 
 concurrency:
   group: nur-web-deploy
   cancel-in-progress: false
+
 jobs:
   deploy:
-    name: Deploy nur-web at the commit named in the dispatch
     runs-on: ubuntu-latest
-    timeout-minutes: 40
     steps:
-      - name: The commit is a full sha, and it is the one this run deploys
-        shell: bash
-        env:
-          WANT: ${{ inputs.commit }}
+      - name: this publishes a live site, so ask for it by name
+        if: ${{ inputs.confirm != 'deploy' }}
         run: |
-          case "$WANT" in
-            *[!0-9a-f]*|'') echo "STOP: '$WANT' is not a full commit sha. Name the nur-web commit to deploy - a 40-character sha - so the run can say which tree went live."; exit 1;;
-          esac
-          if [ "${#WANT}" -ne 40 ]; then echo "STOP: '$WANT' is ${#WANT} characters; a full sha is 40, and a short sha can name two trees."; exit 1; fi
-          echo "deploying nur-web at $WANT"
-      - uses: actions/checkout@v4
+          echo "STOP: this run publishes nur-bpc.pages.dev. Dispatch again with confirm=deploy."
+          exit 1
+
+      - name: "checkout nur-web (full history: deploy.sh reads its own git state)"
+        uses: actions/checkout@v4
         with:
           repository: aethongroup/nur-web
-          ref: ${{ inputs.commit }}
-          token: ${{ secrets.RELEASE_TOKEN }}
+          ref: main
           path: nur-web
           fetch-depth: 0
-      - name: The checkout is the commit the dispatch named, not the tip of a branch
-        shell: bash
+          token: ${{ secrets.NUR_WEB_READ_TOKEN }}
+
+      - name: say what is about to be published
         working-directory: nur-web
-        env:
-          WANT: ${{ inputs.commit }}
         run: |
-          GOT="$(git rev-parse HEAD)"
-          echo "checkout HEAD: $GOT"
-          [ "$GOT" = "$WANT" ] || { echo "STOP: the checkout is $GOT and the dispatch named $WANT, so this would deploy a tree nobody named."; exit 1; }
-          echo "confirmed: this run deploys nur-web $GOT"
-      - name: deploy.sh - its gates, then the upload
-        shell: bash
+          echo "commit: $(git rev-parse HEAD)"
+          echo "commit date: $(git log -1 --format=%ci)"
+          echo "commit subject: $(git log -1 --format=%s)"
+          echo "workflows that will run, from the tree that is being deployed:"
+          ls -1 .github/workflows 2>/dev/null || echo "  (none - expected: the deploy is deploy.sh, run here)"
+
+      - name: toolchain
+        run: |
+          python3 --version
+          node --version
+          git --version
+          curl --version | head -1
+
+      - name: deploy (nur-web's own script, every gate in it)
         working-directory: nur-web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          NUR_DEPLOY_DETACHED: '1'
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          NUR_DEPLOY_ACCEPT_SHRINK: ${{ inputs.accept_shrink }}
         run: |
-          # The push back to nur-web needs a token of its own - the run's GITHUB_TOKEN is scoped to this
-          # repository and cannot write there - and it must not be written into the clone's .git/config,
-          # where a credential outlives the run that wrote it and is copied by caches and artifact steps
-          # (tools/release/git-auth.sh states the measurement). So the remote keeps the plain URL, the
-          # checkout's own header is removed, and git asks this helper at push time instead.
-          git config --local --unset-all http.https://github.com/.extraheader || true
-          ASKPASS="$RUNNER_TEMP/nur-push-askpass.sh"
-          printf '%s\n' '#!/bin/sh' 'case "$1" in *sername*) printf %s x-access-token ;; *) printf %s "$RELEASE_TOKEN" ;; esac' > "$ASKPASS"
-          chmod +x "$ASKPASS"
-          export GIT_ASKPASS="$ASKPASS" GIT_TERMINAL_PROMPT=0
-          # BASH, NOT SH. nur-web/deploy.sh declares #!/bin/sh and then uses bash arrays at line 598
-          # (DEPLOY_IDENT=(...)), so under dash - which is what ./deploy.sh resolves to on ubuntu-latest - it dies with
-          # "Syntax error: ( unexpected" after the gates have passed and before the record is written. Measured on run
-          # 52327993509. The shebang is nur-web's to fix; this names the interpreter that can actually run the script.
-          bash ./deploy.sh
-      - name: Read the host back, and say whether the census it serves is the one this tree built
-        shell: bash
-        working-directory: nur-web
-        env:
-          WANT: ${{ inputs.commit }}
-        run: |
-          set -o pipefail
-          echo "-- version.json as the host serves it"
-          curl -fsS "https://nur-bpc.pages.dev/version.json" -o /tmp/served-version.json
-          cat /tmp/served-version.json; echo
-          SERVED_COMMIT="$(python3 -c 'import json;print(json.load(open("/tmp/served-version.json")).get("commit",""))')"
-          echo "served commit: $SERVED_COMMIT | dispatched: $WANT"
-          if [ "$SERVED_COMMIT" != "$WANT" ]; then
-            echo "NOTE: the host reports commit $SERVED_COMMIT and this run deployed $WANT. The upload may have gone to a different project name, or the host's version.json is cached - read the deploy log above before concluding."
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "STOP: secrets.CLOUDFLARE_API_TOKEN is not set on aethon-desktop, so deploy.sh cannot upload."
+            echo "      Nothing was published."
+            exit 1
           fi
-          echo "-- the page's own build id"
-          curl -fsS "https://nur-bpc.pages.dev/" -o /tmp/served-index.html
-          grep -o 'MK_BUILD[^;]*' /tmp/served-index.html | head -2 || echo "no MK_BUILD in the served page"
-          echo "-- the census the site serves against the one this tree built"
-          curl -fsS "https://nur-bpc.pages.dev/i18n/census.json" -o /tmp/served-census.json || echo "NOTE: the host did not serve i18n/census.json"
-          if [ -s /tmp/served-census.json ]; then
-            S="$(sha256sum /tmp/served-census.json | cut -d' ' -f1)"; L="$(sha256sum i18n/census.json | cut -d' ' -f1)"
-            echo "served census sha256: $S"; echo "tree   census sha256: $L"
-            [ "$S" = "$L" ] && echo "PASS: the census the site serves is the census this tree built" || echo "FAIL: the census the site serves is not the one this tree built - the site is serving a census from another tree"
+          # deploy.sh's usage line is `./deploy.sh [branch]`, default main = production, so `main` is
+          # the argument it documents, not one invented here. Under GITHUB_ACTIONS=true the script does
+          # not detach (it detaches only outside CI, where a runner would kill the child mid-upload), so
+          # the step waits for the deploy's own verdict and the read-back below is not racing it.
+          ./deploy.sh main
+
+      - name: read the host back, or fail
+        working-directory: nur-web
+        run: |
+          tree_stamp="$(python3 -c 'import json;print(json.load(open("build.json")).get("stamp",""))')"
+          tree_commit="$(python3 -c 'import json;print(json.load(open("build.json")).get("commit",""))')"
+          if [ -z "$tree_stamp" ]; then
+            echo "FAIL: build.json in the tree carries no stamp, so there is nothing to compare the host against."
+            exit 1
+          fi
+          live=""
+          for i in $(seq 1 20); do
+            live="$(curl -fsSL --max-time 20 "https://nur-bpc.pages.dev/build.json?cb=$(date +%s%N)" \
+              | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("stamp",""))' 2>/dev/null || true)"
+            [ "$live" = "$tree_stamp" ] && break
+            echo "read-back attempt $i of 20: host says ${live:-nothing}, this run published $tree_stamp"
+            sleep 3
+          done
+          if [ "$live" != "$tree_stamp" ]; then
+            echo "FAIL: after 60s the host answers ${live:-nothing} and this run published $tree_stamp."
+            exit 1
+          fi
+          echo "READ-BACK OK: nur-bpc.pages.dev serves $live."
+          echo "published from commit ${tree_commit:-unknown} (the tree's own build.json names it)"
+
+      - name: keep the provenance in the run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-web-build-json
+          path: nur-web/build.json
+          if-no-files-found: warn
+
+      - name: say what the stamp commit did and did not do
+        if: always()
+        working-directory: nur-web
+        run: |
+          if [ -n "$(git log origin/main..HEAD 2>/dev/null)" ]; then
+            echo "NOTE: deploy.sh committed its stamp locally and did not push it:"
+            git log --oneline origin/main..HEAD
+            echo "      nur-web's main therefore does not name this stamp. This run does, and the read-back above"
+            echo "      proves the host serves it. Pushing it would make this job a second writer of nur-web."
+          else
+            echo "the tree needed no stamp commit: build.json already recorded this build"
           fi
