@@ -62,3 +62,21 @@ Nothing in the window changes. The version reads 5.162.46 and the app is the sit
   rebuild, derived `vbc1e315d757d`, a tree whose carriers would have named a build nobody could reproduce.
 - `tools/release/chain-run.test.sh` gained a fake site that reports DRIFT and a case asserting the chain exits 1
   naming it; the case was watched going red before it was allowed to go green.
+
+## The guard that was a deadlock
+
+`tools/release/web-bytes-guard.sh` refused this deploy at first, and its refusal was the deadlock: the site
+serves a foreign tree whose version it cannot read (`version <none> build 20270101183819`), the guard answered
+COULD-NOT-RUN for anything unreadable, and a guard that refuses while the host is wrong cannot be the thing that
+makes the host right. The rule is now split by side:
+
+- the TREE unreadable still refuses (3) - our own bytes are the half we can always measure;
+- the HOST unreadable proceeds (0) and prints which value it could not read and what the host answered instead;
+- a readable value that DISAGREES still refuses, unchanged;
+- the proof moves to the read AFTER the publish, where a run earns its verdict: `site-gate.py`,
+  `assert-pages-api.sh` and `served-files.mjs` are red when they cannot measure or when they measure and
+  disagree. A run may proceed on an unreadable before-state; it may never report success on an unreadable
+  after-state.
+
+The self-test carries the case that failed here, and it was watched going red against the old rule:
+`served <none>/20270101183819 vs tree 5.162.46/v1953ca08078d -> unreadable-host`.

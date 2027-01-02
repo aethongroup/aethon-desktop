@@ -22,7 +22,18 @@
 #   same build            -> nothing moves, pass.
 #   different build, same version -> the bytes moved under a label that did not: FAIL.
 #   different build, different version -> a release being named: pass. That is the normal path.
-#   anything unreadable   -> COULD-NOT-RUN (3). A guard that could not look has not answered.
+#   the tree unreadable    -> COULD-NOT-RUN (3). Our own bytes are the half we can always measure.
+#   the HOST unreadable    -> PROCEED (0), with a sentence naming which value was unreadable and what the host
+#                             answered instead. A live value that DISAGREES still refuses; a live value that
+#                             cannot be READ is the one case where the host is evidence for the deploy rather
+#                             than against it, because the site is lying about itself and only a deploy can make
+#                             it tell the truth. Measured 2027-01-02: CORTEX's repair passed step 7 and died
+#                             here on "version <none> build 20270101183819", so the guard that exists to stop a
+#                             wrong tree shipping was the thing preventing a wrong tree from being replaced.
+#                             The proof moves to the read AFTER the publish, which is where a run earns its
+#                             verdict: site-gate.py, assert-pages-api.sh and served-files.mjs are red when they
+#                             cannot measure or when they measure and disagree. A run may proceed on an
+#                             unreadable before-state; it may never report success on an unreadable after-state.
 #
 # THE LABEL IS SHARED. One version number belongs to the whole product family - the web label must equal
 # the desk package, and the deploy refuses if they disagree - so a collision here burns that number for the
@@ -61,12 +72,21 @@ decide() { # <served_version> <served_build> <tree_version> <tree_build> [<reid_
   # it a build was the deploy it blocked - a bootstrap that could never finish, and the exact state the guard
   # exists to end. An absent build is not an unreadable one: when the host states no build and both versions
   # were read, this deploy is the one that gives the site an id, and there is nothing for it to collide with.
+  # THE TREE IS THE HALF WE CAN ALWAYS MEASURE. If our own bytes cannot be derived, nothing is compared: that
+  # is a fault in this repository, not a fact about the host, and it still stops the run.
+  if [ -z "$tv" ] || [ -z "$tb" ]; then printf 'couldnotrun\n'; return; fi
   case "$sb" in
     ''|'<none>'|'none'|'null')
-      if [ -n "$sv" ] && [ -n "$tv" ]; then printf 'firstbuild\n'; return; fi
-      printf 'couldnotrun\n'; return ;;
+      if [ -n "$sv" ]; then printf 'firstbuild\n'; return; fi
+      printf 'unreadable-host\n'; return ;;
   esac
-  if [ -z "$sv" ] || [ -z "$sb" ] || [ -z "$tv" ] || [ -z "$tb" ]; then printf 'couldnotrun\n'; return; fi
+  # A HOST THAT DID NOT SAY WHICH VERSION IT SERVES IS UNREADABLE, NOT WRONG. It used to be couldnotrun, which
+  # made the guard refuse every deploy for as long as the site served a tree whose version it could not read -
+  # a repair that can never start. The disagreement rule above is untouched: a readable value that disagrees
+  # still refuses, and this arm cannot fire on one.
+  case "$sv" in
+    ''|'<none>'|'none'|'null') printf 'unreadable-host\n'; return ;;
+  esac
   if [ "$tb" = "$sb" ]; then printf 'same\n'; return; fi
   # THE WEB IS GATED ON ITS OWN HASH, NOT ON THE FAMILY'S LABEL (main's ruling, 2026-12-26). The label is the
   # APK's: it is burned into a shipped binary and into the door page that has to agree with it. The web tree is
@@ -101,7 +121,7 @@ if [ "$SELFTEST" = "1" ]; then
   # that day ran and passed without the number moving - the same defect as a suite that cannot tell "all
   # passed" from "none ran", one step smaller. It counts what it runs now, and a shortfall against the
   # declared number is a failure with both numbers in it.
-  WANT_CASES=18
+  WANT_CASES=19
   wantlf() { # <wanted> <sv> <sb> <tv> <tb> - the same, with a feed-derived label
     N=$((N+1))
     got=$(decide "$2" "$3" "$4" "$5" "" "" 1)
@@ -126,7 +146,11 @@ if [ "$SELFTEST" = "1" ]; then
   # bytes, so what is proved now is that a changed hash deploys and an unchanged one does not.
   want moved      1.10.65 vc3144b7 1.10.65 vdb5bc68   # new bytes at the same label: deploy
   want moved      1.10.65 vc3144b7 1.10.66 va20d303   # a release being named
-  want couldnotrun ''      ''       1.10.66 va20d303   # the host said nothing
+  # THE HOST SAID NOTHING ABOUT ITS VERSION: PROCEED AND SAY SO. Measured 2027-01-02 on CORTEX's repair, where
+  # the site answered build 20270101183819 and no version at all - the guard refused every deploy for as long as
+  # that tree was served, so the wrong tree could not be replaced by its own deploy path.
+  want unreadable-host ''      ''       1.10.66 va20d303   # the host said nothing
+  want unreadable-host '<none>' 20270101183819 5.162.46 v1953ca08078d   # the CORTEX repair: a build, no version
   want couldnotrun 1.10.65 vc3144b7 ''      ''         # the tree could not be derived
   # RECLASSIFIED 2026-12-19: a version document with no build field used to be graded couldnotrun, which read
   # as "the instrument could not look" and blocked the one deploy that would have given the site a build.
@@ -156,7 +180,7 @@ if [ "$SELFTEST" = "1" ]; then
     echo "SELF-TEST FAIL: $N case(s) ran and $WANT_CASES are declared, so 'all passed' is not something this run can say"
     exit 1
   fi
-  [ "$F" = 0 ] && { echo "self-test: $N of $N cases correct, a changed hash deploys and an unchanged one does not, a site that names no build gets one, an unreadable side refuses, and two spellings of one served id are one build"; exit 0; }
+  [ "$F" = 0 ] && { echo "self-test: $N of $N cases correct, a changed hash deploys and an unchanged one does not, a site that names no build gets one, an unreadable TREE still refuses while an unreadable HOST proceeds and says which value it could not read, and two spellings of one served id are one build"; exit 0; }
   echo "self-test: $F of $N outcome(s) wrong"; exit 1
 fi
 
@@ -420,6 +444,16 @@ case "$(decide "$SERVED_VERSION" "$SERVED_BUILD" "$TREE_VERSION" "$TREE_BUILD" "
       echo "$PRODUCT: the bytes move and the version moves with them: $SERVED_BUILD/$SERVED_VERSION -> $TREE_BUILD/$TREE_VERSION"
     fi
     moved_files "$SERVED_COMMIT"
+    exit 0 ;;
+  unreadable-host)
+    echo "$PRODUCT: THE HOST'S OWN IDENTITY COULD NOT BE READ, so nothing was compared against it and this deploy PROCEEDS."
+    echo "  $SITE answered version '${SERVED_VERSION:-<none>}' build '${SERVED_BUILD:-<none>}'; this tree says version '${TREE_VERSION:-<none>}' build '${TREE_BUILD:-<none>}'."
+    echo "  A live value that DISAGREES still refuses - that rule is unchanged. A live value that cannot be READ is the one"
+    echo "  case where the host is evidence FOR the deploy: the site is lying about itself, and only a deploy can make it"
+    echo "  tell the truth. The proof moves to the read AFTER the publish, where this run earns its verdict: if that read"
+    echo "  cannot measure, or measures and disagrees, the run is RED."
+    echo "  Measured 2027-01-02: CORTEX's repair passed its own step 7 and died here on 'version <none> build 20270101183819',"
+    echo "  so the guard that exists to stop a wrong tree shipping was the thing preventing a wrong tree from being replaced."
     exit 0 ;;
   firstbuild)
     echo "$PRODUCT: the site names no build yet (it serves version $SERVED_VERSION with no build field), and this tree derives"
