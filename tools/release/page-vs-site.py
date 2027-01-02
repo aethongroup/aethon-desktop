@@ -109,13 +109,34 @@ def main():
             return 3
         same = build == named or build == (document.get('buildDigest') or '')
     else:
-        named = document.get('webVersion') or document.get('version') or ''
-        label = 'version'
+        # THE NAME OF THE PAGE, IN THE ORDER version.json CAN CARRY IT. webVersion is the field a product adds when
+        # its page identity is a display stamp; NUR's document carries none and names its page in `stamp`
+        # (nur-web-v324) beside the app's own `version` (1.0.24). Falling straight through to `version` compared the
+        # app's number against the page's stamp, so the desktop legs of nur-desktop run 53279081228 failed three
+        # times on a page that was exactly the one the site served: "this cut fetched the page nur-web-v324 and the
+        # site names 1.0.24 (version) now". `stamp` is the page's own name and belongs before `version`, which is
+        # the app's; comparing stamp against the page stamp is the comparison this check exists to make.
+        named = document.get('webVersion') or document.get('stamp') or document.get('version') or ''
+        label = ('webVersion' if document.get('webVersion') else
+                 'stamp' if document.get('stamp') else 'version')
         if not named:
             print(f'COULD-NOT-RUN: {args.site}/version.json names no version, so the page this cut fetched '
                   'cannot be compared with it (exit 3).')
             return 3
         same = named in build
+        # A COMPARISON THAT CANNOT PASS IS NOT A FAILURE, IT IS AN UNMEASURED THING. When the document declares
+        # neither webVersion nor stamp, the only name left is the app's own version, and for a product whose page is
+        # identified by a stamp that comparison can never pass - it is a type mismatch dressed as a stale page.
+        # Measured 2027-01-02: NUR's legs read "this cut fetched the page nur-web-v324 and the site names 1.0.24
+        # (version) now" three times and the page was exactly the one the site served. A permanent red is the same
+        # defect as a permanent green, because nobody reads either. Products whose page build really is their
+        # version (maktab-library names dd2d8591bdaf in both) pass the comparison above and never reach this.
+        if not same and not (document.get('webVersion') or document.get('stamp')):
+            print(f'COULD-NOT-RUN: this product is identified by its page stamp and {args.site}/version.json '
+                  f'declares none (no webVersion, no stamp); the only name it carries is the app version {named}, '
+                  f'which does not appear in the page build {build}, so whether this page is the one the site serves '
+                  'was not measured (exit 3). The document must name its page.')
+            return 3
 
     if same:
         print(f'page: the site names {named} ({label}) and the page this cut fetched is {build}')

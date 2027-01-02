@@ -50,6 +50,28 @@ check "stamp, agreeing pair passes" 0 page "$rc" "$out"
 out=$("$tool" --page "$work/p-stamp-stale.html" --site https://example.invalid --kind '' --version-json "$work/v-stamp.json" 2>&1); rc=$?
 check "stamp, disagreeing pair fails" 1 FAIL "$rc" "$out"
 
+# --- the page named in `stamp`, which is NUR's shape and the one that cost three legs a run on 2027-01-02.
+# Its version.json carries stamp=nur-web-v324 beside version=1.0.24 and no webVersion, so the display branch fell
+# through to the app's number and compared 1.0.24 against a page stamp: "this cut fetched the page nur-web-v324 and
+# the site names 1.0.24 (version) now", three attempts, on a page that was exactly the one the site served.
+page nur-web-v324 ok p-stampfield.html
+printf '{"version":"1.0.24","stamp":"nur-web-v324"}\n' > "$work/v-stampfield.json"
+out=$("$tool" --page "$work/p-stampfield.html" --site https://example.invalid --kind '' --version-json "$work/v-stampfield.json" 2>&1); rc=$?
+check "stamp, a document that names its page in stamp passes" 0 page "$rc" "$out"
+printf '{"version":"1.0.24","stamp":"nur-web-v323"}\n' > "$work/v-stampfield-stale.json"
+out=$("$tool" --page "$work/p-stampfield.html" --site https://example.invalid --kind '' --version-json "$work/v-stampfield-stale.json" 2>&1); rc=$?
+check "stamp, a document whose stamp names another page fails" 1 FAIL "$rc" "$out"
+printf '{"version":"1.0.24"}\n' > "$work/v-versiononly.json"
+out=$("$tool" --page "$work/p-stampfield.html" --site https://example.invalid --kind '' --version-json "$work/v-versiononly.json" 2>&1); rc=$?
+check "stamp, a document carrying only the app's version is COULD-NOT-RUN, not a stale-page FAIL" 3 COULD-NOT-RUN "$rc" "$out"
+# AND THE PRODUCT WHOSE PAGE BUILD REALLY IS ITS VERSION STILL PASSES. maktab-library names dd2d8591bdaf in both,
+# so a document with no stamp is not automatically unm easurable - only a document whose name cannot appear in the
+# page is.
+page dd2d8591bdaf ok p-versioninbuild.html
+printf '{"version":"dd2d8591bdaf"}\n' > "$work/v-versioninbuild.json"
+out=$("$tool" --page "$work/p-versioninbuild.html" --site https://example.invalid --kind '' --version-json "$work/v-versioninbuild.json" 2>&1); rc=$?
+check "stamp, a product whose page build is its version still passes" 0 page "$rc" "$out"
+
 # --- the three cases that are not a comparison
 out=$("$tool" --page "$work/missing.html" --site https://example.invalid --kind content-id 2>&1); rc=$?
 check "an unreadable page is COULD-NOT-RUN" 3 COULD-NOT-RUN "$rc" "$out"
