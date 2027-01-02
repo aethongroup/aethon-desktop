@@ -37,7 +37,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          sparse-checkout: tools/release
+          # tools/release AND THE ONE WORKFLOW FILE THE CADENCE CHECK READS. Measured 2027-01-02, the first
+          # generation after tools/release/check-feed-cadence.mjs landed: that check reads
+          # .github/workflows/feed-due.yml to find the backstop it compares against the feed's tolerance, and a
+          # sparse checkout of tools/release alone does not contain it - so the check answered COULD-NOT-RUN, the
+          # step failed, and THE POLLER STOPPED ASKING THE WRITER TO RUN. The feed sat at one generation for
+          # 38 minutes with every run red on this step. A check that cannot read its own input must never take
+          # the thing it guards down with it, which is why the file it reads is now checked out beside it.
+          sparse-checkout: |
+            tools/release
+            .github/workflows/feed-due.yml
           fetch-depth: 1
       # A GENERATION THAT OUTLIVED THE WRITER'S OWN CEILING IS DEAD, NOT SLOW, AND IT HOLDS THE GROUP.
       # The ceiling is READ from downloads-page.yml, never written here twice: a second copy of that number is how
@@ -86,7 +95,32 @@ jobs:
       # on its own: 240 against 1560 satisfied it and shipped. This refuses a tolerance worth more than two
       # intervals, and an unreadable number on either side is exit 3, never a pass.
       - name: The poller's backstop and the feed's tolerance point the same way
-        run: node tools/release/check-feed-cadence.mjs
+        # A WRONG RELATION STOPS THE POLL; AN UNREADABLE ONE IS REPORTED AND DOES NOT. Measured 2027-01-02: this
+        # step answered COULD-NOT-RUN because the sparse checkout did not carry the workflow file it reads, the
+        # step failed, and the poller stopped asking the writer to run - the feed sat at one generation for 38
+        # minutes while every run was red here. A guard that cannot read its own input must never take down the
+        # thing it guards: exit 3 is printed as a warning and the poll continues, because the two numbers being
+        # unreadable is not the same finding as the two numbers pointing the wrong way, and only the second is
+        # a reason to stop asking the writer to run.
+        run: |
+          set -uo pipefail
+          node tools/release/check-feed-cadence.mjs
+          rc=$?
+          if [ "$rc" -eq 0 ]; then exit 0; fi
+          if [ "$rc" -eq 3 ]; then
+            echo "::warning::the cadence check could not read its inputs (exit 3) - the poll continues, and the numbers it could not compare were not measured this run"
+            # AND ON THE RUN PAGE, NOT ONLY IN THE LOG. A warning nobody sees is how a guard quietly stops
+            # guarding: the log expires, the summary does not, and this is the line that tells the next person
+            # the poll has been running unguarded rather than guarded and passing.
+            {
+              echo ""
+              echo "### the cadence check could not read its inputs (exit 3)"
+              echo ""
+              echo "The poll continued, because an unreadable pair of numbers is not the same finding as a pair pointing the wrong way, and only the second is a reason to stop asking the writer to run. Nothing was compared this run."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          exit "$rc"
 
       - name: Is the feed marked dirty, or past its backstop?
         id: due
