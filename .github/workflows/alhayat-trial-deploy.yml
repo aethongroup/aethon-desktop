@@ -77,6 +77,24 @@ jobs:
           echo "id=$ID" >> "$GITHUB_OUTPUT"
           echo "build id $ID"
 
+      - name: The Pages project exists, or it is made once
+        # WRANGLER DOES NOT CREATE A PAGES PROJECT ON DEPLOY. Measured 2027-01-02, run 53298095962:
+        # `pages deploy --project-name alhayat-trial` answered "The Pages project \"alhayat-trial\" does not
+        # exist." and the run failed at the deploy step. The project is made here, once, and a project that
+        # already exists is not an error - wrangler's own "already exists" answer is read as fine and
+        # anything else is a real refusal.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          out=$(bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages project create "$PROJECT" --production-branch main 2>&1) && rc=0 || rc=$?
+          printf '%s\n' "$out"
+          if [ "$rc" != "0" ] && ! printf '%s' "$out" | grep -qiE 'already exists'; then
+            echo "FAIL: the Pages project $PROJECT could not be created and does not exist, so there is nothing to deploy to"
+            exit 1
+          fi
+          echo "project $PROJECT is there"
+
       - name: Deploy it, naming the commit that carries it
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
