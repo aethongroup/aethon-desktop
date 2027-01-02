@@ -51,6 +51,14 @@ env:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # ONE WRITER PER FAMILY. This job writes a release body, and the releases API has no conditional write, so two
+    # writers on one tag lose one of them. The workflow-level group is keyed on the build, which is right for the
+    # publish itself - two builds of one version are two different releases - but it does not serialise the body
+    # writes, and tools/ci/lint-body-writers.py named exactly that when the name-the-commit call landed here
+    # (measured 2027-01-02: 160 writers found, 159 recorded). The family is the prefix the tag carries.
+    concurrency:
+      group: release-body-prism
+      cancel-in-progress: false
     # Above the 20-minute wait in the last step, with room for the build and the publish before it.
     timeout-minutes: 30
     steps:
