@@ -5135,6 +5135,13 @@ ${absentExplained.map(absenceSection).join('\n')}
 <footer>Generated from <a href="https://github.com/aethongroup/aethon-desktop/releases">the release feed</a>. A product with no release says so rather than showing an older one. &middot; <a href="https://datum-legal.pages.dev/datum-site/privacy">Privacy</a> &middot; <a href="https://datum-legal.pages.dev/datum-site/terms">Terms</a></footer>
 </main>
 <script>
+/* THE BROWSER'S OWN DEADLINE, EMITTED AS A NUMBER. It was used below as the identifier FETCH_MS and never
+   defined in this page: the generator's own FETCH_MS is Node's, and the page never received it, so every fetch
+   on this page threw a ReferenceError on its first line - inside the page's own try/catch, which is why nothing
+   ever said so. The stale-feed line stayed hidden, the router-down alarm never ran, and every download click
+   quietly took its 2-second fallback to github.com instead of our own door. Found 2027-01-02 by
+   tools/release/page-identifiers.mjs, which asks whether a name the page reads is a name the page defines. */
+var FETCH_MS=${FETCH_MS};
 /* Two requests, once, to the thing every link points at - and the page only accuses the router when an
    answer came back and said no.
 

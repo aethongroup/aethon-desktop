@@ -146,6 +146,16 @@ jobs:
           # last moment before it is published. See tools/release/check-inline-scripts.mjs for the 2026-12-14 case.
           node ../../tools/release/check-inline-scripts.mjs --allow-empty public/index.html \
             || { echo "FAIL: the built page's own inline scripts do not parse, so it does not deploy"; exit 1; }
+          # NOT WIRED, ON PURPOSE, UNTIL SOMEONE MEASURES IT. The parse check above cannot see a script that
+          # parses and is still dead on its first line: on 2027-01-02 the downloads page carried an honest
+          # "this list may be behind" line whose script threw a ReferenceError on an identifier the generator
+          # never emitted, inside its own try/catch, and nothing said so (see page-identifiers.mjs). This page
+          # is built here, at run time, and is not in the repo, so no one has read it for that class of fault
+          # yet. Add the two lines below once it has been measured, not before: a gate that can refuse this
+          # deploy on a page nobody has read is worse than the hole it closes.
+          #
+          #   node ../../tools/release/page-identifiers.mjs public/index.html \
+          #     || { echo "FAIL: the built page's scripts read a name the page never defines, so part of it is dead on its first line"; exit 1; }
           tail -3 /tmp/cortex-build.log
           cd "$GITHUB_WORKSPACE"
           # Everything the build owns must already be committed, byte for byte, except version.json's

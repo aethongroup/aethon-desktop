@@ -901,6 +901,18 @@ jobs:
           node tools/release/check-inline-scripts.mjs --allow-empty downloads/index.html \
             || { echo "FAIL: the generated page's own inline scripts do not parse, so the page cannot run and must not be published"; exit 1; }
 
+      # The check above asks whether the script is valid JavaScript. This asks whether every name it reads is a
+      # name the page defines. On 2027-01-02 the page's own stale-feed line and its router alarm were both dead
+      # on a deadline identifier the generator never emitted, and a parse check cannot see that: the script was
+      # valid, and the ReferenceError it threw on its first line was caught by the page's own try/catch.
+      - name: Every identifier the generated page's scripts read is one the page defines
+        if: steps.queue.outputs.superseded != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/release/page-identifiers.mjs downloads/index.html \
+            || { echo "FAIL: the generated page's scripts read a name the page never defines, so part of the page is dead on its first line and must not be published"; exit 1; }
+
       - name: Is the live feed behind this one?
         id: cmp
         if: steps.queue.outputs.superseded != 'true'
