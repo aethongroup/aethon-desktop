@@ -400,6 +400,11 @@ jobs:
         run: bash tools/ci/require-secret.sh --assert-guarded RELEASE_TOKEN
 
   why:
+    concurrency:
+      # The one-writer group: two jobs writing one tag body cannot both win, because the releases API has
+      # no conditional write. tools/ci/lint-body-writers.py requires it of every job that writes a body.
+      group: release-body-ident
+      cancel-in-progress: false
     # A CANCELLED JOB THAT NOBODY NOTICES IS THE DEFECT, not the missing build. Measured 2026-12-25: the four
     # newest runs of this workflow all ended with job "mac" cancelled and "publish" and "probe" skipped - no
     # step failed, nothing was published, and nothing in the run said why. Mac is not one of the three platforms

@@ -668,6 +668,11 @@ jobs:
   # writes them onto the release body. It runs with `always()`, so a cancelled leg does not skip it, and it
   # needs publish so it cannot race the publish job's own body writes.
   record:
+    concurrency:
+      # The one-writer group: two jobs writing one tag body cannot both win, because the releases API has
+      # no conditional write. tools/ci/lint-body-writers.py requires it of every job that writes a body.
+      group: release-body-lucid
+      cancel-in-progress: false
     needs: [win, linux, mac, publish]
     if: always()
     runs-on: ubuntu-latest

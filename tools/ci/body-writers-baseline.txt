@@ -1,4 +1,3 @@
-alhayat-android-publish.yml::finalize
 almahdy-android.yml::publish
 cortex-apk-511.yml::test
 cortex-apk-512.yml::test
@@ -10,12 +9,9 @@ cortex-desk-578.yml::publish
 cortex-desk-579.yml::publish
 cortex-desk-581.yml::publish
 cortex-desk-583-linux.yml::linux
-cortex-desk-584.yml::publish
-cortex-desk-mac.yml::mac
 cortex-desk-publish.yml::gate
 desktop-release.yml::platforms-note
 eon-apk-160.yml::test
-forge-desktop2.yml::publish
 forge-mac-1017.yml::mac
 hub-aethon.yml::publish
 hub-aethon2.yml::publish
@@ -25,7 +21,6 @@ hub-aethon5.yml::publish
 ident-android.yml::build
 ident-desktop-release.yml::publish
 ident-mac-release.yml::publish
-lucid-build-android.yml::android
 lucid-build-linux.yml::linux
 lucid-build-mac.yml::mac
 lucid-build-win.yml::win
@@ -146,7 +141,6 @@ sentrix-desk-229.yml::publish
 stash-android-emu.yml::emu
 stash-release.yml::publish
 styled-aethon.yml::publish
-styled-lucid-sentrix.yml::publish
 styled-omniverse-510.yml::publish
 styled-omniverse-520.yml::publish
 styled-omniverse-560.yml::publish

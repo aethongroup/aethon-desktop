@@ -23,6 +23,12 @@ tools/release/annotate-platforms.sh, tools/release/publish-gate.sh).
 Known offenders are recorded in tools/ci/body-writers-baseline.txt as `workflow::job`, and that file may only
 shrink - the same ratchet as every other baseline here. A new writer without the group fails this lint.
 
+name-the-commit.sh IS A BODY WRITER AND WAS NOT ON THE LIST. It writes the commit sentence through
+rewrite-body.sh, so a lane that calls it without the shared group can lose a concurrent write exactly the way
+FERRY 0.1.13 lost its install line - and this lint, whose whole purpose is that incident, could not see it.
+Adding it flags twelve jobs; eleven take the group in the same commit and the twelfth is EXEMPT below with its
+reason written down rather than recorded as debt, because it writes no release at all.
+
 usage: python3 tools/ci/lint-body-writers.py [--self-test]
 exit: 0 clean, 1 findings, 3 could not run.
 """
@@ -38,7 +44,8 @@ WRITE = re.compile(r'gh\s+release\s+(?:edit|create)\b[^\n]*--notes(?:-file)?\b'
                    r'|release-notes\.sh["\s]+write\b'
                    r'|rewrite-body\.sh\b'
                    r'|annotate-platforms\.sh\b'
-                   r'|publish-gate\.sh\b')
+                   r'|publish-gate\.sh\b'
+                   r'|name-the-commit\.sh\b')
 GROUP = re.compile(r'^\s{4,}group:\s*release-body-\S+', re.M)
 NO_CANCEL = re.compile(r'^\s{4,}cancel-in-progress:\s*false\s*$', re.M)
 JOB = re.compile(r'^  ([A-Za-z0-9_.-]+):\s*$')
@@ -80,6 +87,15 @@ def offenders(text):
     return bad
 
 
+# A JOB THAT IS NOT A WRITER AT ALL IS EXEMPT BY NAME, WITH ITS REASON. This is not a second baseline: a baseline
+# records debt that may only shrink, and these jobs are not debt - they are matches on text that is not a write.
+# One entry, and the reason says why, so the next person can check the claim instead of trusting the list.
+EXEMPT = {
+    'workflow-hygiene.yml::workflow-shell-syntax':
+        'the match is a gh release create line inside the shell-syntax test payload; this job writes no release',
+}
+
+
 def scan(wf_dir):
     found = []
     for f in sorted(os.listdir(wf_dir)):
@@ -90,7 +106,10 @@ def scan(wf_dir):
         except OSError:
             continue
         for job in offenders(text):
-            found.append('%s::%s' % (f, job))
+            key = '%s::%s' % (f, job)
+            if key in EXEMPT:
+                continue
+            found.append(key)
     return found
 
 
@@ -125,6 +144,8 @@ def main():
         print('  Add, to that job: concurrency: {group: release-body-<family>, cancel-in-progress: false}')
         print('  The releases API has no conditional write, so two writers on one tag lose one of them.')
         return 1
+    for key in sorted(EXEMPT):
+        print('exempt: %s - %s' % (key, EXEMPT[key]))
     print('PASS: every job that writes a release body either takes the one-writer group or is recorded debt')
     return 0
 

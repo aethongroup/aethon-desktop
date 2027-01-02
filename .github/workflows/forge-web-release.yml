@@ -45,6 +45,11 @@ concurrency:
 
 jobs:
   pack-and-release:
+    concurrency:
+      # The one-writer group: two jobs writing one tag body cannot both win, because the releases API has
+      # no conditional write. tools/ci/lint-body-writers.py requires it of every job that writes a body.
+      group: release-body-forge
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
