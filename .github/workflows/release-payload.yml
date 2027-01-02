@@ -531,6 +531,15 @@ jobs:
             echo "FAIL: the packed tree $ROOT carries no $GEN_CWD, so the generator \"$GEN\" cannot be run against it."
             exit 1
           fi
+          # THE PAGE IS THE SERVED TREE'S; THE DESKTOP NUMBER IS THIS RELEASE'S. The comment at the top of this
+          # workflow says exactly that, and the code read both from the served worktree: on 2027-01-02 a 5.162.46
+          # payload packed a 5.162.45 desktop, because the commit the site was serving predated the bump. It
+          # cannot be corrected by deploying - source_commit is inside the build id, so a deploy whose only change
+          # is the carrier cannot move the id - which is why the split is the way out rather than a retry.
+          # tools/release/pack-desktop-version.sh changes the desktop package's number in the worktree the
+          # generator builds in, and touches nothing the page is made of.
+          bash tools/release/pack-desktop-version.sh --served-root "$ROOT" --desk-dir "$DESKDIR" --want "${{ inputs.version }}" || exit $?
+
           # THE DEPLOY INSTALLS BEFORE IT BUILDS, AND SO DOES THIS. Measured on the first run of this step:
           # `node build.mjs` in a clean checkout dies with ERR_MODULE_NOT_FOUND, because the tree's build imports
           # a dependency that lives in node_modules and nothing had installed it. cortex-web-deploy.yml does
