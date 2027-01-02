@@ -48,6 +48,15 @@ jobs:
           test -f stash-desk-src/app/index.html || { echo "FAIL: the window has no page to load"; exit 1; }
           test -f stash-desk-src/engine.js || { echo "FAIL: the engine rules are not in the payload"; exit 1; }
 
+      - name: The engine is filled and pinned, or this build stops here
+        working-directory: stash-desk-src
+        run: |
+          set -e
+          node fetch-engine.mjs
+          test -x engine/yt-dlp || { echo "::error::FAIL: engine/yt-dlp is missing or not executable after the fill"; exit 1; }
+          WANT=$(node -p "require('./engine.lock.json').version")
+          ./engine/yt-dlp --version | grep -qx "$WANT" || { echo "::error::FAIL: the engine does not report the pinned version $WANT"; exit 1; }
+
       - name: Build the AppImage and the deb
         working-directory: stash-desk-src
         run: |
@@ -71,10 +80,67 @@ jobs:
           dpkg-deb -f "$DEB" Package | grep -qx stash-desktop || { echo "FAIL: the deb's package name is not stash-desktop"; exit 1; }
           dpkg-deb -f "$DEB" Version | grep -qx "${{ inputs.version }}" || { echo "FAIL: the deb does not carry the version the run was asked for"; exit 1; }
 
+      - name: The artefact carries the engine, or it does not ship
+        working-directory: stash-desk-src
+        run: |
+          set -e
+          test -x dist/linux-unpacked/resources/engine/yt-dlp || { echo "::error::FAIL: the packaged app has no engine beside it - it would open, take a link and download nothing, which is worse than no desktop app because it looks finished"; exit 1; }
+          DEB=$(ls dist/*.deb | head -1)
+          dpkg-deb -c "$DEB" | grep -q "resources/engine/yt-dlp" || { echo "::error::FAIL: the deb does not carry resources/engine/yt-dlp"; exit 1; }
+          echo "the packaged app carries the engine and the deb carries it too"
+
       - uses: actions/upload-artifact@v4
         with:
           name: stash-desktop-linux
           path: |
             stash-desk-src/dist/*.AppImage
             stash-desk-src/dist/*.deb
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: The engine's rules, before anything is packaged
+        working-directory: stash-desk-src
+        run: node --test engine.test.mjs
+
+      - name: The engine is filled and pinned, or this build stops here
+        working-directory: stash-desk-src
+        shell: bash
+        run: |
+          set -e
+          node fetch-engine.mjs --platform win32
+          test -f engine/yt-dlp.exe || { echo "::error::FAIL: engine/yt-dlp.exe is missing after the fill"; exit 1; }
+          ./engine/yt-dlp.exe --version | grep -qx "$(node -p "require('./engine.lock.json').version")" || { echo "::error::FAIL: the engine does not report the pinned version"; exit 1; }
+
+      - name: Build the Windows installer
+        working-directory: stash-desk-src
+        shell: bash
+        run: |
+          set -e
+          npm install --no-audit --no-fund 2>&1 | tail -3
+          npx --yes electron-builder@25.1.8 --win nsis --x64 --publish never
+          ls -l dist
+          test -n "$(ls dist/*.exe)" || { echo "::error::FAIL: no installer was built"; exit 1; }
+
+      - name: The installer's payload carries the engine, or it does not ship
+        working-directory: stash-desk-src
+        shell: bash
+        run: |
+          set -e
+          test -f dist/win-unpacked/resources/engine/yt-dlp.exe || { echo "::error::FAIL: the packaged app has no engine beside it - it would open, take a link and download nothing"; exit 1; }
+          echo "the packaged app carries the engine"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stash-desktop-windows
+          path: stash-desk-src/dist/*.exe
           if-no-files-found: error

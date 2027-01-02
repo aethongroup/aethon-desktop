@@ -51,3 +51,15 @@ test('the file a run wrote is read from the line that names it', () => {
   assert.equal(engine.parseDestination('[download] /d/STASH/a.mp4 has already been downloaded'), '/d/STASH/a.mp4');
   assert.equal(engine.parseDestination('[download]  1.0% of 1MiB'), '');
 });
+
+test('a run a person stopped is not a run that failed, with a real signal', async () => {
+  const { spawn } = await import('node:child_process');
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+  const closed = new Promise((resolve) => child.on('close', (code, signal) => resolve({ code, signal })));
+  await new Promise((r) => setTimeout(r, 150));
+  child.kill('SIGTERM');
+  const { code, signal } = await closed;
+  assert.equal(signal, 'SIGTERM');
+  assert.equal(engine.classify(code, signal, false), 'stopped');
+  assert.notEqual(engine.classify(code, signal, false), 'failed');
+});
