@@ -210,6 +210,26 @@ resolve_payload() {
   say "payload: $PAYLOAD_TAG (found by the product's own tag format)"
 }
 
+# THE SITE MUST SERVE THE TREE THIS REPOSITORY COMMITS, or a desktop cut packages a web nobody is served.
+#
+# Measured 2027-01-02: cortex-datum served build 20270101183819 with a 154-file manifest while main's tree
+# derived v4f1961160402 and 282 files. The installers released on 1 Jan package the tree; the site served
+# something else. tools/release/served-vs-committed.mjs already measures this per product and nobody gated a
+# release on it, so a release could be cut while the two disagreed. This is that measurement in the path,
+# before the first leg, where refusing costs seconds instead of a build.
+site_is_the_tree() {
+  local out rc row
+  out=$(node "$(dirname "$0")/served-vs-committed.mjs" 2>&1); rc=$?
+  row=$(printf '%s\n' "$out" | awk -v p="$PRODUCT" '$1==p')
+  [ -n "$row" ] || cannot "served-vs-committed.mjs printed no row for $PRODUCT, so whether the site serves this tree was not measured. It said: $(printf '%s' "$out" | tail -1)"
+  case "$row" in
+    *DRIFT*) die "the site does not serve this repository's tree, so a desktop cut now would package a web the site does not serve: $row" ;;
+    *MATCH*|*PINNED*) say "site: $row" ;;
+    *) say "site: $row  (neither a match nor a drift - recorded, not assumed)" ;;
+  esac
+  [ "$rc" -le 1 ] || cannot "served-vs-committed.mjs exited $rc, which is could-not-run rather than a verdict: $(printf '%s' "$out" | tail -1)"
+}
+
 if [ "$PRINT_LEGS" = 1 ]; then
   json="["
   first=1
@@ -244,6 +264,7 @@ if want_leg site; then
   outcome_leg site
 fi
 if want_leg windows || want_leg linux || want_leg mac; then
+  site_is_the_tree
   tv=$(tree_version)
   [ -n "$tv" ] || cannot "could not read cortex/desk-src/package.json from main, so the version these legs will build is unmeasured and the tag they attach to is a guess"
   [ "$tv" = "$VERSION" ] || die "the tree on main is at desk version $tv, not $VERSION. The windows leg takes its version from that file, not from this chain, so it would attach $VERSION's windows asset to cortex-desktop-v$tv. Nothing was dispatched"

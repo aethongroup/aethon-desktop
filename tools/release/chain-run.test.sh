@@ -61,6 +61,27 @@ esac
 FAKE
 chmod +x "$fake/gh"
 
+cat > "$fake/node" <<'FAKENODE'
+#!/usr/bin/env bash
+# The chain's only use of node is tools/release/served-vs-committed.mjs, which measures the live site against
+# this tree. Anything else is handed to the real node, so the fake cannot quietly answer for a tool it does
+# not model.
+case "$*" in
+  *served-vs-committed.mjs*)
+    if [ "${SCEN:-green}" = drifty ]; then
+      echo "cortex          DRIFT         committed v4f1961160402  served 20270101183819"
+      exit 1
+    fi
+    echo "cortex          MATCH         committed v4f1961160402  served v4f1961160402"
+    exit 0 ;;
+  *)
+    real=$(PATH=${PATH#*:} command -v node) || { echo "no real node behind the fake" >&2; exit 127; }
+    exec "$real" "$@" ;;
+esac
+FAKENODE
+chmod +x "$fake/node"
+
+
 run() { # name expected-exit expected-text [scenario] [extra args]
   local name="$1" want="$2" text="$3" scen="${4:-green}"; shift 4 || true
   local out got
@@ -77,6 +98,7 @@ run "a dispatch that starts nothing" 3 "the dispatch returned success and no run
 run "a leg that refuses names its step and sentence" 1 "LEG windows REFUSED" legfail --from windows
 run "a green leg with no asset on the release" 1 "carries no asset matching" noasset --from windows
 run "a gate that leaves the release a draft" 1 "is still a draft" stilldraft --from publish
+run "a site that does not serve this tree" 1 "does not serve this repository's tree" drifty --from windows
 
 # THE FIXTURE MUST BE ABLE TO SAY NO. Two faults, planted in the chain, each of which the suite has to catch.
 good="$work/good.sh"; cp "$sut" "$good"
