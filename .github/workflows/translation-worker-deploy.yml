@@ -45,7 +45,11 @@ concurrency:
 env:
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
   WORKER: datum-tr
-  U: https://datum-tr.aethongroup.workers.dev
+  # THE HOST IS READ, NOT TYPED. A literal https://datum-tr.aethongroup.workers.dev here is a host with no
+  # relationship to any config: nothing compares it to tools/release/product-hosts.json, and the day the worker
+  # moves the probes keep passing against wherever they were pointed. The name WORKER stays, because it is the
+  # worker's own name in the API paths; the address comes from the one file that holds addresses.
+  HOST_READER: tools/release/host-from-config.sh
 
 jobs:
   publish:
@@ -88,7 +92,8 @@ jobs:
           CF: ${{ secrets.CF_API_TOKEN }}
         run: |
           set -euo pipefail
-          S="https://$WORKER.aethongroup.workers.dev/spend"
+          U=$(bash "$GITHUB_WORKSPACE/$HOST_READER" translate-worker) || exit 3
+          S="$U/spend"
           NO=$(curl -sS -o /tmp/spend-nocred.json -w '%{http_code}' -X POST "$S" \
             -H 'content-type: application/json' -d '{"product":"verify-nocred","model":"verify","route":"verify","neurons":0.5}' || echo 000)
           echo "no credential: http $NO $(head -c 200 /tmp/spend-nocred.json 2>/dev/null)"
@@ -294,6 +299,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          U=$(bash "$GITHUB_WORKSPACE/$HOST_READER" translate-worker) || exit 3
           for i in 1 2 3 4 5; do
             B=$(curl -sS -m 20 "$U/health" || true)
             if [ -n "$B" ]; then break; fi
@@ -314,6 +320,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          U=$(bash "$GITHUB_WORKSPACE/$HOST_READER" translate-worker) || exit 3
           R=$(curl -sS -m 30 -o /tmp/tr.json -w '%{http_code}' -X POST "$U/translate" -H 'content-type: application/json' \
             --data '{"source":"en","target":"fr","strings":["Archive project"]}' || echo 000)
           echo "translate: http $R $(cat /tmp/tr.json 2>/dev/null | head -c 400 || true)"
@@ -352,6 +359,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          U=$(bash "$GITHUB_WORKSPACE/$HOST_READER" translate-worker) || exit 3
           # 200 strings x 25 targets is 5,000 cells, which is over one address's hourly share. The
           # refusal must be the cap, before any model call, and it must name the ceiling.
           BODY=$(python3 -c "import json;print(json.dumps({'source':'en','targets':['l%d'%i for i in range(25)],'strings':['s%d'%i for i in range(200)]}))")

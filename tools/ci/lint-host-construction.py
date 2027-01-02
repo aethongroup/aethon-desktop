@@ -43,16 +43,12 @@ ALLOWED = {
         "carry because the first two parts are the deployment",
     ".github/workflows/datum-tr-deploy-from-source.yml":
         "checked 2027-01-01: the translate and health reads build https://$WORKER.aethongroup.workers.dev, where WORKER is the env value datum-tr set at line 29 of this file; product-hosts.json already carries exactly that host under translate-worker, so this entry retires when the two reads take it from tools/release/host-from-config.sh translate-worker instead.",
-    ".github/workflows/translation-worker-deploy.yml":
-        "checked 2027-01-01: the spend and health reads build https://$WORKER.aethongroup.workers.dev, where WORKER is the env value datum-tr set at line 47, and line 48 of the same file names https://datum-tr.aethongroup.workers.dev in full. Same host as translate-worker in product-hosts.json, so this entry retires with the one above it, when the reads take the host from host-from-config.sh.",
     ".github/workflows/dl-pages-tail-probe.yml":
         "the download-feed lane: the probe's address is either the alias passed in or <deployment>.<project>.pages.dev",
     ".github/workflows/dl-worker-push-deploy.yml":
         "the download-feed lane: the worker host is built from the name the deploy just published",
     ".github/workflows/dl-worker-token.yml":
         "the download-feed lane: the token probe addresses the worker by the name under test",
-    ".github/workflows/lucid-build-refusal.yml":
-        "checked 2027-01-01: the branch read builds https://$BRANCH.lucid-aethon.pages.dev, one host per branch, and the control read at line 146 names https://lucid-aethon.pages.dev in full. product-hosts.json carries that project host under lucid, so this entry retires when the branch is prepended to that key rather than to a written host - a three-line change in the LUCID lane's file, not this one.",
     ".github/workflows/retire-pages-host.yml":
         "the deploy lane: this workflow retires a host BY NAME, so the name it builds is its subject",
     "tools/ci/lint-readback-proxy.py":
