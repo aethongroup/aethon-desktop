@@ -88,11 +88,37 @@ fi
 # THE EXIT CODE IS THE GATE'S OWN. `if ! cmd; then rc=$?` reads the NEGATED status, so a refusal would exit 0 and
 # the release would promote as if it had passed; this runs the check, keeps its code, and exits with it.
 rc=0
+# One writer for the sentence this script puts into a body, so the three states are written the same way and a
+# failure to write any of them is COULD-NOT-RUN rather than silence.
+write_note(){ # $1: the sentence to put in the body, verbatim
+  local NOTE=$1 BODY
+  BODY=$(gh release view "$TAG" --repo "$REPO" --json body --jq .body 2>/dev/null || true)
+  case "$BODY" in
+    *"$NOTE"*) echo "the body already carries: $NOTE" ;;
+    *) printf '%s\n\n%s\n' "$BODY" "$NOTE" > /tmp/gate-note-body.md
+       gh release edit "$TAG" --repo "$REPO" --notes-file /tmp/gate-note-body.md >/dev/null 2>&1 \
+         && echo "the release body now carries: $NOTE" \
+         || { echo "COULD-NOT-RUN: the body could not be written to carry '$NOTE', so a reader could not tell this from a pass"; rc=3; } ;;
+  esac
+}
 APK_LINES=$(gh api "repos/$REPO/releases?per_page=100" --paginate \
   --jq "[.[] | select(.tag_name == \"$TAG\")][0].assets[] | select(.name | endswith(\".apk\")) | \"\(.name) \(.digest)\"" 2>/dev/null || true)
 if [ -z "$APK_LINES" ]; then
   echo "no APK on $TAG, so no device gate applies to this release"
 else
+  # THE TABLE THIS SCRIPT IS ABOUT TO READ IS CHECKED AGAINST THE WORKFLOWS THAT WRITE MARKERS. It was hand-typed,
+  # and on 2027-01-02 it listed lucid only while nur-android-device.yml had been calling record-device-gate.sh since
+  # the marker step landed - so NUR 1.0.24 published with the sentence "no device gate: this product has no device
+  # gate" about a product whose gate had measured it that morning. A product with a gate must never be described as
+  # having none, and that cannot rest on somebody remembering to extend a list: the list is verified here, against
+  # the workflows, or nothing publishes.
+  if ! TABLE_OUT=$(python3 "$HERE/check-gate-table.py" "$HERE/../.." 2>&1); then
+    printf '%s\n' "$TABLE_OUT"
+    echo "REFUSING to publish: the device-gate table disagrees with the workflows that write markers, so whether a device gate exists for this product was not established. Nothing is published."
+    exit 1
+  fi
+  printf '%s\n' "$TABLE_OUT"
+  GATE_JSON=$(python3 "$HERE/check-gate-table.py" --json "$HERE/../..")
   while read -r ASSET DIGEST; do
     [ -n "$ASSET" ] || continue
     SHA=${DIGEST#sha256:}
@@ -109,27 +135,33 @@ else
     # device gate exists for it, so a reader can tell "no gate exists" from "the gate passed".
     FAMILY=${TAG%-v*}
     PRODUCT=$(bash "$HERE/feed-target-for-family.sh" "$FAMILY" 2>/dev/null | awk '{print $1}')
-    SCOPE=$(python3 - "$HERE/device-gate-products.json" "${PRODUCT:-}" <<'SCOPE_PY'
-import json, sys
-try:
-    listed = json.load(open(sys.argv[1])).get("products", [])
-except Exception:
-    print("unreadable"); raise SystemExit
-print("gated" if sys.argv[2] and sys.argv[2] in listed else ("ungated" if sys.argv[2] else "unknown"))
-SCOPE_PY
-)
+    # THREE STATES, NOT TWO. "required" is a product the table says must pass before publishing. "gated" is a
+    # product whose own workflow writes markers and which the table does not require - it publishes, and its body
+    # says the gate exists and did not report, which is a different sentence from "no device gate". "ungated" is a
+    # product no workflow in this repository gates at all, and only that one may say it has no device gate.
+    SCOPE=$(printf '%s' "$GATE_JSON" | python3 -c 'import json, sys
+d = json.load(sys.stdin)
+p = sys.argv[1]
+if not p:
+    print("unknown"); raise SystemExit
+if p in d.get("listed", []):
+    print("required"); raise SystemExit
+wf = d.get("gated", {}).get(p)
+print("gated:" + ",".join(wf) if wf else "ungated")' "${PRODUCT:-}")
     case "$SCOPE" in
-      gated) bash "$HERE/require-device-gate.sh" "$TAG" "$ASSET" "$SHA" || rc=$? ;;
+      required) bash "$HERE/require-device-gate.sh" "$TAG" "$ASSET" "$SHA" || rc=$? ;;
+      gated:*)
+        # A PRODUCT WITH A GATE IS NEVER DESCRIBED AS HAVING NONE. Whether it must pass before publishing is the
+        # table's decision; what the body says is about this product and these bytes, and it is derived: the gate
+        # exists (a workflow writes markers for it), and the marker tells whether it reported on this digest.
+        GATE_WF=${SCOPE#gated:}
+        if VERDICT=$(bash "$HERE/require-device-gate.sh" "$TAG" "$ASSET" "$SHA" 2>&1); then
+          write_note "device gate: this product has a device gate ($GATE_WF), and it reported on these bytes - $VERDICT"
+        else
+          write_note "device gate: this product has a device gate ($GATE_WF), and no verdict on these bytes is recorded, so nothing here was measured on a device for this build ($ASSET)."
+        fi ;;
       ungated)
-        NOTE="no device gate: this product has no device gate, so no gate reported on these bytes ($ASSET)."
-        BODY=$(gh release view "$TAG" --repo "$REPO" --json body --jq .body 2>/dev/null || true)
-        case "$BODY" in
-          *"$NOTE"*) echo "the body already says this product has no device gate" ;;
-          *) printf '%s\n\n%s\n' "$BODY" "$NOTE" > /tmp/no-gate-body.md
-             gh release edit "$TAG" --repo "$REPO" --notes-file /tmp/no-gate-body.md >/dev/null 2>&1 \
-               && echo "the release body now says this product has no device gate, and names the asset" \
-               || { echo "COULD-NOT-RUN: the body could not be written to say this product has no device gate, so a reader could not tell that from a pass"; rc=3; } ;;
-        esac ;;
+        write_note "no device gate: this product has no device gate, so no gate reported on these bytes ($ASSET)." ;;
       *)
         echo "REFUSING to publish: the product this tag names could not be read from the tag (family $FAMILY, product '${PRODUCT:-none}'), so whether a device gate applies to it was not established. Nothing is published."
         rc=1 ;;
