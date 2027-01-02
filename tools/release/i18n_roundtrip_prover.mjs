@@ -351,12 +351,7 @@ export function verdict(source, target, answer, back) {
   if (pre.state) return pre;
   const { out } = pre;
   const b = back && back.out != null ? String(back.out) : '';
-  /* A MISSING READING IS NOT A CONDEMNATION. This said 'refused', which the fill reads as "the route would not
-     translate this cell" and keeps the English - so a truncated or failed back-translation call threw away a
-     translation that had already been paid for. verdictTwo says it properly: a reader with nothing to say leaves
-     the cell "neither proved nor condemned". A cell whose proof never arrived is written and marked unproven, and a
-     later pass can prove or replace it. Only evidence that the sense was lost (drift) replaces a value with English. */
-  if (!b) return { state: 'unproven', why: 'no-back-translation', message: (back && back.message) || '', out };
+  if (!b) return { state: 'refused', why: 'no-back-translation', message: (back && back.message) || '', out };
   return kept(source, b) ? { state: 'proven', out, back: b } : { state: 'drift', out, back: b };
 }
 
