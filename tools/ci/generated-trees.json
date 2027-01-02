@@ -53,6 +53,11 @@
       "refused_by": "output not committed - dist/ is gitignored"
     },
     {
+      "tree": "maktab-library",
+      "regenerates": "cd maktab-library && node build.mjs",
+      "refused_by": "output not committed - maktab-library/dist is not in git, so nothing in the tree can go stale; .github/workflows/maktab-library-web.yml step 'Build the document' builds it and then compares the page it emitted, and the build id in it, against what the host serves"
+    },
+    {
       "tree": "lucid-island/tools",
       "regenerates": "node lucid-island/tools/build-win.mjs",
       "refused_by": "not a generated tree: it packages a binary artefact (\"LUCID Island.exe\") and writes no committed tree"
