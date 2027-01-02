@@ -135,6 +135,9 @@ if (staleFile) {
   console.log('stale-file: ' + staleFile + ' (' + Object.keys(staleByLocale).length + ' locale(s), ' + Object.values(staleByLocale).reduce((n, a) => n + a.length, 0) + ' cell(s) the source drift gate found)');
 }
 const deadline = Date.now() + (Number(budgetMin || 8) * 60000);
+/* HOW MANY TIMES ONE BATCH MAY BE ASKED WHEN THE DOOR IS BUSY. The wait doubles from --rate-limited-gap and the
+   budget decides whether another one fits, so this is only the guard against a loop that cannot end. */
+const MAX_ATTEMPTS = 8;
 /* WHAT THE PRODUCT'S CODE ASKS FOR, ONCE, FOR BOTH THE QUEUE AND THE WRITE. The queue builds it inside the
    per-locale function and the write-time check runs in another one, so it lives here rather than being rebuilt or
    threaded through four call sites. Measured 2027-01-02: the write-time check read a name from an enclosing scope
@@ -1036,7 +1039,7 @@ for (const code of targets) {
        asking again later, not by waiting for a pool window. It prints that it is a second attempt, what the
        first refusal was, how long it waited and then the outcome, so a log with two attempts explains itself. */
     let r = null, j = null, gaveUp = false;
-    for (let attempt = 0; attempt < 2 && !gaveUp; attempt++) {
+    for (let attempt = 0; attempt < MAX_ATTEMPTS && !gaveUp; attempt++) {
     try {
       r = await fetch(ENDPOINT + endpoint, {
         method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'aethon-translate-client/1.0 (+https://datumhq.pages.dev)', 'x-aethon-product': 'aethon-desktop' },
@@ -1088,13 +1091,24 @@ for (const code of targets) {
        what it must not do is lead to the next batch. */
     const pool = poolRefusalFrom(r.status, j);
     if (pool) refusalLog.push({ at: new Date().toISOString(), code: classifyRefusal(pool).code, raw: String(pool).slice(0, 120), locale: code });
-    if (pool && attempt === 0 && !rateRetried && classifyRefusal(pool).code === 'rate_limited') {
-      rateRetried = true;
-      const wait = Number(opt('rate-limited-gap') || 90);
-      console.error(`second attempt in ${code}: the first refusal was rate_limited (${pool}); waiting ${wait}s before asking once more, because a refused call is not a spent cell and this limiter clears on its own schedule`);
-      await new Promise((res) => setTimeout(res, wait * 1000));
-      console.error(`second attempt in ${code}: asking ${endpoint} again after ${wait}s`);
-      continue;
+    if (pool && classifyRefusal(pool).code === 'rate_limited') {
+      /* A BUSY DOOR IS NOT AN UNATTEMPTED CELL. This used to be one retry and then a skip: measured 2027-01-02 in
+         run 53289242710, twelve locales were skipped at the limiter and 732 of 889 queued cells belonged to them -
+         the run spent its budget being refused and then recorded the result as a partial, in a sentence that reads
+         like an honest report of a busy door. So: back off inside the run's own budget, ask the same batch again,
+         and record the locale as owed only when another wait would not fit before the deadline. The wait doubles
+         from --rate-limited-gap so a long limiter costs fewer and fewer requests, and MAX_ATTEMPTS only stops a
+         loop that could not otherwise end. */
+      const base = Number(opt('rate-limited-gap') || 90);
+      const wait = Math.min(600, base * Math.pow(2, Math.max(0, attempt - 1)));
+      const left = Math.round((deadline - Date.now()) / 1000);
+      if (attempt + 1 < MAX_ATTEMPTS && left > wait + 5) {
+        rateRetried = true;
+        console.error(`${code}: rate limited (${pool}) on attempt ${attempt + 1} - backing off ${wait}s and asking the same batch again, ${left}s of budget left`);
+        await new Promise((res) => setTimeout(res, wait * 1000));
+        continue;
+      }
+      console.error(`${code}: still rate limited after ${attempt + 1} attempt(s) and ${left}s of budget left - the batch is recorded as owed and the run carries on with the rest`);
     }
     if (pool && classifyRefusal(pool).code === 'rate_limited') {
       /* THE SECOND ATTEMPT WAS REFUSED TOO, SO THIS LOCALE IS SKIPPED AND THE RUN CARRIES ON. A run that fills
@@ -1106,10 +1120,10 @@ for (const code of targets) {
       abandon = true;
       if (prov) {
         prov[code] = prov[code] || {};
-        for (const k of batchKeys) if (!prov[code][k]) prov[code][k] = { source: 'refused', code: 'rate_limited', at: RECORD_DAY, note: 'not asked: the door was rate limiting after two attempts' };
+        for (const k of batchKeys) if (!prov[code][k]) prov[code][k] = { source: 'refused', code: 'rate_limited', at: RECORD_DAY, note: 'not asked: the door was rate limiting on every attempt the budget allowed' };
         try { prov._packs_digest = packsDigest(dir); fs.writeFileSync(provFile, JSON.stringify(prov, null, 1)); } catch (e) { /* written again at the end of the locale */ }
       }
-      console.error(`${code}: still rate limited on the second attempt (${pool}) - skipped, and the run carries on with the rest; its cells stay owed and are recorded as refused`);
+      console.error(`${code}: skipped at the limiter (${pool}); its cells stay owed and are recorded as refused`);
       break;
     }
     if (pool) {
