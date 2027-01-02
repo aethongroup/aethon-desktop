@@ -1,6 +1,8 @@
 /* A small simulated program window. The learner presses a tab or a button and
    the check reads what he did to the document, not what he typed in an answer box. */
 window.SIM = (() => {
+  const dirOf = (x) => /[\u0600-\u06FF]/.test(String(x == null ? "" : x)) ? (document.documentElement.dir === "ltr" ? "ltr" : "rtl") : "auto";
+
   const APPS = {
     excel: {
       title: { ar: "مصنف1 - Excel", en: "Book1 - Excel" },
@@ -191,10 +193,10 @@ window.SIM = (() => {
       s.align ? "text-align:" + s.align : "text-align:" + (lang === "ar" ? "right" : "left")
     ].filter(Boolean).join(";");
     const body = s.bullets
-      ? `<ul class="docul"><li style="${style}" dir="auto">${text}</li><li style="${style}" dir="auto">${L({ ar: "نقطة تانية", en: "A second point" }, lang)}</li></ul>`
-      : `<p style="${style}" dir="auto">${text}</p>`;
+      ? `<ul class="docul"><li style="${style}" dir="${dirOf(text)}">${text}</li><li style="${style}" dir="auto">${L({ ar: "نقطة تانية", en: "A second point" }, lang)}</li></ul>`
+      : `<p style="${style}" dir="${dirOf(text)}">${text}</p>`;
     return `<div class="simdoc ${s.orientation === "landscape" ? "landscape" : ""}">
-      ${s.header ? `<div class="dochead" dir="auto">${L({ ar: "رأس الصفحة", en: "Header" }, lang)}</div>` : ""}
+      ${s.header ? `<div class="dochead" dir="${dirOf(L({ ar: "رأس الصفحة", en: "Header" }, lang))}">${L({ ar: "رأس الصفحة", en: "Header" }, lang)}</div>` : ""}
       ${s.ruler ? `<div class="docruler"></div>` : ""}
       <div class="docbody">${body}</div>
     </div>`;
@@ -212,7 +214,7 @@ window.SIM = (() => {
       const label = (FIELDS[k] || { ar: k, en: k })[lang] || k;
       const raw = s[k] === undefined ? "—" : s[k];
       const val = raw === true ? "✓" : raw === false ? "—" : ((VALUES[raw] || { ar: raw, en: raw })[lang] || raw);
-      return `<span class="simline ${ok ? "ok" : ""}" dir="auto">${ok ? "✓" : "·"} ${label} · ${val}</span>`;
+      return `<span class="simline ${ok ? "ok" : ""}" dir="${dirOf(label + " " + val)}">${ok ? "✓" : "·"} ${label} · ${val}</span>`;
     }).join("");
     const style = document.documentElement.getAttribute("data-simstyle") || "t1";
     const appcls = "app-" + (ex.app || "excel");

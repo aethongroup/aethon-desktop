@@ -588,7 +588,7 @@
             <button class="ah-note-b del" data-chat="selfdel" data-id="${esc(n.id)}" aria-label="${t("self_del")}">✕</button>
           </span>
         </div>
-        <p dir="auto">${rich(n.text)}</p>
+        <p dir="${dirOf(n.text)}">${rich(n.text)}</p>
       </div>`).join("");
     return `<section class="sect chatsec">
       <div class="ah-thread ah-selfthread">
@@ -641,7 +641,7 @@
         <div class="ah-mtop"><b>${esc(m.from)}</b>${m.kind ? `<span class="ah-chip ${m.state === "done" ? "done" : ""}" ${m.state === "done" ? "" : `data-chat="done" data-id="${esc(m.id)}"`}>${t(m.kind)}${m.state === "done" ? " · " + t("done") : ""}</span>` : ""}<i>${when(m.at)}</i></div>
         ${m.fmt && m.fmt !== "plain"
           ? `<div class="ah-card fmt-${esc(m.fmt)}"><span class="ah-fmt-ic">${FMT[m.fmt] || ""}</span><span class="ah-fmt-l">${t("fmt_" + m.fmt)}</span><pre dir="auto">${esc(m.text)}</pre></div>`
-          : `<p dir="auto">${esc(m.text)}</p>`}${attHtml(m)}
+          : `<p dir="${dirOf(m.text)}">${esc(m.text)}</p>`}${attHtml(m)}
       </div>`;
     }).join("");
     /* THE ONES THAT DID NOT SEND, drawn where they would have been, each with its own retry. */
@@ -903,6 +903,7 @@
     if (now !== lastTok) { lastTok = now; if (now) { S.selfLoaded = false; loadGroups(); connect(); loadSelf(); } else { S.groups = []; S.open = null; S.self = []; S.selfOpen = false; paint(); } }
   }, 2500);
 
-  window.CHAT = { section: section, reload: loadGroups, state: S };
+  const dirOf = (x) => /[\u0600-\u06FF]/.test(String(x == null ? "" : x)) ? (document.documentElement.dir === "ltr" ? "ltr" : "rtl") : "auto";
+window.CHAT = { section: section, reload: loadGroups, state: S };
   if (token()) { loadGroups(); connect(); loadSelf(); }
 })();
