@@ -35,7 +35,11 @@ if [ "${1:-}" = "--self-test" ]; then
   case_of maktab-library-desktop channel
   case_of lucid-store store
   # A store family must never be read as the channel's, and a channel family must never be skipped.
-  if [ "$(owner_of ident-android-store)" = "$(owner_of ident-android)" ]; then echo "FAIL store and channel resolve alike"; bad=$((bad+1)); else echo "ok   store and channel resolve differently"; fi
+  # BOTH SIDES ARE READS: two families that both resolved to nothing compared equal and the case read as "they
+  # resolve differently" only because it compared the empty answers.
+  _so=$(owner_of ident-android-store); _co=$(owner_of ident-android)
+  if [ -z "$_so" ] || [ -z "$_co" ]; then echo "FAIL store and channel resolved to '$_so' and '$_co' - one of them owns nothing"; bad=$((bad+1));
+  elif [ "$_so" = "$_co" ]; then echo "FAIL store and channel resolve alike"; bad=$((bad+1)); else echo "ok   store and channel resolve differently"; fi
   if [ "$bad" = 0 ]; then echo "self-test: every family lands on one owner, and the two IDENT families land on different ones"; exit 0; fi
   echo "self-test: FAILED on $bad case(s)"; exit 1
 fi

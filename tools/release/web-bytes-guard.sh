@@ -169,7 +169,14 @@ if [ "$SELFTEST" = "1" ]; then
   # is the first case - FORGE's site deploy refused for a prefix.
   same_id() { # <a> <b> <want same|differ>
     N=$((N+1))
-    if [ "$(strip_product_prefix "$1" forge)" = "$(strip_product_prefix "$2" forge)" ]; then got=same; else got=differ; fi
+    # BOTH SIDES ARE READS. Two ids that both stripped to nothing compared equal and the case passed proving
+    # nothing, which is the exact shape this whole file exists to refuse - in its own self-test.
+    _a=$(strip_product_prefix "$1" forge); _b=$(strip_product_prefix "$2" forge)
+    if [ -z "$_a" ] || [ -z "$_b" ]; then
+      echo "SELF-TEST FAIL: served $1 vs $2 stripped to '$_a' and '$_b' - an id that strips to nothing is not a comparison"
+      F=$((F+1)); return
+    fi
+    if [ "$_a" = "$_b" ]; then got=same; else got=differ; fi
     if [ "$got" = "$3" ]; then echo "PASS self-test: served $1 vs $2 -> $got"
     else echo "SELF-TEST FAIL: served $1 vs $2 wanted $3, got $got"; F=$((F+1)); fi
   }

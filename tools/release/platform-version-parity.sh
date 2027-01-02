@@ -294,7 +294,12 @@ check_all() {
     [ -z "$ONLY_PRODUCT" ] || [ "$p" = "$ONLY_PRODUCT" ] || continue
     local names="" versions="" first="" first_name=""
     for f in $families; do
-      [ "$(product_of "$f")" = "$p" ] || continue
+      # A FAMILY WHOSE PRODUCT CANNOT BE READ IS NOT "NOT THIS PRODUCT". The comparison below treats an empty
+      # answer as a family that belongs to someone else and skips it, so a read that failed would quietly drop a
+      # family out of the parity check - the missing answer that reads as agreement.
+      _pf=$(product_of "$f")
+      [ -n "$_pf" ] || { echo "FAIL: the product of family $f could not be read, so its platforms were not compared with anything"; exit 1; }
+      [ "$_pf" = "$p" ] || continue
       case " $RETIRED " in
         *" $f "*) echo "RETIRED: $f is a retired tag family, so its platforms are not expected to move (see RETIRED in this file)"; continue ;;
       esac

@@ -406,7 +406,9 @@ test "$v_failed" = "0" || { echo "FAIL: run $RUN recorded $v_failed failed row(s
 test "$verdict" = "PASS" || { echo "FAIL: run $RUN's verdict is '$verdict', not PASS. The gate-store run is the one that was meant to settle the rows the publishing store cannot, so a verdict that is not a pass does not stand in for one."; exit 1; }
 test "$v_version" = "$VERSION" || { echo "FAIL: run $RUN measured version $v_version and this publish ships $VERSION."; exit 1; }
 test "$v_code" = "$CODE" || { echo "FAIL: run $RUN measured versionCode $v_code and this publish ships $CODE. A version that names one artifact cannot be shipped off a run that measured another."; exit 1; }
-[ "$(norm "$v_store")" = "$STORE_N" ] || { echo "FAIL: run $RUN measured $(norm "$v_store") and this publish's gate store is $STORE_N. The gate-store run must be the one for the store the fixture lives on."; exit 1; }
+_store_seen=$(norm "$v_store")
+[ -n "$_store_seen" ] || { echo "FAIL: run $RUN's gate store could not be read (it said '$v_store'), so whether it is this publish's store was not measured."; exit 1; }
+[ "$_store_seen" = "$STORE_N" ] || { echo "FAIL: run $RUN measured $_store_seen and this publish's gate store is $STORE_N. The gate-store run must be the one for the store the fixture lives on."; exit 1; }
 test "$v_commit" = "$MEASURED" || { echo "FAIL: run $RUN's verdict names commit $v_commit, and the commit this run measured is $MEASURED (this publish ships $COMMIT). A verdict is about the commit it measured and about no other."; exit 1; }
 
 if [ "$MEASURED" = "$COMMIT" ]; then
