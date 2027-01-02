@@ -109,6 +109,41 @@ function fixtureAsar() {
   return app;
 }
 
+/* THE WORD A CUT CONCLUDES WITH, WHEN IT IS NOT THE WHOLE PRODUCT.
+ *
+ * A release body that says "published" while two of a product's four declared platforms are not in it is a body with a
+ * hole, and this file already refuses to emit a body with a hole. Measured 2027-01-02: lucid was 1.10.189 on windows and
+ * linux and 1.10.188 on mac, ident was 2.2.102 on windows and 2.2.101 on android and 2.2.81 on mac, and the room was
+ * 1.5.358 on android and the site and 1.5.354 on desktop - three products failing the same way, each one correct family
+ * by family, because the publish gate asks about one family and the number that lags is the number across families.
+ *
+ * WHY THE GATE WRITES IT AND THIS FILE BUILDS IT: the sentence is only true at the moment the release becomes public.
+ * Body-write time is before the legs have uploaded, so a body written then would say "1 of 4" and keep saying it after
+ * the other three landed - confidently wrong, which is worse than silent. publish-gate.sh is the single holder of that
+ * moment, so it calls this with the product's declared platforms and the containers it is actually publishing.
+ *
+ * SILENCE IS THE RIGHT ANSWER TWICE: a single-platform product saying "1 of 1" is noise, and a release carrying every
+ * declared platform has nothing to confess. The line appears only when the numbers differ.
+ */
+function platformsSentence({ product, declared, carried }) {
+  const norm = (v) => String(v || '').split(/[\s,]+/).filter(Boolean);
+  const D = norm(declared);
+  const C = norm(carried);
+  if (!D.length) return '';            // no declaration: inventing a denominator is worse than saying nothing
+  if (D.length <= 1) return '';        // one declared platform: "1 of 1" is noise
+  const missing = D.filter((p) => !C.includes(p));
+  if (!missing.length) return '';      // whole: the body already carries the platform set
+  // THE CARRYING LIST READS IN THE DECLARATION'S ORDER, not the caller's. A shell sorts its containers alphabetically,
+  // so the first live sentence said "linux linux-deb mac windows", which is a list a reader has to re-sort in their
+  // head to compare with the product's own platform list. Declared order is the order the product states itself in.
+  const ordered = D.filter((p) => C.includes(p)).concat(C.filter((p) => !D.includes(p)));
+  const list = (a) => (a.length === 1 ? a[0] : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  return `**Published on ${ordered.length} of ${D.length} declared platforms: ${product} is on ${list(ordered)} in this release, ` +
+    `and ${list(missing)} ${missing.length === 1 ? 'is' : 'are'} not.** A platform that is not in this release keeps the ` +
+    `last version it published, so a reader on ${list(missing)} does not get this one. The other platforms are not held ` +
+    `back for it: one platform's leg cannot stop the rest of the product shipping.`;
+}
+
 function selfTest() {
   let pass = 0, fail = 0;
   const t = (name, fn, want) => {
@@ -132,6 +167,14 @@ function selfTest() {
   t('a body with no package says the page was not measured', () => build({ commit: head, product: 'x', version: '1', audit: [] }), 'was not measured: no package was handed to the body writer');
   t('a package that cannot be read says so instead of staying silent', () => build({ commit: head, product: 'x', version: '1', audit: [], pkg: '/nope.asar' }), 'was not measured:');
   t('a package whose page loads from file:// says so', () => build({ commit: head, product: 'x', version: '1', audit: [], pkg: fixtureAsar() }), (s) => /serveScheme/.test(s));
+  t('a release carrying two of four declared platforms says so', () => platformsSentence({ product: 'lucid', declared: 'windows linux linux-deb mac', carried: 'windows linux' }), (s) => s.includes('Published on 2 of 4 declared platforms') && s.includes('linux-deb and mac are not'));
+  t('the missing platform is named, and one missing is singular', () => platformsSentence({ product: 'ident', declared: 'windows linux mac', carried: 'windows linux' }), (s) => s.includes('mac is not'));
+  t('a release carrying every declared platform says nothing', () => platformsSentence({ product: 'lucid', declared: 'windows linux mac', carried: 'windows linux mac' }), '');
+  t('a single-platform product says nothing at all', () => platformsSentence({ product: 'nur', declared: 'android', carried: 'android' }), '');
+  t('a single declared platform says nothing even when it is missing', () => platformsSentence({ product: 'nur', declared: 'android', carried: 'windows' }), '');
+  t('no declaration says nothing rather than inventing a denominator', () => platformsSentence({ product: 'x', declared: '', carried: 'windows' }), '');
+  t('the carrying list reads in the declaration order, not the shell sort order', () => platformsSentence({ product: 'lucid', declared: 'windows linux mac android', carried: 'mac linux windows' }), (s) => s.includes('is on windows, linux and mac'));
+  t('a carried list in commas reads the same as one in spaces', () => platformsSentence({ product: 'lucid', declared: 'windows,linux,mac', carried: 'windows,linux' }), (s) => s.includes('Published on 2 of 3 declared platforms'));
   console.log(`self-test: ${pass}/${pass + fail} - ${fail} failed`);
   return fail ? 1 : 0;
 }
@@ -140,6 +183,13 @@ const argv = process.argv.slice(2);
 if (argv.includes('--self-test')) process.exit(selfTest());
 const opt = (k, d = '') => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const all = (k) => argv.reduce((acc, a, i) => (a === k ? [...acc, argv[i + 1]] : acc), []);
+// THE GATE ASKS FOR THE LINE AND WRITES IT, so this mode prints the sentence and nothing else: an empty stdout means
+// there is nothing to confess, which is a real answer rather than a failure.
+if (argv.includes('--platforms-line')) {
+  const line = platformsSentence({ product: opt('--product'), declared: opt('--declared'), carried: opt('--carried') });
+  if (line) process.stdout.write(line + '\n');
+  process.exit(0);
+}
 try {
   const body = build({
     commit: opt('--commit'),

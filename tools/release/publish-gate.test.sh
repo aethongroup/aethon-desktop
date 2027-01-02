@@ -159,4 +159,34 @@ case19() { mkfix /tmp/publish-gate-f19
   printf '{"product":"LUCID","container":"mac","build":"v77aa11b","version":"1.10.73","source_commit":"1a2b3c4d5e"}' > /tmp/publish-gate-f19/assets/build-identity-mac.json
   run /tmp/publish-gate-f19 --apply; echo "   draft flag now: $(cat /tmp/publish-gate-f19/draft)"; }
 
+# ---- THE PRODUCT'S NUMBER, NOT ONLY THE FAMILY'S. A release that carries every leg of its family and none of its
+# product's other declared platforms used to publish with a body that said nothing about it, which is how lucid sat at
+# 1.10.189 on windows and linux and 1.10.188 on mac while three checks passed. The case is the pass fixture: lucid's
+# desktop family is whole, and lucid the product declares android and mac-intel as well, so the body must say so.
+case20() { mkfix /tmp/publish-gate-f20
+  OUT=$(FIX=/tmp/publish-gate-f20 PATH="$BIN:$PATH" ./publish-gate.sh --tag lucid-desktop-v1.10.73 --version 1.10.73 \
+        --expect "$FIXTURE/expect.json" --apply 2>&1); rc=$?
+  printf '%s\n' "$OUT" | grep -E 'platforms:|PLATFORMS:' | sed 's/^/   /'
+  if printf '%s' "$OUT" | grep -q "PLATFORMS: lucid is public on"; then echo "   ASSERT the last line carries the product's number: PASS"; else echo "   ASSERT the last line carries the product's number: FAIL"; fi
+  BODY=$(cat /tmp/publish-gate-f20/body.txt 2>/dev/null || jq -r .body /tmp/publish-gate-f20/release.json 2>/dev/null)
+  if printf '%s' "$BODY" | grep -q "Published on 4 of 5 declared platforms"; then echo "   ASSERT the body says 4 of 5: PASS"; else echo "   ASSERT the body says 4 of 5: FAIL"; fi
+  if printf '%s' "$BODY" | grep -q "android"; then echo "   ASSERT the body names android as not carried: PASS"; else echo "   ASSERT the body names android as not carried: FAIL"; fi
+  echo "   exit=$rc"
+  echo "   draft flag now: $(cat /tmp/publish-gate-f20/draft)"
+}
+# ---- THE TWO EDGES THAT ARE NOT ABOUT A RELEASE AT ALL, asserted directly because a fixture cannot reach them
+# without a second product's assets: a family no product claims must be could-not-run rather than a silence (a gate
+# that cannot say what the product declares must not publish as though it were whole), and a single-platform product
+# must say nothing at all ("1 of 1" on every android release is noise, and noise is how a warning stops being read).
+case21() {
+  OUT=$(python3 ./platforms-declared.py ./platforms.policy.json nosuchproduct-desktop 2>&1); rc=$?
+  if [ "$rc" = 3 ] && printf '%s' "$OUT" | grep -q "COULD-NOT-RUN"; then echo "   ASSERT an undeclared family is could-not-run: PASS"; else echo "   ASSERT an undeclared family is could-not-run: FAIL (rc=$rc)"; fi
+  OUT=$(python3 ./platforms-declared.py ./platforms.policy.json alhayat-room-android 2>&1); rc=$?
+  if [ "$rc" = 0 ] && printf '%s' "$OUT" | grep -q "^alhayat-room "; then echo "   ASSERT the longest product name wins (alhayat-room, not alhayat): PASS"; else echo "   ASSERT the longest product name wins: FAIL ($OUT)"; fi
+  OUT=$(node ./release-body.mjs --platforms-line --product nur --declared android --carried android); rc=$?
+  if [ -z "$OUT" ]; then echo "   ASSERT a single-platform product prints nothing: PASS"; else echo "   ASSERT a single-platform product prints nothing: FAIL ($OUT)"; fi
+  OUT=$(node ./release-body.mjs --platforms-line --product lucid --declared "windows linux mac" --carried "windows linux mac"); rc=$?
+  if [ -z "$OUT" ]; then echo "   ASSERT a whole product prints nothing: PASS"; else echo "   ASSERT a whole product prints nothing: FAIL ($OUT)"; fi
+}
+
 for n in "$@"; do echo "=== CASE $n"; "case$n"; echo; done

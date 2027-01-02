@@ -44,6 +44,7 @@ set -u
 command -v gh >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no gh on this machine, so nothing was proved here"; exit 3; }
 command -v jq >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no jq on this machine, so nothing was proved here"; exit 3; }
 command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this machine, so nothing was proved here"; exit 3; }
+command -v node >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no node on this machine, so the sentence this gate writes about platforms was not built and nothing is published"; exit 3; }
 
 TAG=""; VERSION=""; EXPECT=""; APPLY=0; JSON=0; MAC_RUN=""
 while [ $# -gt 0 ]; do
@@ -279,6 +280,39 @@ done
 
 echo "ALL $N CONTAINERS HOLD: $VERSION build $IDENT_BUILD from $IDENT_COMMIT"
 
+# THE WORD A CUT CONCLUDES WITH, WHEN THE PRODUCT IS NOT WHOLE. A release that says "published" while two of a
+# product's four declared platforms are not in it is a release with a hole, and this project spent 2027-01-02 finding
+# that out three products at a time: lucid 1.10.189 on windows and linux against 1.10.188 on mac, ident 2.2.102 against
+# 2.2.81 on mac and 2.2.101 on android, the room 1.5.358 on android against 1.5.354 on desktop. Each was correct family
+# by family, because this gate asks about ONE family and the number that lags is the number ACROSS families.
+#
+# So the gate says the product's number as well as the family's. The declared set comes from platforms.policy.json (the
+# product's own list) and the carried set from the containers this run is actually publishing, with anything excused
+# above removed - a platform the gate has just declared absent must not be counted as carried here.
+#
+# THE SENTENCE IS BUILT BY release-body.mjs AND WRITTEN BY THIS GATE, because it is only true at the moment the release
+# becomes public: body-write time is before the legs have uploaded, and a body that says "1 of 4" and keeps saying it is
+# confidently wrong rather than merely silent. An empty answer is the right one twice over - a single-platform product
+# saying "1 of 1" is noise, and a release carrying every declared platform has nothing to confess.
+PRODUCT_LINE=""; PRODUCT=""; DECLARED_PLATFORMS=""; CARRIED_PLATFORMS=""
+DECL=$(python3 "$(dirname "$0")/platforms-declared.py" "$(dirname "$0")/platforms.policy.json" "$FAMILY" 2>"$WORK/decl.err")
+case "$?" in
+  0) PRODUCT=${DECL%% *}; DECLARED_PLATFORMS=${DECL#* } ;;
+  *) cant "$(tr -d '\n' < "$WORK/decl.err")" ;;
+esac
+CARRIED_PLATFORMS=$(jq -r '.[].container' "$EXPECT" | sort -u | tr '\n' ' ')
+for _excused in $MAC_MISSING; do
+  CARRIED_PLATFORMS=$(printf '%s\n' $CARRIED_PLATFORMS | grep -vx "$_excused" | tr '\n' ' ')
+done
+PRODUCT_LINE=$(node "$(dirname "$0")/release-body.mjs" --platforms-line --product "$PRODUCT" \
+  --declared "$DECLARED_PLATFORMS" --carried "$CARRIED_PLATFORMS" 2>"$WORK/pline.err") \
+  || cant "the sentence about $PRODUCT's platforms could not be built ($(tr -d '\n' < "$WORK/pline.err")), so nothing is published"
+if [ -n "$PRODUCT_LINE" ]; then
+  echo "platforms: $PRODUCT declares ($(printf '%s' "$DECLARED_PLATFORMS" | tr -s ' ')) and this release does not carry all of them - the body will say which, in the product's own order"
+else
+  echo "platforms: $PRODUCT carries every platform it declares, or declares only one - the body says nothing extra"
+fi
+
 # 7. EVERY DESKTOP INSTALLER CARRIES THE UNBLOCK A PERSON RUNS. Every build here is unsigned, so on Windows,
 # macOS and Linux the first thing the person meets is the operating system refusing the file - and until
 # 2026-12-27 the only help was one sentence on the download page, for mac only, naming a shortcut Apple
@@ -336,6 +370,15 @@ if [ "$APPLY" -eq 1 ]; then
       || cant "$TAG's body could not be written with the mac note, so nothing was published"
     echo "the body now says mac is not carried, and why"
   fi
+  # AND THE PRODUCT'S OWN NUMBER, WHEN IT IS NOT THE WHOLE PRODUCT. Written here rather than at body-write time because
+  # this is the only moment it is true: every leg that is coming has come.
+  if [ -n "$PRODUCT_LINE" ]; then
+    gh release view "$TAG" --json body -q .body > "$WORK/body2.txt" 2>/dev/null || : > "$WORK/body2.txt"
+    { echo ""; echo "$PRODUCT_LINE"; } >> "$WORK/body2.txt"
+    gh release edit "$TAG" --notes-file "$WORK/body2.txt" >/dev/null \
+      || cant "$TAG's body could not be written with the platforms sentence, so nothing was published"
+    echo "the body now says which of $PRODUCT's declared platforms this release does not carry"
+  fi
 fi
 if [ "$APPLY" -eq 0 ]; then echo "VERDICT: every check passed, nothing published (no --apply)"; exit 0; fi
 # The flip goes through the version-forward guard rather than around it: publishing a tag older than the
@@ -353,3 +396,5 @@ bash "$(dirname "$0")/promote-release.sh" "$TAG" ${ALLOW:+--allow-missing "$ALLO
 NOW=$(gh release view "$TAG" --json isDraft 2>/dev/null | jq -r '.isDraft | tostring' 2>/dev/null || echo unknown)
 [ "$NOW" = "false" ] || fail "the edit returned but $TAG still reads isDraft=$NOW"
 if [ -n "$MAC_MISSING" ]; then echo "PUBLISHED: $TAG is public with $((N)) containers asserted and mac NOT CARRIED (runner never acquired on run $MAC_RUN)"; else echo "PUBLISHED: $TAG is public with all $N containers asserted"; fi
+# THE LAST LINE IS THE ONE PEOPLE QUOTE, so it carries the product's number as well as the family's when they differ.
+if [ -n "$PRODUCT_LINE" ]; then echo "PLATFORMS: $PRODUCT is public on $(printf '%s' "$CARRIED_PLATFORMS" | tr -s ' ') of $(printf '%s' "$DECLARED_PLATFORMS" | tr -s ' ') - the body names the rest"; fi
