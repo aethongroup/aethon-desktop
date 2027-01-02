@@ -117,15 +117,19 @@ def one_line(summary):
         ("at least " if summary.get("truncated") else "")
         + f"{summary['failed']} failed and {c.get('total', 0)} cancelled in the last "
         f"{summary.get('window_hours', '?')}h ({summary['window']} runs)",
-        # A COUNT THAT READS AS ALARM WHEN IT IS ARITHMETIC TRAINS PEOPLE TO IGNORE IT. Measured 2027-01-02: 71 of the
-        # 71 cancellations in a three-hour window were push lanes superseded by the next push - about ten per landing,
-        # and there had been ten landings - so the number was the fleet working, not the fleet broken. Supersession is
-        # therefore counted first and named as expected, and only what is left is offered as worth a reader.
-        f"cancelled: {c.get('superseded', 0)} superseded (expected - a newer push of the same workflow replaced them); "
-        f"worth a reader: {c.get('replaced_while_running', 0) + c.get('killed_no_successor', 0) + c.get('never_started_no_successor', 0)} "
-        f"({c.get('replaced_while_running', 0)} replaced while running, "
-        f"{c.get('killed_no_successor', 0)} killed with nothing behind them, "
-        f"{c.get('never_started_no_successor', 0)} dropped before starting)",
+        # THE SPLIT IS BY THE FACT, NOT BY WHICH WORD A BUCKET WAS GIVEN. Measured 2027-01-02: the first version of this
+        # line put "34 superseded" on the expected side and "33 replaced while running" on the reader's side, and those
+        # are the same fact with two labels - a newer run of the same workflow replaced the run - so 33 expected
+        # cancellations sat on the side marked worth a reader, and a reader who opened them found pushes superseding
+        # pushes and learned to ignore the line. That is the defect the split was meant to remove, reproduced inside the
+        # split. What decides a side is whether a newer run of the same workflow explains the cancellation. What is left
+        # is what no newer run explains: killed with nothing behind them, and dropped before starting with nothing
+        # behind them. The four buckets stay as detail under whichever side they belong to.
+        f"cancelled: {c.get('superseded', 0) + c.get('replaced_while_running', 0)} replaced by a newer run of the same "
+        f"workflow (expected: {c.get('superseded', 0)} before a runner took them, {c.get('replaced_while_running', 0)} "
+        f"while running); worth a reader: {c.get('killed_no_successor', 0) + c.get('never_started_no_successor', 0)} "
+        f"({c.get('killed_no_successor', 0)} killed with nothing behind them, "
+        f"{c.get('never_started_no_successor', 0)} dropped before starting with nothing behind them)",
     ]
     n = summary.get("newest")
     if n:
@@ -168,9 +172,20 @@ def self_test():
         ("the one line carries the number and the newest sentence", "2 failed" in one_line(summarise(runs, {3: ["job-one"], 2: ["job-two"]})), True),
         ("the one line says the window it measured", "in the last 3h" in one_line(summarise(runs, {}, window_hours=3)), True),
         ("a truncated count says at least", one_line(summarise(runs, {}, window_hours=3, truncated=True)).startswith("at least"), True),
-        ("the line separates supersession from what is worth a reader",
-         "superseded (expected" in one_line(summarise(runs, {}, window_hours=3))
-         and "worth a reader:" in one_line(summarise(runs, {}, window_hours=3)), True),
+        # THE CASE THAT CATCHES THE SPLIT BEING DRAWN BY LABEL RATHER THAN BY FACT. A run replaced while it was running
+        # is explained by a newer run exactly as a superseded one is, so both land on the expected side and the reader's
+        # side carries only what no newer run explains. Five cancellations: two before a runner took them with a newer
+        # run behind them, one while running with a newer run behind it, one killed with nothing behind it, one dropped
+        # before starting with nothing behind it.
+        ("both newer-run buckets are expected, and only the two with nothing behind them are a reader's business",
+         one_line(summarise([
+             {"id": 21, "workflow_id": 9, "head_branch": "main", "conclusion": "cancelled", "created_at": "2027-01-02T08:00:00Z"},
+             {"id": 22, "workflow_id": 9, "head_branch": "main", "conclusion": "cancelled", "created_at": "2027-01-02T08:10:00Z"},
+             {"id": 23, "workflow_id": 9, "head_branch": "main", "conclusion": "cancelled", "created_at": "2027-01-02T08:20:00Z"},
+             {"id": 24, "workflow_id": 7, "head_branch": "main", "conclusion": "cancelled", "created_at": "2027-01-02T08:30:00Z"},
+             {"id": 25, "workflow_id": 8, "head_branch": "main", "conclusion": "cancelled", "created_at": "2027-01-02T08:40:00Z"},
+             {"id": 26, "workflow_id": 9, "head_branch": "main", "conclusion": "success", "created_at": "2027-01-02T08:50:00Z"},
+         ], {}, {21: {"started": 0}, 22: {"started": 0}, 23: {"started": 1}, 24: {"started": 1}, 25: {"started": 0}}, window_hours=3)).count("worth a reader: 2"), 1),
         ("a failure with no failing job named is still a failure", summarise([{"id": 9, "name": "d", "conclusion": "failure", "created_at": "2027-01-02T11:00:00Z"}], {})["failed"], 1),
     ]
     bad = 0
