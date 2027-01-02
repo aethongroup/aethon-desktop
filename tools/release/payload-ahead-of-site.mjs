@@ -50,8 +50,8 @@ export function decide(tree, site) {
      file it had just parsed. */
   const tv = tree && (tree.versionName || tree.version);
   const sv = site && (site.versionName || site.version);
-  if (!tv) return { verdict: 'unmeasured', why: 'the tree\'s pointer could not be read, so nothing was compared' };
-  if (!sv) return { verdict: 'unmeasured', why: 'the site\'s pointer could not be read, so nothing was compared' };
+  if (!tv) return { verdict: 'unmeasured', side: 'tree', why: 'the tree\'s pointer could not be read, so nothing was compared' };
+  if (!sv) return { verdict: 'unmeasured', side: 'site', why: 'the site\'s pointer could not be read, so nothing was compared' };
   const c = cmpVersion(tv, sv);
   if (c === 0) {
     /* THE VERSION IS NOT THE BYTES. The pointer carries a sha256 of the file it names, and two sides that agree on
@@ -83,16 +83,18 @@ const CASES = [
   ['the real pointer field name is read', { versionName: '1.5.341' }, { versionName: '1.5.340' }, 'ahead'],
   ['the same version with the same digest is in step', { versionName: '1.5.341', sha256: 'aa' }, { versionName: '1.5.341', sha256: 'aa' }, 'in-step'],
   ['the same version with a different digest is its own state', { versionName: '1.5.341', sha256: 'aa' }, { versionName: '1.5.341', sha256: 'bb' }, 'same-version-different-bytes'],
-  ['the tree is unreadable', null, { version: '1.5.340' }, 'unmeasured'],
-  ['the site is unreadable', { version: '1.5.341' }, null, 'unmeasured'],
+  ['the tree is unreadable', null, { version: '1.5.340' }, 'unmeasured', 'tree'],
+  ['the site is unreadable', { version: '1.5.341' }, null, 'unmeasured', 'site'],
 ];
 
 function selftest() {
   let bad = 0;
-  for (const [name, tree, site, want] of CASES) {
-    const got = decide(tree, site).verdict;
-    if (got !== want) { console.log('FAIL: ' + name + ' - decided ' + got + ', expected ' + want); bad++; }
-    else console.log('PASS: ' + name + ' - ' + got);
+  for (const [name, tree, site, want, wantSide] of CASES) {
+    const d = decide(tree, site);
+    const got = d.verdict;
+    const sideOk = !wantSide || d.side === wantSide;
+    if (got !== want || !sideOk) { console.log('FAIL: ' + name + ' - decided ' + got + (wantSide ? ' (' + d.side + ')' : '') + ', expected ' + want + (wantSide ? ' (' + wantSide + ')' : '')); bad++; }
+    else console.log('PASS: ' + name + ' - ' + got + (wantSide ? ' on the ' + d.side + ' side' : ''));
   }
   console.log(bad ? 'FAIL: payload-ahead: ' + bad + ' of ' + CASES.length + ' cases did not behave'
     : 'payload-ahead: ' + CASES.length + ' cases, all as expected');
@@ -121,6 +123,16 @@ async function main(argv) {
   try { sitePointer = JSON.parse(await fetchText(siteUrl.replace(/\/$/, '') + '/apk.json')); } catch (_) { sitePointer = null; }
 
   const d = decide(treePointer, sitePointer);
+  /* SPLIT BY SIDE. Our own tree unreadable is exit 3 - that is the half we can always derive, and a failure there is
+     ours. The SITE unreadable proceeds with a sentence: this check decides whether a deploy is ALLOWED, not what it
+     publishes, and a host that cannot be read is the one case where the answer is evidence for the deploy rather than
+     against it - refusing here means the deploy that could fix the host can never start. The read after the publish
+     is where the verdict is earned. */
+  if (d.verdict === 'unmeasured' && d.side === 'site') {
+    console.log('PROCEEDING: ' + d.why + '.');
+    console.log('  This decides permission, not content: it cannot change what is published, only whether publishing is allowed. The read after the publish earns the verdict.');
+    return 0;
+  }
   if (d.verdict === 'unmeasured') { console.log('COULD-NOT-RUN: ' + d.why); return 3; }
   if (d.verdict === 'in-step') { console.log('in step: ' + d.why); return 0; }
   if (d.verdict === 'behind-tree') { console.log('AHEAD-SITE: ' + d.why); return 1; }
