@@ -69,7 +69,7 @@ body{font-feature-settings:"tnum"}
 /* ---------- controls: panes, not extrusions ---------- */
 /* Export's lift shadows are defined in index.html. Keep the rest of soft glass for Export,
    and keep these shadows on the other buttons. Disabled and reduced-motion rules stay in place. */
-#topbar button,#transport button,#tlHead button,#tabs button,#tabBody button,#xbox button,#pmbox button,#about button,#morePop button,#tlOverPop button,#musicBox button,#sfxBox button,#permDlg button,#recm button,#modeBar button{
+#topbar button,#transport button,#tlHead button,#tabs button,#tabBody button,#xbox button:not(.desk-bar),#pmbox button,#about button,#morePop button,#tlOverPop button,#musicBox button,#sfxBox button,#permDlg button,#recm button,#modeBar button{
   background:var(--sg-ctrl)!important;color:var(--txt)!important;
   border:1px solid var(--sg-glass-b)!important;border-radius:12px!important;
 
