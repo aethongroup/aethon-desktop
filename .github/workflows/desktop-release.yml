@@ -2993,24 +2993,45 @@ jobs:
         run: |
           set -uo pipefail
           [ -n "${GH_TOKEN:-}" ] || { echo "::error::REFUSING: secrets.RELEASE_TOKEN is empty, so the asset list cannot be read and whether this release carries its unblock was not measured"; exit 1; }
-          # THE PRODUCT AS THE TAG SPELLS IT - the same two trims unblock-gate.sh does, kept identical on purpose.
-          FROM_TAG="${TAG%%-v*}"; FROM_TAG="${FROM_TAG%%-*}"
+          # THE PRODUCT AS THE TAG SPELLS IT - THE SAME RULE unblock-gate.sh uses, kept identical on purpose: drop
+          # "-v<version>", drop one of the DECLARED families, and what is left is the product. Until 2027-01-02 this
+          # also cut at the FIRST dash, so "alhayat-room-desktop-v1.5.363" became "alhayat" and the room's helpers
+          # were named after half of its name (run 53263386528 carried "alhayat-linux-unblock-1.5.363.sh").
+          TAG_PROD="${TAG%%-v*}"
+          FROM_TAG=""
+          for fam in $(printf '%s' "${UNBLOCK_FAMILIES:-desktop}" | tr ',' ' '); do
+            case "$TAG_PROD" in
+              *-"$fam") FROM_TAG="${TAG_PROD%-$fam}" ; break ;;
+            esac
+          done
+          # NO DECLARED FAMILY MATCHED: the gate answers COULD-NOT-RUN for the same tag, so nothing publishes; the
+          # writer names the files from the tag rather than refusing here, because the gate is the one that decides.
+          [ -n "$FROM_TAG" ] || FROM_TAG="$TAG_PROD"
           [ -n "$FROM_TAG" ] || { echo "::error::FAIL: the tag $TAG names no product, so the unblock files cannot be named after one"; exit 1; }
           if [ -n "${SLUG:-}" ] && [ "$(printf '%s' "$SLUG" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$FROM_TAG" | tr 'A-Z' 'a-z')" ]; then
             echo "NOTE: the caller's slug is $SLUG and the tag $TAG names $FROM_TAG; the unblock files follow the tag, which is what the publish gate reads."
           fi
-          # THE PRODUCT'S OWN SPELLING NAMES THE FILES WHEN THE TAG AGREES WITH IT. The publish gate is handed the
-          # product from the release's own expectations, so it asks for "ORION-linux-unblock-0.6.94.sh" - and until
+          # THE PRODUCT'S OWN SPELLING NAMES THE FILES WHEN THE TAG NAMES THE SAME PRODUCT. The publish gate is handed
+          # the product from the release's own expectations, so it asks for "ORION-linux-unblock-0.6.94.sh" - and until
           # this, the writer named the same file from the tag, which is lowercase, so the release carried one product
           # under two spellings and could not publish. A helper's name is the product's name with a family after it,
-          # so it takes the product's casing whenever the tag agrees with the product letter for letter; where the
-          # tag names a different word altogether (alhayat-room's tag says alhayat-room, its product is Al-Hayat
-          # Room) the tag still wins, because that is the string the gate's tag check reads.
-          _stem() { printf '%s' "$1" | tr -c 'A-Za-z0-9' '-' | sed 's/-\{2,\}/-/g; s/^-//; s/-$//'; }
+          # so it takes the product's spelling whenever the tag agrees with it. THE AGREEMENT IS EXACT AFTER
+          # NORMALISING BOTH SIDES TO LETTERS AND DIGITS - the comparison unblock-gate.sh makes, and the reason it is
+          # that comparison: a tag is URL-safe ("alhayat-room") and a file name is the product's own name
+          # ("Al-Hayat.Room"), so the punctuation differs by construction while the words are the same product. A
+          # prefix rule would accept "Nur.Library" under a nur tag, which is the one thing this must not do.
+          # A DOT IS KEPT AND A SPACE BECOMES ONE: that is the product's name as a file name spells it, and the same
+          # dot the installer beside it carries ("Al-Hayat Room" -> "Al-Hayat.Room").
+          _stem() { printf '%s' "$1" | tr ' ' '.' | tr -c 'A-Za-z0-9.' '-' | sed 's/-\{2,\}/-/g; s/^-//; s/-$//'; }
+          _norm() { printf '%s' "$1" | tr -cd 'A-Za-z0-9' | tr 'A-Z' 'a-z'; }
+          # THE TWO READS ARE ASSERTED BEFORE THEY ARE COMPARED: two empty reads are equal, and a product whose
+          # name normalises to nothing would otherwise take the tag's spelling as if the two had agreed.
+          PROD_NORM=$(_norm "$PRODUCT"); TAG_NORM=$(_norm "$FROM_TAG")
+          [ -n "$PROD_NORM" ] || { echo "COULD-NOT-RUN: the product '$PRODUCT' has no letters or digits in it, so which spelling the files take was not measured"; exit 3; }
           STEM="$FROM_TAG"
-          if [ "$(printf '%s' "$(_stem "$PRODUCT")" | tr 'A-Z' 'a-z')" = "$(printf '%s' "$FROM_TAG" | tr 'A-Z' 'a-z')" ]; then
+          if [ "$PROD_NORM" = "$TAG_NORM" ]; then
             STEM="$(_stem "$PRODUCT")"
-            [ "$STEM" != "$FROM_TAG" ] && echo "the unblock files are named $STEM: the tag agrees with the product's own spelling, so the product's casing is used"
+            [ "$STEM" != "$FROM_TAG" ] && echo "the unblock files are named $STEM: the tag agrees with the product's own spelling, so the product's spelling is used"
           fi
           names=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/tmp/unblock-view.err) \
             || { echo "::error::COULD-NOT-RUN: could not read the assets of $TAG, so whether an unblock is needed was not measured: $(head -1 /tmp/unblock-view.err)"; exit 1; }
@@ -3272,7 +3293,16 @@ jobs:
           # names with the asset_allowlist input; nothing is sniffed from an extension.
           ASSET_ALLOWLIST="latest.yml"
           [ -n "${INPUT_ASSET_ALLOWLIST:-}" ] && ASSET_ALLOWLIST="$ASSET_ALLOWLIST,$INPUT_ASSET_ALLOWLIST"
-          sprc=0; node tools/release/asset-spellings.mjs --assets assets.txt --tag "$TAG" --product "$PRODUCT" --allow "$ASSET_ALLOWLIST" || sprc=$?
+          # THE SPELLING A FILE NAME CAN CARRY: THE PRODUCT'S OWN NAME WITH THE SPACES TURNED INTO DOTS. That is the
+          # rule this workflow already names its build-identity files by ("$PN", from `printf '%s' "$PRODUCT" |
+          # tr ' ' '.'`, two steps up), and it is the string GitHub stores when an upload named with a space is
+          # renamed - measured, and recorded in datum-dl-worker/worker.js: "Al-Hayat Room-1.5.29-x64.exe" is held as
+          # "Al-Hayat.Room-1.5.29-x64.exe". Run 53263386528 (alhayat-room 1.5.363) was refused with "16 asset(s)
+          # that do not begin with the product's own spelling \"Al-Hayat Room\"" while every one of them began with
+          # the product's own name: the declaration handed to the check was the display name, which no asset on a
+          # release can carry. For a product whose name has no space this is the name itself.
+          ASSET_SPELLING=$(printf '%s' "$PRODUCT" | tr ' ' '.')
+          sprc=0; node tools/release/asset-spellings.mjs --assets assets.txt --tag "$TAG" --product "$ASSET_SPELLING" --allow "$ASSET_ALLOWLIST" || sprc=$?
           case "$sprc" in
             0) ;;
             1) echo "::error::FAIL: the release carries assets that do not begin with the product's own spelling, so a check that asks for one cannot find the other"; exit 1 ;;

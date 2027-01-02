@@ -129,7 +129,16 @@ check() { # check <expect> <assets> <product>
   fi
   [ -n "$product" ] || { echo "COULD-NOT-RUN: neither --product nor the expectations file names the product, so which unblock files this release should carry is unknown"; return 3; }
   local slug
-  slug=$(printf '%s' "$product" | tr -c 'A-Za-z0-9' '-' | sed 's/-\{2,\}/-/g; s/^-//; s/-$//')
+  # A DOT IN THE PRODUCT'S NAME IS PART OF THE NAME, NOT A SEPARATOR. The spelling a file name can carry is the
+  # product's own name with the spaces turned into dots ("Al-Hayat.Room-1.5.363-x64.exe"), and until 2027-01-02
+  # this turned the dot into a dash as well: the gate then asked the room's release for "Al-Hayat-Room-windows-
+  # unblock-1.5.363.txt" while the writer, fixed the same day, writes "Al-Hayat.Room-windows-unblock-1.5.363.txt".
+  # The comparison above is unaffected - it normalises both sides to letters and digits, so the dot and the tag's
+  # dash are the same product - and only the string a file is actually called keeps its punctuation. A SPACE IN THE
+  # DECLARED PRODUCT BECOMES THE SAME DOT, because the product a person reads is "Al-Hayat Room" while every file
+  # it ships is "Al-Hayat.Room-...": that is the release's expectations talking, and it is the same rule the writer
+  # uses in desktop-release.yml.
+  slug=$(printf '%s' "$product" | tr ' ' '.' | tr -c 'A-Za-z0-9.' '-' | sed 's/-\{2,\}/-/g; s/^-//; s/-$//')
   [ -n "$slug" ] || { echo "COULD-NOT-RUN: the product name '$product' has no letters or digits in it, so no file name can be built from it"; return 3; }
   # THE REQUIREMENT FOLLOWS THE INSTALLERS THAT ARE ACTUALLY GOING OUT. A container in the expectations whose
   # installer is not on the release has nothing to unblock, and requiring its pair made the mac exception
@@ -289,10 +298,14 @@ EOF
 EOF
   cat > "$dir/room.txt" <<'EOF'
 Al-Hayat.Room-1.5.354-x64.exe
-Al-Hayat-Room-windows-unblock-1.5.354.txt
-Al-Hayat-Room-windows-unblock-1.5.354.cmd
+Al-Hayat.Room-windows-unblock-1.5.354.txt
+Al-Hayat.Room-windows-unblock-1.5.354.cmd
 EOF
   case_ "a product whose name has a second word matches its own tag" "$dir/room-expect.json" "$dir/room.txt" "Al-Hayat.Room" 0 "" "alhayat-room-desktop-v1.5.354"
+  # AND THE NAME A PERSON READS NAMES THE SAME FILES. The expectations file carries the product as it is written
+  # ("Al-Hayat Room"), the files carry it with dots, and the tag carries it as a slug: three spellings of one
+  # product, and the gate has to find the files from any of them without guessing.
+  case_ "the product as a person reads it names the same files as the tag" "$dir/room-expect.json" "$dir/room.txt" "Al-Hayat Room" 0 "" "alhayat-room-desktop-v1.5.354"
   # AND THE MATCH IS EXACT AFTER NORMALISING, NEVER A PREFIX. A release that declares a longer product than its tag
   # names is the fault this comparison exists for: "Nur.Library" under a nur tag would be accepted by a prefix rule.
   case_ "a declaration that only starts with the tag's word refuses" "$dir/expect.json" "$dir/all.txt" "LUCID.Extra" 1 "disagree" "lucid-desktop-v1.10.168"

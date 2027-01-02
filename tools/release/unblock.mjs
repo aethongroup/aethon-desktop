@@ -37,9 +37,18 @@ import { tmpdir } from 'node:os';
 const PLATFORMS = ['win', 'mac', 'linux'];
 
 /* The file a person double-clicks is named after the product, with the spaces taken out of the way: a file
- * called "Al-Hayat Room-windows-unblock.cmd" is one quoting mistake away from not running at all. */
+ * called "Al-Hayat Room-windows-unblock.cmd" is one quoting mistake away from not running at all.
+ *
+ * A DOT IS NOT A SPACE, AND IT IS KEPT. The spelling a file name can carry is the product's own name with the
+ * spaces turned into dots - the same rule that names the build-identity files ("Al-Hayat.Room-1.5.363.
+ * build-identity-linux.json", from `printf '%s' "$PRODUCT" | tr ' ' '.'` in desktop-release.yml) and the same
+ * string GitHub stores when an upload named with a space is renamed ("Al-Hayat Room-1.5.29-x64.exe" is held as
+ * "Al-Hayat.Room-1.5.29-x64.exe"). Until 2027-01-02 this turned the dot into a dash too, so a helper written
+ * from "Al-Hayat.Room" came out "Al-Hayat-Room-..." while the installer beside it and the publish gate both
+ * said "Al-Hayat.Room" - the writer and the gate disagreeing in the direction that reads green and refuses at
+ * the release. */
 export function slug(label) {
-  return String(label).trim().replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return String(label).trim().replace(/[^A-Za-z0-9.]+/g, '-').replace(/^-|-$/g, '');
 }
 
 /* WHAT THE PERSON READS, PER PLATFORM. One function per platform so the text and the runnable file cannot
@@ -297,8 +306,10 @@ function selfTest() {
   mkdirSync(dir, { recursive: true });
 
   /* A product whose label has a space in it, because two of the products this ships for do, and a file
-   * called "Al Hayat Room-macos-unblock.command" is the one that breaks first. */
+   * called "Al Hayat Room-macos-unblock.command" is the one that breaks first. The name written from it is the
+   * product's own spelling with dots for the spaces, which is the string the installer beside it carries. */
   const product = 'Al Hayat Room';
+  const dotted = 'Al.Hayat.Room';
   const version = '1.5.262';
   const assets = { win: 'Al-Hayat.Room-1.5.262-x64.exe', mac: 'Al-Hayat.Room-1.5.262-arm64.dmg', linux: 'Al-Hayat.Room-1.5.262-x86_64.AppImage' };
 
@@ -312,6 +323,11 @@ function selfTest() {
   check('the product name is slugged, so no file name carries a space', names.every((n) => !n.includes(' ')));
   check('the runnable files are named so a person can tell which is which', names.some((n) => n.includes('-windows-unblock-')) && names.some((n) => n.includes('-macos-unblock-')) && names.some((n) => n.includes('-linux-unblock-')));
   check('every file name carries the version, so one name never means two files', names.every((n) => n.includes(`-unblock-${versionSlug(version)}.`)));
+  /* A DOT SURVIVES THE SLUG, AND THAT IS THE POINT OF THE CHANGE. The room's product is spelled "Al-Hayat.Room"
+   * in every file name it ships; a helper named "Al-Hayat-Room-..." is a file the publish gate looks for and
+   * does not find, and the release it belongs to never publishes. */
+  const dottedNames = filesFor({ product: dotted, version, platform: 'linux', asset: assets.linux }).map((f) => f.name);
+  check('a dot in the product name survives into the file name', dottedNames.every((n) => n.startsWith(`${dotted}-`)) && dottedNames.every((n) => !n.startsWith('Al-Hayat-Room-')));
   check('two versions produce different names for the same product and platform',
     JSON.stringify(filesFor({ product, version, platform: 'linux', asset: assets.linux }).map((f) => f.name))
     !== JSON.stringify(filesFor({ product, version: '1.5.263', platform: 'linux', asset: assets.linux }).map((f) => f.name)));
@@ -337,7 +353,6 @@ function selfTest() {
   const lin = readFileSync(join(dir, `Al-Hayat-Room-linux-unblock-${vs}.sh`), 'utf8');
   const macTxt = readFileSync(join(dir, `Al-Hayat-Room-macos-unblock-${vs}.txt`), 'utf8');
   const winTxt = readFileSync(join(dir, `Al-Hayat-Room-windows-unblock-${vs}.txt`), 'utf8');
-
   /* THE ROUTES ARE THE POINT, AND EACH ONE IS THE ROUTE ITS VENDOR DOCUMENTS TODAY. A file that says
    * "allow it in your settings" without naming the setting is a paragraph again. */
   check('windows clears the Mark of the Web itself', win.includes('Unblock-File') && win.includes('Zone.Identifier'));
