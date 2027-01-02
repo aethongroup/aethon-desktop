@@ -662,6 +662,7 @@
     "tools/release/icon-safe-circle.py",
     "tools/release/icon-tree-clean.sh",
     "tools/release/id-def-agrees.py",
+    "tools/release/id-scheme.mjs",
     "tools/release/ident-shortcut-layout.test.mjs",
     "tools/release/install-evidence.sh",
     "tools/release/install-proof.sh",
