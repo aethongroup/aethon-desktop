@@ -227,6 +227,36 @@ jobs:
           echo "this run measured $ASSET sha256 $SHA; gate=$GATE_OUTCOME pages=$PAGES_OUTCOME -> exit $CODE"
           bash tools/release/record-device-gate.sh "$TAG" "$ASSET" "$SHA" "$CODE" "$GITHUB_RUN_ID"
 
+      # THE BYTES THE GATE HAD, NAMED, SO THE PUBLISH CAN PROVE IT SHIPS THEM. An APK built here is not
+      # reproducible - the build identity embeds the run id that made it - so "the gate passed" and "these are
+      # the gated bytes" were two sentences with nothing between them. This writes the marker from the file on
+      # disk, never from a caller's claim, and gate-marker.sh refuses when the sha it is given is not the file's
+      # own. The publish lane reads this artifact and refuses when the name, size or sha256 disagree with what
+      # it is about to ship.
+      - name: The marker naming the file this gate installed
+        if: always()
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -uo pipefail
+          SHA=$(sha256sum ./Nour.apk 2>/dev/null | cut -d' ' -f1 || true)
+          if [ -z "$SHA" ]; then
+            echo "no marker: this run has no APK on disk, so there are no bytes it measured"
+            exit 0
+          fi
+          mkdir -p ev
+          bash tools/release/gate-marker.sh --asset ./Nour.apk --sha "$SHA" --tag "$TAG" \
+            --run-id "$GITHUB_RUN_ID" --outcome "${{ steps.gate.outcome }}" --out ev/gate-marker.json
+      - name: The marker travels with the run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-gate-marker-${{ github.run_id }}
+          path: ev/gate-marker.json
+          if-no-files-found: warn
+          retention-days: 30
+
       # THE ELEVEN FRAMES, ONLY WHEN THE OWNER ASKS FOR THEM. Whether a direction's home is right is a picture
       # a person looks at, so the frames have to reach that person - and this repository is public, so they do
       # not travel by default. This is the one path: dispatched with frames=send, and deleted once they have
