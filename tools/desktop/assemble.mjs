@@ -991,11 +991,21 @@ if (!credit && /DATUM/i.test(pkgFinal)) {
   console.error(`FAIL: this product is assembled with no credit, but its package.json still names DATUM: ${line.trim()}`);
   process.exit(1);
 }
-if (ENGINE_DIR) {
+if (ENGINE_DIR || ENGINE_FILE) {
   // extraResources puts these beside app.asar instead of inside it, which is what process.resourcesPath reads.
+  //
+  // ENGINE_FILE WAS MISSING FROM THIS CONDITION UNTIL 2027-01-02, and the omission was invisible on every
+  // platform that never checked: the file was copied into out/engine, the asar declared engine.entry
+  // page-server.js, and extraResources was never written - so electron-builder shipped the declaration and
+  // not the file. Al-Hayat's 2.6.27 linux leg caught it on the installed package: "the package declares
+  // engine page-server.js and does not carry it: /opt/Al-Hayat/resources/engine/page-server.js is not on
+  // disk". The single-file engine is the one Al-Hayat uses, so this is its own packaging defect and not a
+  // fleet-wide one: no other caller declares engine_file.
   const pkgObj = JSON.parse(pkgFinal);
   pkgObj.build = pkgObj.build || {};
-  pkgObj.build.extraResources = [{ from: 'engine', to: 'engine' }, { from: 'page', to: 'page' }];
+  pkgObj.build.extraResources = ENGINE_DIR
+    ? [{ from: 'engine', to: 'engine' }, { from: 'page', to: 'page' }]
+    : [{ from: 'engine', to: 'engine' }];
   pkgFinal = JSON.stringify(pkgObj, null, 1);
 }
 writeFileSync(join(out, 'package.json'), pkgFinal);
