@@ -22,17 +22,44 @@ import os from 'node:os';
 import path from 'node:path';
 
 /* The file a bundle directory carries, if it carries one. Named rather than guessed: a directory with
-   per-locale packs is still the normal case and must keep working unchanged. */
+   per-locale packs is still the normal case and must keep working unchanged. Two names, because two
+   products ship two shapes: ident ships i18n-all.json, and REDLINE ships i18n-data.js, which is the same
+   object assigned to a name. */
 export const BUNDLE_NAME = 'i18n-all.json';
+export const BUNDLE_NAMES = [BUNDLE_NAME, 'i18n-data.js'];
 
 export function bundlePath(dir) {
-  const p = dir.replace(/\/+$/, '') + '/' + BUNDLE_NAME;
-  return fs.existsSync(p) ? p : null;
+  const base = dir.replace(/\/+$/, '');
+  for (const n of BUNDLE_NAMES) {
+    const p = base + '/' + n;
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+}
+
+/* A BUNDLE THAT IS ASSIGNED TO A NAME. REDLINE ships `window.I18N_DATA = { ... };` in
+   src/ui/i18n-data.js - 2.0 MB, every locale in one object, the same shape as ident's bundle with a
+   wrapper around it. The wrapper is not JSON, so the parse strips it and the write puts the original
+   bytes back: nothing here reformats, re-serialises or drops it, and the read-back compares the wrapper
+   as well as the object, because bare JSON parses and a dropped wrapper would otherwise look like a
+   successful write of a file the app cannot load. */
+const WRAPPER = /^\s*(?:window\.)?[A-Za-z_$][\w$]*\s*=\s*/;
+
+export function parseBundleText(text) {
+  try {
+    return { parsed: JSON.parse(text), wrapper: null };
+  } catch (e) {
+    const m = WRAPPER.exec(text);
+    if (!m) throw new Error('this file is neither a JSON bundle nor an assignment to one');
+    const rest = text.slice(m[0].length);
+    const body = rest.replace(/\s*;\s*$/, '');
+    return { parsed: JSON.parse(body), wrapper: { head: m[0], tail: rest.slice(body.length) } };
+  }
 }
 
 export function readBundle(file) {
   const text = fs.readFileSync(file, 'utf8');
-  const parsed = JSON.parse(text);
+  const { parsed } = parseBundleText(text);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(file + ' is not an object of locales');
   }
@@ -155,10 +182,11 @@ export function spliceBundle(text, code, patch) {
 /* Replace only the cells given, inside one locale. Returns { ok, wrote, refused, reason }. */
 export function writeBundleCell(file, code, patch) {
   const before = readBundle(file);
+  const beforeShape = parseBundleText(before.text);
   if (!before.parsed[code] || typeof before.parsed[code] !== 'object') {
     return { ok: false, wrote: 0, refused: Object.keys(patch), reason: 'the bundle carries no locale ' + code };
   }
-  const intended = JSON.parse(before.text);
+  const intended = parseBundleText(before.text).parsed;
   for (const [k, v] of Object.entries(patch)) intended[code][k] = v;
   /* Key order is part of what the app ships, so the merge is done on the parsed object rather than by
      string surgery: a text append would land inside a 2.4 MB file with no idea which locale it was in.
@@ -168,8 +196,15 @@ export function writeBundleCell(file, code, patch) {
   const next = spliceBundle(before.text, code, patch);
   fs.writeFileSync(file, next);
   let after = null;
-  try { after = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { after = null; }
-  const ok = Boolean(after) && same(after, intended);
+  let afterShape = null;
+  try {
+    const text = fs.readFileSync(file, 'utf8');
+    afterShape = parseBundleText(text);
+    after = afterShape.parsed;
+  } catch (e) { after = null; afterShape = null; }
+  /* THE WRAPPER IS PART OF THE FILE. Bare JSON parses, so a write that lost `window.I18N_DATA = ` and the
+     semicolon would read back as a correct object and ship a file the app loads nothing from. */
+  const ok = Boolean(after) && same(after, intended) && same(afterShape && afterShape.wrapper, beforeShape.wrapper);
   if (!ok) {
     fs.writeFileSync(file, before.text);
     return { ok: false, wrote: 0, refused: Object.keys(patch), reason: 'the bundle did not read back the same, so the original bytes were restored' };
@@ -220,6 +255,46 @@ if (process.argv[1] && /i18n-bundle\.mjs$/.test(process.argv[1])
   fs.writeFileSync = realWrite;
   ok(!broken.ok && /restored/.test(broken.reason), 'a write that does not read back the same is refused');
   ok(fs.readFileSync(file, 'utf8') === original, 'and the original bytes are back on disk');
+
+  /* THE SHAPE REDLINE SHIPS: the same object assigned to a name, in a file named i18n-data.js. A reader
+     that does not know the wrapper refuses the product (the preflight's "none of them is a pack this fill
+     can read"), and a writer that drops it leaves a file the app cannot load. Both are fixtures here. */
+  const wdir = fs.mkdtempSync(path.join(os.tmpdir(), 'bundle-js-'));
+  const wrapped = path.join(wdir, 'i18n-data.js');
+  const wbase = { ar: { hello: 'مرحبا' }, fr: { hello: 'bonjour' } };
+  const wtext = 'window.I18N_DATA = ' + JSON.stringify(wbase, null, 1) + ';\n';
+  fs.writeFileSync(wrapped, wtext);
+  ok(bundlePath(wdir) === wrapped, 'a bundle named i18n-data.js is found where i18n-all.json is not');
+  const rw = writeBundleCell(wrapped, 'fr', { hello: 'salut' });
+  const wnow = fs.readFileSync(wrapped, 'utf8');
+  ok(rw.ok && rw.wrote === 1, 'a cell is written into a bundle that is assigned to a name');
+  ok(wnow.startsWith('window.I18N_DATA = ') && /\};\s*$/.test(wnow), 'the wrapper is written back exactly');
+  const wparsed = parseBundleText(wnow).parsed;
+  ok(wparsed.fr.hello === 'salut' && wparsed.ar.hello === 'مرحبا', 'the named cell changed and the rest of the wrapped bundle is untouched');
+  ok(wnow.length === wtext.length + ('salut'.length - 'bonjour'.length), 'only the named bytes moved');
+
+  /* A file that looks like a bundle and parses as neither shape is refused by name. */
+  fs.writeFileSync(wrapped, 'window.I18N_DATA = { broken');
+  let threw = null;
+  try { readBundle(wrapped); } catch (e) { threw = e; }
+  ok(threw !== null, 'a file that is neither JSON nor an assignment to one is refused, not read as empty');
+
+  /* THE WRAPPER DROPPED: the write lands, the read-back parses, and only the wrapper check catches it. */
+  fs.writeFileSync(wrapped, wtext);
+  const realWriteJs = fs.writeFileSync;
+  let jsWrites = 0;
+  fs.writeFileSync = function (p2, data, ...rest) {
+    jsWrites += 1;
+    /* only the first write drops it; the restore that follows must land unaltered, or this fixture would
+       be measuring its own patch instead of the reader's read-back */
+    const body = jsWrites === 1 ? String(data).replace(/^window\.I18N_DATA = /, '') : data;
+    return realWriteJs.call(fs, p2, body, ...rest);
+  };
+  const dropped = writeBundleCell(wrapped, 'fr', { hello: 'salut2' });
+  fs.writeFileSync = realWriteJs;
+  ok(!dropped.ok && /restored/.test(dropped.reason), 'a write that drops the wrapper is caught by the read-back and refused');
+  ok(fs.readFileSync(wrapped, 'utf8') === wtext, 'and the wrapped original is back on disk');
+  fs.rmSync(wdir, { recursive: true, force: true });
 
   fs.rmSync(dir, { recursive: true, force: true });
   if (bad) { console.log(bad + ' case(s) failed'); process.exit(1); }
