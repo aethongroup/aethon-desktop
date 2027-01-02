@@ -82,6 +82,12 @@ jobs:
           done < /tmp/inflight.txt
           [ "$found" = "0" ] && echo "no generation is past its ceiling: nothing was cancelled"
           exit 0
+      # THE TWO NUMBERS ARE CHECKED BEFORE THEY ARE USED. A backstop shorter than the tolerance is not enough
+      # on its own: 240 against 1560 satisfied it and shipped. This refuses a tolerance worth more than two
+      # intervals, and an unreadable number on either side is exit 3, never a pass.
+      - name: The poller's backstop and the feed's tolerance point the same way
+        run: node tools/release/check-feed-cadence.mjs
+
       - name: Is the feed marked dirty, or past its backstop?
         id: due
         env:
@@ -97,7 +103,13 @@ jobs:
           curl -A "datum-ci" -sS --max-time 20 "$SITE/versions.json?cb=$(date +%s%N)" -o /tmp/live.json 2>/dev/null || true
           gen=$(python3 -c "import json;print(json.load(open('/tmp/live.json')).get('generated',''))" 2>/dev/null || true)
           names=$(python3 -c "import json;d=json.load(open('/tmp/live.json'));print(((d.get('freshness') or {}).get('measured') or {}).get('published',''))" 2>/dev/null || true)
-          backstop=$(( 4 * 60 ))
+          # 2027-01-02: THIRTY MINUTES, AND IT IS THE OTHER HALF OF THE FEED'S TOLERANCE. This was 240
+          # minutes while the document claimed fresh for 1560 - so a quiet feed was asked to run once every four
+          # hours and claimed current for twenty-six. The tolerance is now 60 minutes in
+          # tools/release/derive-downloads.mjs, which is two of these intervals: one missed regeneration still
+          # reads usable, two do not. The relation is checked, not commented -
+          # tools/release/check-feed-cadence.mjs runs below and fails if this number ever reaches the tolerance.
+          backstop=$(( 30 ))
           age=""
           if [ -n "$gen" ]; then
             gen_s=$(date -d "$gen" +%s 2>/dev/null || true)

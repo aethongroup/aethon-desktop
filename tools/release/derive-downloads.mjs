@@ -4552,7 +4552,19 @@ function esc(s) {
    to survive a missed day, not a missed shift. 26 hours is one missed daily clock plus two hours. The
    six-hour liveness alarm is what makes that safe: a generator that stops is named inside a shift, long
    before any consumer would be told to refuse. */
-const STALE_AFTER_MINUTES = 1560;
+/* 2027-01-02: THE TOLERANCE AND THE POLLER'S BACKSTOP ARE ONE DECISION, NOT TWO. This constant said 1560
+   minutes - twenty-six hours - while .github/workflows/feed-due.yml asked the writer to run only after 240
+   minutes of quiet. So the document claimed to be fresh for six times longer than anything would ever ask it
+   to move, and on 31 December a three-hour-old snapshot read as current to every consumer that trusted it.
+   Measured again on 2 January: generated 08:28:02.500Z, staleAfter 2027-01-03T10:28:02.500Z, a 26.0-hour gap.
+   It is 60 minutes now: two 30-minute intervals, so a snapshot that missed one regeneration is still usable
+   and one that missed two is not. The poller's backstop is 30 minutes, and tools/release/check-feed-cadence.mjs
+   fails the run if the two ever point the wrong way round, because two constants in two files that must relate
+   is exactly the arrangement that produced this.
+   DO NOT WIDEN THIS TO COVER A SLOW REGENERATION. The number exists to catch a stopped feed; a bound that
+   always passes is the defect itself. If a quiet feed needs to stay usable, the answer is a shorter cadence,
+   not a longer tolerance. */
+const STALE_AFTER_MINUTES = 60;
 /* staleAfter is a BACKSTOP, not a freshness claim. Read the freshness block written beside it: a document is
    behind when the release list holds a release published after the newest one it names, and only a reader with
    the release list can know that. This number can say "may be behind" and can never say "current".
@@ -6016,6 +6028,13 @@ for (const product of Object.keys(PRODUCTS)) {
   const body = {
     product, label: LABEL[product] || product,
     generated, staleAfter, generator: GENERATOR,
+    /* THE BOUND AS A NUMBER A CONSUMER CAN READ WITHOUT PARSING A SENTENCE. staleAfter says the same thing as
+       an instant, and an instant still asks the reader to subtract; the prose in `freshness` says what the
+       timestamps can and cannot mean, which is worth saying and is not a substitute for the number. This is
+       the number: a consumer compares its own clock to `generated` and refuses past it. The worker prefers it
+       when it is present and falls back to staleAfter when it is not, so an older document is not made
+       unreadable by this field arriving. */
+    max_age_seconds: STALE_AFTER_MINUTES * 60,
     platforms
   };
   if (DESCRIPTION[product]) body.description = DESCRIPTION[product];
@@ -7433,6 +7452,11 @@ if (sameVersion.length) {
 
 const versionsPayload = () => ({
   generated, staleAfter, doorMaxAgeSeconds: DOOR_MAX_AGE_SECONDS,
+  /* THE BOUND AS A NUMBER, BESIDE THE INSTANT IT EQUALS. staleAfter is an instant and asks the reader to
+     subtract; this is the same bound in seconds, so a consumer compares its own clock to `generated` and
+     refuses past it without parsing anything. Both are written from STALE_AFTER_MINUTES above, so they cannot
+     disagree with each other or with the poller's backstop. */
+  max_age_seconds: STALE_AFTER_MINUTES * 60,
   release_list: releaseListCompleteness(FULL_RELEASE_LIST),
   stale_declarations: STALE_DECLARATIONS,
   unchecked_declarations: UNCHECKED_DECLARATIONS,

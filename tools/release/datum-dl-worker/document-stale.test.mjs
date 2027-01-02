@@ -125,6 +125,29 @@ check('a document with no generated stamp reports ageSeconds: null - missing, no
 check('and the per-OS route still hands out a row, so a dropped field cannot take the fleet down',
   osNone.status === 200 && osNone.body && !!osNone.body.version, osNone.status + ' ' + osNone.text.slice(0, 200));
 
+/* ---------------------------------------------------------------- the bound as a number
+   The generator now writes max_age_seconds beside staleAfter, from one constant. This is the consumer half of
+   that: a document past its own max_age_seconds must make the aggregate route REFUSE, not warn - a bound
+   nobody enforces is the gate-nobody-reads defect in a different hat. The planted document is the one that
+   cannot happen by accident: its staleAfter is comfortably in the future while its max_age_seconds has long
+   passed, so a reader that still trusts the instant alone answers 200 and this case goes red. */
+const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+const farFuture = new Date(Date.now() + 26 * 60 * 60 * 1000).toISOString();
+const bounded = docWith({ generated: twoHoursAgo, staleAfter: farFuture, forgeVersion: '1.0.59' });
+bounded.max_age_seconds = 3600;
+const aggBounded = await answer(bounded, '/version/forge');
+const osBounded = await answer(bounded, '/version/forge/windows');
+check('a document older than its own max_age_seconds is refused by the aggregate, even though its staleAfter is in the future',
+  aggBounded.status === 503 && aggBounded.body && aggBounded.body.error === 'document_stale' && aggBounded.body.stale === true,
+  aggBounded.status + ' ' + aggBounded.text.slice(0, 240));
+check('and the per-OS route still hands out the row, saying stale: true, so an updater is not taken down',
+  osBounded.status === 200 && osBounded.body && osBounded.body.stale === true,
+  osBounded.status + ' ' + osBounded.text.slice(0, 240));
+const young = docWith({ generated: new Date().toISOString(), staleAfter: farFuture, forgeVersion: '1.0.59' });
+young.max_age_seconds = 3600;
+const aggYoung = await answer(young, '/version/forge');
+check('a document inside its max_age_seconds answers normally', aggYoung.status === 200, aggYoung.status + ' ' + aggYoung.text.slice(0, 200));
+
 /* ---------------------------------------------------------------- the structural guard
    The behavioural cases above cannot stop someone adding a second opinion to a route added later, so the
    source is read too: staleAfter is parsed in exactly one place, and each route that answers from the

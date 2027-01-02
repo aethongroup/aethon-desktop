@@ -542,7 +542,17 @@ function documentRows(env, refresh) {
 function documentStaleness(doc) {
   var generated = doc && doc.generated ? String(doc.generated) : null;
   var staleAfter = doc && doc.staleAfter ? String(doc.staleAfter) : null;
-  var at = staleAfter ? Date.parse(staleAfter) : NaN;
+  /* THE BOUND IS PREFERRED AS A NUMBER AND FALLS BACK TO THE INSTANT. The generator writes max_age_seconds
+     beside staleAfter from one constant, so the two agree; a document written before that field existed
+     carries only staleAfter and must stay readable, which is why this is a preference and not a requirement.
+     Why a number at all: an instant asks every reader to subtract, and on 2026-12-31 the reader that did not
+     bother treated a three-hour-old document as current. A reader that is handed the bound cannot fail to do
+     arithmetic it was never asked to do. main's ruling, 2027-01-02. */
+  var maxAge = doc && Number.isFinite(Number(doc.max_age_seconds)) ? Number(doc.max_age_seconds) : null;
+  var genAtMs = generated ? Date.parse(generated) : NaN;
+  var at = maxAge !== null && Number.isFinite(genAtMs)
+    ? genAtMs + maxAge * 1000
+    : (staleAfter ? Date.parse(staleAfter) : NaN);
   /* THE DOCUMENT'S OWN AGE, IN SECONDS, BESIDE ITS ROWS. A reader was being asked to work this out by
      subtracting `generated` from its own clock, and on 2026-12-31 a reader that did not bother - or that
      trusted staleAfter, which sat a day out - treated a three-hour-old document as current. Age stated
@@ -551,10 +561,11 @@ function documentStaleness(doc) {
      stamp answers null, like stale: a missing value is missing, not zero.
      It is deliberately not a verdict. `stale` is the deadline question and stays separate; this is the
      measurement, and a row can be young and behind (the release list moved) or old and complete. */
-  var genAt = generated ? Date.parse(generated) : NaN;
+  var genAt = genAtMs;
   return {
     generated: generated,
     staleAfter: staleAfter,
+    maxAgeSeconds: maxAge,
     ageSeconds: Number.isFinite(genAt) ? Math.max(0, Math.floor((Date.now() - genAt) / 1000)) : null,
     stale: Number.isFinite(at) ? Date.now() > at : null
   };
