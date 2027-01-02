@@ -282,18 +282,38 @@ def self_consistent(asar_dir, as_json=False, kind=""):
         label = "content id"
         print("compared as content id: the page's <meta name=\"build\"> %s against version.json's build %s" % (got, named))
     else:
-        named = str(record.get("version") or "").strip()
-        if not named:
-            print("COULD-NOT-RUN: renderer/version.json names no version, so nothing says which version this package publishes under")
-            return 3
-        got = version_of_stamp(stamp)
-        if not got:
-            print("COULD-NOT-RUN: the packaged page's build stamp %s carries no version, so it cannot be compared "
-                  "with %s as a version - a product whose page names a content id passes --kind content-id" % (stamp, named))
-            return 3
-        label = "version"
-        same = got == named
-        print("compared as a version: the page's build stamp %s (version %s) against version.json's version %s" % (stamp, got, named))
+        # THE PACKAGE'S OWN NAME FOR ITS PAGE COMES FIRST. A display-stamp product's renderer/version.json carries
+        # `stamp` (nur-web-v324) beside the app's version (1.0.24), and the page's <meta name="build"> carries the
+        # same stamp. Comparing the page stamp with the app's version can never pass for such a product: measured
+        # 2027-01-02, nur-desktop finalize exited 3 on a correct package - "the packaged page's build stamp
+        # nur-web-v324 carries no version, so it cannot be compared with 1.0.24 as a version". The page's name is
+        # the stamp, so compare stamp with stamp when the record declares one, and only then fall back to the
+        # version rule for a product whose page build really does carry its version.
+        page_name = str(record.get("stamp") or record.get("webVersion") or "").strip()
+        if page_name:
+            named, got, label = page_name, stamp, "page stamp"
+            same = got == named
+            print("compared as a page stamp: the page's <meta name=\"build\"> %s against version.json's stamp %s"
+                  % (got, named))
+        else:
+            named = str(record.get("version") or "").strip()
+            if not named:
+                print("COULD-NOT-RUN: renderer/version.json names no version, so nothing says which version this package publishes under")
+                return 3
+            got = version_of_stamp(stamp)
+            if not got:
+                # A CONTENT-ADDRESSED PAGE READ AS A VERSION IS A DIFFERENT MISTAKE from a display-stamp product
+                # that declares no stamp, and the sentence says which one this is: the first is fixed by passing
+                # --kind content-id, the second only by the document naming its page.
+                hint = (' - a product whose page names a content id passes --kind content-id'
+                        if re.fullmatch(r"v?[0-9a-f]{8,}", stamp or "") else
+                        ". The document must name its page")
+                print("COULD-NOT-RUN: the packaged page's build stamp %s carries no version, so it cannot be compared "
+                      "with %s as a version%s" % (stamp, named, hint))
+                return 3
+            label = "version"
+            same = got == named
+            print("compared as a version: the page's build stamp %s (version %s) against version.json's version %s" % (stamp, got, named))
 
     if as_json:
         print(json.dumps({"kind": kind or "version", "named": named, "page_build": stamp, "page_identity": got,
@@ -461,6 +481,22 @@ def selftest():
                 print("FAIL self-test %s: verdict %d (wanted %d), and %r is not in the output"
                       % (name, v, want_verdict, want_text))
                 print(buf.getvalue())
+
+        # THE NUR SHAPE (nur-desktop finalize, 2027-01-02): a display-stamp page, a record that carries the page's
+        # name in `stamp` beside the app's version, and a check that compared the page stamp with the app version
+        # and called a correct package unmeasurable. The pair below must pass, and the same page against a record
+        # whose stamp names a different page must fail - otherwise the branch would be a way to pass by declaring
+        # any stamp at all.
+        one("a package whose page carries the stamp its record declares", 0, "compared as a page stamp",
+            {"product": "NUR", "version": "1.0.24", "stamp": "nur-web-v324"},
+            '<!doctype html><meta name="build" content="nur-web-v324"><p>x</p>')
+        one("a package whose page carries a different stamp than its record declares", 1, "different tree",
+            {"product": "NUR", "version": "1.0.24", "stamp": "nur-web-v323"},
+            '<!doctype html><meta name="build" content="nur-web-v324"><p>x</p>')
+        one("a display-stamp product whose record declares no page name is unmeasurable, and says so", 3,
+            "must name its page",
+            {"product": "NUR", "version": "1.0.24"},
+            '<!doctype html><meta name="build" content="nur-web-v324"><p>x</p>')
 
         orbit_record = {"product": "ORBIT", "version": "0.6.50", "build": "872a4d816a27", "buildDigest": "872a4d816a27"}
         orbit_page = '<!doctype html><meta name="build" content="872a4d816a27">'
