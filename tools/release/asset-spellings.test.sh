@@ -102,5 +102,14 @@ L
 out=$(run --assets "$work/real.txt" --product ORION --tag orion-desktop-v0.6.94); rc=$?
 if [ "$rc" -eq 1 ]; then ok "the real 0.6.94 asset list is still refused (the checker has not gone blind)"; else bad "the real list wanted 1, got $rc: $out"; fi
 
+# ---- the node fixture for the same rule, run from HERE so it is not a file nobody executes -----------------
+# tools/release/run-all-tests.sh discovers *.test.sh, so the .mjs fixture beside this one would never run on its own.
+# A fixture that is never executed is not coverage, so this case runs it and repeats its verdict.
+if out=$(node "$here/asset-spellings.test.mjs" 2>&1); then
+  ok "the node fixture for this rule passes ($(printf '%s' "$out" | tail -1))"
+else
+  bad "the node fixture for this rule failed: $(printf '%s' "$out" | tail -3)"
+fi
+
 echo "asset-spellings: $pass passed, $fail failed"
 [ "$fail" -eq 0 ] || exit 1
