@@ -32,7 +32,7 @@ USAGE
 }
 set -uo pipefail
 
-PRODUCT=cortex; VERSION=""; FROM=windows; THROUGH=publish; LEGS=""; PAYLOAD_TAG=""; APP_MD5=""
+PRODUCT=cortex; VERSION=""; FROM=windows; THROUGH=publish; LEGS=""; PAYLOAD_TAG=""; PAYLOAD_PREFIX=""; APP_MD5=""
 PUBLISH=false; REPO="${GITHUB_REPOSITORY:-}"; WAIT=90; DRY=0; PRINT_LEGS=0
 # The two waits are overridable so a fixture can prove the answers without spending a minute per case.
 START_WAIT="${CHAIN_START_SECONDS:-5}"; POLL_WAIT="${CHAIN_POLL_SECONDS:-15}"
@@ -193,7 +193,17 @@ outcome_leg() { # leg
       local t
       t=$(gh release list --repo "$REPO" --limit 100 --json tagName --jq '.[].tagName' 2>/dev/null | awk -v p="cortex-payload-v$VERSION-" 'index($0,p)==1 && $0 ~ /-v[0-9a-f][0-9a-f]*$/' | tail -1)
       [ -n "$t" ] || die "LEG payload: it concluded success and no cortex-payload-v$VERSION-<build> tag exists, so the legs below have nothing to take their web tree from"
-      say "LEG payload: $t exists"
+      # THE PLAN PREDICTED, THE LEG CREATED, AND THIS IS THE READ-BACK. A tag that is not the one the plan named
+      # is a chain handing its linux and mac legs a payload nobody planned for, so it is red here rather than
+      # three legs later.
+      if [ -n "${PAYLOAD_PREFIX:-}" ]; then
+        case "$t" in
+          "$PAYLOAD_PREFIX"*) PAYLOAD_TAG="$t"; say "LEG payload: $t exists, and it is the ${PAYLOAD_PREFIX}<build> this plan named" ;;
+          *) die "LEG payload: it created $t, and this plan named ${PAYLOAD_PREFIX}<build>. The legs below would be handed a payload this chain did not plan, so the chain stops here." ;;
+        esac
+      else
+        PAYLOAD_TAG="$t"; say "LEG payload: $t exists"
+      fi
       ;;
     site)
       say "LEG site: the deploy is dispatched; its own gate proves what it served"
@@ -206,6 +216,19 @@ resolve_payload() {
     gh release view "$PAYLOAD_TAG" --repo "$REPO" --json tagName --jq .tagName >/dev/null 2>&1 \
       || die "the payload named ($PAYLOAD_TAG) does not exist on $REPO, so the linux and mac legs would be dispatched against a name with no release behind it"
     say "payload: $PAYLOAD_TAG (named)"
+    return 0
+  fi
+  # THE PLAN MAY NOT DEMAND THE RELEASE ITS FIRST LEG CREATES. When the payload leg is in this chain, the
+  # release does not exist yet by definition, so the tag cannot be resolved - only predicted, from the product's
+  # own format. Measured 2027-01-02: the preflight refused CORTEX 5.162.46 with "no cortex-payload-v5.162.46-
+  # <build> release exists ... so the linux and mac legs have nothing to take their web tree from", which is the
+  # thing the payload leg was about to create. The prediction is only allowed to stand because outcome_leg
+  # reads the created tag back and refuses when it does not match: predicting is not assuming.
+  if want_leg payload; then
+    PAYLOAD_PREFIX=$(bash "$(dirname "$0")/payload-tag.sh" "$PRODUCT" "$VERSION" --repo "$REPO" --prefix 2>/dev/null) \
+      || die "the payload tag format for $PRODUCT could not be read, so the plan cannot name the release its payload leg will create"
+    [ -n "$PAYLOAD_PREFIX" ] || die "the payload tag format for $PRODUCT named no prefix, so the plan cannot name the release its payload leg will create"
+    say "payload: none published yet; the payload leg creates ${PAYLOAD_PREFIX}<build> and this chain reads it back after that leg"
     return 0
   fi
   # ONE IMPLEMENTATION, TWO CALLERS: this script and .github/workflows/release-chain.yml both ask
@@ -249,7 +272,15 @@ if [ "$PRINT_LEGS" = 1 ]; then
   json="$json]"
   echo "LEGS_JSON=$json"
   if want_leg linux || want_leg mac; then
-    if [ -n "$PAYLOAD_TAG" ]; then echo "PAYLOAD_TAG=$PAYLOAD_TAG"; else
+    if [ -n "$PAYLOAD_TAG" ]; then echo "PAYLOAD_TAG=$PAYLOAD_TAG"; elif want_leg payload || [ -n "${PAYLOAD_PREFIX:-}" ]; then
+      # THE PLAN MAY NOT DEMAND THE RELEASE ITS OWN FIRST LEG CREATES, so when that leg is in this chain the plan
+      # names the prefix and says the tag is not known yet. The chain reads the created tag back after the leg and
+      # refuses when it does not match - see outcome_leg payload.
+      [ -n "${PAYLOAD_PREFIX:-}" ] || PAYLOAD_PREFIX=$(bash "$(dirname "$0")/payload-tag.sh" "$PRODUCT" "$VERSION" --repo "$REPO" --prefix 2>&1) \
+        || { echo "FAIL: $PAYLOAD_PREFIX"; exit 1; }
+      echo "PAYLOAD_PREFIX=$PAYLOAD_PREFIX"
+      echo "PAYLOAD_TAG="
+    else
       out=$(bash "$(dirname "$0")/payload-tag.sh" "$PRODUCT" "$VERSION" --repo "$REPO" 2>&1) \
         || { echo "FAIL: $out"; exit 1; }
       echo "PAYLOAD_TAG=$out"

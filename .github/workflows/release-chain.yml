@@ -67,6 +67,7 @@ jobs:
     outputs:
       legs: ${{ steps.plan.outputs.legs }}
       payload_tag: ${{ steps.plan.outputs.payload_tag }}
+      payload_prefix: ${{ steps.plan.outputs.payload_prefix }}
     steps:
       - uses: actions/checkout@v4
       - name: Plan the chain, and refuse here rather than three builds later
@@ -101,8 +102,15 @@ jobs:
           cat plan.txt
           legs=$(sed -n 's/^LEGS_JSON=//p' plan.txt)
           tag=$(sed -n 's/^PAYLOAD_TAG=//p' plan.txt)
+          prefix=$(sed -n 's/^PAYLOAD_PREFIX=//p' plan.txt)
           echo "legs=$legs" >> "$GITHUB_OUTPUT"
           echo "payload_tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "payload_prefix=$prefix" >> "$GITHUB_OUTPUT"
+          # THE PLAN MAY NOT DEMAND THE RELEASE ITS OWN FIRST LEG CREATES. When the payload leg is in this chain
+          # the tag cannot exist yet: the plan names the prefix and the job below reads the created tag back.
+          if [ -n "$prefix" ] && [ -z "$tag" ]; then
+            echo "the payload leg is in this chain, so its release does not exist yet: the plan names ${prefix}<build> and the payload-tag job reads it back after the leg, refusing if the leg created something else"
+          fi
           echo "this chain will run: $legs"
 
   payload:
@@ -115,6 +123,42 @@ jobs:
       version: ${{ inputs.version }}
       tag: ''
 
+  # THE READ-BACK, AND THE ONLY SOURCE OF THE PAYLOAD THE LINUX AND MAC LEGS CONSUME. A plan may predict the
+  # release its payload leg creates; it may not assume it. This job asks the repository for the tag that now
+  # exists and refuses when it is not the one the plan named - so a mismatch is red here, before two builds
+  # take their web tree from a payload nobody planned.
+  payload_tag:
+    needs: [preflight, payload]
+    if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.preflight.outputs.legs), 'linux') || contains(fromJSON(needs.preflight.outputs.legs), 'mac') }}
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.read.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The payload tag the legs will consume, read back rather than assumed
+        id: read
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          PRODUCT: ${{ inputs.product }}
+          VERSION: ${{ inputs.version }}
+          PLANNED: ${{ needs.preflight.outputs.payload_tag }}
+          PREFIX: ${{ needs.preflight.outputs.payload_prefix }}
+        run: |
+          set -uo pipefail
+          if [ -n "$PLANNED" ]; then
+            echo "tag=$PLANNED" >> "$GITHUB_OUTPUT"
+            echo "the plan resolved the payload before this chain started: $PLANNED"
+            exit 0
+          fi
+          [ -n "$PREFIX" ] || { echo "COULD-NOT-RUN: the plan named neither a payload tag nor a prefix, so which payload the legs consume is unknown"; exit 3; }
+          tag=$(bash tools/release/payload-tag.sh "$PRODUCT" "$VERSION" --repo "${GITHUB_REPOSITORY}" 2>&1) || {
+            echo "COULD-NOT-RUN: the payload leg concluded and ${PREFIX}<build> still cannot be read back ($tag), so the legs below have no payload to consume"; exit 3; }
+          case "$tag" in
+            "$PREFIX"*) echo "tag=$tag" >> "$GITHUB_OUTPUT"; echo "the payload leg created $tag, which is the ${PREFIX}<build> this plan named" ;;
+            *) echo "FAIL: the payload leg created $tag and this plan named ${PREFIX}<build>. The legs below would take their web tree from a payload this chain did not plan, so the chain stops here."; exit 1 ;;
+          esac
+
   windows:
     needs: [preflight, payload]
     if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.preflight.outputs.legs), 'windows') }}
@@ -125,21 +169,21 @@ jobs:
       expected_app_md5: ${{ inputs.app_md5 }}
 
   linux:
-    needs: [preflight, windows]
+    needs: [preflight, windows, payload_tag]
     if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.preflight.outputs.legs), 'linux') }}
     uses: ./.github/workflows/cortex-desk-linux.yml
     secrets: inherit
     with:
-      payload: ${{ needs.preflight.outputs.payload_tag }}
+      payload: ${{ needs.payload_tag.outputs.tag }}
       version: ${{ inputs.version }}
 
   mac:
-    needs: [preflight, linux]
+    needs: [preflight, linux, payload_tag]
     if: ${{ !cancelled() && !failure() && contains(fromJSON(needs.preflight.outputs.legs), 'mac') }}
     uses: ./.github/workflows/cortex-desk-mac.yml
     secrets: inherit
     with:
-      payload: ${{ needs.preflight.outputs.payload_tag }}
+      payload: ${{ needs.payload_tag.outputs.tag }}
       version: ${{ inputs.version }}
       tag: ''
       publish: ${{ inputs.publish }}

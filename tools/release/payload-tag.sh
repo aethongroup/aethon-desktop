@@ -7,13 +7,18 @@
 #
 # Prints the tag on stdout. Exits 1 with a sentence when there is none, or when the product's format is a
 # counter that cannot be derived from a version.
-usage() { echo "usage: payload-tag.sh <product> <version> [--repo owner/repo]"; }
+# --prefix PRINTS THE NAME THE NEXT PAYLOAD WILL HAVE, WITHOUT REQUIRING THAT IT EXISTS. The release chain
+# needs it for one case only: when the payload leg is IN the plan, the plan cannot demand the release that leg
+# creates. The caller must then read the created tag back and refuse when it does not match this prefix -
+# predicting is not assuming, and the read-back is what keeps the two apart.
+usage() { echo "usage: payload-tag.sh <product> <version> [--repo owner/repo] [--prefix]"; }
 set -uo pipefail
 product="${1:-}"; version="${2:-}"; shift 2 2>/dev/null || true
-repo=""
+repo=""; prefix_only=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) repo="${2:-}"; shift 2 ;;
+    --prefix) prefix_only=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "FAIL: unknown argument $1"; usage; exit 1 ;;
   esac
@@ -31,6 +36,7 @@ case "$fmt" in
 esac
 prefix="${fmt//\{version\}/$version}"
 prefix="${prefix%%\{site_build\}*}"
+if [ "$prefix_only" = 1 ]; then echo "$prefix"; exit 0; fi
 # mawk has no interval expressions, so the build segment is spelled out: v followed by hex, to the end.
 tag=$(gh release list --repo "$repo" --limit 100 --json tagName --jq '.[].tagName' 2>/dev/null \
   | awk -v p="$prefix" 'index($0,p)==1 && $0 ~ /-v[0-9a-f][0-9a-f]*$/' | tail -1)
