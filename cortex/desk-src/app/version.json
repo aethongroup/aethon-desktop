@@ -1,9 +1,9 @@
 {
   "product": "cortex",
   "repository": "aethongroup/aethon-desktop",
-  "build": "v32693faa38fe",
-  "cache": "cortex-v32693faa38fe",
-  "version": "5.162.46",
+  "build": "vc99547043fa6",
+  "cache": "cortex-vc99547043fa6",
+  "version": "5.162.47",
   "source_commit": "e864c77e094b49834f5a36a2efff570c1c44e560",
   "server": "vf3d9d1cdeb5d",
   "id_def": 4,
