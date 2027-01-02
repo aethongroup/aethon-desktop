@@ -46,6 +46,8 @@ ALSO_READ = ("assets/build-identity.json", "assets/build-stamp.json", "assets/ww
 # A null `build` is allowed only when the document says why. The words are checked, not the intention:
 # "the product packages no web page" is a reason, an empty string is a shrug.
 NULL_BUILD_NEEDS = ("no web", "packages no", "no web page", "no web payload")
+# The same words, because the reason is the same sentence: "this product packages no web payload".
+NULL_PAYLOAD_NEEDS = NULL_BUILD_NEEDS
 # Names the fleet already uses for the five facts. Read, never required: a document that uses them is not a
 # gap in the package, it is a gap in the writer, and this reader says which.
 ALIASES = {
@@ -139,7 +141,7 @@ def doc_from_file(path):
 
 def grade(raw, product=None):
     """(verdict, detail) for one document. Verdicts: OK, NO-DOCUMENT, NOT-JSON, FIELD-MISSING,
-    WRONG-NAME, NULL-BUILD-WITHOUT-REASON, PRODUCT-DISAGREES."""
+    WRONG-NAME, NULL-BUILD-WITHOUT-REASON, NULL-PAYLOAD-WITHOUT-REASON, PRODUCT-DISAGREES."""
     if raw is None:
         return "NO-DOCUMENT", f"no {DOC_NAME} in the package"
     try:
@@ -179,6 +181,14 @@ def grade(raw, product=None):
         note = str(doc.get("note") or "").lower()
         if not any(w in note for w in NULL_BUILD_NEEDS):
             return "NULL-BUILD-WITHOUT-REASON", "build is null and the document does not say why"
+    # PAYLOAD IS THE SAME RULE ONE FIELD OVER. Nine of nineteen live rows were missing payload entirely, and the easy
+    # fix - write null and move on - would have produced nine nulls nobody can read: a product that packages no web
+    # payload and a writer that forgot the field look identical, forever. A null with the reason in the note is a stated
+    # absence; a bare null is a shrug.
+    if doc.get("payload") is None:
+        note = str(doc.get("note") or "").lower()
+        if not any(w in note for w in NULL_PAYLOAD_NEEDS):
+            return "NULL-PAYLOAD-WITHOUT-REASON", "payload is null and the document does not say why"
     if product and str(doc.get("product")) != str(product):
         return "PRODUCT-DISAGREES", f"document says {doc.get('product')!r}, row is {product!r}"
     note = ""

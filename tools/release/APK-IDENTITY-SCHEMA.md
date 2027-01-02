@@ -30,7 +30,11 @@ Every Android APK carries **`assets/version.json`** - that exact path, one JSON 
 | `pageTag` | the page label a page-packaging product wraps, e.g. `almahdy-1.0.47` | optional; a product that packages a page names it here, so the package can say which version's page it carries |
 | `pageId` | the page's own content id, e.g. `v836a098` | optional; the id the site's `version.json` publishes for the page the package wraps |
 
-A product that packages no web page (STASH today) writes `build: null` plus a `note` that says why. That is
+A product that packages no web page (STASH today) writes `build: null` plus a `note` that says why, and `payload`
+follows the same rule as of 2027-01-02: `payload: null` is allowed only with the reason in the same `note`. Nine of
+nineteen live rows were missing `payload` entirely, and writing a bare null into each of them would have produced nine
+nulls nobody can read - a product with no payload concept and a writer that forgot the field look identical forever.
+The reader refuses a bare null as `NULL-PAYLOAD-WITHOUT-REASON`, and `tools/release/identity-doc.py` will not write one. That is
 a stated absence and it passes this schema; a null with no reason does not, because the next reader cannot
 tell a shrug from a fact.
 
