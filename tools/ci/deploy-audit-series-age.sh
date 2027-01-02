@@ -254,5 +254,11 @@ if [ "$SCHED_AGE" -gt "$CRON_BOUND" ]; then
   [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '### Warning: the deployment audit schedule is late\n\n%s\n\nThe series itself is current; the push trigger is writing it. Nothing here can restore the platform cron.\n' "$LINE" >> "$GITHUB_STEP_SUMMARY"
   echo "WARN: the scheduled trigger is late, not dead, and this run is not red for it. ${MISSED} hourly fire(s) are missing; the series itself moved ${AGE_M} minutes ago. no dispatch can write a scheduled line, so nothing in this repository clears it - aethongroup/orion-web's deploy-audit.yml carries the '17 * * * *' schedule and a push trigger, and the platform's own dropped fires are the fault. Escalates to a FAIL at ${CRON_FAIL} minutes."
 fi
-echo "FRESH: the series moved ${AGE_M} minutes ago, inside the ${BOUND}-minute bound, and the scheduled trigger fired ${SCHED_AGE} minutes ago, inside its ${CRON_BOUND}-minute bound"
+# THE CLOSING LINE MUST NOT CONTRADICT THE WARNING ABOVE IT. A run that warns about a late scheduler and then says the
+# scheduler is inside its bound reads as a pass with an asterisk, which is the shape this change exists to remove.
+if [ "$SCHED_AGE" -gt "$CRON_BOUND" ]; then
+  echo "FRESH: the series moved ${AGE_M} minutes ago, inside the ${BOUND}-minute bound. The scheduled trigger did NOT fire inside the ${CRON_BOUND}-minute bound it is measured against - see the WARN above, which is where that fact lives."
+else
+  echo "FRESH: the series moved ${AGE_M} minutes ago, inside the ${BOUND}-minute bound, and the scheduled trigger fired ${SCHED_AGE} minutes ago, inside its ${CRON_BOUND}-minute bound"
+fi
 exit 0

@@ -129,6 +129,12 @@ fi
 GITHUB_STEP_SUMMARY="$T/summary.md" bash tools/ci/deploy-audit-series-age.sh --series-file "$T/scheddead.txt" --now "$NOW" --no-dispatch >/dev/null 2>&1
 has 'the warning is written into the job summary' "$(cat "$T/summary.md")" "the deployment audit schedule is late"
 has 'the summary carries the measured age' "$(cat "$T/summary.md")" "SCHEDULED-STALE:"
+if printf '%s' "$OUT" | grep -q "inside its 150-minute bound"; then
+  bad=$((bad+1)); echo "FAIL the closing line must not claim the scheduler is inside its bound after warning that it is not"
+else
+  n=$((n+1))
+fi
+has 'the closing line says the scheduler did not fire inside its bound' "$OUT" "did NOT fire inside the 150-minute bound it is measured against"
 
 # 12. NO SCHEDULED LINE AT ALL IS COULD-NOT-RUN, not a fresh scheduler and not a dead one.
 printf '2026-12-29T02:50:00+0200 trigger=push audit-deployments: 82/99 projects\n' > "$T/nosched.txt"
