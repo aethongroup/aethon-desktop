@@ -1,0 +1,23 @@
+name: Proof - a failing step's reason survives in the summary
+# A PROOF RUN, NOT A PRODUCT GATE. It exists to answer one question with evidence rather than an argument:
+# when a step refuses, does its own sentence reach the run summary, which does not expire? The job below is
+# meant to fail; a green run here would mean the helper swallowed a refusal, which is the defect.
+on:
+  push:
+    branches: [proof-failure-summary]
+  workflow_dispatch:
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: A gate that refuses, wrapped so its reason is recorded
+        run: |
+          bash tools/ci/failure-summary.sh "the proof gate" -- bash -c '
+            echo "measuring the thing this gate exists to measure"
+            echo "FAIL: this is the sentence that must survive the log expiring" >&2
+            exit 3'
+      - name: This step must not run, because the gate above refused
+        run: |
+          echo "FAIL: the run continued past a refusal"
