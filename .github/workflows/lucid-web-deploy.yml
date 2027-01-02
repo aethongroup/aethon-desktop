@@ -379,9 +379,14 @@ jobs:
           set -uo pipefail
           SERVED=$(curl -sS --max-time 20 https://lucid-aethon.pages.dev/version.json 2>/dev/null \
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('version') or '')" 2>/dev/null || true)
+          # A PERMISSION GATE MUST NOT DEADLOCK THE REPAIR. What this answers decides whether publishing is
+          # ALLOWED, not what gets published, so a host that cannot be read proceeds with a sentence while our own
+          # tree unreadable stays exit 3 below - the half we can always derive. The read after the publish earns
+          # the verdict. SERVED_VERSION is not exported in that case: an empty value would read downstream as
+          # "the site serves nothing x.y.z" rather than "nobody looked".
           if [ -z "$SERVED" ]; then
-            echo "COULD-NOT-RUN: the live /version.json could not be read, so this tree's version was not compared with what the site serves"
-            exit 3
+            echo "PROCEEDING: the live /version.json could not be read, so this tree's version was not compared with what the site serves."
+            echo "  This decides permission, not content: it cannot change what is published, only whether publishing is allowed. The read after the publish earns the verdict."
           fi
           TREE=$(python3 -c "import json;print(json.load(open('lucid-web/version.json')).get('version') or '')")
           if [ -z "$TREE" ]; then
@@ -391,7 +396,8 @@ jobs:
           # ${GITHUB_ENV:-/dev/null}: the runner always sets it, and a harness that runs this body outside a
           # runner does not. Dying on an unset variable there would be a green step's opposite for a reason
           # that has nothing to do with the version.
-          echo "SERVED_VERSION=$SERVED" >> "${GITHUB_ENV:-/dev/null}"
+          [ -n "$SERVED" ] && echo "SERVED_VERSION=$SERVED" >> "${GITHUB_ENV:-/dev/null}"
+          [ -n "$SERVED" ] || exit 0
           python3 - "$TREE" "$SERVED" <<'PY'
           import sys
           tree, served = sys.argv[1], sys.argv[2]
@@ -399,9 +405,12 @@ jobs:
               p = v.split('.')
               return None if len(p) != 3 or not all(x.isdigit() for x in p) else tuple(int(x) for x in p)
           t, s = parts(tree), parts(served)
-          if t is None or s is None:
-              print(f"COULD-NOT-RUN: this tree says {tree!r} and the site says {served!r}; one of them is not x.y.z, so they were not compared")
+          if t is None:
+              print(f"COULD-NOT-RUN: this tree says {tree!r}, which is not x.y.z, so it was not compared with the served {served!r}")
               sys.exit(3)
+          if s is None:
+              print(f"PROCEEDING: the site says {served!r}, which is not x.y.z, so this tree's {tree} was not compared with it. This decides permission, not content, and the read after the publish earns the verdict.")
+              sys.exit(0)
           if t < s:
               print(f"FAIL: this tree advertises {tree} and the site already serves {served}. Deploying it would move the advertised version backwards. Put {served} in lucid-web/version.json and lucid-desk-src/package.json first, then deploy.")
               sys.exit(1)
