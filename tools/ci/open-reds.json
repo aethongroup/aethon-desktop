@@ -1,18 +1,25 @@
 {
-  "generated": "2027-01-02T07:55:40Z",
-  "open": 15,
+  "generated": "2027-01-02T07:57:35Z",
+  "open": 16,
   "failed": 2,
-  "cancelled": 13,
+  "cancelled": {
+    "superseded": 7,
+    "replaced_while_running": 7,
+    "killed_no_successor": 0,
+    "never_started_no_successor": 0,
+    "total": 14,
+    "note": "superseded = never started, a newer run of the same workflow on the same branch replaced it: the system working. replaced_while_running = a job was already on a runner when the next push cancelled it: cancel-in-progress doing its job. killed_no_successor = a job was running and nothing replaced the run: this is the bucket a person should look at. never_started_no_successor = dropped before any runner took it, with nothing behind it: a concurrency group sharing a name across products, or a person clearing a queue. The API does not say who cancelled a run, so these are named as buckets rather than attributed."
+  },
   "window": 60,
   "newest": {
-    "run": 53268729143,
-    "workflow": "IDENT web deploy - the static tree is the web app, and the web app is the tree",
-    "created_at": "2027-01-02T07:53:16Z",
+    "run": 53268841076,
+    "workflow": "CORTEX site deploy",
+    "created_at": "2027-01-02T07:54:27Z",
     "jobs": [
       "deploy"
     ],
     "steps": [
-      "The Arabic screens, read in a browser"
+      "The number this tree ships has not been spent"
     ],
     "sentence": ""
   }

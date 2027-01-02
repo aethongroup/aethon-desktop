@@ -24,8 +24,53 @@ HERE = Path(__file__).resolve().parent
 DEFAULT_OUT = HERE / "open-reds.json"
 
 
-def summarise(runs, failed_jobs):
-    """Pure: the count and the newest sentence, from data. A run is open when it concluded failure or cancelled."""
+def classify_cancellations(runs, run_facts):
+    """WHY A RUN WAS CANCELLED, AS A COUNT WITH REASONS RATHER THAN A NUMBER TO TUNE A SETTING BY.
+
+    Three different things end up as "cancelled" and they are not one defect. A run superseded by a newer push is the
+    system working. A run dropped before any runner took it is a concurrency group sharing a name across products, or a
+    person clearing a queue. A run cancelled while it was running is a person, or a group doing it. The API does not
+    say who cancelled a run, so the last two are one bucket with its own sentence instead of a guess.
+    """
+    out = {"superseded": 0, "replaced_while_running": 0, "killed_no_successor": 0, "never_started_no_successor": 0}
+    for r in runs:
+        if r.get("conclusion") != "cancelled":
+            continue
+        newer = any(
+            o.get("workflow_id") == r.get("workflow_id")
+            and o.get("head_branch") == r.get("head_branch")
+            and (o.get("created_at") or "") > (r.get("created_at") or "")
+            for o in runs
+        )
+        facts = run_facts.get(r.get("id"), {})
+        started = facts.get("started", 0) > 0
+        # FOUR BUCKETS, BECAUSE "13 CANCELLED" IS A NUMBER THAT MAKES SOMEONE TUNE A SETTING THAT WAS NEVER THE PROBLEM.
+        # A run a newer push replaced is the system working, whether or not a runner had picked it up. A run killed with
+        # nothing behind it is the only one worth a person's attention: the API does not say who cancelled it, so it is
+        # named as the bucket it is rather than attributed to a concurrency group that may have had nothing to do with it.
+        if started and newer:
+            out["replaced_while_running"] += 1
+        elif started:
+            out["killed_no_successor"] += 1
+        elif newer:
+            out["superseded"] += 1
+        else:
+            out["never_started_no_successor"] += 1
+    out["total"] = sum(v for k, v in out.items() if k != "note")
+    out["note"] = (
+        "superseded = never started, a newer run of the same workflow on the same branch replaced it: the system working. "
+        "replaced_while_running = a job was already on a runner when the next push cancelled it: cancel-in-progress doing "
+        "its job. killed_no_successor = a job was running and nothing replaced the run: this is the bucket a person "
+        "should look at. never_started_no_successor = dropped before any runner took it, with nothing behind it: a "
+        "concurrency group sharing a name across products, or a person clearing a queue. The API does not say who "
+        "cancelled a run, so these are named as buckets rather than attributed."
+    )
+    return out
+
+
+def summarise(runs, failed_jobs, run_facts=None):
+    """Pure: the count, the newest sentence and the reason each cancellation ended, from data."""
+    run_facts = run_facts or {}
     open_runs = [r for r in runs if r.get("conclusion") in ("failure", "cancelled")]
     failures = [r for r in open_runs if r.get("conclusion") == "failure"]
     # THE NEWEST RED IS THE NEWEST RUN WITH A FAILED JOB IN IT, not simply the newest open run. A cancelled run is open
@@ -49,10 +94,31 @@ def summarise(runs, failed_jobs):
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "open": len(open_runs),
         "failed": len(failures),
-        "cancelled": len(open_runs) - len(failures),
+        "cancelled": classify_cancellations(runs, run_facts),
         "window": len(runs),
         "newest": newest,
     }
+
+
+def one_line(summary):
+    """THE ONE LINE A WAKE READS. One line, no JSON parse: the parent's rule was that a count nobody can read cheaply is
+    a count nobody reads, so the file that a wake opens carries the number and the newest red's own sentence in a
+    sentence, and the structured row sits beside it for anything that needs fields."""
+    c = summary.get("cancelled") or {}
+    parts = [
+        f"{summary['failed']} failed and {c.get('total', 0)} cancelled in the last {summary['window']} runs",
+        f"cancelled: {c.get('superseded', 0)} superseded, {c.get('replaced_while_running', 0)} replaced while running, "
+        f"{c.get('killed_no_successor', 0)} killed with nothing behind them, "
+        f"{c.get('never_started_no_successor', 0)} dropped before starting",
+    ]
+    n = summary.get("newest")
+    if n:
+        what = n.get("sentence") or (n.get("steps") or [None])[0] or ", ".join(n.get("jobs") or []) or "no failing job named"
+        parts.append(f"newest: {n.get('workflow')} at {n.get('created_at')} - {what}")
+    else:
+        parts.append("newest: no red in this window")
+    parts.append(f"measured {summary['generated']}")
+    return "; ".join(parts)
 
 
 def self_test():
@@ -69,9 +135,14 @@ def self_test():
         ("its failing jobs are named", s["newest"]["jobs"], ["job-one"]),
         ("an all-green window counts zero", summarise([runs[2]], {})["open"], 0),
         ("a window with no reds has no newest red", summarise([runs[2]], {})["newest"], None),
-        ("a cancellation is counted apart from a failure", summarise(runs + [{"id": 4, "name": "c", "conclusion": "cancelled", "created_at": "2027-01-02T10:00:00Z"}], {3: ["job-one"], 2: ["job-two"]})["cancelled"], 1),
+        ("a cancellation is counted apart from a failure", summarise(runs + [{"id": 4, "name": "c", "conclusion": "cancelled", "created_at": "2027-01-02T10:00:00Z"}], {3: ["job-one"], 2: ["job-two"]})["cancelled"]["total"], 1),
         ("the newest red is a run with a failing job, not a newer cancellation", summarise(runs + [{"id": 4, "name": "c", "conclusion": "cancelled", "created_at": "2027-01-02T10:00:00Z"}], {3: ["job-one"], 2: ["job-two"]})["newest"]["run"], 3),
         ("the failed step travels with the red", summarise([{"id": 5, "name": "e", "conclusion": "failure", "created_at": "2027-01-02T12:00:00Z", "steps": ["deploy"]}], {5: ["job"]})["newest"]["steps"], ["deploy"]),
+        ("a cancellation with a newer run of the same workflow is superseded", summarise([{"id": 10, "workflow_id": 7, "head_branch": "main", "conclusion": "cancelled", "created_at": "2027-01-02T10:00:00Z"}, {"id": 11, "workflow_id": 7, "head_branch": "main", "conclusion": "failure", "created_at": "2027-01-02T10:05:00Z"}], {11: ["j"]}, {10: {"started": 0}})["cancelled"]["superseded"], 1),
+        ("a cancellation with no newer run and no job that started never started", summarise([{"id": 12, "workflow_id": 8, "head_branch": "main", "conclusion": "cancelled", "created_at": "2027-01-02T10:00:00Z"}], {}, {12: {"started": 0}})["cancelled"]["never_started_no_successor"], 1),
+        ("a cancellation that had started, with a newer run behind it, was replaced while running", summarise([{"id": 14, "workflow_id": 7, "head_branch": "main", "conclusion": "cancelled", "created_at": "2027-01-02T10:00:00Z"}, {"id": 15, "workflow_id": 7, "head_branch": "main", "conclusion": "failure", "created_at": "2027-01-02T10:05:00Z"}], {15: ["j"]}, {14: {"started": 1}})["cancelled"]["replaced_while_running"], 1),
+        ("a cancellation with a job that started and no successor was killed", summarise([{"id": 13, "workflow_id": 9, "head_branch": "main", "conclusion": "cancelled", "created_at": "2027-01-02T10:00:00Z"}], {}, {13: {"started": 2}})["cancelled"]["killed_no_successor"], 1),
+        ("the one line carries the number and the newest sentence", "2 failed" in one_line(summarise(runs, {3: ["job-one"], 2: ["job-two"]})), True),
         ("a failure with no failing job named is still a failure", summarise([{"id": 9, "name": "d", "conclusion": "failure", "created_at": "2027-01-02T11:00:00Z"}], {})["failed"], 1),
     ]
     bad = 0
@@ -99,20 +170,30 @@ def main(argv):
     ap.add_argument("--window", type=int, default=60)
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--line", action="store_true", help="print the one line already in the file, no network")
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
+    if a.line:
+        txt = Path(a.out).with_suffix(".txt")
+        if not txt.exists():
+            print(f"COULD-NOT-RUN: {txt} does not exist, so there is no measured count to read", file=sys.stderr)
+            return 3
+        print(txt.read_text(encoding="utf-8").strip())
+        return 0
     try:
         runs = gh_json(["api", f"repos/{a.repo}/actions/runs?per_page={a.window}"]).get("workflow_runs") or []
         if not runs:
             raise RuntimeError("the runs list came back empty")
         failed = {}
+        facts = {}
         for r in runs:
             if r.get("conclusion") not in ("failure", "cancelled"):
                 continue
             jobs = gh_json(["api", f"repos/{a.repo}/actions/runs/{r['id']}/jobs"]).get("jobs") or []
             names = [j.get("name") for j in jobs if j.get("conclusion") == "failure"]
             failed[r["id"]] = names
+            facts[r["id"]] = {"jobs": len(jobs), "started": len([j for j in jobs if j.get("started_at")])}
             # THE FAILED STEP, WHEN THE LOG GIVES NO SENTENCE. A job name says which workflow spoke; the step that went
             # red says what it was doing. Run 53268729143's deploy job has no FAIL:/COULD-NOT-RUN: line in its log at
             # all, and "deploy failed" is a name, not a finding - the step is the closest thing to its own words.
@@ -141,8 +222,13 @@ def main(argv):
     except Exception as e:  # noqa: BLE001 - the message is the finding
         print(f"COULD-NOT-RUN: the runs of {a.repo} could not be read ({e}), so the open-red count was not measured", file=sys.stderr)
         return 3
-    data = summarise(runs, failed)
-    Path(a.out).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    data = summarise(runs, failed, facts)
+    out = Path(a.out)
+    out.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    # THE LINE BESIDE THE ROW. A wake opens this file, not the JSON: one line, no parse, and it names the newest red
+    # by its own sentence or its failed step.
+    out.with_suffix(".txt").write_text(one_line(data) + "\n", encoding="utf-8")
+    print(one_line(data))
     print(f"open reds: {data['open']} of the last {data['window']} runs")
     if data["newest"]:
         print(f"newest: run {data['newest']['run']} {data['newest']['workflow']} at {data['newest']['created_at']}")
