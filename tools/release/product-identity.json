@@ -1,0 +1,98 @@
+{
+  "why": "One record of how each product's id is produced, read by both the Python comparisons (tools/release/product_identity.py) and the JavaScript ones (tools/release/id-scheme.mjs). It exists because on 2027-01-02 the same defect was found three times in one day in three files, each deciding for itself what names a page; a second identity module would be that same drift with a longer name. A product appears here only when its id definition is KNOWN - read out of the document that carries it, with the date and the file - because a definition typed in to fill the table is exactly the kind of fact this file exists to stop people inventing. A product with no entry is not 'definition 0': it is a product whose definition is not recorded yet, and every comparison says so and names it.",
+  "read": "2027-01-02",
+  "products": {
+    "alhayat-room": {
+      "id_def": 4,
+      "source": "tools/release/build-id.py alhayat-room --resolved-def, which reads products.json alhayat-room.web.build.id_def (4); read 2027-01-02",
+      "document": {
+        "file": "alhayat-room/app/version.json",
+        "id_def": 4
+      }
+    },
+    "cortex": {
+      "id_def": 4,
+      "source": "tools/release/build-id.py cortex --resolved-def, which reads products.json cortex.web.build.id_def (4); read 2027-01-02",
+      "document": {
+        "file": "cortex/desk-src/app/version.json",
+        "id_def": 4
+      }
+    },
+    "datum-tv": {
+      "id_def": 5,
+      "source": "tools/release/build-id.py datum-tv --resolved-def, which reads products.json datum-tv.web.build.id_def (5); read 2027-01-02",
+      "document": {
+        "file": "datum-tv/web/version.json",
+        "id_def": 5
+      }
+    },
+    "eon": {
+      "id_def": 4,
+      "source": "tools/release/build-id.py eon --resolved-def, which reads products.json eon.web.build.id_def (4); read 2027-01-02",
+      "document": {
+        "file": "eon-web/version.json",
+        "id_def": 4
+      }
+    },
+    "forge": {
+      "id_def": 4,
+      "source": "tools/release/build-id.py forge --resolved-def, which reads products.json forge.web.build.id_def (4); read 2027-01-02",
+      "document": {
+        "file": "forge-desk-src/app/version.json",
+        "id_def": 5,
+        "note": "a DESK COPY: products.json forge.web.build.derive says the served tree lives in aethongroup/forge and this repository holds a copy of it, so the 5 here is the copy's declaration and not the product's. The product's own live document (aethonforge.pages.dev/version.json, read 2027-01-02) declares id_def 4, which is what the producer resolves, so the product is not in conflict with itself - the copy is stamped under a different definition than the product derives, and a comparison that read the copy as the product would call every forge row not comparable."
+      }
+    },
+    "ident": {
+      "id_def": 4,
+      "source": "tools/release/build-id.py ident --resolved-def, which reads products.json ident.web.build.id_def (4); read 2027-01-02",
+      "document": {
+        "file": "ident-web/version.json",
+        "id_def": 4
+      }
+    },
+    "lucid": {
+      "id_def": 4,
+      "source": "tools/release/build-id.py lucid --resolved-def, which reads products.json lucid.web.build.id_def (4); read 2027-01-02",
+      "document": {
+        "file": "lucid-web/version.json",
+        "id_def": 4
+      }
+    },
+    "prism": {
+      "id_def": 5,
+      "source": "tools/release/build-id.py prism --resolved-def, which reads products.json prism.web.build.id_def (5); read 2027-01-02",
+      "document": {
+        "file": "prism/desk-src/app/version.json",
+        "id_def": 5
+      }
+    },
+    "hub": {
+      "id_def": 4,
+      "source": "tools/release/build-id.py hub --resolved-def, which reads products.json hub.web.build.id_def (4); read 2027-01-02",
+      "document": {
+        "file": null,
+        "note": "no page document for hub lives in this tree (products.json names aethongroup/datum-hub as its owner); the declaration in products.json is the only one there is until that document declares its own"
+      }
+    }
+  },
+  "not_recorded": {
+    "_note": "Products the feed lists that have no web build id at all. Not a blank and not definition zero: products.json declares no web build for them, so there is no id to define and nothing to compare. A product that gains a web build has to declare id_def in products.json before it can be compared - build-id.py --resolved-def answers the tool's newest definition for a product that declares none, which is the tool's number and not the product's, so it is deliberately not recorded here.",
+    "products": [
+      "majlis",
+      "redline",
+      "stash",
+      "alhayat",
+      "almahdy",
+      "nur",
+      "maktab-library",
+      "orbit",
+      "orion",
+      "orion-sim",
+      "cortex-full",
+      "ferry",
+      "datum-tv-android",
+      "datumhq"
+    ]
+  }
+}

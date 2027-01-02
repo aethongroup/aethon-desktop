@@ -67,3 +67,44 @@ def kind_from_workflow_text(text):
     import re
     m = re.search(r"kind:\s*'?([a-z-]+)'?", text or '')
     return m.group(1) if m else ''
+
+
+# THE ID DEFINITION, IN THE SAME RECORD AS THE PAGE NAME. Two identity modules is the drift this file was created
+# to remove, so the definition a product's id was produced under lives beside the field that names its page, in
+# tools/release/product-identity.json, and both readers ask here: this function for the Python comparisons and
+# tools/release/id-scheme.mjs for the JavaScript ones. The values in that record are not typed by a person - they
+# are the answer tools/release/build-id.py <product> --resolved-def gives, which is the same call the stamp itself
+# makes (stamp-build.mjs), recorded with the source line it came from.
+#
+# THREE ANSWERS, NOT TWO: a document's own declaration wins and is named as such; otherwise the product's entry in
+# the record; otherwise (None, '') - and the caller must say that no definition is recorded rather than compare,
+# because two ids are only comparable if the same definition produced them.
+def identity_record():
+    """The parsed identity record, or {'products': {}} when it cannot be read (the caller then says so)."""
+    import json, os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'product-identity.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return {'products': {}}
+
+
+def id_def_for(product, declared=None):
+    """(definition, source) for a product's id.
+
+    A document's own declaration wins and is named as such. Otherwise the product's entry in the record is used.
+    Otherwise (None, '') - and the caller must say that the definition is not recorded rather than comparing.
+    """
+    if declared is not None and str(declared) != '':
+        try:
+            return int(declared), 'declared by the document itself'
+        except (TypeError, ValueError):
+            return None, ''
+    entry = (identity_record().get('products') or {}).get(str(product or '')) or {}
+    if entry.get('id_def') is None:
+        return None, ''
+    try:
+        return int(entry['id_def']), str(entry.get('source') or 'tools/release/product-identity.json')
+    except (TypeError, ValueError):
+        return None, ''
