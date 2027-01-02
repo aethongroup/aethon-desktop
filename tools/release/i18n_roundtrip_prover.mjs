@@ -351,7 +351,12 @@ export function verdict(source, target, answer, back) {
   if (pre.state) return pre;
   const { out } = pre;
   const b = back && back.out != null ? String(back.out) : '';
-  if (!b) return { state: 'refused', why: 'no-back-translation', message: (back && back.message) || '', out };
+  /* A MISSING READING IS NOT A CONDEMNATION. This said 'refused', which the fill reads as "the route would not
+     translate this cell" and keeps the English - so a truncated or failed back-translation call threw away a
+     translation that had already been paid for. verdictTwo says it properly: a reader with nothing to say leaves
+     the cell "neither proved nor condemned". A cell whose proof never arrived is written and marked unproven, and a
+     later pass can prove or replace it. Only evidence that the sense was lost (drift) replaces a value with English. */
+  if (!b) return { state: 'unproven', why: 'no-back-translation', message: (back && back.message) || '', out };
   return kept(source, b) ? { state: 'proven', out, back: b } : { state: 'drift', out, back: b };
 }
 
@@ -381,8 +386,10 @@ export function verdictTwo(source, target, answer, backs) {
   const m2Kept = m2 ? kept(source, m2) : null;
   const both = { instruct: ins, m2m: m2 };
   if (!ins) {
-    /* The reader that is allowed a verdict did not answer. That is a hold: a refusal is not a drift. */
-    if (!m2) return withEnding({ state: 'refused', why: 'no-back-translation', out, backs: both });
+    /* The reader that is allowed a verdict did not answer. That is a hold: a refusal is not a drift - and a hold is
+       'unproven', not 'refused', because the caller that reads this verdict now writes an unproven cell and holds
+       only on evidence. Both readers silent is the same fact twice, not a condemnation. */
+    if (!m2) return withEnding({ state: 'unproven', why: 'no-back-translation', out, backs: both });
     return withEnding({ state: 'unproven', why: 'instruct-silent', out, backs: both });
   }
   if (insKept && (m2Kept === true || m2 === null)) return withEnding({ state: 'proven', out, back: ins, backs: both });

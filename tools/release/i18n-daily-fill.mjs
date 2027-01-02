@@ -505,7 +505,7 @@ const capitalByRule = (ans, source) => {
   return ans.slice(0, i) + want + ans.slice(i + 1);
 };
 const braces = (s) => (String(s).match(/\{[a-zA-Z0-9_]+\}/g) || []).sort().join(',');
-const written = [], held = [], readerQueue = [];
+const written = [], held = [], unproven = [], readerQueue = [];
 const TODAY = new Date().toISOString().slice(0, 10);
 for (const { code, key } of queue) {
   if (refusedAll) { held.push({ code, key, why: 'route refused: allocation spent' }); continue; }
@@ -596,10 +596,16 @@ for (const { code, key } of queue) {
     const b1 = await post('instruct', { strings: [value], source: code, target: 'en' });
     const b2 = await post('m2m', { strings: [value], source: code, target: 'en' });
     const ver = verdictTwo(source, code, { out: value }, { instruct: ((b1 && b1.results) || [])[0] || null, m2m: ((b2 && b2.results) || [])[0] || null });
-    if (ver.state !== 'proven') {
+    /* ONLY EVIDENCE HOLDS A CELL. This held every state that was not 'proven', so a cell whose back-translation never
+       came back - a failed call, a silent reader - was thrown away although the translation had already been paid
+       for. A nightly fill that does that does not look broken: it reports a small night, and a small night looks like
+       a quiet door. 'drift' is the one state that says the sense was lost, and that is the one that holds. An
+       'unproven' cell is written and recorded as unproven, so a later pass can prove or replace it. */
+    if (ver.state === 'drift' || ver.state === 'refused') {
       perKeyRefused.set(key, (perKeyRefused.get(key) || 0) + 1);
       held.push({ code, key, value, why: ver.why || ver.state }); continue;
     }
+    if (ver.state === 'unproven') unproven.push({ code, key, why: ver.why || 'unproven' });
   }
   const pack = loadPack(code);
   pack[key] = value;
@@ -702,7 +708,7 @@ if (refusal) {
 }
 const by = {};
 for (const h of held) by[h.why] = (by[h.why] || 0) + 1;
-console.log('written ' + written.length + ', held ' + held.length + (WRITE ? '' : ' (dry run, nothing saved)'));
+console.log('written ' + written.length + ', held ' + held.length + ', written unproven ' + unproven.length + (unproven.length ? ' (' + unproven.slice(0, 3).map((u) => u.code + ':' + u.key.slice(0, 30) + ' - ' + u.why).join('; ') + (unproven.length > 3 ? ' ...' : '') + ')' : '') + (WRITE ? '' : ' (dry run, nothing saved)'));
 console.log('held by reason: ' + JSON.stringify(by));
 /* Where the day's neurons went, as far as the ledger knows. A run that cannot say this leaves the next person
    guessing which lane spent the pool; the 16 Dec ledger understated the account by 4.6x precisely because
