@@ -169,7 +169,9 @@ jobs:
           MANIFEST="${{ inputs.payload_tag }}"
           BASE="https://github.com/$RELEASES_REPO/releases/download/$MANIFEST"
           curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o /tmp/manifest.json "$BASE/prism-payload-manifest.json"
-          test "$(jq -r .payload_tag /tmp/manifest.json)" = "$MANIFEST" || { echo "FAIL: the manifest does not belong to $MANIFEST"; exit 1; }
+          _ptag=$(jq -r .payload_tag /tmp/manifest.json 2>/dev/null || true)
+          [ -n "$_ptag" ] || { echo "FAIL: the manifest carries no payload_tag, so whether it belongs to $MANIFEST was not measured"; exit 1; }
+          test "$_ptag" = "$MANIFEST" || { echo "FAIL: the manifest does not belong to $MANIFEST (it names $_ptag)"; exit 1; }
           # The payload carries one source tarball; the manifest names it and its hash. Older PRISM
           # payloads called it .assets.desktop, so both shapes are read rather than guessed.
           NAME=$(jq -r '.assets.desktop.name // .assets.android.name // .assets.source.name // empty' /tmp/manifest.json)
@@ -224,7 +226,9 @@ jobs:
           WEBV=$(grep -oE 'CACHE="prism-static-[^"]+"' prism/prism-android-src/app/src/main/assets/sw.js | cut -d'"' -f2)
           test -n "$WEBV" || { echo "FAIL: the bundled sw.js has no cache version"; exit 1; }
           echo "bundled web build: $WEBV"
-          test "$(grep -o 'dev.aethongroup.prism' prism/prism-android-src/app/build.gradle | head -1)" = "dev.aethongroup.prism" || { echo "FAIL: the wrapper is not the PRISM package"; exit 1; }
+          _pkg=$(grep -o 'dev.aethongroup.prism' prism/prism-android-src/app/build.gradle | head -1)
+          [ -n "$_pkg" ] || { echo "FAIL: build.gradle carries no dev.aethongroup.prism applicationId, so the wrapper's package was not measured"; exit 1; }
+          test "$_pkg" = "dev.aethongroup.prism" || { echo "FAIL: the wrapper is not the PRISM package (it says $_pkg)"; exit 1; }
           grep -q 'android:scheme="aethonprism"' prism/prism-android-src/app/src/main/AndroidManifest.xml || { echo "FAIL: the wrapper does not register aethonprism://"; exit 1; }
 
       - name: The payload's web build must not be older than the site's

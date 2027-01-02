@@ -565,7 +565,11 @@ jobs:
             # release's assets are refused by name in the else branch, and only a draft nobody can download has
             # its files replaced. Measured 2026-12-23: without this, every retry died on a draft carrying the
             # previous attempt's uploads of the same bytes.
-            if [ "$(gh release view "$TAG" -R aethongroup/redline-downloads --json isDraft --jq '.isDraft')" = "true" ]; then
+            # AN UNREADABLE isDraft IS NOT "NOT A DRAFT". The empty answer took the else branch, which refuses -
+            # so a gh failure would have been reported as a release that is public. It is named instead.
+            _draft=$(gh release view "$TAG" -R aethongroup/redline-downloads --json isDraft --jq '.isDraft' 2>/dev/null || true)
+            [ -n "$_draft" ] || { echo "COULD-NOT-RUN: whether $TAG is a draft could not be read, so its assets were not replaced and nothing about the release was changed"; exit 3; }
+            if [ "$_draft" = "true" ]; then
               # release-mutation: draft-only - the isDraft read above is what makes this safe: only a draft nobody can download has its files replaced, and a public release's assets are refused by name in the else branch
               gh release upload "$TAG" -R aethongroup/redline-downloads redline/out/* --clobber
               echo "the release is a draft, so its files were replaced by this run's bytes; nothing public was touched"

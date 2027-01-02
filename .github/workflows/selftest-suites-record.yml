@@ -78,9 +78,12 @@ jobs:
         id: write
         run: |
           set -uo pipefail
-          before=$(git status --porcelain tools/ci/selftest-suites.json)
+          # A CLEAN TREE PRINTS NOTHING, SO EMPTY IS A REAL ANSWER HERE - which is exactly why a git status
+          # that FAILED cannot be allowed to look like one. The command's own exit is read, not its silence.
+          before=$(git status --porcelain tools/ci/selftest-suites.json) || { echo "COULD-NOT-RUN: git status could not read tools/ci/selftest-suites.json, so whether the record changed was not measured"; exit 3; }
           python3 tools/ci/selftest-suites-record.py --write | tee /tmp/write.txt
-          if [ "$before" = "$(git status --porcelain tools/ci/selftest-suites.json)" ]; then
+          after=$(git status --porcelain tools/ci/selftest-suites.json) || { echo "COULD-NOT-RUN: git status could not read tools/ci/selftest-suites.json after the write, so whether the record changed was not measured"; exit 3; }
+          if [ "$before" = "$after" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "the record already described this tree; nothing to commit"
           else

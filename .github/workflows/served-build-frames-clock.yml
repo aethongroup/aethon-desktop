@@ -64,8 +64,13 @@ jobs:
             j() { printf '%s' "$row" | base64 -d | jq -r "$1"; }
             label=$(j .label)
             if [ -n "${ONLY:-}" ] && [ "$label" != "$ONLY" ]; then continue; fi
-            if [ "$(j .pointed)" != "true" ]; then
-              echo "UNMEASURED $label: $(j .needs)"
+            # A ROW THAT CANNOT BE READ IS UNMEASURED, NOT "NOT POINTED" - and the sentence that says why must
+            # not itself be an empty read.
+            _pointed=$(j .pointed 2>/dev/null || true)
+            _needs=$(j .needs 2>/dev/null || true)
+            [ -n "$_pointed" ] || { echo "UNMEASURED $label: this row's pointed field could not be read, so whether the generation is clocked was not measured"; named=$((named+1)); continue; }
+            if [ "$_pointed" != "true" ]; then
+              echo "UNMEASURED $label: ${_needs:-no reason was recorded in the row}"
               named=$((named+1)); continue
             fi
             # A TARGET WHOSE TAG IS NOT WHAT THE DEPLOYMENT SERVES IS NOT DISPATCHED. Measured 2026-12-27, run
