@@ -86,3 +86,34 @@ the same key twice" failed on that push and named all four files - and the tree 
 that workflow is red on every push for other reasons and a red lane gets no reader. Two lessons worth more than
 the four deleted lines: a check nobody wires up is a comment, and a correct check inside a permanently red
 workflow is a comment with a log.
+
+## The check was right, and the run was red for something else
+
+The next day the same lane missed the same class of defect, and this time nothing was wrong with the check.
+
+497956d00 made the chain hand `payload` to cortex-desk-584, whose `workflow_call` block did not declare it.
+`chain-callable` ran on that commit at 12:09:16Z (run 53295293077) and printed the exact sentence:
+
+    FAIL windows passes ['payload'] to cortex-desk-584, which does not declare it
+
+and, on the line above it, a second failure about a number:
+
+    FAIL cortex-desk-584 jobs/steps changed: baseline build 26, now build 27
+
+4ed8c9ef7 had added a build step on purpose and had not carried the baseline with it. The lane was red for the
+number, so the true finding had no reader, the press went ahead, and run 53296298867 came back
+`startup_failure` with zero jobs.
+
+So the rule is not "wire the check up", which that lane had already done. It is:
+
+**When a run is red, the first thing to fix is whatever makes it red for a reason unrelated to what it is
+checking.** A gate that fails for two reasons at once communicates neither. The real finding sits in the log
+beside noise and reads as noise, and a person who sees a red lane they expect to be red stops reading it
+altogether. A baseline carried in the commit that moves it is not bookkeeping; it is what keeps the next
+sentence visible.
+
+What now holds that lane: the baseline is carried by the commit that moves it (27 for build, 10 for publish),
+the caller side is checked across the whole tree in both directions by `tools/ci/lint-reusable-call-contracts.py`
+rather than for the four legs the lane happens to name, and the publish job's tree is asserted on both paths so a
+missing checkout cannot read as a missing file. The contract lint's limit is worth keeping in view: it reads
+declarations, not values, so it can say a name has a slot and never that the value in it is right.
