@@ -6,7 +6,31 @@
   ],
   "machine": "gemini-3.1-flash-lite",
   "date": "2026-12-06",
-  "note": "Sample content stays in English on purpose: example project names (Nile Coffee, Taskly, Sara Ahmed), the six preset hex colours, and the demo app template names. Do not translate them; a translated \"Nile Coffee\" makes the example look like a real business."
+  "note": "Sample content stays in English on purpose: example project names (Nile Coffee, Taskly, Sara Ahmed), the six preset hex colours, and the demo app template names. Do not translate them; a translated \"Nile Coffee\" makes the example look like a real business.",
+  "edited": [
+   {
+    "key": "Menu",
+    "by": "agent",
+    "date": "2027-01-02",
+    "note": "main instructed on 2027-01-02: \"Speisekarte\" is the restaurant sense and wrong for a navigation menu; the German for that sense is \"Menü\". A person wrote none of this cell - an agent changed it on instruction.",
+    "was": {
+     "value": "Speisekarte",
+     "machine": "gemini-3.1-flash-lite",
+     "date": "2026-12-06"
+    }
+   },
+   {
+    "key": "Auto",
+    "by": "agent",
+    "date": "2027-01-02",
+    "note": "main instructed on 2027-01-02: the German \"Auto\" is the noun for car, and this app means automatic; \"Automatisch\" is the sense. The cell had been identical to its English key, so the machine record dated 2026-12-06 did not produce this value.",
+    "was": {
+     "value": "Auto",
+     "machine": "gemini-3.1-flash-lite",
+     "date": "2026-12-06"
+    }
+   }
+  ]
  },
  "Tell Forge what to build...": "Sag Forge, was gebaut werden soll...",
  "Send": "Senden",
@@ -164,7 +188,7 @@
  "Tasks": "Aufgaben",
  "Quiz": "Quiz",
  "Game": "Spiel",
- "Menu": "Speisekarte",
+ "Menu": "Menü",
  "Portfolio": "Portfolio",
  "OK": "OK",
  "Look set to ": "Aussehen eingestellt auf ",
@@ -231,7 +255,7 @@
  "Add a name and a short description first.": "Füge zuerst einen Namen und eine kurze Beschreibung hinzu.",
  "Try an example": "Beispiel ausprobieren",
  "Layout": "Layout",
- "Auto": "Auto",
+ "Auto": "Automatisch",
  "Cards": "Karten",
  "Rows": "Zeilen",
  "Bento": "Bento",
