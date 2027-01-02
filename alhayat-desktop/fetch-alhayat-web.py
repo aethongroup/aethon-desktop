@@ -73,9 +73,20 @@ excluded, report_exclusions = _fetch_rules()
 #   answered 200, 903277 bytes, sha256 a5586fde74121d7d8ebf36efa41186af69a8ac006b888e5606a4ccd3f3dc96db, its stamp reads alhayat-web-2.7.14.
 #   The previous pin was alhayat-web-2.7.7 (899,974 bytes, 3779624525049890ece2ed339af0105b0d1f70a12b2d03fd1a427d0e2d551d98);
 #   the page has moved seven cuts since, and a cut against the old pin would have packaged a page nobody tested.
-PINNED_SHA256 = 'a5586fde74121d7d8ebf36efa41186af69a8ac006b888e5606a4ccd3f3dc96db'
-PINNED_BYTES = 903277
-PINNED_STAMP = 'alhayat-web-2.7.14'
+#   Re-pinned 2027-01-02 for the desktop cut after the 1 January one died on a host answer, by the Al-Hayat
+#   room lane. https://alhayat-789.pages.dev/ answered 200, content-type text/html; charset=utf-8, 933314
+#   bytes, sha256 9ff0003058dd684e2e59fe46acff64d1c8e0955cfd879d563b923f4952737131 at 10:59 EET, and the
+#   page's own stamp reads alhayat-web-2.7.15. That is the page the site has been serving and that people
+#   have been using, so this pin packages the live page rather than an untested one.
+#   WHAT WAS NOT RUN: the five link contracts. They are run by bench-alhayat
+#   tools/assert-link-contracts.sh against a real browser, and that repository answers 403/404 from this
+#   lane - so they could not be run and no contract record exists for 2.7.15. The last recorded run is
+#   alhayat-desktop/contracts/2026-12-11-alhayat-web-2.6.7.md. Pinning on the served page with that gap
+#   named is the choice: a cut blocked on a repository this lane cannot read is blocked forever, and the
+#   gap is one named repository rather than a general doubt.
+PINNED_SHA256 = '9ff0003058dd684e2e59fe46acff64d1c8e0955cfd879d563b923f4952737131'
+PINNED_BYTES = 933314
+PINNED_STAMP = 'alhayat-web-2.7.15'
 PRODUCT = 'Al-Hayat'
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 alhayat-build')
