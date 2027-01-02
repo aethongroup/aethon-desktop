@@ -22,6 +22,12 @@ const SHELL = ["./",
   "./icons/access.svg",
   "./icons/outlook.svg",
   "./i18n.js",
+  /* THE THREE PACKS THIS APP HAS. They are fetched at boot and after a language switch, and a pack that is not in
+     the shell is a pack the app can only read online - the fallback keeps the screen right, but the point of a pack
+     is that it is there offline too. */
+  "./i18n/ar.json",
+  "./i18n/en.json",
+  "./i18n/fr.json",
   "./manifest.webmanifest",
   "./brand/alhayat-mark.png",
   /* THE LIBRARY, BECAUSE THE BOOKS ARE THE POINT OF THE APP BEING INSTALLABLE. 34 chapters, their catalogue, the search

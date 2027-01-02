@@ -250,7 +250,32 @@ const state = {
   banner: null,                                  // {version, notes}
   updateState: "idle"                            // idle | checking | ready | applying | blocked
 };
-const t = (k) => (window.I18N[state.lang] || window.I18N.ar)[k] || k;
+/* A PACK WINS, THE INLINE OBJECT IS THE FLOOR. The three languages this app has live in window.I18N, which is where
+   they were written by hand and where they stay; a language a fill produced arrives as i18n/<code>.json, and the
+   pack is what the app reads once it has one. The fallback is not decoration: the app runs offline from a service
+   worker, so a pack that has not been cached yet must leave every screen reading exactly what it read before,
+   never an empty string and never a key. Measured 2027-01-02: 314 keys in each of ar, en and fr, the three that
+   exist; the other 95 are not offered in the picker until a fill has produced them, because a language that
+   reads English everywhere is a lie told by the menu. */
+window.AH_PACKS = window.AH_PACKS || {};
+function loadPack(lang) {
+  if (!lang || window.AH_PACKS[lang]) return;
+  try {
+    fetch("i18n/" + encodeURIComponent(lang) + ".json", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || typeof d !== "object") return;
+        window.AH_PACKS[lang] = d;
+        if (lang === state.lang) render();
+      })
+      .catch(() => {});
+  } catch (e) { /* offline or blocked: the inline object answers, which is the floor */ }
+}
+const t = (k) => {
+  const pack = window.AH_PACKS[state.lang];
+  if (pack && typeof pack[k] === "string" && pack[k]) return pack[k];
+  return (window.I18N[state.lang] || window.I18N.ar)[k] || k;
+};
 /* EVERY COUNT IN THE APP GOES THROUGH THESE TWO, so a number cannot be put beside a noun that does not agree with it -
    which is how «0 من 70 دروس» got onto the live screen. `cnt` is the number and its noun; `unit` is the noun alone,
    for a label that already shows the number beside it. */
@@ -2837,8 +2862,11 @@ function wire() {
     render();
   });
   document.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => {
-    state.lang = b.dataset.lang; LS.set("ah.lang", state.lang); render();
+    state.lang = b.dataset.lang; LS.set("ah.lang", state.lang); loadPack(state.lang); render();
   });
+  /* THE PACK FOR THE LANGUAGE THIS APP STARTED IN. Called here, after the picker is wired, so a switch and a cold
+     start go through the same function and there is no path that renders with a pack it never asked for. */
+  loadPack(state.lang);
   const dg = document.getElementById("diagCopy");
   if (dg) dg.onclick = async () => {
     const ok = await copyText(diagLine());
