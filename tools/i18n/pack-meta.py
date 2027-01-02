@@ -17,6 +17,18 @@ ships its packs as script modules records its origin the same way or not at all.
 idea under different field names (source, engine, reviewed); that is reported as its own vocabulary rather
 than counted as missing, because the question here is whether a pack can answer, not which words it uses.
 
+FOUR STATES: MACHINE, HAND, EDITED, UNRECORDED. `edited` was added on 2027-01-02 for a case the first three
+could not describe: a cell a machine wrote and an agent then changed on instruction. It is not hand, because no
+person wrote it, and leaving it as the machine record is worse, because that names a batch that did not produce
+these words. So a pack carries "edited": [{key, by, date, note, was}], and the note names the instruction. A cell
+cannot be both hand and edited: that is the one claim this state exists to refuse, and the fixture proves it.
+
+ABSENCE IS A STATE TOO. A pack that says nothing is UNRECORDED - counted and printed as its own number rather than
+left to be read as a zero, because a count that treats a missing record as no fact at all is how 98 packs sat in
+this tree without anybody noticing that nothing in them says where they came from. A pack is never guessed into a
+state: it stays unrecorded until someone writes the record, and writing "hand" because the pack looks hand-written
+is the defect this file exists to catch, one step earlier.
+
 WHAT IT CANNOT DO. It reads what a pack says about itself; a pack that says "machine" and was written by a
 person reads as machine, and nothing here can tell. It also cannot see inside a .js pack's object beyond
 the text of the file, so a .js pack whose _meta is assembled at runtime reads as unrecorded.
@@ -116,6 +128,34 @@ def hand_claim_broken(meta, pack_path):
     if isinstance(claimed, int) and now is not None and now != claimed:
         return (claimed, now)
     return None
+def edited_problems(meta, pack_path):
+    """An agent edit is its own state. It must name the cell, who edited it, when and why, and it may not sit on a
+    cell the pack also claims a person wrote: "hand" is the one thing an agent edit is not, and a record that says
+    both is the defect this state exists to stop."""
+    if not isinstance(meta, dict):
+        return []
+    recs = meta.get('edited')
+    if recs is None:
+        return []
+    if not isinstance(recs, list):
+        return ['edited is not a list']
+    hand = meta.get('hand') if isinstance(meta.get('hand'), list) else []
+    out = []
+    for i, r in enumerate(recs):
+        if not isinstance(r, dict):
+            out.append('edited[%d] is not an object' % i)
+            continue
+        for f in ('key', 'by', 'date', 'note'):
+            if not isinstance(r.get(f), str) or not r[f].strip():
+                out.append('edited[%d] names no %s' % (i, f))
+        if r.get('by') == 'hand':
+            out.append('edited[%d] says by=hand, which is what hand is for: an agent edit names the agent or the lane, not a person' % i)
+        if r.get('key') in hand:
+            out.append('edited[%d] %r is also in hand: a cell an agent edited cannot be claimed as written by a person'
+                       % (i, r.get('key')))
+    return out
+
+
 # English is the source language, not a translation of one, so en is not a pack that owes a record of who
 # wrote it: the record would have to name an author for the key space itself. ORBIT's copy of this gate has
 # always skipped en.json for that reason, and this copy did not - so IDENT's en.json, landed on 2026-12-22 as
@@ -275,6 +315,9 @@ def survey(root, only=None):
         readings = {'read': 0, 'unnamed': 0, 'unread': 0}
         readers = {}
         unnamed_reader, unnamed_engine = [], []
+        unrecorded = []
+        edited_cells = 0
+        edit_problems = []
         for f in packs:
             meta = read_meta(f)
             state, who = reading_of(meta)
@@ -283,6 +326,12 @@ def survey(root, only=None):
                 readers[who] = readers.get(who, 0) + 1
             if state == 'unnamed':
                 unnamed_reader.append('%s|%s' % (name, os.path.basename(f)))
+            if meta is None:
+                unrecorded.append('%s|%s' % (name, os.path.basename(f)))
+            if isinstance(meta, dict):
+                if isinstance(meta.get('edited'), list):
+                    edited_cells += len(meta['edited'])
+                edit_problems += ['%s|%s %s' % (name, os.path.basename(f), p) for p in edited_problems(meta, f)]
             if not isinstance(meta, dict) or meta.get('__unparseable'):
                 continue
             shape = shape_of(meta)
@@ -301,7 +350,9 @@ def survey(root, only=None):
             w = pack_where(d, f)
             where[w] = where.get(w, 0) + 1
         rows.append({'product': name, 'dir': rel, 'packs': len(packs), 'recorded': recorded,
-                     'missing': len(packs) - recorded, 'shapes': shapes, 'engines': engines,
+                     'missing': len(packs) - recorded, 'unrecorded': len(unrecorded),
+                     'unrecorded_packs': unrecorded, 'edited_cells': edited_cells,
+                     'edit_problems': edit_problems, 'shapes': shapes, 'engines': engines,
                      'packs_with_hand_cells': hand, 'where': where,
                      'readings': readings, 'readers': readers,
                      'unnamed_reader': unnamed_reader, 'unnamed_engine': unnamed_engine})
@@ -404,11 +455,23 @@ def main():
         rows = survey(root, only='fixture')
         del PRODUCTS['FIXTURE']
         r = rows[0]
-        ok = (r['packs'] == 4 and r['recorded'] == 2 and r['missing'] == 2
+        ok = (r['packs'] == 4 and r['recorded'] == 2 and r['missing'] == 2 and r['unrecorded'] == 2
               and r['shapes'] == {'forge': 1, 'sentrix': 1}
               and r['engines'] == {'gemini-x': 1, 'gt': 1})
-        print('fixture: %s (packs %d, recorded %d, missing %d, shapes %s, engines %s)' % (
-            'ok' if ok else 'FAILED', r['packs'], r['recorded'], r['missing'], r['shapes'], r['engines']))
+        print('fixture: %s (packs %d, recorded %d, unrecorded %d, shapes %s, engines %s)' % (
+            'ok' if ok else 'FAILED', r['packs'], r['recorded'], r['unrecorded'], r['shapes'], r['engines']))
+        # THE EDITED RECORD, BOTH WAYS. A well-formed edit is accepted; a cell claimed as both hand-written and
+        # agent-edited is refused, because "hand" is the one thing an agent edit is not.
+        good = {'machine': 'gemini-x', 'date': '2026-12-06', 'hand': [],
+                'edited': [{'key': 'Menu', 'by': 'agent', 'date': '2027-01-02', 'note': 'main instructed the sense fix'}]}
+        clash = {'machine': 'gemini-x', 'date': '2026-12-06', 'hand': ['Menu'],
+                 'edited': [{'key': 'Menu', 'by': 'agent', 'date': '2027-01-02', 'note': 'x'}]}
+        probs = edited_problems(clash, None)
+        edited_ok = (edited_problems(good, None) == [] and len(probs) == 1 and 'also in hand' in probs[0]
+                     and edited_problems({'edited': [{'key': 'X', 'by': 'hand', 'date': 'd', 'note': 'n'}]}, None) != [])
+        ok = ok and edited_ok
+        print('edited fixture: %s (a well-formed edit accepted, a cell claimed as both hand and edited refused, '
+              'by=hand refused)' % ('ok' if edited_ok else 'FAILED'))
         # The reading fixture: one read, one unnamed, and two unread - one that says reviewed false and one
         # with no _meta at all. A pack with no record is counted as machine text nobody has read, never as
         # human, and it stays in the denominator.
@@ -563,8 +626,8 @@ def main():
             continue
         if r['missing']:
             bad += 1
-            print('%-12s %-34s packs %3d  recorded %3d  MISSING %3d%s%s' % (
-                r['product'], r['dir'], r['packs'], r['recorded'], r['missing'],
+            print('%-12s %-34s packs %3d  recorded %3d  UNRECORDED %3d%s%s' % (
+                r['product'], r['dir'], r['packs'], r['recorded'], r['unrecorded'],
                 ('  (%s)' % ', '.join('%s %d' % (k, v) for k, v in r['shapes'].items())) if r['shapes'] else '',
                 where_phrase(r)))
         else:
@@ -573,6 +636,16 @@ def main():
                 ('  (%s; engines %s)' % (', '.join('%s %d' % (k, v) for k, v in r['shapes'].items()),
                                          ', '.join(sorted(r['engines'])) or 'none named')) if r['shapes'] else '',
                 where_phrase(r)))
+    edits = [(r['product'], p) for r in rows for p in r.get('edit_problems', [])]
+    if edits:
+        bad += 1
+        print('EDIT RECORD REFUSED (%d): an agent edit names the cell, who, when and why, and never claims a person wrote it:' % len(edits))
+        for prod, p in edits[:20]:
+            print('   %s|%s' % (prod, p))
+        if len(edits) > 20:
+            print('   ... and %d more' % (len(edits) - 20))
+    print('edited cells: %d - cells a machine wrote and an agent changed on instruction, recorded as their own state'
+          % sum(r.get('edited_cells', 0) for r in rows))
     if bad:
         print('%d product(s) carry packs that cannot say who wrote them' % bad)
 
