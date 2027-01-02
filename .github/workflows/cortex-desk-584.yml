@@ -46,6 +46,11 @@ on:
   # one lives on the dispatch input above; repeating it here would be a second copy to fall out of step.
   workflow_call:
     inputs:
+      payload:
+        description: 'The same input as the dispatch input of the same name; the sentence that explains it is above. DECLARED HERE BECAUSE A REUSABLE WORKFLOW HAS ITS OWN CONTRACT: measured 2027-01-02, chain run 53296298867 was startup_failure with no jobs at all, because release-chain.yml passed payload to this workflow and this block did not declare it. An undeclared input to a reusable workflow is not a warning or a skipped step - GitHub refuses the run before any job exists. The direct proving press worked because the dispatch trigger declared payload and this block did not, so the same file had two contracts and only one of them was exercised.'
+        required: false
+        type: string
+        default: ''
       expected_app_md5:
         description: 'The same input as the dispatch input of the same name; the sentence that explains it is above.'
         required: false
