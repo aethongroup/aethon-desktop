@@ -27,20 +27,29 @@ DEFAULT_OUT = HERE / "open-reds.json"
 def summarise(runs, failed_jobs):
     """Pure: the count and the newest sentence, from data. A run is open when it concluded failure or cancelled."""
     open_runs = [r for r in runs if r.get("conclusion") in ("failure", "cancelled")]
+    failures = [r for r in open_runs if r.get("conclusion") == "failure"]
+    # THE NEWEST RED IS THE NEWEST RUN WITH A FAILED JOB IN IT, not simply the newest open run. A cancelled run is open
+    # and carries no failing job - it is the run a newer push replaced - and putting one at the top of this file hands
+    # the reader a red with nothing to read: the first version of this file named a cancelled "Shared helpers" run as
+    # the newest red, with an empty sentence, while the two refused workflow files behind it were the actual finding.
+    # A cancellation is still counted, separately, because a run that never finished is not a green either.
+    with_failures = [r for r in failures if failed_jobs.get(r.get("id"))]
     newest = None
-    for r in sorted(open_runs, key=lambda r: r.get("created_at") or "", reverse=True):
-        jobs = failed_jobs.get(r.get("id"), [])
+    for r in sorted(with_failures or failures, key=lambda r: r.get("created_at") or "", reverse=True):
         newest = {
             "run": r.get("id"),
             "workflow": r.get("name"),
             "created_at": r.get("created_at"),
-            "jobs": jobs,
+            "jobs": failed_jobs.get(r.get("id"), []),
+            "steps": r.get("steps") or [],
             "sentence": (r.get("sentence") or "").strip(),
         }
         break
     return {
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "open": len(open_runs),
+        "failed": len(failures),
+        "cancelled": len(open_runs) - len(failures),
         "window": len(runs),
         "newest": newest,
     }
@@ -60,6 +69,10 @@ def self_test():
         ("its failing jobs are named", s["newest"]["jobs"], ["job-one"]),
         ("an all-green window counts zero", summarise([runs[2]], {})["open"], 0),
         ("a window with no reds has no newest red", summarise([runs[2]], {})["newest"], None),
+        ("a cancellation is counted apart from a failure", summarise(runs + [{"id": 4, "name": "c", "conclusion": "cancelled", "created_at": "2027-01-02T10:00:00Z"}], {3: ["job-one"], 2: ["job-two"]})["cancelled"], 1),
+        ("the newest red is a run with a failing job, not a newer cancellation", summarise(runs + [{"id": 4, "name": "c", "conclusion": "cancelled", "created_at": "2027-01-02T10:00:00Z"}], {3: ["job-one"], 2: ["job-two"]})["newest"]["run"], 3),
+        ("the failed step travels with the red", summarise([{"id": 5, "name": "e", "conclusion": "failure", "created_at": "2027-01-02T12:00:00Z", "steps": ["deploy"]}], {5: ["job"]})["newest"]["steps"], ["deploy"]),
+        ("a failure with no failing job named is still a failure", summarise([{"id": 9, "name": "d", "conclusion": "failure", "created_at": "2027-01-02T11:00:00Z"}], {})["failed"], 1),
     ]
     bad = 0
     for name, got, want in cases:
@@ -100,6 +113,12 @@ def main(argv):
             jobs = gh_json(["api", f"repos/{a.repo}/actions/runs/{r['id']}/jobs"]).get("jobs") or []
             names = [j.get("name") for j in jobs if j.get("conclusion") == "failure"]
             failed[r["id"]] = names
+            # THE FAILED STEP, WHEN THE LOG GIVES NO SENTENCE. A job name says which workflow spoke; the step that went
+            # red says what it was doing. Run 53268729143's deploy job has no FAIL:/COULD-NOT-RUN: line in its log at
+            # all, and "deploy failed" is a name, not a finding - the step is the closest thing to its own words.
+            steps = [st.get("name") for j in jobs if j.get("conclusion") == "failure" for st in (j.get("steps") or []) if st.get("conclusion") == "failure"]
+            if steps:
+                r["steps"] = [x for x in steps if x]
             # THE RED'S OWN SENTENCE, from the first failing job's log that can be read. A receipt that says only "job X
             # failed" makes a reader open the log to learn anything, which is the step where reading stops.
             for j in jobs:
