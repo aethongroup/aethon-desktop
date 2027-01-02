@@ -1,0 +1,64 @@
+name: CORTEX stamp gate suite
+# THE SUITE THAT GATES CORTEX'S DEPLOYS HAD NEVER RUN IN CI.
+#
+# Measured 2027-01-02: cortex/site-src/tests/stamp-gate.mjs was referenced by no workflow in this repository.
+# The only two files mentioning anything called stamp-gate were lucid-web-deploy.yml and ident-web-deploy.yml,
+# and both call tools/release/build-stamp-gate.mjs - a different script, for a different product. So the suite
+# that is supposed to stop a deploy publishing a tree that cannot name itself had only ever been run by a person
+# in a clone, which is the "a check nobody runs" family: a green that exists in someone's memory and nowhere a
+# reviewer can look.
+#
+# This job exists to give it its first CI run and to keep it running, and it does nothing else: no deploy, no
+# publish, no gate on anyone's release. It builds the site tree and then runs the suite against the build,
+# because the suite copies cortex/site-src/public/version.json - a file build.mjs generates (it is in the
+# build's own GENERATED list) and which is therefore absent from a bare checkout. A suite that cannot run on a
+# checkout is not a suite that is broken; it is one that has to be run after a build, and that is what this does.
+#
+# What it is not: this does not gate the deploy. Wiring the suite into cortex-web-deploy.yml as a step after the
+# build is a separate change, and it comes after this job has a green run - a gate whose own suite has never
+# passed on a runner is a gate nobody should trust with a release.
+on:
+  push:
+    # Path-scoped, so an ordinary commit does not spend a build (tools/ci/concurrency-rule.md, rule 5). The
+    # workflow file itself is in the list: a change to the harness has to run the harness.
+    paths:
+      - 'cortex/site-src/**'
+      - 'tools/release/assert-cortex-stamp.sh'
+      - 'tools/release/build-id.py'
+      - '.github/workflows/cortex-stamp-gate-suite.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build the site tree, then run the stamp gate suite against it
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd cortex/site-src
+          # build.mjs resolves its tools and tests relative to the working directory, and it needs the tree's own
+          # devDependencies - the same two facts cortex-web-deploy.yml records for its build step.
+          npm ci --no-audit --no-fund 2>&1 | tail -2
+          if ! node build.mjs > /tmp/cortex-build.log 2>&1; then
+            echo "FAIL: node build.mjs failed in cortex/site-src, so the suite was not run. The build's own output:"
+            head -6 /tmp/cortex-build.log | sed 's/^/  /'
+            grep -m4 -iE 'FAIL|Error:|refused|cannot' /tmp/cortex-build.log | sed 's/^/  /' || true
+            exit 1
+          fi
+          # The build must have produced the file the suite copies; if it did not, the suite would report a
+          # missing tree rather than a gate verdict, and that is a failure of this job rather than of the gate.
+          test -s public/version.json || { echo "FAIL: the build produced no public/version.json, so the suite has nothing to copy and no gate verdict would mean anything"; exit 1; }
+          node tests/stamp-gate.mjs
