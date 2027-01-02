@@ -19,8 +19,14 @@ on:
         description: 'Package/Properties/PublisherDisplayName from Partner Center'
         default: 'AETHON Group'
       tag:
-        description: 'Release tag to attach the files to'
-        default: 'msix-test'
+        # NO DEFAULT, AND THAT IS THE FIX RATHER THAN A TIDY-UP. This workflow CREATES the release it is given -
+        # `gh release create "$tag" out/*.appx` below, with the publisher guard as its fallback - so there is no
+        # release for a default to name. The default was 'msix-test', and tools/release/phantom-sources.mjs named it
+        # on 2027-01-02: "no release in that repository carries this tag, and the baseline does not name it". A
+        # person pressing Run would have published a Store-package release called msix-test that nobody named, and a
+        # reader looking for which release the Store packages belong to would find a name that means nothing.
+        description: 'Release tag to attach the files to. Required: this workflow creates the release when it does not exist, so a default would publish one under a name nobody chose.'
+        required: true
 permissions:
   contents: write
 jobs:
