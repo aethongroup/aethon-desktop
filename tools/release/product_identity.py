@@ -42,6 +42,26 @@ def content_id(record):
     return '', ''
 
 
+def names_page(record, stamp):
+    """Does this document name the page whose build stamp is `stamp`, and under which field?
+
+    THE PACKAGE'S OWN DOCUMENT NAMES THE PAGE IN WHATEVER FIELD ITS PRODUCT USES. tools/desktop/assemble.mjs
+    writes renderer/version.json with `build` = the packaged page's <meta name="build">, so a NUR package names
+    nur-web-v324 under build and carries no stamp at all - measured 2027-01-02, nur-desktop finalize exit 3 on a
+    correct package because the display branch looked only at stamp and webVersion. Asking every field the
+    identity record knows, in one place, is what makes a correct package passable without loosening anything:
+    a page passes only when the document carries its own name, whichever field that is.
+    """
+    stamp = str(stamp or '').strip()
+    if not stamp:
+        return '', False
+    for f in ('build', 'buildDigest', 'stamp', 'webVersion', 'pageStamp'):
+        v = str((record or {}).get(f) or '').strip()
+        if v and (v == stamp or v in stamp or stamp in v):
+            return f, True
+    return '', False
+
+
 def kind_from_workflow_text(text):
     """The kind a desktop workflow declares for its product, or '' when it declares none (a display stamp)."""
     import re

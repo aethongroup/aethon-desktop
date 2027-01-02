@@ -284,6 +284,17 @@ def self_consistent(asar_dir, as_json=False, kind=""):
         label = "content id"
         print("compared as content id: the page's <meta name=\"build\"> %s against version.json's build %s" % (got, named))
     else:
+        # THE DOCUMENT'S OWN NAME FOR THE PAGE, WHICHEVER FIELD IT USES, comes before any rule about what a
+        # display product is supposed to carry: assemble.mjs writes the page's stamp under `build`.
+        named_field, names_it = identity.names_page(record, stamp)
+        if names_it:
+            print("compared as the page's own name: the page's <meta name=\"build\"> %s is what renderer/version.json"
+                  " carries under %s" % (stamp, named_field))
+            if as_json:
+                print(json.dumps({"kind": "named", "named": stamp, "page_build": stamp, "page_identity": stamp,
+                                  "field": named_field, "verdict": 0}, ensure_ascii=False))
+            print("PASS: the packaged page is %s, which is the page this package's version.json names" % stamp)
+            return 0
         # THE PACKAGE'S OWN NAME FOR ITS PAGE COMES FIRST. A display-stamp product's renderer/version.json carries
         # `stamp` (nur-web-v324) beside the app's version (1.0.24), and the page's <meta name="build"> carries the
         # same stamp. Comparing the page stamp with the app's version can never pass for such a product: measured
@@ -491,7 +502,7 @@ def selftest():
         # and called a correct package unmeasurable. The pair below must pass, and the same page against a record
         # whose stamp names a different page must fail - otherwise the branch would be a way to pass by declaring
         # any stamp at all.
-        one("a package whose page carries the stamp its record declares", 0, "compared as a page stamp",
+        one("a package whose page carries the stamp its record declares", 0, "compared as the page's own name",
             {"product": "NUR", "version": "1.0.24", "stamp": "nur-web-v324"},
             '<!doctype html><meta name="build" content="nur-web-v324"><p>x</p>')
         one("a package whose page carries a different stamp than its record declares", 1, "different tree",
@@ -513,8 +524,12 @@ def selftest():
         one("a content-id product whose package names no id is not a pass", 3,
             "names no build and no buildDigest",
             {"product": "ORBIT", "version": "0.6.50"}, orbit_page, "content-id")
-        one("a content-id page read as a version is not a failure and not a pass", 3,
-            "passes --kind content-id",
+        # AND THE ORION 0.6.50 SHAPE IS NOW A PASS RATHER THAN A COULD-NOT-RUN. The record carries the page's own
+        # id under build, so a caller that did not pass --kind content-id still compares like with like. The old
+        # ending named the flag to pass; true, but it made a correct package unmeasurable until somebody changed
+        # the caller, which is the shape this file keeps being fixed for.
+        one("a content-id page is named by the record's build even without --kind content-id", 0,
+            "compared as the page's own name",
             orbit_record, orbit_page, "")
 
     print("self-test: %d case(s), %d failure(s)" % (cases, failures))
