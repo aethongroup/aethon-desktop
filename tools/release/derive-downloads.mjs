@@ -6891,6 +6891,16 @@ for (const pr of parity.problems) {
     console.log(`  ${pr.product}/${r.os} is on ${r.version}: ${r.held ? `held for ${r.held}, so the release says why` : 'no held marker, so nothing says why'}`);
   }
 }
+/* AND THE ROWS THEMSELVES, IN THE RUN LOG. A count is not a finding: on 2027-01-02 this line read "11 problems,
+   at_parity 10, unexplained 0" while IDENT's mac was twenty-one versions behind its own windows. The block now
+   carries every trailing row with both numbers, and the log names them so nobody has to open the JSON to see
+   which platform of which product is behind and by how much. */
+if (parity.trailing_rows) {
+  const shown = (parity.trailing || []).slice(0, 12);
+  console.log(`version parity, rows trailing their own product (${parity.trailing_rows}): ` +
+    shown.map((r) => `${r.product} ${r.os} ${r.version} vs ${r.family_top} (${r.why})`).join('; ') +
+    (parity.trailing_rows > shown.length ? `; and ${parity.trailing_rows - shown.length} more` : ''));
+}
 console.log(`version parity: ${parity.count} of ${parity.products_checked} ${parity.count_unit} carry more than one version; ${parity.unexplained_count} ${parity.unexplained_unit} have a platform behind with nothing saying why (${parity.unexplained_rows} row(s)); ${parity.lagging_rows} row(s) below their family's newest in total, ${parity.held_declared_rows} of them explained by a declared reason, ${parity.family_ahead_rows} of them at the top of their own platform series (the family moved, this platform did not cut - context, not a gap)${parity.separate_series_rows ? `, and ${parity.separate_series_rows} row(s) on a declared separate series (${parity.separate_series_direction.ahead} ahead, ${parity.separate_series_direction.behind} behind)` : ''}`);
 
 /* THE GATE RUNS AFTER THE DIAGNOSTICS, so a reader sees every product that is split before the run refuses. */

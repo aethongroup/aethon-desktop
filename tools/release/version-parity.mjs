@@ -521,11 +521,30 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
      which is the opposite of what it measures. Both numbers are right; the unit was the sentence a reader got
      wrong, so it names the thing counted now, and at_parity answers the question a reader was actually asking
      without arithmetic. Measured 2026-12-28 on the live feed: 13 of 21 disagree, so 8 are at one version. */
+  /* EVERY ROW THAT TRAILS ITS OWN PRODUCT, NAMED WITH BOTH NUMBERS. The block carried the two numbers inside
+   * `problems` and left the reader to compare them row by row, so on 2027-01-02 it reported 11 products with
+   * problems, at_parity 10 and unexplained_count 0 while IDENT's mac sat at 2.2.81 against its own windows at
+   * 2.2.102 - twenty-one versions, and nothing said so. A count is not a finding; a row with both numbers is.
+   * This is context for a row that is the top of its own series (why: family-ahead - the family moved, this
+   * platform did not cut) and a defect for one its own platform's releases superseded (why: behind); the
+   * classification stays exactly as it was, and what changes is that every trailing row is now readable. */
+  const trailing = [];
+  for (const e of entries) {
+    const top = e.family_top;
+    if (!top) continue;
+    const carried = e.rows.filter((r) => vcmp(r.version, top) === 0).map((r) => r.os);
+    for (const r of e.rows) {
+      if (vcmp(r.version, top) < 0) {
+        trailing.push({ product: e.product, os: r.os, version: r.version, family_top: top, carried_by: carried, why: r.why });
+      }
+    }
+  }
   return { products_checked: checked, count: entries.length, at_parity: Math.max(0, checked - entries.length),
            unexplained_count, problems: entries,
            count_unit: 'products carrying more than one version', unexplained_unit: 'products',
            lagging_rows: behindRows, unexplained_rows: unexplainedRows, held_declared_rows: declaredRows,
            family_ahead_rows: familyAheadRows,
+           trailing_rows: trailing.length, trailing,
            unverified_row_count: entries.reduce((n, e) => n + ((e.unverified_rows || []).length), 0),
            /* WHAT THIS BLOCK CANNOT SEE, SAID WHERE A READER MEETS IT.
               A quiet block is not a clean fleet. Two things are outside what it can measure:
@@ -689,6 +708,18 @@ if (!isMain) {
     failures.push('the family newest was not carried as context beside the rows: ' + JSON.stringify(ipr && ipr.family_ahead));
   }
   if (ipr && ipr.versions.includes('816')) failures.push('the web build id was counted as a product version: ' + JSON.stringify(ipr));
+  /* EVERY TRAILING ROW NAMED WITH BOTH NUMBERS. The block said "11 products with problems, at_parity 10,
+     unexplained 0" while IDENT's mac was 21 versions behind its own windows, and a reader had to compare two
+     numbers out of a table to see it. This is the case that would have said so. */
+  const itr = identRowsRt.trailing || [];
+  const imac = itr.find((r) => r.product === 'ident' && r.os === 'mac');
+  if (!(imac && imac.version === '2.2.16' && imac.family_top === '2.2.29' && (imac.carried_by || []).includes('android'))) {
+    failures.push('a row trailing its own product was not named with both numbers: ' + JSON.stringify(itr));
+  }
+  if (!(itr.length === 5 && itr.every((r) => r.product === 'ident' && r.why === 'family-ahead'))) {
+    failures.push('the trailing rows were not the five below the family newest, or their classification moved: ' + JSON.stringify(itr));
+  }
+  if (!((ok.trailing || []).length === 0)) failures.push('a product at parity carried trailing rows: ' + JSON.stringify(ok.trailing));
 
   const eonRows = parityFromRows({
     eon: {
