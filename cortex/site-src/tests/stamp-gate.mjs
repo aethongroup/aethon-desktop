@@ -12,7 +12,7 @@
 // tree is refused; carriers that disagree are refused; a tree with no version.json is refused as
 // unmeasurable rather than as fine.
 import { spawnSync, execSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, rmSync, cpSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, rmSync, cpSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,6 +22,7 @@ const GATE = join(REPO, 'tools', 'release', 'assert-cortex-stamp.sh');
 const fails = [];
 const check = (ok, what, detail) => { if (!ok) fails.push(what + (detail ? ' - ' + detail : '')); console.log((ok ? 'ok   ' : 'FAIL ') + what + (detail && !ok ? ' - ' + detail : '')); };
 const run = (dir) => spawnSync('bash', [GATE, dir], { encoding: 'utf8' });
+const runBuilt = (dir) => spawnSync('bash', [GATE, dir, '--built'], { encoding: 'utf8' });
 
 // A copy that is shaped like the repo: the guard reaches ../../../tools/release/build-id.py.
 const tree = (mutate) => {
@@ -30,12 +31,26 @@ const tree = (mutate) => {
   mkdirSync(join(dir, 'public'), { recursive: true });
   mkdirSync(join(dir, 'tools'), { recursive: true });
   mkdirSync(join(root, 'tools', 'release'), { recursive: true });
-  for (const f of ['version.json', 'sw.js', 'index.html', 'manifest-files.json']) {
+  for (const f of ['sw.js', 'index.html', 'manifest-files.json']) {
     copyFileSync(join(SITE, 'public', f), join(dir, 'public', f));
   }
+  /* version.json is WRITTEN BY THE BUILD and is not in the repository - commit mode says so in one line. A fixture
+     that copied it from the working tree only worked on a machine where somebody had built, which is why it went
+     green here and "no version.json" in CI. It is written here, carrying the id the copied carriers carry. */
+  const carried = (readFileSync(join(dir, 'public', 'index.html'), 'utf8').match(/<meta name="build" content="([^"]+)">/) || [])[1] || 'v0d7679fa9750';
+  writeFileSync(join(dir, 'public', 'version.json'), JSON.stringify({ build: carried, version: JSON.parse(readFileSync(join(SITE, 'package.json'), 'utf8')).version }, null, 2) + '\n');
   copyFileSync(join(SITE, 'package.json'), join(dir, 'package.json'));
   copyFileSync(join(SITE, 'tools', 'guard-build-stamp.mjs'), join(dir, 'tools', 'guard-build-stamp.mjs'));
   cpSync(join(REPO, 'tools', 'release'), join(root, 'tools', 'release'), { recursive: true });
+  /* A TREE, NOT A FOLDER. The gate asks git for the repository root and derives the id from the git-TRACKED files
+     under the served subtree, so a fixture that is not a repository measures nothing and every case below comes
+     back "CANNOT MEASURE" - which is how this suite spent its first seven months passing: it never ran, and when
+     it did run in CI it called a gate that had grown a --committed-carrier and a derive command. A fixture that
+     cannot reach the deciding branch proves nothing. */
+  const git = (a) => execSync('git -C ' + root + ' ' + a, { encoding: 'utf8' });
+  git('init -q');
+  git('-c user.name=t -c user.email=t@t add -A');
+  git('-c user.name=t -c user.email=t@t commit -qm fixture');
   if (mutate) mutate(dir);
   return { root, dir };
 };
@@ -60,7 +75,7 @@ const tree = (mutate) => {
     m.build = 'vplaceholder';
     writeFileSync(join(d, 'public', 'manifest-files.json'), JSON.stringify(m, null, 2) + '\n');
   });
-  const r = run(dir);
+  const r = runBuilt(dir);
   check(r.status === 1, 'a placeholder tree is refused', 'exit ' + r.status);
   check(/vplaceholder/.test(r.stdout + r.stderr), 'the refusal names the placeholder', (r.stdout + r.stderr).trim().split('\n')[0]);
   rmSync(root, { recursive: true, force: true });
@@ -72,12 +87,14 @@ const tree = (mutate) => {
     // A tree that names itself, then one carrier moves: the disagreement case, not the placeholder case.
     for (const f of ['version.json', 'sw.js', 'index.html', 'manifest-files.json']) {
       const q = join(d, 'public', f);
-      writeFileSync(q, readFileSync(q, 'utf8').split('vplaceholder').join('vabc1234'));
+      writeFileSync(q, readFileSync(q, 'utf8').split('vplaceholder').join('vabc1234def0'));
     }
     const html = readFileSync(join(d, 'public', 'index.html'), 'utf8');
-    writeFileSync(join(d, 'public', 'index.html'), html.replace(/<meta name="build" content="[^"]+">/, '<meta name="build" content="vdeadbeef">'));
+    /* Same width as the others. A shorter id makes build-id.py refuse the tree as half-restamped ("ids of
+       different widths (8, 12)") before the guard is consulted, which is a true finding but not this case. */
+    writeFileSync(join(d, 'public', 'index.html'), html.replace(/<meta name="build" content="[^"]+">/, '<meta name="build" content="vdeadbeefcafe">'));
   });
-  const r = run(dir);
+  const r = runBuilt(dir);
   check(r.status === 1, 'carriers that disagree are refused', 'exit ' + r.status);
   check(/disagree/.test(r.stdout + r.stderr), 'the refusal says they disagree', (r.stdout + r.stderr).trim().split('\n').pop());
   rmSync(root, { recursive: true, force: true });
@@ -86,7 +103,7 @@ const tree = (mutate) => {
 // 4. nothing to measure is not a pass
 {
   const { root, dir } = tree((d) => rmSync(join(d, 'public', 'version.json')));
-  const r = run(dir);
+  const r = runBuilt(dir);
   check(r.status === 3, 'a tree with no version.json is unmeasurable, not fine', 'exit ' + r.status);
   rmSync(root, { recursive: true, force: true });
 }
@@ -105,13 +122,15 @@ const tree = (mutate) => {
   git('init -q');
   git('-c user.name=t -c user.email=t@t add -A');
   git('-c user.name=t -c user.email=t@t commit -qm base');
-  const vBefore = readFileSync(join(site, 'public', 'version.json'), 'utf8');
+  const VJ = join(site, 'public', 'version.json');
+  /* A clone has no version.json - it is written by the build. Absent before and absent after is the pass. */
+  const vBefore = existsSync(VJ) ? readFileSync(VJ, 'utf8') : '';
   // one committed file changed: the tree is no longer its commit
   writeFileSync(join(site, 'src', 'apps', 'files.js'), readFileSync(join(site, 'src', 'apps', 'files.js'), 'utf8') + '\n// dirty\n');
   const r = spawnSync('node', ['build.mjs'], { cwd: site, encoding: 'utf8' });
-  const vAfter = readFileSync(join(site, 'public', 'version.json'), 'utf8');
+  const vAfter = existsSync(VJ) ? readFileSync(VJ, 'utf8') : '';
   check(r.status !== 0, 'a build in a tree that is not its commit fails', 'exit ' + r.status);
-  check(!/vplaceholder/.test(vAfter), 'the failed build did not leave a placeholder in version.json', vAfter.slice(0, 80));
+  check(!/vplaceholder/.test(vAfter), 'the failed build did not leave a placeholder in version.json', vAfter.slice(0, 80) || '(absent)');
   check(vAfter === vBefore, 'the failed build left the carriers as it found them');
   rmSync(root, { recursive: true, force: true });
 }
@@ -125,14 +144,37 @@ const tree = (mutate) => {
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'version.json'), JSON.stringify({ build: 'vdeadbeef' }, null, 2));
   const GENERIC = join(REPO, 'tools', 'release', 'assert-stamp.sh');
-  const mismatch = spawnSync('bash', [GENERIC, '--dir', root, '--id-file', 'public/version.json', '--derive', 'echo vabc1234'], { encoding: 'utf8' });
+  const mismatch = spawnSync('bash', [GENERIC, '--dir', root, '--id-file', 'public/version.json', '--built', '--derive', 'echo vabc1234'], { encoding: 'utf8' });
   check(mismatch.status === 1, 'an id its bytes do not derive is refused', 'exit ' + mismatch.status);
   check(/derive vabc1234/.test(mismatch.stdout + mismatch.stderr), 'the refusal names both ids', (mismatch.stdout + mismatch.stderr).trim().split('\n').pop());
-  const silent = spawnSync('bash', [GENERIC, '--dir', root, '--id-file', 'public/version.json', '--derive', 'true'], { encoding: 'utf8' });
+  const silent = spawnSync('bash', [GENERIC, '--dir', root, '--id-file', 'public/version.json', '--built', '--derive', 'true'], { encoding: 'utf8' });
   check(silent.status === 3, 'a derive command that prints nothing is unmeasurable', 'exit ' + silent.status);
-  const match = spawnSync('bash', [GENERIC, '--dir', root, '--id-file', 'public/version.json', '--derive', 'echo vdeadbeef'], { encoding: 'utf8' });
+  const match = spawnSync('bash', [GENERIC, '--dir', root, '--id-file', 'public/version.json', '--built', '--derive', 'echo vdeadbeef'], { encoding: 'utf8' });
   check(match.status === 0, 'a tree whose id derives from its bytes passes', 'exit ' + match.status);
   rmSync(root, { recursive: true, force: true });
+}
+
+// 7. THE CONTRACT ITSELF, BY NAME. The suite above calls the gate the way the gate works TODAY; this case is what
+// fails first if the gate moves again. It reads the flags the gate's own argument parser accepts and compares them
+// with the list declared here, so an argument added to the gate is a failing case in this suite rather than the
+// whole suite quietly calling an old shape - which is exactly how it spent seven months green while the gate grew
+// --committed-carrier and a derive command.
+{
+  const ACCEPTED = ['--dir', '--id-file', '--field', '--placeholder', '--guard', '--derive', '--built', '--committed-carrier'];
+  const parser = readFileSync(join(REPO, 'tools', 'release', 'assert-stamp.sh'), 'utf8');
+  const declared = [...new Set([...parser.matchAll(/^\s+(--[a-z-]+)\)/gm)].map((m) => m[1]))].sort();
+  check(JSON.stringify(declared) === JSON.stringify([...ACCEPTED].sort()),
+    'the gate accepts exactly the flags this suite knows',
+    'gate: ' + declared.join(' ') + ' / suite: ' + [...ACCEPTED].sort().join(' '));
+  const wrapper = readFileSync(GATE, 'utf8');
+  const passed = [...new Set([...wrapper.matchAll(/^\s+(--[a-z-]+)\s/gm)].map((m) => m[1]))].sort();
+  const unknown = passed.filter((f) => !ACCEPTED.includes(f));
+  check(unknown.length === 0, 'the CORTEX wrapper only passes flags the gate accepts', unknown.join(' '));
+  const carriers = [...wrapper.matchAll(/--committed-carrier\s+(\S+)/g)].map((m) => m[1]);
+  const gone = carriers.filter((c) => !existsSync(join(SITE, c)));
+  check(carriers.length > 0 && gone.length === 0,
+    'every carrier the wrapper names is in the tree it checks',
+    carriers.length === 0 ? 'the wrapper names none' : gone.join(' '));
 }
 
 console.log(fails.length ? `\n${fails.length} failed` : '\nall passed');
