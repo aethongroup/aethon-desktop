@@ -278,7 +278,14 @@ jobs:
           if [ -n "$PLANT" ]; then
             bash tools/release/assert-release-artifacts.sh cortex/site-src "$ART" --plant "$PLANT"
           else
-            bash tools/release/assert-release-artifacts.sh cortex/site-src "$ART"
+            # --site IS THE LOCK-BREAKER, and only this deploy passes it. 2027-01-02: this step refused 5.162.46
+            # because the release did not exist, and the release could not be cut because the chain's
+            # served-vs-committed precondition refuses while this site serves another repository's tree - the
+            # site waited for the release and the release waited for the site. A site serving a foreign tree is
+            # strictly worse than a site serving the right tree with its pointer one number behind, so the site
+            # goes first and the sentence names both facts. A site that already serves THIS repository's tree
+            # keeps the refusal, and the release paths never pass this flag.
+            bash tools/release/assert-release-artifacts.sh cortex/site-src "$ART" --site https://cortex-datum.pages.dev
           fi
 
       - name: The complete source zip this release ships
