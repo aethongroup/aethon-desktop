@@ -3881,7 +3881,12 @@ html[data-theme][data-btns="5"] [class].picbtns [class].btn-sm:active{transform:
    the avatar, and the progress control is 40px tall plus the header's padding - so the row came out 44 while its content
    needed 52, and the control and the title both stood out of the strip with the hairline across them. Measured in the
    phone render at 390: header 84..128, control 92..132, title 98..126. The row now fits its tallest control. */
-.hd:has(.prog-act){height:auto;min-height:56px;align-items:center;padding-bottom:8px}
+.hd:has(.prog-act){height:auto;min-height:56px;align-items:center;padding-bottom:20px}
+/* THE 8px WAS MEASURED ON A RENDER AND THE FONT WAS NOT THE DEVICE'S. On the installed 1.5.358 the subject page
+   still had the hairline through بوربوينت while the progress screen, which carries no chip, was clean: Cairo's glyphs
+   sit lower in the line box than the box the row centres, so a header whose bottom edge is 8px under the text is
+   inside the letters. 20px clears them at the device's own font, and the frames lane now measures the header on the
+   device rather than trusting this number. */
 /* THE PROGRESS HEADER IS THE SUBJECT HEADER'S BOX, NOT A SECOND MEASUREMENT. Measured on the served build 2 January
    2027 at 360x640: the subject's header is 56px with its name at 98..126 inside it, and the progress header was 44px
    with a 45px name at 92..137 - so the hairline that ends the header was drawn through the word. The 56px fix had been

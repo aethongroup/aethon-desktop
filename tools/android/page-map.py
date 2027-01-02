@@ -81,6 +81,24 @@ def find_control(data, needle):
     return None
 
 
+def head_crosses(data):
+    """(verdict, text) for the header the screen draws: does the name reach the hairline that ends the header?
+
+    Measured on the device rather than on a render, because the render does not carry the phone's font: on the
+    installed 1.5.358 the progress screen's header was clean and the subject page's hairline still ran through
+    بوربوينت, and no render at the phone's size showed that. The map carries the two boxes; this reads them."""
+    g = data.get("g") or {}
+    try:
+        hdb, h1b = int(g["hdB"]), int(g["h1B"])
+    except Exception:
+        return None, "COULD-NOT-RUN: the map carries no header geometry, so whether the hairline crosses the name was not measured"
+    if h1b > hdb - 2:
+        return False, ("FAIL: the name \"%s\" runs to %d and the header ends at %d - the hairline is drawn through the "
+                       "name" % (g.get("h1Name", "?"), h1b, hdb))
+    return True, ("PASS: the name \"%s\" ends at %d, inside a header that ends at %d"
+                  % (g.get("h1Name", "?"), h1b, hdb))
+
+
 def labels_of(data):
     return [str(item[0]) for item in (data.get("c") or []) if item]
 
@@ -139,6 +157,14 @@ def selftest():
          (find_control(got[0][1], "PIN") or (None,))[0], "PIN")
     case("a map with an error and no controls yields none", labels_of(parse_line(BADVAL)[1] if parse_line(BADVAL) else {}), [])
     case("the labels a map carried can be printed", labels_of(got[0][1])[:1], ["الاسم"])
+    # THE HAIRLINE, ON THE DEVICE'S OWN NUMBERS. Both directions, because "the name is clear" and "the name is cut"
+    # look the same to a check that only prints.
+    case("a name that ends inside its header is clear",
+         head_crosses({"g": {"hdB": 140, "h1B": 126, "h1Name": "x"}})[0], True)
+    case("a name that reaches the header's edge is cut",
+         head_crosses({"g": {"hdB": 128, "h1B": 137, "h1Name": "x"}})[0], False)
+    case("a map with no header geometry is not a pass",
+         head_crosses({"g": {}})[0], None)
 
     bad = 0
     for name, got_, want in cases:
@@ -172,6 +198,14 @@ def main():
         print("page %sx%s dpr=%s, webview at %d,%d: %s"
               % (data.get("w"), data.get("h"), data.get("dpr"), origin[0], origin[1], "|".join(labels_of(data))))
         return 0
+    if "--check-head" in argv:
+        got = parse(lines())
+        if not got:
+            print("COULD-NOT-RUN: the app has written no map, so the header was not measured")
+            return 3
+        ok, why = head_crosses(got[-1][1])
+        print(why)
+        return 0 if ok else (3 if ok is None else 1)
     if "--tap" in argv:
         return tap(argv[argv.index("--tap") + 1], timeout)
     print(__doc__)
