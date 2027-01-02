@@ -150,8 +150,7 @@ if [ "$SELFTEST" = 1 ]; then
     fi
   done
   # The container is one platform under two names, and it is named one way in the report.
-  # empty-read-ok: a self-test fixture comparing a helper with the literal it was written to expect, so an empty answer fails the case and the case says which name failed
-  if [ "$(container_of 'build-identity-win.json')" = windows ] && [ "$(container_of 'EON-1.12.38.build-identity-windows.json')" = windows ] && [ "$(container_of 'Al-Hayat.Room-1.5.322.build-identity-linux.json')" = linux ]; then
+  if [ "$(container_of 'build-identity-win.json')" = windows ] && [ "$(container_of 'EON-1.12.38.build-identity-windows.json')" = windows ] && [ "$(container_of 'Al-Hayat.Room-1.5.322.build-identity-linux.json')" = linux ]; then  # empty-read-ok: a self-test fixture whose expected value is the literal on the right, so an empty answer fails the case and the case says what it read
     PASSED=$((PASSED+1)); echo "selftest ok: win and windows are one container name, and a prefixed linux name is linux"
   else
     FAILED=$((FAILED+1)); echo "selftest FAIL: the container names were not normalised"

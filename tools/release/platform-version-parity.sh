@@ -363,7 +363,8 @@ check_all() {
           # WHICH SIDE IS BEHIND decides whether this is a drift or a block: a product is only drifting if both
           # sides could have built. The lagging side is the lower version, compared with sort -V so 1.10.9 and
           # 1.10.10 order correctly.
-          if [ "$(printf '%s\n%s\n' "$first" "$v" | sort -V | head -1)" = "$v" ]; then
+          _lower=$(printf '%s\n%s\n' "$first" "$v" | sort -V | head -1)
+          if [ "$_lower" = "$v" ]; then
             lag_ver=$v; lag_name="$f/$plat"; lag_pub=$pub; lead_ver=$first; lead_name=$first_name
           else
             lag_ver=$first; lag_name=$first_name; lag_pub=$first_pub; lead_ver=$v; lead_name="$f/$plat"

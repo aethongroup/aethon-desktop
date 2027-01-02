@@ -40,7 +40,7 @@ selftest() {
   local bad=0 got
   # 1. payload-release.mjs's sentence
   got=$(printf 'LUCID payload 1.10.188: notes\n\nBuilt from 4f19%s.\n' "$(printf 'a%.0s' $(seq 36))" | parse)
-  if [ "$got" = "4f19$(printf 'a%.0s' $(seq 36))" ]; then echo "PASS a payload-release body is read"; else echo "FAIL a payload-release body: got '$got'"; bad=$((bad+1)); fi
+  if [ "$got" = "4f19$(printf 'a%.0s' $(seq 36))" ]; then echo "PASS a payload-release body is read"; else echo "FAIL a payload-release body: got '$got'"; bad=$((bad+1)); fi  # empty-read-ok: a self-test fixture whose expected value is the literal it was written to expect, so an empty answer fails the case
   # 2. publish-web-release.mjs's sentence - the one the LUCID payload actually carries
   got=$(printf 'Payload for lucid 1.10.188.\n\nprovenance: published from commit cf32ecbcdbae654b2013b32d3c71b6a97928242d; the payload holds the tree at cf32ecbcdbae654b2013b32d3c71b6a97928242d\n' | parse)
   if [ "$got" = "cf32ecbcdbae654b2013b32d3c71b6a97928242d" ]; then echo "PASS a publish-web-release body is read"; else echo "FAIL a publish-web-release body: got '$got'"; bad=$((bad+1)); fi

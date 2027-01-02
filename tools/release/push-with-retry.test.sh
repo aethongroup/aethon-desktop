@@ -47,7 +47,7 @@ chmod +x "$tmp/r/hooks/pre-receive"
 out=$(bash "$script" --branch main --attempts 3 2>&1) && rc=0 || rc=$?
 [ "$rc" = 0 ] && ok "a refused attempt is retried and the push lands" || no "a refused attempt is retried (rc=$rc)"
 printf '%s' "$out" | grep -q 'pushed on attempt 2' && ok "the push landed on attempt 2, not attempt 1" || no "the push landed on attempt 2"
-[ "$(git -C "$tmp/r" log --oneline -1 --format=%s main)" = "three" ] && ok "the remote carries our commit" || no "the remote carries our commit"
+[ "$(git -C "$tmp/r" log --oneline -1 --format=%s main)" = "three" ] && ok "the remote carries our commit" || no "the remote carries our commit"  # empty-read-ok: a self-test fixture whose expected value is the literal it was written to expect, so an empty answer fails the case
 cd - >/dev/null
 
 # CASE 3: the retry budget can be spent. A remote that refuses every time ends at exit 1 with its own words,

@@ -290,9 +290,9 @@ self_test() {
   # THE TIMESTAMP PARSER MUST ANSWER THE SAME ON EVERY RUNNER. It used to be GNU `date -d`, which macOS does
   # not have, so the freshness test could never pass on the mac leg and that leg refused every object it was
   # given. The arithmetic is in awk now; these three cases hold it to stamps whose seconds are known.
-  [ "$(epoch_iso '2026-12-29T00:12:51Z')" = '1798503171' ] || { echo "self-test FAILED: the timestamp parser read 2026-12-29T00:12:51Z as '$(epoch_iso '2026-12-29T00:12:51Z')'"; fails=$((fails+1)); }
-  [ "$(epoch_iso '2026-12-29T00:13:51Z')" = '1798503231' ] || { echo "self-test FAILED: the timestamp parser read 2026-12-29T00:13:51Z as '$(epoch_iso '2026-12-29T00:13:51Z')"; fails=$((fails+1)); }
-  [ "$(( $(epoch_iso '2026-12-29T00:13:51Z') - $(epoch_iso '2026-12-29T00:12:51Z') ))" = '60' ] || { echo "self-test FAILED: the timestamp parser does not read a minute as sixty seconds"; fails=$((fails+1)); }
+  [ "$(epoch_iso '2026-12-29T00:12:51Z')" = '1798503171' ] || { echo "self-test FAILED: the timestamp parser read 2026-12-29T00:12:51Z as '$(epoch_iso '2026-12-29T00:12:51Z')'"; fails=$((fails+1)); }  # empty-read-ok: a fixed timestamp inside the self-test, so an empty answer fails the case it feeds
+  [ "$(epoch_iso '2026-12-29T00:13:51Z')" = '1798503231' ] || { echo "self-test FAILED: the timestamp parser read 2026-12-29T00:13:51Z as '$(epoch_iso '2026-12-29T00:13:51Z')"; fails=$((fails+1)); }  # empty-read-ok: a fixed timestamp inside the self-test, so an empty answer fails the case it feeds
+  [ "$(( $(epoch_iso '2026-12-29T00:13:51Z') - $(epoch_iso '2026-12-29T00:12:51Z') ))" = '60' ] || { echo "self-test FAILED: the timestamp parser does not read a minute as sixty seconds"; fails=$((fails+1)); }  # empty-read-ok: a fixed timestamp inside the self-test, so an empty answer fails the case it feeds
   epoch_iso '' >/dev/null 2>&1 && { echo "self-test FAILED: the timestamp parser answered for an empty stamp, so a missing time would compare as a real one"; fails=$((fails+1)); }
   printf '%s' "$out" | grep -q 'retrying once' || { echo "self-test FAILED: the step did not say it retried before failing"; fails=$((fails+1)); }
   # THE RETRY IS A SECOND ATTEMPT, NOT A SOFTER ANSWER. A stub that could not look once and agrees on the second
@@ -306,8 +306,7 @@ G
   chmod +x "$d/stub3-then-0.sh"; : > "$d/count"
   out=$(PROVENANCE_RETRY_SLEEP=0 GH_TOKEN=stub PROVENANCE_VERIFY="$d/stub3-then-0.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: a retry that succeeded on the second attempt did not pass (rc=$rc)"; fails=$((fails+1)); }
-  # empty-read-ok: a self-test fixture whose expected count is the literal on the right, so an unreadable count fails the case and the case quotes what it read
-  [ "$(cat "$d/count")" = 2 ] || { echo "self-test FAILED: the check was called $(cat "$d/count") time(s), so the retry did not happen"; fails=$((fails+1)); }
+  [ "$(cat "$d/count")" = 2 ] || { echo "self-test FAILED: the check was called $(cat "$d/count") time(s), so the retry did not happen"; fails=$((fails+1)); }  # empty-read-ok: a self-test fixture whose expected value is the literal on the right, so an empty answer fails the case and the case says what it read
   # THE FOURTH ENDING IS NOT A MEASUREMENT THAT FAILED. A desktop release carries no APK, so there is nothing
   # for this check to read; before this ending existed the wrapper recorded that as unmeasured, and a body
   # writer turned it into "treat its provenance as unproven" on every desktop release in the fleet.
