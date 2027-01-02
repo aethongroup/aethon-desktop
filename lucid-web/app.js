@@ -1375,7 +1375,7 @@ function renderMessages() {
 function msgNode(m, c) {
   const wrap = el('div', 'msg ' + (m.role === 'user' ? 'user' : 'ai'));
   if (m.role === 'user') {
-    wrap.innerHTML = `<div class="avatar"></div><div class="bubble"><span class="btxt" dir="auto">${esc(isolateLtr(m.content)).replace(/\n/g, '<br>')}</span>
+    wrap.innerHTML = `<div class="avatar"></div><div class="bubble"><span class="btxt" dir="${isRtlUi() ? "rtl" : "ltr"}">${esc(isolateLtr(m.content)).replace(/\n/g, '<br>')}</span>
       ${m.attachments && m.attachments.length ? `<div class="msg-meta">${m.attachments.map(a => a.thumb ? `<img class="thumb" src="${a.thumb}" alt="">` : `<span class="att-sent">${esc(a.name)}</span>`).join(' ')}</div>` : ''}
       <div class="msg-meta"><span>${esc(clockOf(m))}</span><span class="msg-tools"><button class="tool-btn" data-edit="${m.id}">${t('Edit')}</button></span></div></div>`;
   } else {
