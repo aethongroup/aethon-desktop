@@ -262,7 +262,18 @@ resolve_payload() {
   local out rc
   out=$(bash "$(dirname "$0")/payload-tag.sh" "$PRODUCT" "$VERSION" --repo "$REPO" 2>&1); rc=$?
   # payload-tag.sh states its own refusal with its own prefix; prefixing it again printed "FAIL: FAIL: ...".
-  [ "$rc" -eq 0 ] || { printf '%s\n' "$out"; exit 1; }
+  # AND A PRESS THAT CANNOT WORK NAMES THE LEG THAT WOULD HAVE MADE THE MISSING THING. Without this the refusal
+  # says what is absent and leaves the reader to work out that this press was never going to create it: measured
+  # 2027-01-02, run 53283455129 refused with "no cortex-payload-v5.162.47-<build> release exists ... so the linux
+  # and mac legs have nothing to take their web tree from" and said nothing about from=windows being the reason it
+  # could never have existed. The payload leg creates it; a press without that leg cannot.
+  [ "$rc" -eq 0 ] || {
+    printf '%s\n' "$out"
+    if ! want_leg payload; then
+      say "this press plans no payload leg (from=${FROM:-<unset>}), so nothing in it would create the release the legs below need - press with from=payload and the payload leg creates it in the same run, before the legs that consume it"
+    fi
+    exit 1
+  }
   PAYLOAD_TAG="$out"
   say "payload: $PAYLOAD_TAG (found by the product's own tag format)"
 }

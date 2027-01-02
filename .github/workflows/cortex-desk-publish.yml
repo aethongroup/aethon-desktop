@@ -296,7 +296,13 @@ jobs:
           fi
           bash tools/release/gate-exit.sh "$TAG is public with every platform its family declares" "$rc" /tmp/publish-gate.txt
 
-      - name: The release says which commit built its bytes
+      # THE NAME OF A STEP IS A CLAIM, AND THIS ONE CLAIMED MORE THAN IT CHECKED. Measured 2027-01-02, chain run
+      # 53283952058: this step went green in one second on a release whose three identity documents named TWO
+      # DIFFERENT COMMITS, and the very next step in the same job is what caught it. What this step actually does
+      # is compare the TAG's commit with the build identity inside the ASSET (verify-release-exact.sh); it does
+      # not compare the three documents with each other. That comparison lives in tools/release/name-the-commit.sh,
+      # which is the step below, and the name now says which of the two this is.
+      - name: The release's tag and its asset's build identity name the same commit (the documents' agreement is the naming step below)
         # Runs even when the publish did not: the record of what built these installers must exist whether the
         # release went out or stopped at a gate.
         if: always()
