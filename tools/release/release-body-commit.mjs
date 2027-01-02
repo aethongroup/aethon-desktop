@@ -434,13 +434,26 @@ export function readFailCounts(text) {
    Both sides are sets of tags, so every difference between them has a name: a tag that joined the debt, a tag
    recorded with a commit whose body lost it, a line whose body now names a commit, and a line for a tag that no
    longer exists. The count is the size of the derived set, which is what "N of M" reports. */
-export function judgeRecord(derived, history, tags) {
+export function judgeRecord(derived, history, tags, publishedByTag = null, floorAsOf = null) {
   const debtNow = derived.debt;
   const recorded = new Set(history.debt);
   const seenAtSeed = new Set(history.seen);
   /* Joined: a tag whose body names no commit that the record has never heard of. A tag created after the record
      was written, or a line somebody deleted to make the number fall. */
   const joined = [...debtNow].filter((t) => !recorded.has(t) && !seenAtSeed.has(t));
+  /* A DECLARED FLOOR WITH A DATE, AND ONLY A TAG MINTED AFTER IT MAY ADD DEBT. The historical count cannot reach
+     zero until history is rewritten, so a comparison against it alone is a red nobody can clear and therefore a
+     red nobody reads. The floor is the count as of the commit that closed the writers; what the ratchet actually
+     guards is that no tag published after that date joins the debt. Those are named one line each; anything older
+     that joins is inside the floor and is counted, not failed. */
+  const afterFloor = (t) => {
+    if (!floorAsOf || !publishedByTag) return true;
+    const at = publishedByTag.get(t);
+    if (!at) return true;   // an unknown publish date is not evidence that it is old
+    return String(at) >= String(floorAsOf);
+  };
+  const joinedPostFloor = joined.filter(afterFloor);
+  const joinedPreFloor = joined.filter((t) => !afterFloor(t));
   /* Regressed: a tag recorded WITH a commit whose body no longer names one. It was not debt then and it is not a
      new tag now, and it must not be able to slip in through the seen half. */
   const regressed = [...debtNow].filter((t) => seenAtSeed.has(t));
@@ -452,8 +465,11 @@ export function judgeRecord(derived, history, tags) {
   const stale = [...recorded, ...seenAtSeed].filter((t) => !tags.has(t));
   return {
     count: debtNow.size, recorded: recorded.size, seen: seenAtSeed.size, tags: tags.size,
-    joined, regressed, amended, stale,
-    grew: debtNow.size > recorded.size,
+    joined, joinedPostFloor, joinedPreFloor, regressed, amended, stale,
+    /* Growth is a POST-FLOOR tag joining the debt, or a recorded body losing its commit. A count that rose
+       because an old body was found is a fact about the record, not a regression in the tree. */
+    grew: joinedPostFloor.length + regressed.length > 0,
+    floorAsOf,
   };
 }
 
@@ -475,7 +491,18 @@ export function readDebt(text) {
   for (const k of ['post_cut_off_bodies_naming_nothing', 'releases_read']) {
     if (!Number.isInteger(d[k]) || d[k] < 0) throw new Error(`${k} is not a count`);
   }
-  return { recordedAt: d.recorded_at, count: d.post_cut_off_bodies_naming_nothing, releasesRead: d.releases_read, why: d.why || '' };
+  /* THE FLOOR CARRIES THE COMMIT IT WAS TAKEN AT, so the number reads as a decision with a date rather than as an
+     accusation. A debt with a date is something a person decided; a bare count is something nobody owns. */
+  const f = d.floor || null;
+  if (f) {
+    for (const k of ['count', 'as_of', 'commit']) {
+      if (!(k in f)) throw new Error(`the floor names no ${k}`);
+    }
+    if (!/^[0-9a-f]{7,40}$/.test(String(f.commit))) throw new Error('the floor\'s commit is not a sha');
+    if (!Number.isInteger(f.count) || f.count < 0) throw new Error('the floor\'s count is not a count');
+  }
+  return { recordedAt: d.recorded_at, count: d.post_cut_off_bodies_naming_nothing, releasesRead: d.releases_read,
+           why: d.why || '', floor: f ? { count: f.count, asOf: f.as_of, commit: f.commit } : null };
 }
 
 /* A RECORDED EXCEPTION IS A BODY NO WRITER WROTE. setup-kit-v15 was typed by a person; there is no lane to fix, and
@@ -681,6 +708,18 @@ function selftest() {
   want(h5.stale.length === 1 && h5.stale[0] === 'gone-v1' && h5.count === 2, 'a line for a tag the repository no longer has is named stale, and is not counted as amended');
   const h6 = judgeRecord(mkRec(['a-v1'], []), H3, T3);
   want(!h6.stale.length, 'a tag that still exists is never reported stale');
+  /* GROWTH ON ITS OWN, WITH NOBODY JOINING: a recorded body that loses its commit. Without this case the floor
+     change could have dropped the regression term and every fixture would still have passed, because the joined
+     half was never empty in the cases above. */
+  const h7 = judgeRecord(mkRec(['a-v1', 'c-v1'], []), H3, T3);
+  want(h7.grew && h7.regressed.length === 1 && h7.joinedPostFloor.length === 0, 'a body that loses its commit is growth on its own, with no tag joining the debt');
+  /* THE FLOOR DECIDES WHICH TAG IS THE RATCHET'S BUSINESS. The same tag, the same record, and the floor moved by a
+     day: after it, a join is the finding; before it, the join is counted and not failed. */
+  const PF = new Map([['a-v1', '2026-12-01T00:00:00Z'], ['b-v1', '2026-12-01T00:00:00Z'], ['c-v1', '2026-12-01T00:00:00Z'], ['d-v1', '2027-01-02T06:00:00Z']]);
+  const h8 = judgeRecord(mkRec(['a-v1', 'b-v1', 'd-v1'], []), H3, T3, PF, '2027-01-02T00:00:00Z');
+  want(h8.joinedPostFloor.includes('d-v1') && h8.grew, 'a tag published after the floor is the join the ratchet guards');
+  const h9 = judgeRecord(mkRec(['a-v1', 'b-v1', 'd-v1'], []), H3, T3, PF, '2027-01-03T00:00:00Z');
+  want(h9.joinedPreFloor.includes('d-v1') && !h9.grew, 'the same tag inside the floor is counted and not failed');
   /* THE DERIVATION ITSELF: every tag lands in exactly one of the two halves, and a tag with no release is debt. */
   const D1 = deriveRecord([
     { tag_name: 'x-v1', body: 'Built from ' + C + ', audited before publication: nothing.' },
@@ -862,7 +901,8 @@ let absentReadable = true;
 try { absent = readAbsent(readFileSync(absentPath, 'utf8')); } catch (e) { absentReadable = false; }
 const recordedAbsent = applyRecordedAbsent(rows, absent);
 const recordedUnreachable = applyRecordedUnreachable(rows, exceptions);
-const debt = judgeRecord(derived, history, tags);
+const publishedByTag = new Map(releases.filter((r) => r && r.tag_name).map((r) => [r.tag_name, r.published_at || r.created_at || '']));
+const debt = judgeRecord(derived, history, tags, publishedByTag, baseline.floor ? baseline.floor.asOf : null);
 const count = (v) => rows.filter((x) => x.verdict === v).length;
 const bad = rows.filter((x) => x.verdict === 'FAIL' || x.verdict === 'UNRESOLVED' || x.verdict === 'NAMED_UNREACHABLE' || x.verdict === 'NAMED_ABSENT' || x.verdict === 'NAMED_FOREIGN_ABSENT' || x.verdict === 'NAMED_UNPLACED');
 /* A RECORDED UNREACHABLE BODY IS DEBT, AND THE EXIT CODE USED TO COUNT IT AS A FAILURE. The row is converted to
@@ -955,6 +995,12 @@ else {
   }
   /* THE STANDING DEBT IS ONE LINE, AND ANYTHING NEW IS NAMED. */
   const dd = judgeDebt(rows, baseline, exceptions);
+  /* THE FLOOR IS PRINTED WITH THE DATE AND THE COMMIT IT WAS DECLARED AT. "1734 as of f8c334378 on 2 Jan" is a
+     decision somebody made; "1734" on its own is an accusation with no owner, and the next person has no way to
+     tell whether it is a target or a fact. */
+  const floorLine = baseline.floor
+    ? ` - floor ${baseline.floor.count} as of ${baseline.floor.commit.slice(0, 9)} on ${baseline.floor.asOf}`
+    : '';
   if (dd.partial) {
     console.log(`standing debt NOT MEASURED: this run read ${dd.read} release(s) and the baseline was recorded from ${dd.baselineRead}, so whether the debt grew cannot be said - a slice cannot prove an archive did not grow`);
   } else if (dd.growth) {
@@ -964,9 +1010,9 @@ else {
       console.log(`${older.length} failing body(ies) were published before the baseline and the count still grew, so a body that was counted as naming a commit has lost it. Every one of them follows, because a count cannot say which one moved.`);
       for (const t of older) console.log(`FAIL: ${t.tag}: ${t.why}`);
     }
-    console.log(`standing debt: ${dd.count} post-cut-off bodies name no commit, against a recorded baseline of ${dd.baselineCount} recorded ${dd.recordedAt} - GREW by ${dd.growth}`);
+    console.log(`standing debt: ${dd.count} post-cut-off bodies name no commit, against a recorded baseline of ${dd.baselineCount} recorded ${dd.recordedAt} - GREW by ${dd.growth}${floorLine}`);
   } else {
-    console.log(`standing debt: ${dd.count} post-cut-off bodies name no commit, against a recorded baseline of ${dd.baselineCount} recorded ${dd.recordedAt} (no growth${dd.baselineCount > dd.count ? `, ${dd.baselineCount - dd.count} fewer` : ''})`);
+    console.log(`standing debt: ${dd.count} post-cut-off bodies name no commit, against a recorded baseline of ${dd.baselineCount} recorded ${dd.recordedAt} (no growth${dd.baselineCount > dd.count ? `, ${dd.baselineCount - dd.count} fewer` : ''})${floorLine}`);
     if (dd.unexplainedShrink) console.log(`FAIL: the count fell by ${dd.shrink} against the baseline and only ${dd.amendedCeiling} bod(ies) published before it now name a commit, so at most that many could have been amended - the rest stopped being judged, which is what a family's cut-off moving forward leaves behind. A count below the baseline is not progress until it is accounted for.`);
   }
   for (const e of dd.exceptions) {
@@ -984,11 +1030,13 @@ else {
      one created after the record was written whose body names no commit, or a line somebody deleted to make the
      number fall. Both are the same fault and both are named. Measured 2026-12-30: 77 pre-rule tags were printed
      as "a recording gap rather than a body to repair", a third state that no run could ever close. */
-  for (const t of debt.joined) console.log(`FAIL: ${t}: this tag's body names no commit and the record has no line for it - it joined the debt after the record was written, or its line was removed without the body being repaired`);
+  for (const t of debt.joinedPostFloor) console.log(`FAIL: ${t}: this tag's body names no commit and it was published after the floor (${debt.floorAsOf || 'no floor'}), so this is a new body without a commit - the one thing the ratchet guards`);
+  if (debt.joinedPreFloor.length) console.log(`${debt.joinedPreFloor.length} body(ies) joined the record and were published before the floor (${debt.floorAsOf || 'none'}): ${debt.joinedPreFloor.join(', ')} - inside the declared floor, counted and not failed`);
   for (const t of debt.regressed) console.log(`FAIL: ${t}: was recorded with a commit in its body and its body no longer names one - a body that loses its commit is a new debt, not an old one`);
   for (const t of debt.amended) console.log(`AMENDED: ${t}: now names a commit, so remove its line from ${historyPath.split('/').pop()} and the debt shrinks`);
   for (const t of debt.stale) console.log(`STALE LINE: ${t}: the record has a line for this tag and the repository no longer has the tag - remove the line, or the ceiling stays higher than the archive and hides the next real growth`);
-  if (debt.grew) console.log(`FAIL: the debt grew: ${debt.count} historical bodies name no commit against ${debt.recorded} recorded`);
+  if (debt.grew) console.log(`FAIL: the debt grew: ${debt.joinedPostFloor.length + debt.regressed.length} post-floor tag(s) joined it or lost a commit (${debt.count} historical bodies name no commit, floor ${debt.floorAsOf || 'none'})`);
+  else console.log(`debt held: ${debt.count} historical bodies name no commit, none of them published after the floor (${debt.floorAsOf || 'none'})`);
   if (drafts.length) console.log(`drafts not judged: ${drafts.length} (${drafts.map((d) => d.tag).join(', ')}) - a draft has no tag and its body is not written until it publishes`);
 }
 const measured = count('PASS') + count('FAIL') + count('UNRESOLVED') + count('NAMED_OTHER') + count('NAMED_OTHER_ELSEWHERE') + reach + count('NAMED_ABSENT_RECORDED') + count('NAMED_UNMEASURED');
