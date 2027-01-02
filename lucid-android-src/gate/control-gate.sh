@@ -332,6 +332,28 @@ open_panel() {
         # ("LUCID isn't responding") back as if they were the panel's status line, which turned one
         # defect - the app wedging - into a dozen unrelated-looking failures further down. So the
         # trace is captured and the run stops here, named for what it is.
+        # WHOSE DIALOG IS IT? A marker is not a finding until it says whose process it is. On 2027-01-02
+        # (run 53288580799) this branch read "Pixel Launcher isn't responding" and reported it as LUCID not
+        # responding, failed 30-odd checks downstream because the panel never came to the front, and made the
+        # control build - the one known to pass - fail on an image defect. Same rule the device gate's crash
+        # verdict got the same day: read the owner, then decide.
+        ANR_TEXT=$(panel_text "$OUT/ui-dialog.xml")
+        ANR_OWNER=$(bash gate-common/anr-owner.sh "$ANR_TEXT" "$PKG" "LUCID")
+        case "$ANR_OWNER" in
+          foreign:*)
+            # NOT OURS. The image's own process stopped responding. Answer the dialog, name it, and retry the
+            # panel open: a launcher that ANRs is the emulator's problem and must never be counted as a check
+            # the build failed.
+            xy=$(python3 lucid-android-src/gate/panel-tap.py "$OUT/ui-dialog.xml" "Wait" 2>"$OUT/tap-wait.txt")
+            if [ -n "${xy:-}" ]; then adb_t shell input tap $xy; fi
+            note "a system ANR dialog for ${ANR_OWNER#foreign:} was in front of the panel - not $PKG - so it was dismissed with Wait and the panel open is retried; that is the image's own process, not a finding about the build"
+            sleep 3
+            continue
+            ;;
+          unknown)
+            note "a system ANR dialog is in front of the panel and its message names no process, so whose it is was NOT MEASURED; it is handled as the app's below and the trace is captured"
+            ;;
+        esac
         note "the app is not responding: a system ANR dialog is in front of the panel; capturing the system's own trace"
         # The trace has to be the app's, not the system's: the first capture printed system_server's
         # thread dump, which says nothing about why LUCID stopped answering. So the newest trace file
