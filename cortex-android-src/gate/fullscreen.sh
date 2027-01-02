@@ -492,6 +492,21 @@ if launch_and_wait; then
   # is reported as one.
   ANR360=no
   python3 cortex-android-src/gate/screen-state.py anr ev/ui-360.xml; ANRRC=$?
+  # WHOSE ANR IS IT? The dump that produced this verdict held "CORTEX Full isn't responding", which is our
+  # own app - but the same branch reads any "isn't responding" window, and on 2027-01-02 the LUCID control
+  # gate read "Pixel Launcher isn't responding" as its own app failing 35 checks. Ask the shared owner check
+  # before a foreign process becomes a finding about this build; a foreign dialog makes this pass unmeasured
+  # rather than red, which is the honest reading and still not a pass.
+  if [ "$ANRRC" = 0 ]; then
+    ANR_TEXT=$(grep -o 'text="[^"]*"' ev/ui-360.xml 2>/dev/null | sed 's/^text="//; s/"$//' | tr '\n' '|')
+    ANR_OWNER=$(bash gate-common/anr-owner.sh "$ANR_TEXT" "$PKG" "CORTEX")
+    case "$ANR_OWNER" in
+      foreign:*)
+        note "the ANR dialog at 360 named ${ANR_OWNER#foreign:}, not $PKG - the image's own process - so this pass measured nothing and is reported as unmeasured rather than as the app failing"
+        ANRRC=3
+        ;;
+    esac
+  fi
   if [ "$ANRRC" = 3 ]; then
     unmeasured "the 360 dump could not be read, so whether the app was answering at this size was not measured"
   elif [ "$ANRRC" = 0 ]; then
