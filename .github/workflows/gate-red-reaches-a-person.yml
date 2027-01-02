@@ -461,4 +461,10 @@ jobs:
             exit 3
           fi
           mapfile -t JOBS <<< "$NAMES"
-          python3 tools/ci/red-owners.py "${JOBS[@]}"
+          # THE WORKFLOW NAME IS PART OF THE KEY. A job name is not unique across this fleet: "deploy" is a job in
+          # CORTEX site deploy, IDENT web deploy and a dozen others, and on 2027-01-02 the three unowned reds in a
+          # three-hour window were "deploy", "inputs" and one record check. Without the workflow, one lane answers for
+          # every product's deploy and a red goes to the wrong person.
+          WF=$(gh api "repos/$REPO/actions/runs/$RUN" --jq '.name' 2>/dev/null) \
+            || { echo "COULD-NOT-RUN: the name of run $RUN could not be read, so a job name that is not unique across the fleet could not be resolved to its own owner"; exit 3; }
+          python3 tools/ci/red-owners.py --workflow "$WF" "${JOBS[@]}"

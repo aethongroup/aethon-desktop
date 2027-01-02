@@ -9,6 +9,11 @@ in the loop required a person to have seen the number.
 So the receipt that files a red resolves an owner for every job it names, and FAILS when it cannot. The failure lands on
 the reporter rather than on the ignored check, which is the only direction that has ever worked here.
 
+A JOB NAME ALONE IS NOT UNIQUE ACROSS A FLEET. On 2027-01-02 the three unowned reds in a three-hour window were
+"deploy", "inputs" and a self-test record check - and "deploy" is a job in CORTEX site deploy, IDENT web deploy and a
+dozen others. So a key may be written "workflow::job", which is tried first, and a bare job name is the fallback for a
+check that really is one job everywhere.
+
 usage: red-owners.py JOB_NAME [JOB_NAME ...] [--map FILE] [--self-test]
 exit:  0 every name has an owner; 1 a name has no owner, or its owner is 'unowned'; 3 the map could not be read
 """
@@ -30,8 +35,21 @@ def load(path):
     return jobs
 
 
-def resolve(jobs, name):
-    """An owner, or None. Exact first, then the job name as the API reports it with its matrix suffix stripped."""
+def resolve(jobs, name, workflow=None):
+    """An owner, or None.
+
+    Order: "workflow::job" when the caller knows which workflow the job came from, then the bare job name, then the
+    bare name with its matrix suffix stripped. The workflow-qualified key wins because a job name is not unique across a
+    fleet: "deploy" is a job in CORTEX site deploy, IDENT web deploy and a dozen others, and a map that answers for all
+    of them with one lane is a map that sends a red to the wrong person.
+    """
+    if workflow:
+        key = f"{workflow}::{name}"
+        if key in jobs:
+            return jobs[key]
+        base_key = f"{workflow}::{name.split(' (')[0].strip()}"
+        if base_key in jobs:
+            return jobs[base_key]
     if name in jobs:
         return jobs[name]
     base = name.split(" (")[0].strip()
@@ -47,6 +65,9 @@ def self_test():
         ("a job that is not in the map has no owner", resolve(jobs, "never-heard-of-it"), None),
         ("a matrix suffix does not hide an owner", resolve(jobs, "matrix (windows)"), "lane-b"),
         ("'unowned' is a value, not an absence", resolve(jobs, "unowned-job"), "unowned"),
+        ("a workflow-qualified key wins over a bare one", resolve({"deploy": "lane-x", "CORTEX site deploy::deploy": "lane-y"}, "deploy", "CORTEX site deploy"), "lane-y"),
+        ("another workflow's deploy falls back to the bare key", resolve({"deploy": "lane-x", "CORTEX site deploy::deploy": "lane-y"}, "deploy", "IDENT web deploy"), "lane-x"),
+        ("a workflow-qualified key still strips a matrix suffix", resolve({"w::job": "lane-z"}, "job (ubuntu-latest)", "w"), "lane-z"),
     ]
     bad = 0
     for name, got, want in cases:
@@ -65,6 +86,7 @@ def main(argv):
     ap.add_argument("jobs", nargs="*")
     ap.add_argument("--map", default=str(DEFAULT_MAP))
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--workflow", default="", help="the workflow the failing jobs came from, so a job name that is not unique resolves to its own owner")
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
@@ -78,7 +100,7 @@ def main(argv):
         return 3
     unowned = []
     for name in a.jobs:
-        owner = resolve(jobs, name)
+        owner = resolve(jobs, name, a.workflow)
         if owner is None:
             print(f"UNOWNED: {name} - no lane in {a.map} claims this check, so a red in it reaches nobody in particular")
             unowned.append(name)

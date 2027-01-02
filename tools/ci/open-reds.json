@@ -1,25 +1,28 @@
 {
-  "generated": "2027-01-02T07:57:35Z",
-  "open": 16,
-  "failed": 2,
+  "generated": "2027-01-02T08:00:38Z",
+  "open": 82,
+  "failed": 40,
   "cancelled": {
-    "superseded": 7,
-    "replaced_while_running": 7,
+    "superseded": 14,
+    "replaced_while_running": 28,
     "killed_no_successor": 0,
     "never_started_no_successor": 0,
-    "total": 14,
+    "total": 42,
     "note": "superseded = never started, a newer run of the same workflow on the same branch replaced it: the system working. replaced_while_running = a job was already on a runner when the next push cancelled it: cancel-in-progress doing its job. killed_no_successor = a job was running and nothing replaced the run: this is the bucket a person should look at. never_started_no_successor = dropped before any runner took it, with nothing behind it: a concurrency group sharing a name across products, or a person clearing a queue. The API does not say who cancelled a run, so these are named as buckets rather than attributed."
   },
-  "window": 60,
+  "window": 400,
+  "window_hours": 3,
+  "truncated": true,
+  "since": "2027-01-02T04:59:56Z",
   "newest": {
-    "run": 53268841076,
-    "workflow": "CORTEX site deploy",
-    "created_at": "2027-01-02T07:54:27Z",
+    "run": 53268972828,
+    "workflow": "The self-test record is written by the runner that can run every suite",
+    "created_at": "2027-01-02T07:55:48Z",
     "jobs": [
-      "deploy"
+      "The record names every script, and every word a person wrote in it is still there"
     ],
     "steps": [
-      "The number this tree ships has not been spent"
+      "Commit the record, naming what moved"
     ],
     "sentence": ""
   }

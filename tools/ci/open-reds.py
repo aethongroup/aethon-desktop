@@ -17,7 +17,7 @@ import argparse
 import json
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -68,7 +68,7 @@ def classify_cancellations(runs, run_facts):
     return out
 
 
-def summarise(runs, failed_jobs, run_facts=None):
+def summarise(runs, failed_jobs, run_facts=None, window_hours=None, since=None, truncated=False):
     """Pure: the count, the newest sentence and the reason each cancellation ended, from data."""
     run_facts = run_facts or {}
     open_runs = [r for r in runs if r.get("conclusion") in ("failure", "cancelled")]
@@ -96,6 +96,9 @@ def summarise(runs, failed_jobs, run_facts=None):
         "failed": len(failures),
         "cancelled": classify_cancellations(runs, run_facts),
         "window": len(runs),
+        "window_hours": window_hours,
+        "truncated": bool(truncated),
+        "since": since,
         "newest": newest,
     }
 
@@ -106,7 +109,9 @@ def one_line(summary):
     sentence, and the structured row sits beside it for anything that needs fields."""
     c = summary.get("cancelled") or {}
     parts = [
-        f"{summary['failed']} failed and {c.get('total', 0)} cancelled in the last {summary['window']} runs",
+        ("at least " if summary.get("truncated") else "")
+        + f"{summary['failed']} failed and {c.get('total', 0)} cancelled in the last "
+        f"{summary.get('window_hours', '?')}h ({summary['window']} runs)",
         f"cancelled: {c.get('superseded', 0)} superseded, {c.get('replaced_while_running', 0)} replaced while running, "
         f"{c.get('killed_no_successor', 0)} killed with nothing behind them, "
         f"{c.get('never_started_no_successor', 0)} dropped before starting",
@@ -143,6 +148,8 @@ def self_test():
         ("a cancellation that had started, with a newer run behind it, was replaced while running", summarise([{"id": 14, "workflow_id": 7, "head_branch": "main", "conclusion": "cancelled", "created_at": "2027-01-02T10:00:00Z"}, {"id": 15, "workflow_id": 7, "head_branch": "main", "conclusion": "failure", "created_at": "2027-01-02T10:05:00Z"}], {15: ["j"]}, {14: {"started": 1}})["cancelled"]["replaced_while_running"], 1),
         ("a cancellation with a job that started and no successor was killed", summarise([{"id": 13, "workflow_id": 9, "head_branch": "main", "conclusion": "cancelled", "created_at": "2027-01-02T10:00:00Z"}], {}, {13: {"started": 2}})["cancelled"]["killed_no_successor"], 1),
         ("the one line carries the number and the newest sentence", "2 failed" in one_line(summarise(runs, {3: ["job-one"], 2: ["job-two"]})), True),
+        ("the one line says the window it measured", "in the last 3h" in one_line(summarise(runs, {}, window_hours=3)), True),
+        ("a truncated count says at least", one_line(summarise(runs, {}, window_hours=3, truncated=True)).startswith("at least"), True),
         ("a failure with no failing job named is still a failure", summarise([{"id": 9, "name": "d", "conclusion": "failure", "created_at": "2027-01-02T11:00:00Z"}], {})["failed"], 1),
     ]
     bad = 0
@@ -167,7 +174,8 @@ def gh_json(args):
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default="aethongroup/aethon-desktop")
-    ap.add_argument("--window", type=int, default=60)
+    ap.add_argument("--window", type=int, default=400, help="hard cap on runs considered")
+    ap.add_argument("--since-hours", type=int, default=3, help="how far back to count, in hours")
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--line", action="store_true", help="print the one line already in the file, no network")
@@ -182,7 +190,29 @@ def main(argv):
         print(txt.read_text(encoding="utf-8").strip())
         return 0
     try:
-        runs = gh_json(["api", f"repos/{a.repo}/actions/runs?per_page={a.window}"]).get("workflow_runs") or []
+        # A TIME WINDOW, NOT A RUN COUNT. A fixed count of runs loses a red by aging out rather than by being fixed:
+        # measured 2027-01-02, CORTEX site deploy had failed four times running, 68 runs were created after it inside
+        # twenty minutes, and a 60-run window reported "no red in this window" - an absence that reads as all clear,
+        # which is the defect this whole file exists to remove. The window is hours, and it pages until it reaches
+        # the cutoff.
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=a.since_hours)
+        runs = []
+        page = 1
+        while page <= 10:
+            batch = gh_json(["api", f"repos/{a.repo}/actions/runs?per_page=100&page={page}"]).get("workflow_runs") or []
+            if not batch:
+                break
+            runs.extend(batch)
+            oldest = min((r.get("created_at") or "" for r in batch), default="")
+            if oldest and oldest < cutoff.strftime("%Y-%m-%dT%H:%M:%SZ"):
+                break
+            page += 1
+        in_window = [r for r in runs if (r.get("created_at") or "") >= cutoff.strftime("%Y-%m-%dT%H:%M:%SZ")]
+        # A CAP THAT SILENTLY TRUNCATES TURNS A COUNT INTO A FLOOR. The fleet produced more than 400 runs in three
+        # hours on 2027-01-02, so the cap bites; when it does, the file says "at least" rather than a number that reads
+        # like a total.
+        truncated = len(in_window) > a.window
+        runs = in_window[: a.window]
         if not runs:
             raise RuntimeError("the runs list came back empty")
         failed = {}
@@ -202,6 +232,8 @@ def main(argv):
                 r["steps"] = [x for x in steps if x]
             # THE RED'S OWN SENTENCE, from the first failing job's log that can be read. A receipt that says only "job X
             # failed" makes a reader open the log to learn anything, which is the step where reading stops.
+            if len(failed) > 3:
+                continue
             for j in jobs:
                 if j.get("conclusion") != "failure":
                     continue
@@ -222,7 +254,8 @@ def main(argv):
     except Exception as e:  # noqa: BLE001 - the message is the finding
         print(f"COULD-NOT-RUN: the runs of {a.repo} could not be read ({e}), so the open-red count was not measured", file=sys.stderr)
         return 3
-    data = summarise(runs, failed, facts)
+    data = summarise(runs, failed, facts, window_hours=a.since_hours, truncated=truncated,
+                     since=cutoff.strftime("%Y-%m-%dT%H:%M:%SZ"))
     out = Path(a.out)
     out.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     # THE LINE BESIDE THE ROW. A wake opens this file, not the JSON: one line, no parse, and it names the newest red
