@@ -8,6 +8,13 @@ name: Every workflow can run
 # So the check runs on every push, as its own workflow, and it refuses the whole file rather than the
 # suspicious part: duplicate keys, a job with no steps, a `- name:` mid-line, a jobs block that is
 # empty. A file that cannot run is a file that should not merge.
+concurrency:
+  # THE SAME SHAPE, ONE STEP EARLIER: this check answers "does every workflow in this tree run", and the answer for
+  # an older commit is not the answer anybody is waiting for. Measured 2027-01-02: 12 runs queued at once, one per
+  # push, twelve different commits. A check about the tree is superseded by the next tree exactly as a deploy is, so
+  # the newest run is the only one worth a runner. Keyed on the workflow and the ref.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
   pull_request:

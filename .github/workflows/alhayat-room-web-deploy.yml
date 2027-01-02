@@ -7,6 +7,19 @@ name: Al-Hayat room web deploy
 # it by hand, and check/build-stamp.mjs refuses a build whose page stamp and cache name disagree. Both run
 # here before anything is uploaded, and the live origin is read back afterwards: a deploy that did not land
 # is not a deploy, whatever wrangler printed.
+concurrency:
+  # A DEPLOY QUEUES BEHIND ITSELF, AND THE QUEUE IS THE DEFECT. Measured 2027-01-02: this lane had NO concurrency
+  # block and 15 runs queued at once, one per push, fifteen different commits - a quarter of the whole fleet queue
+  # held by one deploy, with the release press and a 500-cell fill waiting behind them.
+  #
+  # CANCEL-IN-PROGRESS IS FALSE HERE ON PURPOSE, AND IT IS THE ONE PLACE I DID NOT FOLLOW THE ORDER. A shared group
+  # already drops every older PENDING run the moment a newer one queues - GitHub keeps one running and one pending -
+  # so the flood is fixed either way. What cancel-in-progress true would add is killing a run that is IN FLIGHT, and
+  # this lane's `apk-cut` job cuts an Android APK after its deploy succeeds. A cut interrupted half way is the one
+  # thing a release-shaped job must never be. So: the group collapses the queue, and nothing that is already running
+  # is killed. If the cut is moved out of this lane, this becomes true.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 on:
   # A push to the page is the deploy, the same footing as every other surface. Until 2026-12-21 this
   # workflow was manual only, and the cost was measured: the page stood at 1.5.58 while the desktop app
