@@ -736,6 +736,21 @@ jobs:
           JOB_STATUS: ${{ job.status }}
         run: |
           set -uo pipefail
+          # NOTHING IN THIS STEP MAY DIE ON A VARIABLE NOBODY SET. It runs with `if: always()` and under set -u, and it
+          # reads PRODUCT, ROUTE and FILL_DIR - every one of which is exported by a step above it only when that step
+          # succeeds. Measured 2027-01-02, two FORGE dispatches: the directory step failed (its packs were still in the
+          # push lane), so FILL_DIR was never exported, this step hit an unbound FILL_DIR and died, and the run's only
+          # message was "COULD-NOT-RUN: this run failed and no step named a cause". The step that reports the cause has
+          # to be the last thing in the file that can fail to report it, so the variables are defaulted here and a
+          # missing FILL_DIR is reported by name rather than left to a shell error.
+          PRODUCT="${PRODUCT:-}"
+          ROUTE="${ROUTE:-}"
+          FILL_DIR_UNSET=""
+          if [ -z "${FILL_DIR:-}" ]; then
+            FILL_DIR="${DIR_IN:-}"
+            FILL_DIR_UNSET=1
+          fi
+          export PRODUCT ROUTE FILL_DIR
           STATE=/tmp/i18n-fill-state.json
           [ -s "$STATE" ] || echo '{"entries":[]}' > "$STATE"
           LINE=""
@@ -748,6 +763,13 @@ jobs:
             done
             if [ -z "$LINE" ]; then
               LINE=$(grep -hE '^(REFUSED-BEFORE-SPEND|FAIL|COULD-NOT-RUN|REFUSED RECORD)' /tmp/preflight.log /tmp/fill.log /tmp/proof.log 2>/dev/null | head -1 || true)
+            fi
+            if [ -z "$LINE" ] && [ -n "$FILL_DIR_UNSET" ]; then
+              # NAMED, NOT GENERIC. A step that dies before the directory is resolved leaves no refusal file and no
+              # log line to grep, and the honest cause is the variable itself: FILL_DIR was never set, so no fill
+              # ran and nothing was spent. It names the inputs the dispatch did carry, so the next reader does not
+              # have to open two artifacts to find one line.
+              LINE="COULD-NOT-RUN: FILL_DIR was never set - the step that resolves the pack directory did not complete, so no fill ran and nothing was spent. Named: product=${PRODUCT:-?} dir=${DIR_IN:-?} repo=${REPO_IN:-this repository}"
             fi
             if [ -z "$LINE" ]; then
               # THE LINE THAT MUST NEVER BE EMPTY. Twenty-two runs failed and none of them named a cause; a step
