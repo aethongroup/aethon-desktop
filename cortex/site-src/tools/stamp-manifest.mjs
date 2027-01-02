@@ -45,11 +45,14 @@ export function writeManifest(dir, stamp, sourceCommit, builtAt) {
      records the commit that produced the bytes rather than the one an older build recorded. */
   let prev = {};
   try { prev = JSON.parse(readFileSync(dir + '/manifest-files.json', 'utf8')); } catch { prev = {}; }
-  /* THE DATE IS STILL CARRIED, and it is a different thing: a writer that dropped it would send the next build
-     back to its own clock for bytes it did not build. It is derived from the commit by the caller, so it cannot
-     outlive the commit it describes. */
-  const when = /^\d{4}-\d{2}-\d{2}T/.test(String(builtAt || '')) ? String(builtAt)
-    : (prev.build === stamp && /^\d{4}-\d{2}-\d{2}T/.test(String(prev.built_at || '')) ? String(prev.built_at) : null);
-  writeFileSync(dir + '/manifest-files.json', JSON.stringify({ build: stamp, built_at: when, fingerprint, count: files.length, files: manifest, stamped }, null, 0) + '\n');
+  /* AND NEITHER IS THE DATE, for the same reason and by the same evidence. `built_at` is the commit's date,
+     so it moves with the run and not with the tree; a tracked manifest that carries it can never be
+     reproduced by a second build at a different commit, and the deploy's own "is this tree its own build"
+     check refuses it - measured on 2027-01-02, run 53282010403: the manifest written at the landing commit
+     carried the date of a local commit, the runner's build carried the checkout's date, and the deploy
+     refused with exactly one line different. What is left in this document is what the tree decides: the
+     id, the file list, the two hashes and the count. The date belongs in version.json, which the check
+     already excludes. */
+  writeFileSync(dir + '/manifest-files.json', JSON.stringify({ build: stamp, fingerprint, count: files.length, files: manifest, stamped }, null, 0) + '\n');
   return { count: files.length, fingerprint };
 }

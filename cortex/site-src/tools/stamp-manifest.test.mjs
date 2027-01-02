@@ -32,7 +32,7 @@ writeManifest(dir, 'vTESTBUILD', A, '2027-01-01T00:00:00.000Z');
 const first = JSON.parse(readFileSync(join(dir, 'manifest-files.json'), 'utf8'));
 ok('a committed manifest carries no source_commit', !('source_commit' in first), JSON.stringify(Object.keys(first)));
 eq('and still names the build it describes', first.build, 'vTESTBUILD');
-eq('and still carries the date of the bytes', first.built_at, '2027-01-01T00:00:00.000Z');
+ok('and carries no date either, because a date is the run and not the tree', !('built_at' in first), JSON.stringify(Object.keys(first)));
 ok('and still lists every file it serves', Object.keys(first.files).length === 3, JSON.stringify(Object.keys(first.files)));
 
 /* The same tree, built again at a later commit: same id, and still no commit in the document. */
@@ -40,7 +40,7 @@ writeManifest(dir, 'vTESTBUILD', B, '2027-01-02T00:00:00.000Z');
 const second = JSON.parse(readFileSync(join(dir, 'manifest-files.json'), 'utf8'));
 ok('a second build of the same tree carries no source_commit either', !('source_commit' in second), JSON.stringify(Object.keys(second)));
 eq('the same tree derives the same id', second.build, first.build);
-eq('and the date moves with the build', second.built_at, '2027-01-02T00:00:00.000Z');
+ok('and a second build at a later commit writes the same document', JSON.stringify(second) === JSON.stringify(first), 'the two builds disagree');
 eq('and the file list is unchanged, so the bytes did not move', JSON.stringify(second.files), JSON.stringify(first.files));
 
 /* THE CARRY RULE ANSWERS THE RUN, NOT THE PREVIOUS RECORD. This is the case that produced the stale field: a
