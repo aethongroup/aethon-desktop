@@ -1952,14 +1952,23 @@ function viewLesson(id) {
      explanation, examples and exercises, and on a phone the order is what decides which of them is seen.
      (This note sits here, outside the template, because the first attempt put it inside the backticks and it was
      rendered on the screen as part of the lesson.) */
-  return `${lessonHero(l, p, backCtl(`subject/${l.subject}`))}
+  /* THE LESSON GETS THE ROW THE SUBJECT PAGE HAS. It opened on a back arrow and then a slim header was inserted for the
+     avatar alone, so the top of the screen was two orphaned things on two lines. One row now: the back control at the
+     start edge, the avatar at the end edge, on the same line - and the hero below it keeps its own rhythm.
+     THE TWO CHIPS GO WITH IT. 6 تمارين and 12 دقيقة repeated the stats row above them, which is the same fault he
+     pointed at on the subject page: one number in two places, neither explaining the other. The stats carry progress,
+     so the chips go. */
+  /* THE STRAY DIGIT BESIDE الشرح IS GONE, and the note lives here rather than inside the template, because a note
+     inside it renders on the screen - this file has made that mistake once already. It was a bare count of the
+     lesson's content blocks: not a step, not a count a student can act on. */
+  return `<div class="hd">${backCtl(`subject/${l.subject}`)}</div>
+  ${lessonHero(l, p)}
   <div class="second one">
   <div class="les-hd"><h2 dir="${tdir(l.title)}">${tt(l.title)}</h2>
-    <div class="meta"><span class="chip">${cnt(l.mins, "minute")}</span><span class="chip">${cnt(l.ex.length, "exercise")}</span></div>
     <div class="goal"><b>${t("goal")}:</b> ${tt(l.goal)}</div>
   </div>
   <div class="lgrid"><div class="lbody">
-  <div class="sect-h lb-h"><h2>${t("lesson_body")}</h2><span>${l.blocks.length}</span></div>
+  <div class="sect-h lb-h"><h2>${t("lesson_body")}</h2></div>
   ${l.blocks.map((b) => {
     if (b.t === "p") return `<div class="blk"><p class="p-en" dir="ltr">${b.en || ""}</p>${b.ar ? `<p class="p-ar" dir="rtl">${bidi(b.ar)}</p>` : ""}</div>`;
     if (b.t === "words") return `<div class="blk"><div class="words">${b.items.map(([en, ar]) => `<div><b>${en}</b><span>${ar}</span></div>`).join("")}</div></div>`;

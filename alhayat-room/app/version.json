@@ -1,10 +1,10 @@
 {
-  "version": "1.5.361",
-  "webVersion": "1.5.361",
+  "version": "1.5.362",
+  "webVersion": "1.5.362",
   "date": "2027-01-02",
   "notes": {
-    "ar": "زر الرجوع بقى في جنب الهيدر، والنسبة في راس المادة بعدت عن الاسم، والأرقام مبقى ليها مكان واحد، وكل بلوك بقى ليه مسافة لوحده.",
-    "en": "The back button sits at the side of the header, the subject's progress chip is off the name, each number lives in one place, and every block on the screen has its own space."
+    "ar": "صفحة الدرس بقى ليها نفس صف الهيدر بتاع صفحة المادة - الرجوع في جنب والصورة في الجنب التاني - والأرقام المكررة اتشالت.",
+    "en": "The lesson page now has the same header row as the subject page - back at one edge, the avatar at the other - and the duplicated numbers are gone."
   },
   "id_def": 4
 }
