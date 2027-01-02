@@ -54,7 +54,12 @@ jobs:
           api "https://api.cloudflare.com/client/v4/zones?per_page=50" | jq -r 'if .success then "visible zones: \((.result//[])|length) -> \(((.result//[])|map(.name))|join(", "))" else "COULD-NOT-READ: the zone list did not succeed: \(.errors)" end'
           echo "zones call:"
           echo "$resp" | jq -c '{success, errors, result: ((.result // []) | map({id, name, status, account: .account.name, ns: .name_servers}))}' || echo "COULD-NOT-READ: the zones call did not return JSON: $resp"
-          if [ "$(echo "$resp" | jq -r '.success' 2>/dev/null)" != "true" ]; then
+          _ok=$(echo "$resp" | jq -r '.success' 2>/dev/null || true)
+          if [ -z "$_ok" ]; then
+            echo "COULD-NOT-READ: the zones call did not answer with a success field, so the token's scope is unknown and the zone was not read."
+            exit 1
+          fi
+          if [ "$_ok" != "true" ]; then
             echo "COULD-NOT-READ: the zones call did not succeed, so the token's scope is unknown and the zone was not read."
             exit 1
           fi

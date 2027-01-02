@@ -677,8 +677,10 @@ jobs:
           # hardcoded suffix, or a file carried over from another build - fails here rather than shipping.
           MNAME=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" /tmp/badging.txt | head -1)
           [ -n "$MNAME" ] || { echo "FAIL: the APK's own badging carries no versionName, so its name cannot be checked"; exit 1; }
-          [ "$(basename "$APK")" = "EON-Android-$MNAME-release.apk" ] \
-            || { echo "FAIL: the file is named $(basename "$APK") but its manifest says versionName $MNAME"; exit 1; }
+          _bn=$(basename "${APK:-}")
+          [ -n "$_bn" ] || { echo "FAIL: there is no APK path to compare with the manifest's versionName $MNAME"; exit 1; }
+          [ "$_bn" = "EON-Android-$MNAME-release.apk" ] \
+            || { echo "FAIL: the file is named $_bn but its manifest says versionName $MNAME"; exit 1; }
           echo "PASS: the file name and the manifest agree on $MNAME"
           grep -q "application-label:'EON'" /tmp/badging.txt || { echo "FAIL: the label is not EON"; exit 1; }
           # The APK carries its own build identity, and it names THIS run's commit. A green run that

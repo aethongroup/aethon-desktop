@@ -299,7 +299,12 @@ jobs:
             adb shell input tap "$(( ($1 + $3) / 2 ))" "$(( ($2 + $4) / 2 ))"
             sleep 2
             shot 00-control-after
-            if [ "$(sha256sum "$OUT/00-control-before.png" | cut -d' ' -f1)" = "$(sha256sum "$OUT/00-control-after.png" | cut -d' ' -f1)" ]; then
+            # BOTH SIDES ARE READS. Two screenshots that both failed to hash compared equal, and the step then
+            # reported the guest as the fault. The hashes are read once and named before they are compared.
+            _before=$(sha256sum "$OUT/00-control-before.png" 2>/dev/null | cut -d' ' -f1)
+            _after=$(sha256sum "$OUT/00-control-after.png" 2>/dev/null | cut -d' ' -f1)
+            [ -n "$_before" ] && [ -n "$_after" ] || could "a control screenshot could not be hashed ('$_before', '$_after'), so whether a tap changed the screen was not measured"
+            if [ "$_before" = "$_after" ]; then
               could "a tap on the name field changed nothing on screen, so synthetic input does not reach this page on this guest - the press cannot be measured here, and that is the instrument, not the button"
             fi
             say "the control tap opened the keyboard, so synthetic input does reach the page"

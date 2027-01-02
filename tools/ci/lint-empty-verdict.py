@@ -278,6 +278,11 @@ def _is_bare_read(side):
         return False
     if COUNTER.search(side) or GREP_C.match(side):
         return False          # a counter always prints a number
+    if re.search(r'\|\|[ \t]*echo[ \t]+[\'"]?[^\s\'"]', side):
+        # `$(git rev-parse --is-shallow-repository 2>/dev/null || echo false)` cannot print nothing: the
+        # fallback always writes a word. Only an `|| echo ""` - a fallback that is itself empty - can hand
+        # back an empty string, and that spelling is not matched here.
+        return False
     return True
 
 

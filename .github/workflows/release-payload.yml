@@ -473,7 +473,11 @@ jobs:
           # stamp-build preserves the version it finds and writes null when it finds none; a source tree
           # carries the "unstamped" placeholder, so the built copy gets the product version here - the same
           # thing the deploy does, from the same file, for the same reason.
-          if [ "$(jq -r '.version // empty' "$OUT/version.json")" = "unstamped" ] || [ -z "$(jq -r '.version // empty' "$OUT/version.json")" ]; then
+          # ONE READ, TWO FACTS. The second clause exists to catch an empty version, and it was itself written
+          # as a second read of the same document - so the branch that handles "nothing there" could not say
+          # whether it was reading the same file.
+          _stamped=$(jq -r '.version // empty' "$OUT/version.json" 2>/dev/null || true)
+          if [ "$_stamped" = "unstamped" ] || [ -z "$_stamped" ]; then
             jq --arg v "$PV" '.version=$v' "$OUT/version.json" > "$OUT/version.json.tmp" && mv "$OUT/version.json.tmp" "$OUT/version.json"
           fi
           # The id of a BUILT tree comes from the source tree's git, and the bytes come from the output:
