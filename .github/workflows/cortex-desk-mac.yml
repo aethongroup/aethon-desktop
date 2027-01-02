@@ -28,11 +28,6 @@ on:
         required: false
         default: ''
         type: string
-      allow_missing:
-        description: Name the one platform this release may be finished without. Only 'mac' is accepted; every other pattern stays required.
-        required: false
-        default: ''
-        type: string
       payload:
         description: The cortex-payload-v* tag this build takes its web tree from, for example cortex-payload-v36eb794. Required - a payload is named, never found by recency. The build takes its version and its web build id from it.
         required: false
@@ -75,11 +70,6 @@ on:
         type: string
         default: ''
       tag:
-        description: 'The same input as the dispatch input of the same name; the sentence that explains it is above.'
-        required: false
-        type: string
-        default: ''
-      allow_missing:
         description: 'The same input as the dispatch input of the same name; the sentence that explains it is above.'
         required: false
         type: string

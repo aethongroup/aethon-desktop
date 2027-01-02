@@ -281,12 +281,15 @@ if want_leg linux; then
   outcome_leg linux
 fi
 if want_leg mac; then
-  dispatch_leg mac -f payload="$PAYLOAD_TAG" -f version="$VERSION" -f tag="" -f publish="$PUBLISH" -f mac_runner="" -f allow_missing="" -f replace_published="false" || exit $?
+  # NO allow_missing: the mac leg has no such input any more, and the publisher derives the gap from this leg's
+  # own result rather than from anything a person typed. This call only reaches the publish leg on a success, so
+  # it passes nothing: the chain cannot finish a release with a mac it never tried.
+  dispatch_leg mac -f payload="$PAYLOAD_TAG" -f version="$VERSION" -f tag="" -f publish="$PUBLISH" -f mac_runner="" -f replace_published="false" || exit $?
   [ "$PUBLISH" = true ] && outcome_leg mac
 fi
 if want_leg publish; then
   [ "$PUBLISH" = true ] || die "the publish gate is the one thing that undrafts, and this is a proving run (--publish false). A proving run stops before the gate; pass --publish true when the legs are real"
-  dispatch_leg publish -f version="$VERSION" -f tag="" -f allow_missing="" -f verify_only="false" || exit $?
+  dispatch_leg publish -f version="$VERSION" -f tag="" -f verify_only="false" || exit $?
   outcome_leg publish
 fi
 say "chain: $PRODUCT $VERSION done through $THROUGH"

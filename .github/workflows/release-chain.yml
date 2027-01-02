@@ -144,7 +144,6 @@ jobs:
       tag: ''
       publish: ${{ inputs.publish }}
       mac_runner: ''
-      allow_missing: ''
       replace_published: false
 
   # THE ONLY THING THAT UNDRAFTS, and it refuses a proving run by name: with publish=false the legs uploaded
@@ -157,5 +156,7 @@ jobs:
     with:
       version: ${{ inputs.version }}
       tag: ''
-      allow_missing: ''
+      # THE LEG'S OWN RESULT, NOT A DECLARATION. The publisher names macOS missing only when this says the runner
+      # was refused, and writes the sentence with the refusal in it; nothing can declare a platform away.
+      mac_result: ${{ needs.mac.result }}
       verify_only: false

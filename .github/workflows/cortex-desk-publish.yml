@@ -8,7 +8,7 @@ name: CORTEX desktop publish (the gate)
 # would have needed a mac runner to publish a release that was allowed to ship without macOS.
 #
 # So the gate runs on ubuntu-latest, where a runner is always available, and it is the only thing that
-# undrafts. The legs build and upload; this decides. allow_missing names the one platform a release may
+# undrafts. The legs build and upload; this decides. mac_result is the mac leg's own outcome, and the one
 # be finished without, and the note it generates says what a user of that platform gets instead - then
 # the route is read back to check that the sentence is true.
 on:
@@ -23,8 +23,12 @@ on:
         required: false
         default: ''
         type: string
-      allow_missing:
-        description: Name the one platform this release may be finished without. Only 'mac' is accepted; every other pattern stays required.
+      mac_result:
+        # NOTHING DECLARES A PLATFORM AWAY. The gate reads the mac leg's own result and names macOS missing only
+        # when a runner was refused - cancelled, timed_out or abandoned, which are the three shapes where no
+        # machine ran our code. allow_missing was deleted on 2027-01-02 for the same reason as the shared
+        # workflow's: a person could type a platform away at 3am and the note then described a gap nobody tried.
+        description: The mac leg's own result from the chain (success, failure, cancelled, skipped, timed_out, abandoned). macOS is named missing only for the three refused shapes.
         required: false
         default: ''
         type: string
@@ -56,7 +60,7 @@ on:
         required: false
         type: string
         default: ''
-      allow_missing:
+      mac_result:
         description: 'The same input as the dispatch input of the same name; the sentence that explains it is above.'
         required: false
         type: string
@@ -156,7 +160,7 @@ jobs:
         id: gate
         shell: bash
         env:
-          ALLOW: ${{ inputs.allow_missing }}
+          MAC_RESULT: ${{ inputs.mac_result }}
           FEED_BASE: https://datum-dl.pages.dev
           VERIFY_ONLY: ${{ inputs.verify_only }}
         run: |
@@ -164,7 +168,14 @@ jobs:
           VERSION="${{ inputs.version }}"
           TAG="${{ inputs.tag }}"
           [ -n "$TAG" ] || TAG="cortex-desktop-v$VERSION"
-          echo "$TAG / $VERSION / allow_missing=${ALLOW:-none}"
+          # THE GAP IS DERIVED FROM THE LEG, NEVER DECLARED. cancelled, timed_out and abandoned mean no runner ran
+          # our code; anything else - including a failure - is our build saying no, and a release must not go out
+          # with a platform that failed to build. An empty mac_result means the chain never asked for the leg.
+          ALLOW=""
+          case "${MAC_RESULT:-}" in
+            cancelled|timed_out|abandoned) ALLOW="mac" ;;
+          esac
+          echo "$TAG / $VERSION / mac leg '${MAC_RESULT:-<not asked>}' -> ${ALLOW:+mac is missing}${ALLOW:-nothing is missing}"
           # NO RELEASE AND AN UNREADABLE RELEASE ARE DIFFERENT FACTS, and a reader acts differently on each.
           # Measured 2026-12-25, run 51758775131: the gate asked about cortex-desktop-v5.162.31, which does
           # not exist - no tag by that name, draft or published - and said "could not read the assets of
@@ -197,12 +208,12 @@ jobs:
           # them - publish-gate.sh does that with an --expect file that has to name every container exactly, and
           # a wrong name there would block every CORTEX publish, so it is its own change with its own proof.
           #
-          # allow_missing keeps its meaning as data rather than as an override: when a person names a platform,
+          # The derived gap is data rather than an override: when the mac leg's runner was refused,
           # the release's own platform set is written from the assets it actually carries, and only then may a
           # release go public with that platform absent - the page says what it does not have.
           rc=0
           if [ -n "${ALLOW:-}" ]; then
-            echo "allow_missing=${ALLOW}: writing the release's platform set from the assets it carries, so the page names what it does not have"
+            echo "macOS is missing because its runner was refused (mac leg '${MAC_RESULT:-<not asked>}'): writing the release's platform set from the assets it carries, so the page names what it does not have"
             bash tools/release/annotate-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" >/tmp/annotate.txt 2>&1 || rc=$?
             cat /tmp/annotate.txt
             [ "$rc" = "0" ] || { echo "::error::FAIL: the platform set could not be written onto $TAG (annotate-platforms.sh exit $rc), so nothing was published"; exit "$rc"; }
@@ -235,7 +246,7 @@ jobs:
             if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
               printf '### Declared absence on %s\n\n%s\n' "$TAG" "$ABSENT" >> "$GITHUB_STEP_SUMMARY"
             fi
-            echo "::warning::allow_missing=${ALLOW}: $TAG goes public with these declared platforms absent: $ABSENT. The identity documents were not asserted on this path, and the release body says so."
+            echo "::warning::$TAG goes public with macOS absent, because its runner was refused (mac leg '${MAC_RESULT:-<not asked>}'): $ABSENT. The identity documents were not asserted on this path, and the release body says so."
           else
             read_assets "$TAG" /tmp/assets.json || exit 3
             node tools/release/desk-expect.mjs --self-test
@@ -280,7 +291,7 @@ jobs:
                 echo "  the reader said: ${LV:-it could not answer}"
                 exit 3 ;;
             esac
-            echo "the publisher refused: a platform the cortex-desktop family declares is missing from $TAG and the release's platform set does not name it, so nothing was published. Run annotate-platforms.sh with allow_missing, or wait for the missing leg."
+            echo "the publisher refused: a platform the cortex-desktop family declares is missing from $TAG and the release's platform set does not name it, so nothing was published. The mac leg's own result was '${MAC_RESULT:-<not asked>}': a refused runner is named missing, anything else waits for the leg."
             rc=1
           fi
           bash tools/release/gate-exit.sh "$TAG is public with every platform its family declares" "$rc" /tmp/publish-gate.txt
@@ -338,7 +349,7 @@ jobs:
       - name: The routes agree with what was just published
         shell: bash
         env:
-          ALLOW: ${{ inputs.allow_missing }}
+          MAC_RESULT: ${{ inputs.mac_result }}
           # The publisher verified THIS tag, and the Windows installer is uploaded to this tag (cortex-desk-584.yml
           # creates cortex-desktop-v<version> as a draft carrying the .exe). The old gate reported a separate
           # windows tag because it sampled the -r<N> releases; publish-platforms.sh does not, so the tag the route
@@ -363,6 +374,10 @@ jobs:
           VERSION="${{ inputs.version }}"
           TAG="${{ inputs.tag }}"
           [ -n "$TAG" ] || TAG="cortex-desktop-v$VERSION"
+          ALLOW=""
+          case "${MAC_RESULT:-}" in
+            cancelled|timed_out|abandoned) ALLOW="mac" ;;
+          esac
           # The release page saying 5.87.1 is not a release a CORTEX install can find. This reads the
           # route each platform's updater asks, and when a platform was declared missing it checks the
           # note's own claim: that platform must still be answered with the previous version.
