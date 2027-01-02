@@ -18,27 +18,33 @@ name: The four desk legs are callable, and calling them did not change them
 # broken anyway, because that workflow is red on every push for other reasons and nobody reads a permanently
 # red lane. That is why this check gets its own lane rather than another step in that one: a guard whose verdict
 # lands in a red pile is a guard nobody has.
+#
+# THE SAME THING HAPPENED AGAIN, ONE DAY LATER, AND THIS TIME THE CHECK WAS RIGHT. 497956d00 (12:09Z) made the
+# chain hand `payload` to cortex-desk-584, whose workflow_call block did not declare it. Run 53295293077 ran this
+# lane's own check on that commit and it printed the exact sentence - "windows passes ['payload'] to
+# cortex-desk-584, which does not declare it" - beside a second line about a step count that had drifted (build 27
+# against a baseline of 26). The lane was red for the number, so the true finding had no reader, and the press went
+# ahead at 12:1xZ and produced run 53296298867: startup_failure, zero jobs, no release. Two lessons, both now
+# wired: the stale number is corrected below, and the caller side is checked across the WHOLE tree by
+# tools/ci/lint-reusable-call-contracts.py rather than only for the four legs this file happens to name - because
+# the next undeclared input will not be in a file this lane was thinking about.
 on:
   push:
     branches: [main]
+    # EVERY WORKFLOW, NOT THE SEVEN THIS LANE WAS BORN WATCHING. The contract lint below reads every `uses:` in the
+    # tree against the callee it names, so a caller outside this list can break a run without this lane firing.
+    # Measured 2027-01-02: the sentence that would have stopped run 53296298867 was printed by the check this lane
+    # already had, at 12:09Z, on a run that was red for an unrelated number - see the note at the top of the file.
     paths:
-      - '.github/workflows/cortex-desk-584.yml'
-      - '.github/workflows/cortex-desk-linux.yml'
-      - '.github/workflows/cortex-desk-mac.yml'
-      - '.github/workflows/cortex-desk-publish.yml'
-      - '.github/workflows/release-chain.yml'
-      - '.github/workflows/release-payload.yml'
+      - '.github/workflows/**'
       - 'tools/release/chain-callable.test.sh'
+      - 'tools/ci/lint-reusable-call-contracts.py'
       - '.github/workflows/chain-callable.yml'
   pull_request:
     paths:
-      - '.github/workflows/cortex-desk-584.yml'
-      - '.github/workflows/cortex-desk-linux.yml'
-      - '.github/workflows/cortex-desk-mac.yml'
-      - '.github/workflows/cortex-desk-publish.yml'
-      - '.github/workflows/release-chain.yml'
-      - '.github/workflows/release-payload.yml'
+      - '.github/workflows/**'
       - 'tools/release/chain-callable.test.sh'
+      - 'tools/ci/lint-reusable-call-contracts.py'
       - '.github/workflows/chain-callable.yml'
   workflow_dispatch:
 permissions:
@@ -96,3 +102,14 @@ jobs:
         run: |
           set -euo pipefail
           bash tools/release/chain-callable.test.sh
+      # A REUSABLE WORKFLOW'S INPUTS ARE A CONTRACT, AND NEITHER SIDE CAN SEE THE OTHER. GitHub does not warn about
+      # an input the callee never declared: it refuses the whole run before scheduling anything, so the run page
+      # says startup_failure with zero jobs and every lane reads that as "the press did nothing". The same is true
+      # in reverse for a required input the caller never passes. Both files are individually valid YAML and each is
+      # right about itself; the defect lives between them, which is the one place no other check looks.
+      - name: Every call to a reusable workflow matches the contract the callee declares, in both directions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/ci/lint-reusable-call-contracts.py --self-test
+          python3 tools/ci/lint-reusable-call-contracts.py
