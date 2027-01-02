@@ -6605,3 +6605,24 @@ two commit questions and only one of them was wrong:
   the wrong one when the question is about what the repository can hand to somebody else. Before applying the
   "ask the repository" rule to a guard, ask which of the two it is - applying it to an ancestry check replaces a
   fact with a network call and a guess.
+
+## Which credential holds which verb (2027-01-02)
+
+Every press on 2 January needed another lane's token: this lane can read a run, read a release and land a commit, and cannot dispatch a workflow. That is not an accident of one token - it is the fleet's credential map, and the map had to be rebuilt from memory three times in one morning. So here it is, measured rather than remembered, with the probe beside each line.
+
+  what was asked                                    land-lane token      how it was measured
+  ------------------------------------------------- -------------------- ------------------------------------------
+  push a commit to aethon-desktop                   yes                  land_patch.py landed 15 commits today
+  push a commit to orion-os                         yes                  0086 and 0087 landed
+  read releases / read action runs                  yes                  200 on aethon-desktop, orion-os, orion-web
+  DISPATCH a workflow                               NO - 403             POST /actions/workflows/<wf>/dispatches
+                                                                         "Resource not accessible by personal access token"
+  list a repository's Actions secrets               NO - 403             GET /actions/secrets
+  read maktab-library, almahdy, site-datum,         NO - 404             GET /repos/aethongroup/<repo>/actions/workflows
+    majlis, nur-web
+
+Two facts in that table are worth more than the rest. The first is the 403 on dispatch: it is the verb this lane needs most and does not have, so every release press in this fleet is somebody else's keystroke - the Rooms lane holds a token that can dispatch, and that is the only reason today's chain runs at all. The second is the 404s: tools/release/lane-credentials.md says this token carries "Contents, Workflows and Actions read and write on eight repositories", and the measured set is three. A documented grant and a measured grant are two different things, and only the second one can be relied on.
+
+  a refusal that is about permission names the verb and the credential it asked with - "403 on workflow dispatch with the land-lane token", not "could not press". A map of which credential holds which verb belongs in this file, updated by probing it, because the alternative is what happened today: five separate lanes each discovering the same wall as a separate accident.
+
+What this file cannot answer, stated so nobody assumes it did: which credential holds the deploy key. Nothing in aethon-desktop's workflows reads a deploy key - the key-shaped secrets there are Android keystores (FORGE_*, MAJLIS_*, AH_*, SENTRIX_*) - and the fleet publisher is `secrets.RELEASE_TOKEN`, referenced 502 times, whose value no lane can read and whose grant no lane can list (GET /actions/secrets is 403). That question is for the owner, and this paragraph is the reason to ask it once rather than five times.
