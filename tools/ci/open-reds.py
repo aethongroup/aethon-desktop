@@ -117,9 +117,15 @@ def one_line(summary):
         ("at least " if summary.get("truncated") else "")
         + f"{summary['failed']} failed and {c.get('total', 0)} cancelled in the last "
         f"{summary.get('window_hours', '?')}h ({summary['window']} runs)",
-        f"cancelled: {c.get('superseded', 0)} superseded, {c.get('replaced_while_running', 0)} replaced while running, "
+        # A COUNT THAT READS AS ALARM WHEN IT IS ARITHMETIC TRAINS PEOPLE TO IGNORE IT. Measured 2027-01-02: 71 of the
+        # 71 cancellations in a three-hour window were push lanes superseded by the next push - about ten per landing,
+        # and there had been ten landings - so the number was the fleet working, not the fleet broken. Supersession is
+        # therefore counted first and named as expected, and only what is left is offered as worth a reader.
+        f"cancelled: {c.get('superseded', 0)} superseded (expected - a newer push of the same workflow replaced them); "
+        f"worth a reader: {c.get('replaced_while_running', 0) + c.get('killed_no_successor', 0) + c.get('never_started_no_successor', 0)} "
+        f"({c.get('replaced_while_running', 0)} replaced while running, "
         f"{c.get('killed_no_successor', 0)} killed with nothing behind them, "
-        f"{c.get('never_started_no_successor', 0)} dropped before starting",
+        f"{c.get('never_started_no_successor', 0)} dropped before starting)",
     ]
     n = summary.get("newest")
     if n:
@@ -162,6 +168,9 @@ def self_test():
         ("the one line carries the number and the newest sentence", "2 failed" in one_line(summarise(runs, {3: ["job-one"], 2: ["job-two"]})), True),
         ("the one line says the window it measured", "in the last 3h" in one_line(summarise(runs, {}, window_hours=3)), True),
         ("a truncated count says at least", one_line(summarise(runs, {}, window_hours=3, truncated=True)).startswith("at least"), True),
+        ("the line separates supersession from what is worth a reader",
+         "superseded (expected" in one_line(summarise(runs, {}, window_hours=3))
+         and "worth a reader:" in one_line(summarise(runs, {}, window_hours=3)), True),
         ("a failure with no failing job named is still a failure", summarise([{"id": 9, "name": "d", "conclusion": "failure", "created_at": "2027-01-02T11:00:00Z"}], {})["failed"], 1),
     ]
     bad = 0
