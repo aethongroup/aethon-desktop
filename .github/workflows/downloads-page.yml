@@ -5276,6 +5276,13 @@ jobs:
       # run, so the diff always found no previous table and a growth could only be printed as a number.
       # Measured 2026-12-25: installer/other went 78 to 79 and the run said "no previous table was kept"
       # on a run whose own table held all 79 names. Restored before the step, saved even when it is red.
+      # WHAT THE PREVIOUS TABLE MEANS NOW. On 2027-01-02 the pre-rename alhayat-room helper names
+      # entered a duplicate class - the same name in three releases cut before the product's assets took
+      # the Al-Hayat.Room spelling - and run 53267112657 printed the growth and saved its own table under
+      # route-duplicates-53267112657. That save is the reset: the next run restores it as the previous
+      # table, so those names are baseline and anything that enters a class from that date onward still
+      # fails. The history, the four names and the reason are in tools/release/route-duplicates-history.md,
+      # so the next lane reads a decision instead of re-diagnosing the red.
       - name: Restore the previous duplicate table, so this run can name what entered a class
         uses: actions/cache/restore@v4
         with:
