@@ -1,28 +1,28 @@
 {
-  "generated": "2027-01-02T10:59:31Z",
-  "open": 142,
-  "failed": 10,
+  "generated": "2027-01-02T11:45:41Z",
+  "open": 185,
+  "failed": 13,
   "cancelled": {
-    "superseded": 75,
-    "replaced_while_running": 56,
-    "killed_no_successor": 1,
+    "superseded": 104,
+    "replaced_while_running": 66,
+    "killed_no_successor": 2,
     "never_started_no_successor": 0,
-    "total": 132,
+    "total": 172,
     "note": "superseded = never started, a newer run of the same workflow on the same branch replaced it: the system working. replaced_while_running = a job was already on a runner when the next push cancelled it: cancel-in-progress doing its job. killed_no_successor = a job was running and nothing replaced the run: this is the bucket a person should look at. never_started_no_successor = dropped before any runner took it, with nothing behind it: a concurrency group sharing a name across products, or a person clearing a queue. The API does not say who cancelled a run, so these are named as buckets rather than attributed."
   },
   "window": 400,
   "window_hours": 3,
   "truncated": true,
-  "since": "2027-01-02T07:58:36Z",
+  "since": "2027-01-02T08:44:31Z",
   "newest": {
-    "run": 53286746791,
-    "workflow": "CORTEX stamp gate suite",
-    "created_at": "2027-01-02T10:48:11Z",
+    "run": 53290899612,
+    "workflow": "Published assets are immutable",
+    "created_at": "2027-01-02T11:27:41Z",
     "jobs": [
-      "suite"
+      "check"
     ],
     "steps": [
-      "Build the site tree, then run the stamp gate suite against it"
+      "Compare every published asset against the recorded baseline"
     ],
     "sentence": ""
   }
