@@ -40,6 +40,10 @@ SHA="0123456789abcdef0123456789abcdef01234567"
 run_case() {
   local name="$1" want_rc="$2" want_text="$3"; shift 3
   : > "$SC/calls.log"
+  # A BODY WRITTEN BY THE PREVIOUS CASE IS NOT THIS CASE'S RELEASE. The stub serves the last --notes-file as the
+  # release's body, which is what makes a write-then-read-back provable; carrying one across cases would let case N
+  # answer with case N-1's text.
+  rm -f "$SC/body.out"
   local out rc
   out=$(cd "$TMP" && PATH="$TMP/bin:$PATH" GH_STUB_DIR="$SC" GITHUB_REPOSITORY="aethongroup/aethon-desktop" \
         bash "$GATE" --tag "$TAG" --version "$V" --expect "$SC/expect.json" "$@" 2>&1)
@@ -78,23 +82,29 @@ cat > "$SC/expect-nomac.json" <<'J'
  {"container":"linux","asset":"LUCID-9.9.9.AppImage","identity":"build-identity-linux.json","identity_container":"linux","product":"LUCID"}]
 J
 
+# THE UNBLOCK NAMES CARRY THE VERSION, and this file was red for six days because they did not. The duplicate-name
+# audit of 2027-01-01 made every release asset name the release it belongs to, so the unblock gate began asking for
+# LUCID-windows-unblock-9.9.9.txt while these fixtures still carried LUCID-windows-unblock.txt - and the three cases
+# that publish (or stop just short of it) refused for a reason the fixture invented. Measured 2027-01-02: 16 ok, 3 FAIL,
+# on main, for six days, in a suite nobody was reading. The assertion was right; the fixture was stale. Renamed rather
+# than exempted: an exemption here would have taught the next reader that a red in this file can be waved away.
 # A release carrying every container, identity included.
 cat > "$SC/full.json" <<'J'
 {"isDraft":true,"tagName":"lucid-desktop-v9.9.9","body":"CORTEX 9.9.9\n","assets":[
-{"name":"LUCID.Setup.9.9.9.exe"},{"name":"build-identity-win.json"},
-{"name":"LUCID-9.9.9.AppImage"},{"name":"build-identity-linux.json"},
-{"name":"LUCID-9.9.9-arm64.dmg"},{"name":"build-identity-mac.json"},
-{"name":"LUCID-windows-unblock.txt"},{"name":"LUCID-windows-unblock.cmd"},
-{"name":"LUCID-linux-unblock.txt"},{"name":"LUCID-linux-unblock.sh"},
-{"name":"LUCID-macos-unblock.txt"},{"name":"LUCID-macos-unblock.command"}]}
+{"name":"LUCID.Setup.9.9.9.exe"},{"name":"LUCID.Setup.9.9.9.exe.sha256"},{"name":"build-identity-win.json"},
+{"name":"LUCID-9.9.9.AppImage"},{"name":"LUCID_9.9.9_amd64.deb"},{"name":"build-identity-linux.json"},
+{"name":"LUCID-9.9.9-arm64.dmg"},{"name":"LUCID-9.9.9-arm64.dmg.sha256"},{"name":"build-identity-mac.json"},
+{"name":"LUCID-windows-unblock-9.9.9.txt"},{"name":"LUCID-windows-unblock-9.9.9.cmd"},
+{"name":"LUCID-linux-unblock-9.9.9.txt"},{"name":"LUCID-linux-unblock-9.9.9.sh"},
+{"name":"LUCID-macos-unblock-9.9.9.txt"},{"name":"LUCID-macos-unblock-9.9.9.command"}]}
 J
 # The same, with mac absent: the shape the billing limit produces.
 cat > "$SC/nomac.json" <<'J'
 {"isDraft":true,"tagName":"lucid-desktop-v9.9.9","body":"CORTEX 9.9.9\n","assets":[
-{"name":"LUCID.Setup.9.9.9.exe"},{"name":"build-identity-win.json"},
-{"name":"LUCID-9.9.9.AppImage"},{"name":"build-identity-linux.json"},
-{"name":"LUCID-windows-unblock.txt"},{"name":"LUCID-windows-unblock.cmd"},
-{"name":"LUCID-linux-unblock.txt"},{"name":"LUCID-linux-unblock.sh"}]}
+{"name":"LUCID.Setup.9.9.9.exe"},{"name":"LUCID.Setup.9.9.9.exe.sha256"},{"name":"build-identity-win.json"},
+{"name":"LUCID-9.9.9.AppImage"},{"name":"LUCID_9.9.9_amd64.deb"},{"name":"build-identity-linux.json"},
+{"name":"LUCID-windows-unblock-9.9.9.txt"},{"name":"LUCID-windows-unblock-9.9.9.cmd"},
+{"name":"LUCID-linux-unblock-9.9.9.txt"},{"name":"LUCID-linux-unblock-9.9.9.sh"}]}
 J
 
 # 1. The read is refused. A refused read is about the token, so the gate must not conclude anything about the
@@ -203,12 +213,25 @@ cp "$SC/expect.bak" "$SC/expect.json"
 #     publish-platforms.sh, and that answered "its body carries no platform set at all" about a body that had
 #     one. So the writer is run here, its output captured, and the reader's own regex applied to it. A block the
 #     reader cannot read is the same defect however true its sentence is.
-printf 'release view\t0\tnomac.json\trepeat\nrelease edit\t0\t-\trepeat\n' > "$SC/responses"
-rm -f "$SC/body.out"
-if PATH="$TMP/bin:$PATH" GH_STUB_DIR="$SC" GITHUB_REPOSITORY="aethongroup/aethon-desktop" \
-   bash "$HERE/../release/annotate-platforms.sh" "$TAG" >/dev/null 2>&1 && [ -s "$SC/body.out" ]; then
+# ITS OWN SCENARIO DIRECTORY, because this case writes and then reads back: a body.out or a half-consumed responses
+# file left by an earlier case would answer the read-back with the wrong release, and the case would fail for the
+# fixture's state rather than for the seam. Measured 2027-01-02: on the shared directory the read-back disagreed while
+# the same call in a clean directory wrote its block and read it back correctly.
+SEAM="$TMP/seam"; rm -rf "$SEAM"; mkdir -p "$SEAM"
+# BUILT HERE RATHER THAN COPIED FROM $SC. A release object an earlier case has touched is not this case's release,
+# and the seam is about the writer and its reader, not about the fleet of fixtures above.
+cat > "$SEAM/nomac.json" <<'J'
+{"isDraft":true,"tagName":"lucid-desktop-v9.9.9","body":"CORTEX 9.9.9\n","assets":[
+{"name":"LUCID.Setup.9.9.9.exe"},{"name":"LUCID.Setup.9.9.9.exe.sha256"},{"name":"build-identity-win.json"},
+{"name":"LUCID-9.9.9.AppImage"},{"name":"LUCID_9.9.9_amd64.deb"},{"name":"build-identity-linux.json"},
+{"name":"LUCID-windows-unblock-9.9.9.txt"},{"name":"LUCID-windows-unblock-9.9.9.cmd"},
+{"name":"LUCID-linux-unblock-9.9.9.txt"},{"name":"LUCID-linux-unblock-9.9.9.sh"}]}
+J
+printf 'release view\t0\tnomac.json\trepeat\nrelease edit\t0\t-\trepeat\n' > "$SEAM/responses"
+if PATH="$TMP/bin:$PATH" GH_STUB_DIR="$SEAM" GITHUB_REPOSITORY="aethongroup/aethon-desktop" \
+   bash "$HERE/../release/annotate-platforms.sh" "$TAG" >/dev/null 2>&1 && [ -s "$SEAM/body.out" ]; then
   cases=$((cases + 1))
-  seen=$(python3 - "$SC/body.out" <<'PY'
+  seen=$(python3 - "$SEAM/body.out" <<'PY'
 import re, sys
 body = open(sys.argv[1], encoding="utf-8").read()
 m = re.search(r"<!-- platform-set:start -->(.*?)<!-- platform-set:end -->", body, re.S)
@@ -224,7 +247,7 @@ PY
     ;;
   *)
     say "  FAIL the block the gate writes is not what the publisher reads: its own reader says '$seen'"
-    sed 's/^/      /' "$SC/body.out"
+    sed 's/^/      /' "$SEAM/body.out"
     fails=$((fails + 1))
     ;;
   esac

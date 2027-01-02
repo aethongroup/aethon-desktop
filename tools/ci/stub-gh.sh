@@ -120,8 +120,17 @@ if [ "$CODE" != "0" ]; then
   exit "$CODE"
 fi
 if [ "$BODY" = "-" ]; then exit 0; fi
+# THE API REMEMBERS WHAT A WRITER LAST WROTE. A script that edits a release body and then reads it back to prove the
+# write landed is the shape this project asks for everywhere, and a stub that kept answering the fixture's original
+# body made that read-back fail for the stub's reason: annotate-platforms.sh wrote its block, read the old body back,
+# and answered "COULD-NOT-RUN: written but reads back differently". body.out is what --notes-file was last handed, so
+# when the fixture being served is a release object, that is its body now.
+PAYLOAD="$DIR/$BODY"
+if [ -f "$DIR/body.out" ] && jq -e 'type == "object" and has("body")' "$PAYLOAD" >/dev/null 2>&1; then
+  jq --rawfile b "$DIR/body.out" '.body = $b' "$PAYLOAD" > "$DIR/payload.with-body.json" && PAYLOAD="$DIR/payload.with-body.json"
+fi
 if [ -n "$JQEXPR" ]; then
-  jq -r "$JQEXPR" < "$DIR/$BODY"
+  jq -r "$JQEXPR" < "$PAYLOAD"
 else
-  cat "$DIR/$BODY"
+  cat "$PAYLOAD"
 fi
