@@ -974,17 +974,24 @@ PERMS=$(adb_t shell dumpsys package "$PKG" 2>/dev/null | sed -n '/requested perm
 if [ -z "$PERMS" ]; then
   echo "  NOT MEASURED: the installed package requests no android.permission.* in dumpsys, so nothing was preset and no dialog was expected" | tee -a "$OUT/permissions.txt"
 else
-  granted_n=0; refused_n=0
+  granted_n=0; refused_n=0; unsettable_n=0
   for _p in $PERMS; do
     _o=$(adb_t shell pm grant "$PKG" "$_p" 2>&1 | tr -d '\r')
-    if [ -z "$_o" ]; then
-      echo "  granted $_p" >> "$OUT/permissions.txt"; granted_n=$((granted_n+1))
-    else
-      echo "  NOT GRANTED $_p - $_o" >> "$OUT/permissions.txt"; refused_n=$((refused_n+1))
-    fi
+    # THE HARNESS'S LIMIT IS NOT THE APP'S FAULT, and in this log it read like one: on Android 33 four of the
+    # permissions LUCID declares are not changeable and one does not exist, and `pm grant` answers those with a
+    # Java stack trace. Printed raw beside the app's own output, those lines are indistinguishable from a crash
+    # in LUCID - measured 2027-01-02 in run 53279505168, five such lines at 09:42:24, none of them the app's.
+    # The note classifies the answer; a refusal for any OTHER reason keeps its words and stays a finding.
+    _note=$(bash "$(dirname "${BASH_SOURCE[0]}")/../../tools/release/perm-grant-note.sh" "$_p" "$_o")
+    echo "  $_note" >> "$OUT/permissions.txt"
+    case "$_note" in
+      granted*) granted_n=$((granted_n+1)) ;;
+      "not settable by adb"*) unsettable_n=$((unsettable_n+1)) ;;
+      *) refused_n=$((refused_n+1)) ;;
+    esac
   done
   sed 's/^/  /' "$OUT/permissions.txt"
-  echo "  permissions preset: $granted_n granted, $refused_n the platform would not let adb set (named above, a gap and not a pass)"
+  echo "  permissions preset: $granted_n granted, $unsettable_n not settable by adb on this API level, $refused_n refused (a refusal is a gap and not a pass)"
 fi
 
 echo "=== 3. geometry"; elapsed
