@@ -6739,3 +6739,28 @@ repository-selection refusal, not a scope error, because the token is fine-grain
   when the question is what a credential may do, ask the credential with the operation it would perform. An API
   field about the user's role is a different question wearing the same name, and the vault is a third: a stored
   PAT is real and unusable by an agent, because the vault fills website logins and never shows a value.
+
+## An exception instead of a fix
+
+`tools/ci/lint-host-construction.py` exists because a host built by joining a product name to a suffix is a host
+that appears in no file: a red about `aethoneon.pages.dev` cannot be checked by reading the tree, and a
+construction that goes stale fails in every reader at once. The allowlist beside it is for the cases where the
+construction IS the subject - a workflow that retires a host by name, a deploy guard whose address carries the
+deployment id it is checking.
+
+Two entries were not that. `datum-tr-deploy-from-source.yml` called `https://$WORKER.aethongroup.workers.dev` in
+two probes, and `almahdy-gate-store.yml` called `https://$PROJECT.pages.dev/api/fresh` and `/api/login` while two
+reads further down the same file already named `https://almahdy-store-gate.pages.dev` in full - one address in
+two shapes. Both entries carried a careful sentence explaining the construction and both were wrong in the same
+way: **an allowlist entry with a good reason is still an exception instead of a fix.** The reason described what
+the file did; it did not make what the file did right. Both are now written addresses, and both entries are
+deleted, which is the only proof an allowlist entry ever retires.
+
+Where the address went, and the rule that decides it: `datum-tr`'s is in the workflow's own `env`, not in
+`tools/release/product-hosts.json`, because that lane checks out `aethongroup/majlis` and not this repository, so
+reading the host from a file would cost a 562 MB checkout to read one string. **A host read from a file is only
+better than a host written in a file if reading it is cheap.** `product-hosts.json`'s own note already records a
+workflow's env as a committed place for a host, which is where datum-hub's two live.
+
+Read the lint's verdict line, not its silence: `0 files build a host by hand, 9 of 9 sites allowlisted, 0 entries
+stale` is a clean read. A count that stays the same while the reasons grow is a list of intentions.
