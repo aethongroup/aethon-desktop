@@ -425,16 +425,16 @@
       g[3].forEach(function (id) {
         var it = railItem(id);
         if (!it) return;
+        /* the section's own name is not repeated in its strip at either width: the rail already carries it
+           and lights it, and a word lit in two places on one screen reads as a defect however the two
+           rows are arranged. The strip is its members, and it starts at its first member. */
+        if (id === gid) return;
         var b = el('button');
         b.type = 'button';
         b.setAttribute('data-strip', id);
         b.innerHTML = '<i class="mi" aria-hidden="true">' + icon(id) + '</i><span class="ml">' + t(it[2], it[3]) + '</span>';
         b.setAttribute('aria-label', t(it[2], it[3]));
         if (id === activeId) b.classList.add('on');
-        /* the section's own name is not repeated in its strip where the two rows sit one above the other
-           (the phone); the class lets the stylesheet drop it there and keep it on the computer, where the
-           rail is on the other edge and the tab row reads as tabs. */
-        if (id === gid) b.classList.add('is-parent');
         b.addEventListener('click', function () {
           d.querySelectorAll('button').forEach(function (x) { x.classList.remove('on'); });
           b.classList.add('on');

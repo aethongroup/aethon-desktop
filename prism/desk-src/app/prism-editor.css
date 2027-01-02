@@ -314,13 +314,6 @@ html[data-theme=light] .pe-strip button { background: rgba(20,24,70,.05); }
   #app > .pe-strip { flex-wrap: wrap; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; }
 }
 
-/* On the phone the section chips and the member strip are stacked, so the section's own name would appear
-   twice, lit twice, one line under the other. The strip there carries only the members; inside a full-screen
-   section the strip keeps its parent, because nothing else on that screen names it. */
-@media (max-width:620px) {
-  #app > .pe-strip button.is-parent { display: none; }
-}
-
 /* With seven sections the rail's labels had to be 9.5px to fit an 87px cell. Three sections leave the same
    87px cell holding one short word, so the label comes up to 12px and drops the .14em tracking, which was
    widening Arabic without helping it. The phone chips go the same way: three cells of 123px instead of seven
