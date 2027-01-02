@@ -44,6 +44,7 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const IS_PROGRAM = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
+import { bundlePath, readBundle } from './i18n-bundle.mjs';
 import { defaultRecordPath } from './i18n-fill-report.mjs';
 import { classifyRefusal, PRODUCT_CAP_REOPEN_MINUTES, PRODUCT_CAP_MAX_ATTEMPTS } from './door-refusal.mjs';
 const opt = (k, d) => { const i = process.argv.indexOf('--' + k); return i >= 0 ? process.argv[i + 1] : d; };
@@ -85,10 +86,14 @@ export function checkTree(ctx) {
      per-locale files, so run 52643414976 refused with "holds 3 file(s) and none of them is a pack this fill
      can read". It is read now (tools/release/i18n-bundle.mjs), so this recognises it and says what it found:
      the locale count and how many cells, not just the file name. */
-  const bundleFile = ctx.kind === 'json' ? path.join(ctx.dir, 'i18n-all.json') : null;
+  /* THE BUNDLE IS WHATEVER tools/release/i18n-bundle.mjs CAN READ, not one hard-coded name. This line named
+     i18n-all.json and only for kind json, so REDLINE's src/ui - kind js, i18n-data.js, 91 locales in one file -
+     was counted as "1 pack file(s) read of 22" while the queue built from the same directory held 7,487 cells
+     across 91 locales. A count that makes a run look smaller than it is, in the line a person quotes. */
+  const bundleFile = bundlePath(ctx.dir);
   if (bundleFile && fs.existsSync(bundleFile)) {
     let bundle = null;
-    try { bundle = JSON.parse(fs.readFileSync(bundleFile, 'utf8')); } catch (e) { bundle = null; }
+    try { bundle = readBundle(bundleFile).parsed; } catch (e) { bundle = null; }
     if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle)) {
       return { ok: false, code: 'read-nothing', line: `${bundleFile} is in ${ctx.dir} but it is not the object of locales a bundle pack is, so there is nothing to fill` };
     }
@@ -121,7 +126,7 @@ export function checkTree(ctx) {
     return { ok: false, code: 'duplicate-pack',
       line: `${ctx.dir} has two pack files for ${twice.length} locale(s) - ${twice.slice(0, 5).map(([c, files]) => c + ': ' + files.join(' + ')).join('; ')}${twice.length > 5 ? ` (+${twice.length - 5} more)` : ''} - so a fill would write one of them and count both` };
   }
-  return { ok: true, code: 'tree', line: `${packs.length} pack file(s) read of ${all.length} in ${ctx.dir}` };
+  return { ok: true, code: 'tree', line: `${packs.length} pack file(s) read of ${all.length} in ${ctx.dir}, holding ${packs.length} locale(s)` };
 }
 
 /* 2. The route against m2m100's declared vocabulary. The eighteen route-only codes are absent from it, and a
@@ -132,10 +137,14 @@ export function checkTree(ctx) {
    fill - it is what the pack holds - so "which locales is this run about to ask for" has to be read off the
    tree rather than assumed from a literal. */
 export function localesInTree(ctx) {
-  const bundleFile = ctx.kind === 'json' ? path.join(ctx.dir, 'i18n-all.json') : null;
-  if (bundleFile && fs.existsSync(bundleFile)) {
+  /* THE SAME BUNDLE THE TREE CHECK READS, by the same names and the same wrapper. This counted locales only when
+     the file was called i18n-all.json and the fill said kind json, so REDLINE's src/ui answered "1 locale" to the
+     route line while holding 91 - the third place the same blindness showed up, and the one that decides which
+     route the run is priced on. */
+  const bundleFile = bundlePath(ctx.dir);
+  if (bundleFile) {
     try {
-      const b = JSON.parse(fs.readFileSync(bundleFile, 'utf8'));
+      const b = readBundle(bundleFile).parsed;
       if (!b || typeof b !== 'object' || Array.isArray(b)) return [];
       return Object.keys(b).filter((k) => !k.startsWith('_') && b[k] && typeof b[k] === 'object').sort();
     } catch { return []; }
@@ -238,20 +247,170 @@ export function checkTreeId(ctx, report) {
    gate that is already red cannot be made green by filling: the run would spend and then go red in the step
    that runs it. */
 export const GATES = ['tools/i18n-chrome.mjs', 'tools/check-tree.mjs', 'tools/check-packs.mjs'];
+/* THE PRODUCT'S OWN GATE IS THE ONE ITS OWN CI RUNS. GATES below is aethon-desktop's set, and requiring those
+   three names refused REDLINE for carrying no gate while its tree carries tools/i18n/gate.py, english-words.py,
+   latin-runs.py and release-gate.py - gate.py being the very tool that printed its 4,168 failures in the same
+   session. A product declares its gate in its own i18n workflow; that declaration is the fact, and it is read
+   here rather than kept as a list of product names. A command that measures a deployed site (it names an http
+   URL) is named and not run: this preflight runs offline and before any money is spent. */
+export function declaredGates(root) {
+  const wf = path.join(root, '.github', 'workflows');
+  if (!fs.existsSync(wf)) return [];
+  const out = [];
+  for (const f of fs.readdirSync(wf).sort()) {
+    if (!/\.ya?ml$/.test(f) || !/i18n|lang/i.test(f)) continue;
+    let text = '';
+    try { text = fs.readFileSync(path.join(wf, f), 'utf8'); } catch (e) { continue; }
+    for (const line of text.split('\n')) {
+      const m = /^\s*(?:-\s*)?run:\s*(.+)$/.exec(line);
+      if (!m) continue;
+      const cmd = m[1].trim().replace(/^['"]|['"]$/g, '');
+      if (/https?:\/\//.test(cmd)) { out.push({ script: null, cmd, why: 'measures a deployed site, not this tree' }); continue; }
+      const parts = cmd.split(/\s+/);
+      const script = parts.find((t) => /^tools\/.*\.(py|mjs)$/.test(t));
+      if (!script) continue;
+      if (!fs.existsSync(path.join(root, script))) continue;
+      out.push({ script, args: parts.slice(parts.indexOf(script) + 1), cmd });
+    }
+  }
+  return out;
+}
+
+/* A RED GATE IS NOT ALWAYS A STOP. Where a product's own gate can say WHICH cells it failed, and every one of
+   them is in the queue this run would fill, the fill is the repair and refusing it would refuse the only thing
+   that can turn the gate green. Where even one failing cell is outside the queue - a picker mismatch, a stale
+   exception, a key no pack asks for - the run would leave the gate red and pay for the attempt, so it refuses
+   and names the cell. The gate's own data is the only source for this: nothing here re-derives a failure. */
+export function gateCells(ctx, rel, interp) {
+  const r = run([interp, rel, '--json'], ctx.root);
+  const text = String(r.out || '');
+  const at = text.indexOf('{');
+  if (at < 0) return null;
+  try {
+    const j = JSON.parse(text.slice(at));
+    if (!j || !Array.isArray(j.cells)) return null;
+    return { cells: j.cells.filter((c) => c && c.lang && c.key), other: Number(j.other_failures || 0), sample: Array.isArray(j.other_sample) ? j.other_sample : [] };
+  } catch { return null; }
+}
+
+export function queuedCells(file) {
+  const set = new Set();
+  let doc = null;
+  try { doc = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return set; }
+  const loc = doc && doc.locales ? doc.locales : doc;
+  if (!loc || typeof loc !== 'object') return set;
+  for (const [lang, keys] of Object.entries(loc)) {
+    if (!Array.isArray(keys)) continue;
+    for (const k of keys) set.add(lang + '\u0000' + k);
+  }
+  return set;
+}
+
+/* A CELLS FILE IS A REQUEST FOR EXACTLY THESE CELLS. A run that says 500 and spends on 7,487 is the failure this
+   whole lane is about, so a committed cells file is handed to the fill as the queue - but only after every cell in
+   it has been checked against the slot list built from the tree as it stands:
+     - a cell that is still a slot            -> handed to the fill;
+     - a cell the pack already translates     -> counted and dropped, because it needs no money;
+     - a cell the tree no longer asks for     -> refused by name, because a stale list is a spend on cells that do
+                                                 not exist and no ledger line would ever show it.
+   The file's own count is printed against what the fill is handed, so a short run is visible rather than inferred. */
+export function packValue(ctx, lang) {
+  const bp = bundlePath(ctx.dir);
+  if (bp) {
+    try { const b = readBundle(bp).parsed; return (b && b[lang] && typeof b[lang] === 'object') ? b[lang] : null; } catch { return null; }
+  }
+  const f = path.join(ctx.dir, `${lang}.${ctx.kind}`);
+  if (!fs.existsSync(f)) return null;
+  try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; }
+}
+
+export function checkCellsFile(ctx) {
+  if (!ctx.cellsFile) return { ok: null, line: 'no cells file was named, so the fill is handed the whole queue' };
+  if (!fs.existsSync(ctx.cellsFile)) return { ok: false, code: 'cells', line: `the cells file ${ctx.cellsFile} is not in this checkout, so the run cannot say which cells it was asked for` };
+  let doc = null;
+  try { doc = JSON.parse(fs.readFileSync(ctx.cellsFile, 'utf8')); } catch (e) { return { ok: false, code: 'cells', line: `the cells file ${ctx.cellsFile} is not JSON (${e.message}), so nothing can be read from it` }; }
+  const loc = doc && doc.locales ? doc.locales : doc;
+  if (!loc || typeof loc !== 'object' || Array.isArray(loc)) return { ok: false, code: 'cells', line: `the cells file ${ctx.cellsFile} is not an object of locale -> keys` };
+  const named = Object.values(loc).reduce((n, ks) => n + (Array.isArray(ks) ? ks.length : 0), 0);
+  if (!named) return { ok: false, code: 'cells', line: `the cells file ${ctx.cellsFile} names no cell, so the run would fill nothing` };
+  const queue = queuedCells(ctx.sourcesOut);
+  const handed = {}; let done = 0; const stale = [];
+  for (const [lang, keys] of Object.entries(loc)) {
+    if (!Array.isArray(keys)) continue;
+    for (const k of keys) {
+      if (queue.has(lang + '\u0000' + k)) { (handed[lang] = handed[lang] || []).push(k); continue; }
+      const pack = packValue(ctx, lang);
+      if (pack && typeof pack[k] === 'string' && pack[k] !== k) { done += 1; continue; }
+      stale.push(`${lang}:${String(k).slice(0, 48)}`);
+    }
+  }
+  if (stale.length) {
+    return { ok: false, code: 'cells', line: `the cells file names ${stale.length} cell(s) that are neither a slot nor a translated cell - ${stale.slice(0, 3).join('; ')}${stale.length > 3 ? ` (+${stale.length - 3} more)` : ''} - so it is a stale list and the run would pay for cells the tree does not have` };
+  }
+  const kept = Object.values(handed).reduce((n, ks) => n + ks.length, 0);
+  const batchPath = ctx.cellsOut || ctx.sourcesOut.replace(/\.json$/i, '') + '.batch.json';
+  fs.writeFileSync(batchPath, JSON.stringify(handed, null, 1));
+  return { ok: true, code: 'cells', batchPath, line: `cells file ${ctx.cellsFile} names ${named} cell(s) across ${Object.keys(loc).length} locale(s): ${kept} are still slots and are handed to the fill, ${done} are already translated and cost nothing, 0 are stale - the batch is ${batchPath}` };
+}
+
 export function checkGate(ctx) {
   const ran = [];
-  for (const g of GATES) {
+  /* A PRODUCT THAT DECLARES ITS OWN GATE IS NOT A PRODUCT WITHOUT ONE. When none of GATES is in the product's
+     tree, the gates its own workflow declares are asked to run instead - and a red one still refuses, with its
+     own line, because the reason the refusal exists has not changed. */
+  /* A repo root may be named relative to the checkout (the workflow's site-repo) or as an absolute path (a
+     person running this by hand); both are the same tree and neither may resolve to a path that is not there. */
+  const at = (p) => (path.isAbsolute(String(p || '')) ? p : path.join(ctx.root, p));
+  const productRoot = ctx.repoRoot ? at(ctx.repoRoot) : ctx.root;
+  const declared = GATES.some((g) => fs.existsSync(ctx.repoRoot ? at(path.join(ctx.repoRoot, g)) : path.join(ctx.root, g)))
+    ? [] : declaredGates(productRoot);
+  const gates = declared.filter((d) => d.script).map((d) => d.script);
+  for (const g of [...GATES, ...gates]) {
     /* THE PATH IS THE ONE THE POST-FILL STEP USES, from the same working directory: `node site-repo/<gate>`
        run from the checkout root, not `node <gate>` run from inside the product repository. A gate that
        resolves its packs against the working directory would answer about a different tree, and the two
        readings would disagree exactly where it matters - before and after the money. */
     const rel = ctx.repoRoot ? path.join(ctx.repoRoot, g) : g;
-    const p = path.join(ctx.root, rel);
+    const p = ctx.repoRoot ? at(rel) : path.join(ctx.root, rel);
     if (!fs.existsSync(p)) continue;
-    const r = run(['node', rel, ...(g.endsWith('i18n-chrome.mjs') ? ['check'] : [])], ctx.root);
+    const d = declared.find((x) => x.script === g);
+    const r = d
+      ? run([g.endsWith('.py') ? 'python3' : 'node', rel, ...(d.args || [])], ctx.root)
+      : run(['node', rel, ...(g.endsWith('i18n-chrome.mjs') ? ['check'] : [])], ctx.root);
     ran.push(g);
     if (r.status !== 0) {
       const first = String(r.out || '').split('\n').find((l) => /FAIL|COULD-NOT-RUN|refus/i.test(l)) || String(r.out || '').split('\n').filter(Boolean).slice(-1)[0] || 'no line of output';
+      /* THE FILL IS THE REPAIR WHEN THE RED IS THE QUEUE. Asked only of a product's own declared gate, because
+         only that gate is ours to ask for data; a gate that cannot answer keeps the old refusal. */
+      if (d && ctx.sourcesOut && fs.existsSync(ctx.sourcesOut)) {
+        const data = gateCells(ctx, rel, g.endsWith('.py') ? 'python3' : 'node');
+        if (data) {
+          const q = queuedCells(ctx.sourcesOut);
+          /* ONE FILL WRITES ONE SURFACE. REDLINE's gate measures web, desktop and android, and a fill pointed at
+             src/ui writes only the desktop packs: comparing all three surfaces with one queue refused a correct
+             fill for 160 web and android cells it could never have written. So the comparison is scoped to the
+             surface this fill writes, named by --surface; when it is not named and the gate spans more than one,
+             the refusal says which ones, because guessing here would silently grade a fill on another surface's
+             work. */
+          const surfaces = [...new Set(data.cells.map((c) => c.surface))].sort();
+          if (!ctx.surface && surfaces.length > 1) {
+            return { ok: false, code: 'gate', line: `${g} measures ${surfaces.length} surfaces (${surfaces.join(', ')}) and this fill writes one - name it with --surface so the comparison is against the cells this fill can actually write; nothing was compared and nothing was spent` };
+          }
+          const scope = ctx.surface || surfaces[0] || '';
+          const mine = data.cells.filter((c) => !scope || c.surface === scope);
+          const outside = mine.filter((c) => !q.has(c.lang + '\u0000' + c.key));
+          if (data.other && !ctx.surface) {
+            const one = data.sample.length ? String(data.sample[0]).trim().slice(0, 220) : first.trim().slice(0, 200);
+            return { ok: false, code: 'gate', line: `${g} is red on ${data.other} failure(s) that are not cells a fill can write, so the fill would leave it red - the first is: ${one}` };
+          }
+          if (mine.length && !outside.length) {
+            return { ok: true, code: 'gate', line: `${g} is red only on ${scope || 'the'} cells this fill will fill: ${mine.length} failing cell(s), every one of them in the queue (${q.size} queued), so the fill is the repair and not a hope` };
+          }
+          if (outside.length) {
+            return { ok: false, code: 'gate', line: `${g} is red on ${outside.length} cell(s) this fill will not fill - ${outside.slice(0, 3).map((c) => `${c.surface}:${c.lang}:${String(c.key).slice(0, 40)}`).join('; ')}${outside.length > 3 ? ` (+${outside.length - 3} more)` : ''} - so the run would leave the gate red and pay for the attempt` };
+          }
+        }
+      }
       return { ok: false, code: 'gate', line: `${g} is already red on this tree before the fill (exit ${r.status}): ${first.trim().slice(0, 240)} - a fill cannot turn it green, and this run would pay for the attempt` };
     }
   }
@@ -498,6 +657,9 @@ function main() {
     sourcesOut: opt('sources-out', ''),
     staleOut: opt('stale-out', ''),
     repoRoot: opt('repo-root', ''),
+    surface: opt('surface', ''),
+    cellsFile: opt('cells-file', ''),
+    cellsOut: opt('cells-out', ''),
     land: opt('land', ''),
     patchOut: opt('patch-out', ''),
     expectCells: Number(opt('expect-cells', '')) || 0,
@@ -571,6 +733,7 @@ function main() {
   const checks = [
     ['route', () => checkRoute(ctx)],
     ['tree-id', () => checkTreeId(ctx, run(['node', 'tools/release/i18n_write_guard.mjs', '--check'], ctx.root))],
+    ['cells', () => checkCellsFile(ctx)],
     ['gate', () => checkGate(ctx)],
     ['landing', () => checkLanding(ctx)],
     ['record', () => checkRecord(ctx)],
@@ -600,7 +763,12 @@ function main() {
      product's own check must say so where someone will notice it, or in three weeks nobody will know which
      products are being filled unchecked." So it gets its own line above the OK, every time. */
   if (na.length) console.log(`PREFLIGHT NOT-APPLICABLE: ${na.join(' | ')}`);
-  if (queue) console.log(`preflight: queue ${queue.cells} cell(s) across ${queue.locales} locale(s), which is the list the fill is handed`);
+  /* THE LINE NAMES THE LIST THE FILL IS ACTUALLY HANDED. With a cells file that is the batch, not the queue: a
+     summary that says 7,487 while the request said 500 is the sentence a person reads instead of the ledger. */
+  if (queue && ctx.cellsFile && fs.existsSync(ctx.cellsOut || ctx.sourcesOut.replace(/\.json$/i, '') + '.batch.json')) {
+    const b = countSlots(ctx.cellsOut || ctx.sourcesOut.replace(/\.json$/i, '') + '.batch.json');
+    console.log(`preflight: queue ${b.cells} cell(s) across ${b.locales} locale(s) from the cells file, which is the list the fill is handed - ${queue.cells} cell(s) are in the whole queue and are not this run's business`);
+  } else if (queue) console.log(`preflight: queue ${queue.cells} cell(s) across ${queue.locales} locale(s), which is the list the fill is handed`);
   if (ctx.land === 'patch') console.log(`preflight: landing mode patch - this run must write ${ctx.patchOut} and end by printing that path with the ${queue ? queue.cells : 0} cell(s) it bought, so the spend is traceable to the file it produced`);
   console.log(`PREFLIGHT OK: ${ctx.product} at ${ctx.dir}, route ${ctx.route}, every check that can refuse this fill passed before the first model call`
     + (blind.length ? `, with ${blind.length} check(s) that could not look: ${blind.join(', ')} - each said why on its own line above, and none of them is a pass` : ''));
@@ -825,6 +993,69 @@ function selfTest() {
   mk('bundlebad/ui/i18n-all.json', JSON.stringify(['not', 'an', 'object']));
   const bb = checkTree({ dir: path.join(tmp, 'bundlebad/ui'), kind: 'json' });
   t('a bundle that is not an object of locales is read-nothing, by name', bb.ok === false && bb.code === 'read-nothing' && /not the object of locales/.test(bb.line), JSON.stringify(bb));
+  /* A PRODUCT THAT DECLARES ITS OWN GATE. REDLINE carries tools/i18n/gate.py and none of GATES, and it was
+     refused for carrying no gate while standing in front of the tool that prints its failures. Three cases: the
+     declaration is honoured, a red declared gate still refuses with its own line, and a product with no
+     declaration at all is still refused - the original rule exists for a reason and must survive the fix. */
+  mk('decl/.github/workflows/i18n-gate.yml', 'jobs:\n  gate:\n    steps:\n      - name: the gate\n        run: python3 tools/i18n/gate.py --verbose\n');
+  mk('decl/tools/i18n/gate.py', 'import sys\nsys.exit(0)\n');
+  mk('decl/ui/i18n/de.json', JSON.stringify({ a: 'A' }));
+  const dg = checkGate({ root: tmp, dir: path.join(tmp, 'decl/ui'), kind: 'json', repoRoot: 'decl' });
+  t('a product that declares its own gate is run, not refused for lacking aethon-desktop\'s', dg.ok === true && /tools\/i18n\/gate\.py/.test(dg.line), JSON.stringify(dg));
+  mk('reddecl/.github/workflows/i18n-gate.yml', 'jobs:\n  gate:\n    steps:\n      - name: the gate\n        run: python3 tools/i18n/gate.py\n');
+  mk('reddecl/tools/i18n/gate.py', 'import sys\nprint("FAILED: 4168 string(s)")\nsys.exit(1)\n');
+  mk('reddecl/ui/i18n/de.json', JSON.stringify({ a: 'A' }));
+  const rd = checkGate({ root: tmp, dir: path.join(tmp, 'reddecl/ui'), kind: 'json', repoRoot: 'reddecl' });
+  t('a declared gate that is red still refuses, and names the gate and its first failure', rd.ok === false && rd.code === 'gate' && /already red/.test(rd.line) && /4168/.test(rd.line), JSON.stringify(rd));
+  mk('nogates/ui/i18n/de.json', JSON.stringify({ a: 'A' }));
+  const ng = checkGate({ root: tmp, dir: path.join(tmp, 'nogates/ui'), kind: 'json', repoRoot: 'nogates' });
+  t('a product with no gate and no declaration is still refused, so the fix did not remove the rule', ng.ok === false && ng.code === 'gate' && /should be here and is not/.test(ng.line), JSON.stringify(ng));
+  /* THE TREE LINE COUNTS LOCALES, whatever name the bundle has and whatever kind the fill names. */
+  mk('wrapped/ui/i18n-data.js', 'window.I18N_DATA = ' + JSON.stringify({ nl: { a: 'A' }, la: { a: 'B' } }, null, 1) + ';\n');
+  const wr = checkTree({ dir: path.join(tmp, 'wrapped/ui'), kind: 'js' });
+  t('a wrapped bundle under another name is counted in locales, not as one pack file', wr.ok === true && /2 locale\(s\)/.test(wr.line), JSON.stringify(wr));
+  /* A RED GATE IS NOT ALWAYS A STOP, and the safety is the half that matters: every failing cell in the queue
+     proceeds; one failing cell outside it refuses and is named; a failure that is not a cell at all refuses too,
+     because a fill cannot write a picker row. */
+  const slots = (rel, doc) => mk(rel, JSON.stringify(doc));
+  mk('qg/.github/workflows/i18n-gate.yml', 'jobs:\n  gate:\n    steps:\n      - run: python3 tools/i18n/gate.py\n');
+  mk('qg/tools/i18n/gate.py', 'import sys, json\nprint(json.dumps({"ok": False, "other_failures": 0, "cells": [{"surface": "desktop", "lang": "de", "key": "A", "kind": "identical"}]}))\nsys.exit(1)\n');
+  mk('qg/ui/i18n/de.json', JSON.stringify({ a: 'A' }));
+  const qs = slots('qg/slots.json', { de: ['A'] });
+  const qg = checkGate({ root: tmp, dir: path.join(tmp, 'qg/ui'), kind: 'json', repoRoot: 'qg', sourcesOut: qs });
+  t('a red gate whose every failing cell is in the queue proceeds - the fill is the repair', qg.ok === true && /every one of them in the queue/.test(qg.line), JSON.stringify(qg));
+  mk('qo/.github/workflows/i18n-gate.yml', 'jobs:\n  gate:\n    steps:\n      - run: python3 tools/i18n/gate.py\n');
+  mk('qo/tools/i18n/gate.py', 'import sys, json\nprint(json.dumps({"ok": False, "other_failures": 0, "cells": [{"surface": "desktop", "lang": "de", "key": "A"}, {"surface": "desktop", "lang": "es", "key": "Z"}]}))\nsys.exit(1)\n');
+  mk('qo/ui/i18n/de.json', JSON.stringify({ a: 'A' }));
+  const qo = checkGate({ root: tmp, dir: path.join(tmp, 'qo/ui'), kind: 'json', repoRoot: 'qo', sourcesOut: slots('qo/slots.json', { de: ['A'] }) });
+  t('one failing cell outside the queue refuses, and the cell is named', qo.ok === false && qo.code === 'gate' && /es:Z/.test(qo.line), JSON.stringify(qo));
+  mk('qn/.github/workflows/i18n-gate.yml', 'jobs:\n  gate:\n    steps:\n      - run: python3 tools/i18n/gate.py\n');
+  mk('qn/tools/i18n/gate.py', 'import sys, json\nprint(json.dumps({"ok": False, "other_failures": 2, "cells": [{"surface": "desktop", "lang": "de", "key": "A"}]}))\nsys.exit(1)\n');
+  mk('qn/ui/i18n/de.json', JSON.stringify({ a: 'A' }));
+  const qn = checkGate({ root: tmp, dir: path.join(tmp, 'qn/ui'), kind: 'json', repoRoot: 'qn', sourcesOut: slots('qn/slots.json', { de: ['A'] }) });
+  t('a failure that is not a cell refuses, because no fill can write a picker row', qn.ok === false && qn.code === 'gate' && /not cells a fill can write/.test(qn.line), JSON.stringify(qn));
+  /* ONE FILL WRITES ONE SURFACE. A gate that measures two of them and a queue that holds one must not refuse the
+     fill for the other surface's cells, and must not silently pick a surface either. */
+  mk('two/.github/workflows/i18n-gate.yml', 'jobs:\n  gate:\n    steps:\n      - run: python3 tools/i18n/gate.py\n');
+  mk('two/tools/i18n/gate.py', 'import sys, json\nprint(json.dumps({"ok": False, "other_failures": 0, "cells": [{"surface": "desktop", "lang": "de", "key": "A"}, {"surface": "web", "lang": "fr", "key": "W"}]}))\nsys.exit(1)\n');
+  mk('two/ui/i18n/de.json', JSON.stringify({ a: 'A' }));
+  const twoSlots = slots('two/slots.json', { de: ['A'] });
+  const two = checkGate({ root: tmp, dir: path.join(tmp, 'two/ui'), kind: 'json', repoRoot: 'two', sourcesOut: twoSlots });
+  t('a gate spanning two surfaces refuses to guess which one this fill writes', two.ok === false && /name it with --surface/.test(two.line), JSON.stringify(two));
+  const twoScoped = checkGate({ root: tmp, dir: path.join(tmp, 'two/ui'), kind: 'json', repoRoot: 'two', sourcesOut: twoSlots, surface: 'desktop' });
+  t('scoped to the surface it writes, the same gate proceeds on the cells the fill will fill', twoScoped.ok === true && /desktop cells this fill will fill/.test(twoScoped.line), JSON.stringify(twoScoped));
+  /* A CELLS FILE IS THE QUEUE, after it has been checked cell by cell: slots are handed on, translated cells cost
+     nothing and are counted, a stale cell refuses the run. */
+  mk('cf/ui/i18n-all.json', JSON.stringify({ de: { A: 'A', B: 'B', C: 'uebersetzt' }, fr: { A: 'A' } }));
+  const cfSlots = slots('cf/slots.json', { de: ['A', 'B'], fr: ['A'] });
+  const cfFile = mk('cf/batch.json', JSON.stringify({ de: ['A', 'B', 'C'] }));
+  const cf = checkCellsFile({ dir: path.join(tmp, 'cf/ui'), kind: 'json', cellsFile: cfFile, sourcesOut: cfSlots, cellsOut: path.join(tmp, 'cf/batch.out.json') });
+  t('a cells file hands on the slots it names and counts the cells already translated', cf.ok === true && /2 are still slots/.test(cf.line) && /1 are already translated/.test(cf.line), JSON.stringify(cf));
+  const cfWritten = JSON.parse(fs.readFileSync(path.join(tmp, 'cf/batch.out.json'), 'utf8'));
+  t('the batch it writes carries exactly the slots, not the whole file', JSON.stringify(cfWritten) === JSON.stringify({ de: ['A', 'B'] }), JSON.stringify(cfWritten));
+  const cfStale = mk('cf/stale.json', JSON.stringify({ de: ['A', 'ZZZ'] }));
+  const cfs = checkCellsFile({ dir: path.join(tmp, 'cf/ui'), kind: 'json', cellsFile: cfStale, sourcesOut: cfSlots, cellsOut: path.join(tmp, 'cf/stale.out.json') });
+  t('a cells file naming a cell the tree does not have is refused by name', cfs.ok === false && cfs.code === 'cells' && /ZZZ/.test(cfs.line), JSON.stringify(cfs));
   console.log(`self-test passed: ${ran} cases - a missing tree, a tree with no packs, packs counted against what is there, m2m refusing a set it cannot carry, auto splitting, a stale tree of this fill refused and a stale tree elsewhere left alone, an unmeasured invariant, a red gate refused and a green one named and a missing one never a pass, a product cap no longer treated as a day-long wall while an account allocation still is, a fill read as a fill, a repeat refused and released by a reason and by a success and by the window, a self fill with nowhere to push, a named repository with no checkout, a missing vocabulary refused by name, a check that throws refused as a refusal and not a pass, the queue count, a locale claimed by two pack files refused with both named, and a scheduled run refusing a narrowed scope while a dispatch may name one, and a scope read off the tree rather than a literal in this file`);
   return 0;
 }
