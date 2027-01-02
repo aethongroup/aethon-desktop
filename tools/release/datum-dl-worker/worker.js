@@ -3953,6 +3953,106 @@ function cdnCache(path, res, method) {
   }
 }
 
+/* THE CLOCK THAT ASKS THE WRITER TO RUN, ON A TRIGGER WE OWN.
+
+   Measured 2027-01-02: of the last 100 feed-due runs, 95 were workflow_dispatch and 5 were schedule, and the
+   five landed every six to eight hours. So the poller that exists to catch a dead generator was itself kept
+   alive by somebody dispatching it by hand, and the moment nobody did, the feed sat at one generation for
+   thirty-eight minutes while the document still claimed to be current. GitHub throttles a scheduler on a
+   repository with this many workflows; there is nothing in the workflow file that makes it fire on time.
+
+   This worker already fires every minute - the keep-warm cron - so the clock we control is already here. It
+   reads the document the handler has just read, so the clock and the route that answers consumers read ONE
+   copy, and it asks the writer to run only when that document is actually past the line.
+
+   NO FLOOD, WITHOUT NEW STATE: it fires only when the minute is one of 0, 10, 20, 30, 40, 50. At most six
+   dispatches an hour while the document is stale, none while it is fresh, and the bound is arithmetic rather
+   than a stored record - a record that can go missing is how a poller quietly stops.
+
+   A REFUSAL IS LOUD. If the token cannot dispatch, GitHub answers 403 or 404 and the row says so with the
+   status: a silent failure here would be the same defect as a check that cannot read its own input. */
+var FEED_DUE_MINUTES = 30;
+var FEED_DUE_REPO = "aethongroup/aethon-desktop";
+var FEED_DUE_WORKFLOW = "feed-due.yml";
+var FEED_DUE_MINUTE_GATE = 10;
+
+function feedDueGate(minuteOfHour) {
+  var m = Number(minuteOfHour);
+  return isFinite(m) && m >= 0 && m < 60 && m % FEED_DUE_MINUTE_GATE === 0;
+}
+
+/* The decision, on its own, so a case can put every shape through it with no document, no network and no clock. */
+function feedDueDecision(generated, nowMs) {
+  var g = Date.parse(String(generated || ""));
+  if (!isFinite(g)) {
+    return { due: false, ageMinutes: null, why: "the document states no readable generated time, so whether it is due cannot be answered" };
+  }
+  var ageMinutes = Math.round((Number(nowMs) - g) / 60000);
+  if (ageMinutes <= FEED_DUE_MINUTES) {
+    return { due: false, ageMinutes: ageMinutes, why: "the document is " + ageMinutes + " minute(s) old, inside the " + FEED_DUE_MINUTES + "-minute line" };
+  }
+  return { due: true, ageMinutes: ageMinutes, why: "the document is " + ageMinutes + " minute(s) old, past the " + FEED_DUE_MINUTES + "-minute line" };
+}
+
+/* THE ROW IS THE CLOCK, AND IT CARRIES THE AGE IT SAW. The keep-warm writes no row on purpose - the host waking
+   itself is not traffic. This is the opposite case: the clock asking the writer to run is a fact somebody has to
+   be able to read back. The age travels with it because a dispatch that fired on a FRESH document would
+   otherwise look identical to a correct one; the age is the number that shows the minute gate or the due test
+   has gone wrong. The index is /feed-due, which is not a client route, so a traffic query has to exclude it by
+   index rather than by remembering to. */
+function feedDueRow(env, what, extra) {
+  var a = env && env.DL_ANALYTICS;
+  if (!a || typeof a.writeDataPoint !== "function") return;
+  var e = extra || {};
+  a.writeDataPoint({
+    indexes: ["/feed-due"],
+    blobs: [
+      "/feed-due",
+      String(what || "").slice(0, 40),
+      e.status === null || e.status === undefined ? "" : String(e.status),
+      e.ageMinutes === null || e.ageMinutes === undefined ? "" : String(e.ageMinutes),
+      new Date().toISOString(),
+      String(e.why || "").slice(0, 240),
+    ],
+  });
+}
+
+/* The reader and the sender are arguments so a case can put a document and an answer through this without a
+   network: the decision and the RECORD are the parts that must be proved, and a test that cannot see the row
+   proves neither. Both default to the real ones. */
+async function askTheWriterIfDue(env, nowMs, deps) {
+  var d0 = deps || {};
+  var readDocument = d0.readDocument || function () { return documentRows(env, true); };
+  var send = d0.send || function (url, init) { return fetch(url, init); };
+  var now = new Date(isFinite(Number(nowMs)) && Number(nowMs) > 0 ? Number(nowMs) : Date.now());
+  if (!feedDueGate(now.getUTCMinutes())) return { fired: false, why: "not a gated minute" };
+  var read = null;
+  try { read = await readDocument(); } catch (e) {
+    feedDueRow(env, "could-not-read", { why: "the document could not be read, so whether it is due was not answered: " + ((e && e.message) || "no message") });
+    return { fired: false, why: "could not read the document" };
+  }
+  var d = feedDueDecision(read && read.doc && read.doc.generated, now.getTime());
+  if (!d.due) return { fired: false, why: d.why, ageMinutes: d.ageMinutes };
+  var status = null;
+  var why = d.why;
+  try {
+    var res = await send("https://api.github.com/repos/" + FEED_DUE_REPO + "/actions/workflows/" + FEED_DUE_WORKFLOW + "/dispatches", {
+      method: "POST",
+      headers: Object.assign({}, ghHeaders(env), { "content-type": "application/json" }),
+      body: JSON.stringify({ ref: "main" }),
+      signal: AbortSignal.timeout(8000),
+    });
+    status = res.status;
+    if (status !== 204) {
+      why = "GitHub answered " + status + " to the dispatch, so the writer was not asked to run - a token without actions:write cannot dispatch, and the clock is driving nothing until the secret is widened";
+    }
+  } catch (e) {
+    why = "the dispatch could not be sent: " + ((e && e.message) || "no message");
+  }
+  feedDueRow(env, status === 204 ? "dispatched" : "dispatch-refused", { status: status, ageMinutes: d.ageMinutes, why: why });
+  return { fired: true, status: status, ageMinutes: d.ageMinutes, why: why };
+}
+
 export default {
   async fetch(request, env, ctx) {
     var started = Date.now();
@@ -3999,11 +4099,15 @@ export default {
      be mistaken for a request from a client or from a product. */
   async scheduled(event, env, ctx) {
     try { await documentRows(env, true); } catch (e) {}
+    /* AND THEN THE CLOCK ASKS THE WRITER, WHEN THE DOCUMENT IT JUST READ IS PAST THE LINE. See feedDueDecision
+       above: the due test reads the same copy this handler warmed, so the clock cannot disagree with the route
+       that answers consumers about how old the document is. */
+    try { await askTheWriterIfDue(env); } catch (e) {}
   }
 };
 
 
 // Named for the tests: the family boundary is the rule that keeps one product's tags out of
 // another's route, and a rule with no test is a rule that comes back.
-export { documentStaleness, familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson, cdnCache, edgeCached, sentrixPagesRules,
+export { documentStaleness, askTheWriterIfDue, feedDueDecision, feedDueGate, familyMatch, routerUrl, githubAssetUrl, boundAsset, unboundUrlIn, staleJson, cdnCache, edgeCached, sentrixPagesRules,
          SENTRIX_COMPAT_UNTIL, SENTRIX_COMPAT_REASON };

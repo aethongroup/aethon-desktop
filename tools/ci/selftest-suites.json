@@ -598,6 +598,7 @@
     "tools/release/datum-dl-worker/document-route.test.mjs",
     "tools/release/datum-dl-worker/document-stale.test.mjs",
     "tools/release/datum-dl-worker/door-copy-age.test.mjs",
+    "tools/release/datum-dl-worker/feed-due-clock.test.mjs",
     "tools/release/datum-dl-worker/retired-on-worker-host.test.mjs",
     "tools/release/datum-dl-worker/retired-page.test.mjs",
     "tools/release/datum-dl-worker/retired-version.test.mjs",

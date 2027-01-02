@@ -27,8 +27,15 @@ dataset = "dl_requests"
 # seconds - every ping, not the first - while a client on another network reading every few seconds got
 # 0.07-0.10s at the same moment. So the cost is the host being woken, not the caller being far away, and
 # the wake belongs on the host: this trigger instantiates the isolate once a minute and reads the one
-# document every /version route reads (see the scheduled handler in worker.js). No analytics row is written
-# by it, on purpose: the host waking itself must not look like traffic to a product.
+# document every /version route reads (see the scheduled handler in worker.js). The wake itself writes no
+# analytics row, on purpose: the host waking itself must not look like traffic to a product.
+#
+# THE SAME CRON IS ALSO THE FEED'S CLOCK. Since 2027-01-02 the handler goes on to ask the writer to run when the
+# document it just read is older than thirty minutes (feedDueDecision in worker.js). GitHub's scheduler fires
+# this repository's workflows every six to eight hours, so the poller that exists to catch a dead generator was
+# itself kept alive by hand-dispatching. That dispatch DOES write a row - index /feed-due, carrying what fired,
+# the age it saw and the status GitHub answered - because the clock asking the writer to run is a fact somebody
+# has to be able to read back, and a traffic query must exclude it by index rather than by remembering to.
 [triggers]
 crons = ["* * * * *"]
 
