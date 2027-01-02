@@ -32,7 +32,7 @@ USAGE
 }
 set -uo pipefail
 
-PRODUCT=cortex; VERSION=""; FROM=windows; THROUGH=publish; LEGS=""; PAYLOAD_TAG=""; PAYLOAD_PREFIX=""; APP_MD5=""
+PRODUCT=cortex; VERSION=""; FROM=windows; THROUGH=publish; LEGS=""; PAYLOAD_TAG=""; PAYLOAD_PREFIX=""; APP_MD5=""; SELFTEST=0
 PUBLISH=false; REPO="${GITHUB_REPOSITORY:-}"; WAIT=90; DRY=0; PRINT_LEGS=0
 # The two waits are overridable so a fixture can prove the answers without spending a minute per case.
 START_WAIT="${CHAIN_START_SECONDS:-5}"; POLL_WAIT="${CHAIN_POLL_SECONDS:-15}"
@@ -51,6 +51,7 @@ while [ $# -gt 0 ]; do
     --wait-minutes) WAIT="${2:-90}"; shift 2 ;;
     --dry-run) DRY=1; shift ;;
     --print-legs) PRINT_LEGS=1; shift ;;
+    --self-test) SELFTEST=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "FAIL: unknown argument $1"; usage; exit 1 ;;
   esac
@@ -60,8 +61,6 @@ say() { echo "$*"; }
 die() { echo "FAIL: $*"; exit 1; }
 cannot() { echo "COULD-NOT-RUN: $*"; exit 3; }
 
-test -n "$VERSION" || { echo "FAIL: no --version, so there is no release to cut"; usage; exit 1; }
-test -n "$REPO" || die "no repository: pass --repo or set GITHUB_REPOSITORY"
 test "$PUBLISH" = "true" || test "$PUBLISH" = "false" || die "--publish takes true or false, not '$PUBLISH'"
 
 TAG="cortex-desktop-v$VERSION"
@@ -291,6 +290,35 @@ if [ "$PRINT_LEGS" = 1 ]; then
   exit 0
 fi
 
+# THE MISMATCH BRANCH, EXERCISED. A branch no run has ever taken is the same class of thing as a check that
+# grades a request: it exists, nobody has seen it work, and the first time it matters is the first time anyone
+# finds out. This hands outcome_leg a created tag that is not the prefix the plan named and requires the chain to
+# stop with that sentence - no repository, no token, no run.
+if [ "${SELFTEST:-0}" = 1 ]; then
+  fails=0
+  VERSION=5.162.46; PRODUCT=cortex
+  case_match() { # name, created tag, prefix, want-rc, want-text
+    local name="$1" created="$2" prefix="$3" want="$4" text="$5" out rc
+    PAYLOAD_PREFIX="$prefix"
+    gh() { printf '%s\n' "$created"; }
+    out=$( ( outcome_leg payload ) 2>&1 ); rc=$?
+    if [ "$rc" = "$want" ] && printf '%s' "$out" | grep -qF "$text"; then
+      echo "PASS self-test: $name (exit $rc)"
+    else
+      fails=$((fails+1)); echo "SELF-TEST FAIL: $name - exit $rc, wanted $want, and its line was: $out"
+    fi
+    unset -f gh
+  }
+  case_match 'a created tag that is the planned prefix passes' \
+    'cortex-payload-v5.162.46-vabc1234' 'cortex-payload-v5.162.46-' 0 'exists, and it is the'
+  case_match 'a created tag that is NOT the planned prefix stops the chain' \
+    'cortex-payload-v5.162.46-vdeadbee' 'cortex-payload-v5.162.46-vabc' 1 'this chain did not plan'
+  [ "$fails" = 0 ] && { echo "SELF-TEST OK: 2 cases - the read-back accepts the tag the plan named and stops the chain on any other"; exit 0; }
+  echo "SELF-TEST FAILED: $fails"; exit 1
+fi
+
+test -n "$VERSION" || { echo "FAIL: no --version, so there is no release to cut"; usage; exit 1; }
+test -n "$REPO" || die "no repository: pass --repo or set GITHUB_REPOSITORY"
 say "chain: product $PRODUCT version $VERSION, $([ "$PUBLISH" = true ] && echo 'publish (attaches to the release)' || echo 'proving run (publishes nothing)')"
 
 if want_leg payload; then
