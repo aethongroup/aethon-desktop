@@ -145,7 +145,15 @@ export function slotsFor({ packs, asked, echo = true, wrong = true, cats = null,
     for (const pack of Object.values(packs)) for (const k of Object.keys(pack)) if (!META(k)) seen.add(k);
     return [...seen].sort();
   };
-  const enKeys = (bundle && !Object.keys(en).length) ? bundleKeys() : Object.keys(en).filter((k) => !META(k));
+  /* A TREE WITH NO en PACK IS NOT A TREE WITH NO SOURCE, when its packs' keys ARE the English sentences. FORGE's
+     app dictionaries are that shape: 97 packs of {English sentence: translation} and no en.json, because the app
+     looks a string up BY the English (index.html: loadAppDict returns immediately for en). The fill refused 84 of 97
+     locales with "no english source" and the preflight with "no en pack in this tree" - both true about the file and
+     both wrong about the tree. The keys of the packs are the source, which is the same rule a bundle with no en
+     section already follows. */
+  const enKeys = Object.keys(en).length
+    ? Object.keys(en).filter((k) => !META(k))
+    : bundleKeys();
   const askedKeys = asked && Array.isArray(asked.keys) ? asked.keys.filter((k) => typeof k === 'string' && !META(k)) : null;
   /* THE KEY SPACE IS THE EN PACK, NOT A DERIVED LIST OF IT. Measured 2026-12-24: the asked-for list named 1,146 of
      ORBIT's keys and the en pack defined 1,257, and the keys the list did not name included the three surf labels -
@@ -195,7 +203,7 @@ export function slotsFor({ packs, asked, echo = true, wrong = true, cats = null,
     stat.missing += missing; stat.carriedEnglish += carried;
     if (keys.length) out[code] = keys;
   }
-  return { slots: out, source, sourceKind: askedKeys ? 'the asked-for list' : (bundle && !Object.keys(en).length) ? "the bundle's own keys (it carries no en section)" : 'the en pack', stat };
+  return { slots: out, source, sourceKind: askedKeys ? 'the asked-for list' : !Object.keys(en).length ? (bundle ? "the bundle's own keys (it carries no en section)" : "the packs' own keys (the tree carries no en pack)") : 'the en pack', stat };
 }
 
 function main() {
@@ -212,7 +220,10 @@ function main() {
   /* A BUNDLE CARRIES ITS OWN KEY SPACE, so the missing en section is not a missing statement of what the product asks
      for: it is a different way of saying the same thing. A directory of per-locale packs still needs its en pack, and
      still refuses without one. */
-  if (!packs.en && !bundle) { console.error('COULD-NOT-RUN: no en pack in this tree, so there is no statement of what the product asks for'); process.exit(3); }
+  /* NO en PACK IS NOT NO SOURCE. A tree whose packs are keyed by the English sentence carries its own statement of
+     what it asks for - FORGE's app dictionaries are 97 such packs and no en.json, because the app looks a string up
+     by the English itself. The refusal stays for a tree that carries neither an en pack nor any pack at all. */
+  if (!packs.en && !bundle && !Object.keys(packs).length) { console.error('COULD-NOT-RUN: no en pack and no pack at all in this tree, so there is no statement of what the product asks for'); process.exit(3); }
   let asked = null;
   const askedFile = opt('asked');
   if (askedFile) {
@@ -266,7 +277,14 @@ function selftest() {
   ok(JSON.stringify(s2.es) === JSON.stringify(['k2']), 'the asked-for list does not change a pack that carries every asked key');
   fs.unlinkSync(path.join(dir, 'en.json'));
   const r3 = run([]);
-  ok(r3.status === 3 && /COULD-NOT-RUN/.test(r3.stderr), 'a tree with no en pack exits 3 and says why');
+  /* NO en PACK IS NOT NO SOURCE: the packs' own keys are the statement of what the product asks for, which is the
+     shape FORGE's app dictionaries ship (97 packs keyed by the English sentence, and the app looks a string up by
+     the English, so it keeps no en.json). A tree with no pack at all still refuses. */
+  ok(r3.status === 0 && /the packs' own keys \(the tree carries no en pack\)/.test(r3.stdout), 'a tree with packs but no en pack reads its own keys as the source, and says which key space it used');
+  const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'slotlist-none-'));
+  const r3b = spawnSync(process.execPath, [process.argv[1], '--tree', emptyDir, '--out', path.join(emptyDir, 'o.json')], { encoding: 'utf8' });
+  ok(r3b.status === 3 && /no readable pack here|no en pack and no pack at all/.test(r3b.stderr), 'a tree with no pack at all still exits 3 and says why');
+  fs.rmSync(emptyDir, { recursive: true, force: true });
   /* A BUNDLE WITH NO en SECTION: the shape sentrix-desk-src/src/ui has. The keys are the English sentences, so the
      bundle's own keys are the source, and the queue is the cell that still equals its key plus the key a locale does
      not carry at all. Before this the same tree exited 3 with "no readable pack here". */
