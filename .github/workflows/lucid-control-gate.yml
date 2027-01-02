@@ -19,6 +19,11 @@ on:
         description: The sha256 that asset must have, so this gate cannot test a different file
         required: true
         type: string
+      cut_sha:
+        description: 'REQUIRED IN PRACTICE. The commit the build run cut this release from, carried through the hand-off. The provenance step compares the release object against this, and refuses when it is empty rather than falling back to this run own head: a control gate publishes another run object, so $GITHUB_SHA here is the dispatch ref and not the tree the APK was built from, and comparing against it refused a correct object on 2027-01-02 (run 53276041562: the object names fa4e53b, this run was ae91174).'
+        required: false
+        default: ''
+        type: string
       control_tag:
         description: 'The tag of a build that PASSES this gate on this image. Required, because the only shape that has ever been evidence is the build under test failing while this one passes: without it a red cannot be told apart from an image that cannot see the screen.'
         required: true
@@ -451,7 +456,17 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash tools/release/provenance-step.sh ${{ inputs.tag }}
+        run: |
+          # THE CUT IS DECLARED OR THIS REFUSES; IT NEVER FALLS BACK TO THIS RUN OWN HEAD. Passing the object's
+          # own target back to the check would make the comparison true by construction - the check would agree
+          # with itself and the foreign-object case it exists to catch would never fire again. So the fact comes
+          # from the build run that made the object, through the hand-off, and an empty one is a refusal.
+          CUT="${{ inputs.cut_sha }}"
+          if [ -z "$CUT" ]; then
+            echo "REFUSING: no cut commit was declared for ${{ inputs.tag }}, so the release object cannot be checked against the tree it was built from. This run own head is $GITHUB_SHA, which is the dispatch ref and not that tree - comparing against it is how a correct object was refused on 2027-01-02. Dispatch with cut_sha set to the commit the build run cut from."
+            exit 5
+          fi
+          bash tools/release/provenance-step.sh ${{ inputs.tag }} --commit "$CUT"
 
       - name: The site, again, in case the label landed after this build
         # The chain is now deploy, then payload, then APK - the reverse of what it was this morning, and the

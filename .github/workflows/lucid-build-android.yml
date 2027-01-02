@@ -1433,6 +1433,10 @@ jobs:
           CONTROL_TAG: lucid-android-v1.10.67
           CONTROL_ASSET: LUCID-1.10.67-release.apk
           CONTROL_SHA: 2f9717afbf8dbaaae72e60a8c51871f17234f808e5cb33a973e3ef587f8901e1
+          # THE CUT THIS RUN MADE, CARRIED TO THE GATE THAT PUBLISHES IT. Without it the control gate can
+          # only compare the object against its own dispatch ref, which is what refused a correct object on
+          # 2027-01-02 (run 53276041562).
+          CUT: ${{ inputs.source_sha || github.sha }}
         run: |
           echo "outcome=not-attempted" >> "$GITHUB_OUTPUT"
           set -e
@@ -1523,6 +1527,7 @@ jobs:
             -f control_tag="$CONTROL_TAG" \
             -f control_asset="$CONTROL_ASSET" \
             -f control_sha256="$CONTROL_SHA" \
+            -f cut_sha="$CUT" \
             -f publish=true 2>/tmp/control-dispatch.err; then
             # THE RECORD IS WRITTEN ON THE FAILING PATH TOO. Until 2026-12-22 it was not, and the verdict step
             # then said "this run recorded no handoff outcome ... COULD-NOT-RUN on that half, and a draft nobody
