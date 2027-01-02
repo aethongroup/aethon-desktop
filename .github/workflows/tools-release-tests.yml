@@ -73,3 +73,22 @@ jobs:
           grep -q "^SUMMARY: " /tmp/ran.txt || { echo "FAIL: the runner printed no summary line, so what it ran is not known"; exit 1; }
           grep -q "^RAN: " /tmp/ran.txt || { echo "FAIL: the runner did not name the tests it ran, so a green run cannot say which"; exit 1; }
           echo "the summary and the names are both in the output above"
+
+      # A TOOL THAT RUNS IN NO LANE IS A FILE, NOT A GATE. Measured 2027-01-02: tools/release/registry-agreement.mjs
+      # had a self-test and a check, and no workflow named it - the discovery step above collects only *.test.sh,
+      # so its rule (every platform a product declares is routable, and every route has a family that can publish
+      # it) was running only when a person ran it by hand. The obvious fix, teaching the runner to collect
+      # *.mjs --selftest beside *.test.sh, is not a small change: 249 of the 462 .mjs files under tools/release
+      # answer a self-test flag and several of them need the network or a credential file (ai-day-total.mjs
+      # refuses without a token), so a blanket glob would make this lane red for reasons unrelated to what it is
+      # checking - the exact shape that trains people to skip a red. So this one is wired BY NAME, which is the
+      # smallest change that makes the rule a gate, and the next tool that needs wiring adds its own line here.
+      - name: The two registries agree, and the tool's own cases pass first
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/release/registry-agreement.mjs --selftest
+          node tools/release/registry-agreement.mjs | tee /tmp/registry.txt
+          grep -q "^REGISTRY-AGREEMENT: PASS" /tmp/registry.txt || { echo "FAIL: the tool did not print its PASS line, so whether the registries agree is not known"; exit 1; }
+          grep -q "family(ies) compared" /tmp/registry.txt || { echo "FAIL: the PASS line does not say how many families were compared, so a run over zero registries would look green"; exit 1; }
+          echo "the registries agree, and the count of families compared is in the output above"
