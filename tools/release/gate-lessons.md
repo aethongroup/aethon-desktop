@@ -6723,3 +6723,19 @@ Measured three times in one afternoon on CORTEX's manifest and version:
   what a committed document may carry is what the tree decides: ids, hashes, counts, lists, versions. A commit
   and a clock are facts about the run; they belong in the document the deploy writes, and nowhere a commit has
   to reproduce.
+
+## The API answers a question about the person; the push answers about the token (2027-01-02)
+
+Asked which repositories this lane can push to, `GET /user/repos` answers `permissions: {push: true, admin: true}`
+for all thirteen in the org - because that field reports the authenticated user's role, not what the credential
+may do. A lane that answered from it would have said yes to every repository and been wrong eleven times. The
+measurement that counts is a dry-run push per remote:
+
+  git push --dry-run "https://x-access-token:$TOKEN@github.com/$ORG/$repo.git" HEAD:refs/heads/lane-probe
+
+which answers two and refuses eleven with "Permission to aethongroup/<repo>.git denied to aethongroup" - a
+repository-selection refusal, not a scope error, because the token is fine-grained and scoped to named repos.
+
+  when the question is what a credential may do, ask the credential with the operation it would perform. An API
+  field about the user's role is a different question wearing the same name, and the vault is a third: a stored
+  PAT is real and unusable by an agent, because the vault fills website logins and never shows a value.
