@@ -98,24 +98,36 @@ export function readPacks(dir) {
      while the real backlog was never measured (run 53014921336: 20 cells filled, 36 locales never asked). Read through
      the module the tree check already uses, so two tools cannot disagree about what the bundle says. */
   let bundle = false;
-  if (!Object.keys(packs).length) {
-    const bp = bundlePath(dir);
-    if (bp) {
+  /* A DIRECTORY THAT CARRIES A BUNDLE IS A BUNDLE TREE. This branch used to run only when the loop above had read
+     no per-locale packs at all, so one stray file whose name happened to look like a locale code displaced every
+     language in the bundle. REDLINE's src/ui is that shape: i18n-data.js holds 91 locales and sits beside i18n.js,
+     and the run read "1 pack", never tried the bundle, and refused with "no en pack in this tree" - the file that
+     was the whole product's language set was counted as a file to skip. A bundle is the pack set. */
+  const bp = bundlePath(dir);
+  if (bp) {
       /* The loop above already counted this file and named it "not a locale pack". It is one now, so the two statements
          stop contradicting each other: read 96 pack(s), 1 pack file found, nothing skipped. */
       const at = skipped.indexOf(path.basename(bp));
       if (at >= 0) skipped.splice(at, 1);
       try {
         const { parsed } = readBundle(bp);
+        const fromBundle = {};
         for (const [code, pack] of Object.entries(parsed)) {
           if (META(code) || !pack || typeof pack !== 'object' || Array.isArray(pack)) continue;
-          packs[code] = pack;
+          fromBundle[code] = pack;
         }
-        bundle = Object.keys(packs).length > 0;
+        if (Object.keys(fromBundle).length) {
+          for (const c of Object.keys(packs)) {
+            if (fromBundle[c]) continue;
+            skipped.push(c + ' (a per-locale file beside the bundle: the bundle is the pack set)');
+            delete packs[c];
+          }
+          Object.assign(packs, fromBundle);
+          bundle = true;
+        }
       } catch (e) {
         skipped.push(path.basename(bp) + ' (unreadable: ' + e.message + ')');
       }
-    }
   }
   return { packs, found, skipped, bundle };
 }
@@ -271,6 +283,24 @@ function selftest() {
   ok(JSON.stringify(sb.la) === JSON.stringify(['Save']), "and the key a locale does not carry at all, taken from the bundle's own key space");
   ok(/the bundle's own keys/.test(rb.stdout), 'and it says which key space it used rather than calling it an en pack');
   fs.rmSync(bdir, { recursive: true, force: true });
+
+  /* A BUNDLE BESIDE A FILE WHOSE NAME LOOKS LIKE A LOCALE. REDLINE's src/ui is that shape: i18n-data.js holds 91
+     locales and sits beside i18n.js, so the loop read one file as a pack, the bundle branch was never tried, and
+     the run refused with "no en pack in this tree" while the product's whole language set sat in the file it had
+     just called "not a locale pack". The bundle is the pack set; the stray file is named as skipped. */
+  const sdir = fs.mkdtempSync(path.join(os.tmpdir(), 'slotlist-stray-'));
+  fs.writeFileSync(path.join(sdir, 'i18n-data.js'), 'window.I18N_DATA = ' + JSON.stringify({
+    nl: { 'Hello there': 'Hallo daar', Save: 'Save' },
+    la: { 'Hello there': 'Salve' },
+  }, null, 1) + ';\n');
+  fs.writeFileSync(path.join(sdir, 'de.js'), JSON.stringify({ Save: 'Speichern' }));
+  const sOut = path.join(sdir, 'slots.json');
+  const rs = spawnSync(process.execPath, [process.argv[1], '--tree', sdir, '--out', sOut], { encoding: 'utf8' });
+  ok(rs.status === 0 && /read 2 pack\(s\)/.test(rs.stdout), 'a bundle beside a file named like a locale is still read as the pack set');
+  ok(!/not a locale pack: .*i18n-data\.js/.test(rs.stdout), 'the bundle is no longer listed as a file to skip');
+  const ss = JSON.parse(fs.readFileSync(sOut, 'utf8'));
+  ok(Boolean(ss.nl) && Boolean(ss.la) && !ss.de, 'the languages come from the bundle, and the stray per-locale file does not displace them');
+  fs.rmSync(sdir, { recursive: true, force: true });
 
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'slotlist-empty-'));
   const r4 = spawnSync(process.execPath, [process.argv[1], '--tree', empty, '--out', outFile], { encoding: 'utf8' });
