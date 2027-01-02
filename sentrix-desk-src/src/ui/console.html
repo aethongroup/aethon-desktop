@@ -1902,7 +1902,9 @@ function shDevice(){
    The Arabic name for UTC is التوقيت العالمي المنسق; the abbreviation ت ع م is also correct but three separated
    letters read badly inside a sentence, so the full name is used. Every other zone keeps its IANA id on purpose:
    it is an identifier, the scan already treats it as one, and inventing Arabic names for four hundred zones is not
-   something I can verify. */
+   something I can verify - and a name the browser supplies is a name nobody can check, while a diagnostic console is
+   exactly where someone copies the value, so the id is both unambiguous and stable where a localized long name is
+   neither. Settled 2027-01-02, not an oversight. */
 const UTC_NAMES={'UTC':1,'UCT':1,'GMT':1,'ZULU':1,'ETC/UTC':1,'ETC/GMT':1,'ETC/UCT':1,'ETC/ZULU':1,'ETC/UNIVERSAL':1};
 function tzText(tz){if(!tz)return '';return UTC_NAMES[String(tz).toUpperCase()]?'التوقيت العالمي المنسق':String(tz)}
 function shBytes(n){if(n==null)return '—';if(n<1024)return fmtN(n)+' B';if(n<1024*1024)return fmtN(Math.round(n/1024))+' KB';return fmtN(Number((n/1048576).toFixed(1)))+' MB'}
