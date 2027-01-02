@@ -243,6 +243,18 @@ function admit(source, out, back, rejected) {
    model route saying the allocation is spent. The second shape is the one that cost 305 retried requests on
    2026-12-18. One refused cell among answered ones is a cell, not a closed door, so the whole batch has to be
    refused before the run stops. Pure, so the self-test can prove each shape offline. */
+/* WHAT THE BODY SAYS THE CAUSE IS, WHICHEVER FIELD IT SAYS IT IN. The door has been seen to name a cause in
+   `error`, in `message`, and in `errors[0].code` / `errors[0].message`; a reader that knows only one of them turns
+   a named refusal into "the edge refused and named no cause", which is the code that stops a run. Pure, so the
+   self-test can prove every shape without a door. */
+function bodyCause(j) {
+  if (!j || typeof j !== 'object') return '';
+  const e0 = Array.isArray(j.errors) && j.errors[0] && typeof j.errors[0] === 'object' ? j.errors[0] : null;
+  return [j.error, j.message, e0 && e0.code, e0 && e0.message]
+    .filter((x) => typeof x === 'string' && x.trim())
+    .join(' · ')
+    .slice(0, 240);
+}
 function poolRefusalFrom(status, j) {
   /* THE EDGE NAMES ITS CAUSE IN MORE THAN ONE SHAPE, AND AN UNREAD CAUSE STOPS THE RUN. This read only `error`, so a
      429 whose body said {errors:[{code:"rate_limited"}]} arrived as a bare "http 429", classified as http_429 -
@@ -251,9 +263,8 @@ function poolRefusalFrom(status, j) {
      second locale. A door that changes the shape of its own refusal must not turn a rate limit into a stop, so every
      field the door has been seen to use is read here, and the string still goes through the one classifier. */
   if (status === 429 || status === 403) {
-    const e0 = j && Array.isArray(j.errors) && j.errors[0];
-    const named = (j && (j.error || j.message)) || (e0 && (e0.code || e0.message)) || '';
-    return 'http ' + status + (named ? ' ' + String(named).slice(0, 80) : '');
+    const named = bodyCause(j);
+    return 'http ' + status + (named ? ' ' + named.slice(0, 80) : '');
   }
   const res = (j && j.results) || [];
   if (res.length && res.every((x) => x && x.rejected === 'account_quota')) {
@@ -269,7 +280,12 @@ function poolRefusalFrom(status, j) {
   if (res.length && res.every((x) => x && x.rejected === 'model_error' && /4006|daily free allocation|allocation is spent/i.test(String(x.message || '')))) {
     return 'account_quota: ' + String((res[0] && res[0].message) || 'the Workers AI allocation is spent').slice(0, 160);
   }
-  if (j && /account_quota|pool_cooling/.test(String(j.error || ''))) return String(j.error).slice(0, 80) + (j.message ? ': ' + String(j.message).slice(0, 160) : '');
+  /* THE SAME ONE-FIELD READ, ONE BRANCH DOWN. This looked for account_quota and pool_cooling in `error` alone, so a
+     body that named its cause in errors[0].code or in message was not a quota at all and the run kept asking,
+     refused, and booked - the exact shape the comment above records for 2026-12-23. Both branches read the same
+     helper now, so a door that changes which field it names cannot turn a spent allocation into a per-cell error. */
+  const cause = bodyCause(j);
+  if (/account_quota|pool_cooling/.test(cause)) return cause.slice(0, 240);
   return null;
 }
 /* Prove the door offline, before any run can lean on it. Each case names the branch it is meant to hit,
@@ -479,6 +495,24 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   ok(sourceDefect('Hello there', 'Hello there', 'Hallo daar') === null, 'a prose-key cell that answers the key is a translation, not an echo');
   /* THE KEY THE CODE ASKS FOR IS COPY, AND THE ONE IT DOES NOT IS STILL AN IDENTIFIER. Both halves are asserted,
      because the second is the one that would silently stop working if the asks-set were ever ignored. */
+  /* THE WRITE PATH SEES THE SAME ASKS-SET THE QUEUE USED. This is the assertion that would have caught the landed
+     defect: the write-time check read a name its own function could not see, so every fill died at the first write.
+     Here the holder is exercised exactly as the write path reads it - empty before a locale, then the queue's set -
+     and a revert to a scoped name makes this line throw rather than making a fill die after it has paid. */
+  ok(askedSet() === null, 'before a locale is read the write path sees no asks-set, which is the fail-closed state');
+  ASKED = { keys: new Set(['build']) };
+  ok(sourceDefect('build', 'build', 'x', askedSet()) === null && sourceDefect('s3_reset_q', 's3_reset_q', 'x', askedSet()) === 'no-english-source',
+    'the write path reads the queue\'s asks-set: a key it names is copy and one it does not is still an identifier');
+  ASKED = null;
+  /* THE DOOR'S CAUSE IS READ FROM EVERY FIELD IT USES. Each shape below is one the door has been seen to send, and
+     each is a fixture: a reader that knows only `error` fails the second and third lines. */
+  ok(poolRefusalFrom(429, { error: 'rate_limited' }).includes('rate_limited'), 'a 429 naming its cause in error is classified from error');
+  ok(classifyRefusal(poolRefusalFrom(429, { errors: [{ code: 'rate_limited' }] })).code === 'rate_limited',
+    'a 429 naming its cause in errors[0].code is the rate limit it says it is, not an edge refusal with no cause');
+  ok(classifyRefusal(poolRefusalFrom(429, { errors: [{ message: 'pool_cooling: the pool is cooling' }] })).code !== 'http_429',
+    'a 429 naming its cause only in errors[0].message is still a named cause');
+  ok(/account_quota/.test(String(poolRefusalFrom(400, { errors: [{ code: 'account_quota' }] }) || '')),
+    'a quota named in errors[0].code is a quota, so the run stops on the cause that cannot clear before the day turns');
   ok(sourceDefect('build', 'build', 'x', new Set(['build'])) === null,
     'a single-token key the product asks for is copy and gets no defect, which is what makes it a cell a fill asks for');
   ok(sourceDefect('s3_reset_q', 's3_reset_q', 'x', new Set(['build'])) === 'no-english-source',
