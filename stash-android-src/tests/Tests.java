@@ -344,11 +344,92 @@ public class Tests {
         ok("window-reaches-the-query", wq.addedSince == now - 7 * LibraryView.DAY && wq.minSize == 1024, "the windows did not reach the query");
     }
 
+
+    /* THE DUPLICATE HASHER, which is the half Phase 5 was missing: the grouping and the rules were tested, and
+       nothing computed a digest, so no group could ever be confirmed. These pin the vector against the published
+       SHA-256 of "abc" rather than against this class's own output, prove a refusal is a refusal (a file over
+       the budget, a missing file, a directory), and prove that a refused read leaves the group a suspicion
+       instead of turning it into something a screen would offer to delete. */
+    static void digestTests() throws Exception {
+        java.io.File d = tmpdir("digest");
+
+        // The published SHA-256 of the three bytes "abc". A vector quoted from the standard, not from this code.
+        java.io.File abc = new java.io.File(d, "abc.txt");
+        java.io.FileOutputStream o = new java.io.FileOutputStream(abc);
+        o.write("abc".getBytes("UTF-8"));
+        o.close();
+        eq("digest-known-vector-abc", new FileDigest().of(abc.getAbsolutePath()),
+           "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        eq("digest-empty-string", FileDigest.ofBytes(new byte[0]),
+           "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+
+        // Two files with the same bytes digest the same; two files of the same size with different bytes do not.
+        java.io.File a1 = put(d, "a1.bin", 4096);
+        java.io.File a2 = put(d, "a2.bin", 4096);
+        FileDigest fd = new FileDigest();
+        eq("digest-same-bytes-match", fd.of(a1.getAbsolutePath()), fd.of(a2.getAbsolutePath()));
+        java.io.File diff = new java.io.File(d, "diff.bin");
+        o = new java.io.FileOutputStream(diff); o.write("not the same bytes".getBytes("UTF-8")); o.close();
+        ok("digest-same-size-different-bytes-differ", !fd.of(a1.getAbsolutePath()).equals(fd.of(diff.getAbsolutePath())),
+           "two files of the same size with different bytes digested the same");
+
+        // A file over the budget is refused rather than sampled: a prefix hash would call two different files
+        // the same file, and the screen would offer to delete one of them.
+        FileDigest tight = new FileDigest(1024);
+        ok("digest-over-budget-refused", tight.of(a1.getAbsolutePath()) == null, "a file over the budget was digested");
+        ok("digest-under-budget-read", new FileDigest(8192).of(a1.getAbsolutePath()) != null, "a file under the budget was refused");
+        ok("digest-no-budget-reads-anything", fd.of(a1.getAbsolutePath()) != null, "no budget refused a small file");
+
+        // A missing file and a directory are both refusals, not empty digests.
+        ok("digest-missing-refused", fd.of(new java.io.File(d, "nope.bin").getAbsolutePath()) == null, "a missing file was digested");
+        ok("digest-directory-refused", fd.of(d.getAbsolutePath()) == null, "a directory was digested");
+        ok("digest-null-refused", fd.of(null) == null, "a null path was digested");
+        ok("digest-empty-path-refused", fd.of("") == null, "an empty path was digested");
+
+        // THE INVARIANT THE SCREEN DEPENDS ON: a real read confirms a match, and a refused read leaves the
+        // group a suspicion. Two files with the same name and size in different folders are the realistic
+        // pair, so that is the pair this uses, holding different bytes so only a read can tell them apart.
+        MediaItem x = mi("x.bin", MediaKind.OTHER, 4096, 1000); x.path = a1.getAbsolutePath();
+        java.io.File other = new java.io.File(tmpdir("digest-other"), "x.bin");
+        java.io.FileOutputStream p = new java.io.FileOutputStream(other);
+        byte[] fill = new byte[4096];
+        for (int i = 0; i < fill.length; i++) fill[i] = (byte) (0xA5 ^ (i & 0xFF));
+        p.write(fill); p.close();
+        ok("digest-fixture-differs", !fd.of(a1.getAbsolutePath()).equals(fd.of(other.getAbsolutePath())),
+           "the fixture's two files held the same bytes, so it proves nothing");
+        MediaItem y = mi("x.bin", MediaKind.OTHER, 4096, 1000); y.path = other.getAbsolutePath();
+        java.util.List<MediaItem> sameName = new java.util.ArrayList<MediaItem>(); sameName.add(x); sameName.add(y);
+
+        // Read for real, they are different files: nothing is grouped, so no screen can offer to delete one.
+        ok("duplicate-different-bytes-not-grouped", Duplicate.find(sameName, new FileDigest(), 10).isEmpty(),
+           "two files of the same name and size with different bytes were grouped");
+        // The same pair, with the read refused, stays one suspicion and is not confirmed.
+        java.util.List<Duplicate.Group> refused = Duplicate.find(sameName, new FileDigest(1024), 10);
+        ok("duplicate-unconfirmed-when-refused", refused.size() == 1 && !refused.get(0).confirmed,
+           "a refused read still produced a confirmed group");
+
+        // Two identical files under different names, read for real, are one confirmed group.
+        MediaItem u = mi("a1.bin", MediaKind.OTHER, 4096, 1000); u.path = a1.getAbsolutePath();
+        MediaItem v = mi("a2.bin", MediaKind.OTHER, 4096, 1000); v.path = a2.getAbsolutePath();
+        java.util.List<MediaItem> identical = new java.util.ArrayList<MediaItem>(); identical.add(u); identical.add(v);
+        java.util.List<Duplicate.Group> confirmed = Duplicate.find(identical, new FileDigest(), 10);
+        ok("duplicate-confirmed-with-a-hasher", confirmed.size() == 1 && confirmed.get(0).confirmed,
+           "two identical files were not confirmed with a real hasher");
+
+        // A hash that reads nothing at all still leaves the same-name pair a suspicion rather than dropping it.
+        java.util.List<Duplicate.Group> none = Duplicate.find(sameName, new Duplicate.Hash() {
+            public String of(String path) { return null; }
+        }, 10);
+        ok("duplicate-unconfirmed-with-no-hasher", none.size() == 1 && !none.get(0).confirmed,
+           "a pair with no hasher was dropped or confirmed");
+    }
+
     public static void main(String[] a) throws Exception {
         pluralTests();
         refusalTests();
         updaterTests();
         scheduleTests();
+        digestTests();
         libraryTests();
         libraryViewTests();
         // 1. file names
