@@ -1,10 +1,10 @@
 {
-  "version": "1.5.360",
-  "webVersion": "1.5.360",
+  "version": "1.5.361",
+  "webVersion": "1.5.361",
   "date": "2027-01-02",
   "notes": {
-    "ar": "اسم المادة في راس الصفحة مبقاش فيه خط بيقطعه.",
-    "en": "The line that ends a subject's header no longer cuts through the subject's name."
+    "ar": "زر الرجوع بقى في جنب الهيدر، والنسبة في راس المادة بعدت عن الاسم، والأرقام مبقى ليها مكان واحد، وكل بلوك بقى ليه مسافة لوحده.",
+    "en": "The back button sits at the side of the header, the subject's progress chip is off the name, each number lives in one place, and every block on the screen has its own space."
   },
   "id_def": 4
 }

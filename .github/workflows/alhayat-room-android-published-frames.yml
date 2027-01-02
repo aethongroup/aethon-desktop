@@ -361,6 +361,25 @@ jobs:
             capture "the tools over the code" frames/8-tools.png "$CODE_LABELS"
             require_label "الأدوات" "the tools over the code"
 
+            # A COMPUTER-WIDTH FRAME FROM THE SAME INSTALL. The guest is a phone, but its display can be resized and the
+            # app reflows, so this is what a student on a computer sees drawn by the published package rather than a
+            # render in a browser. The size is reset afterwards so nothing after it is measured at the wrong width.
+            adb shell wm size 1440x900 || true
+            adb shell wm density 160 || true
+            sleep 3
+            ensure_app
+            tap_any "subjects" "المواد" || true
+            sleep 2
+            ensure_app
+            tap_any "a subject" "بوربوينت" "الانجليزي" "Word" "ورد" || true
+            sleep 3
+            ensure_app
+            say_screen "the subject at computer width"
+            python3 tools/android/page-map.py --list || true
+            adb exec-out screencap -p > frames/9-subject-computer.png || true
+            adb shell wm size reset || true
+            adb shell wm density reset || true
+
             timeout 60 adb logcat -d > frames/logcat.txt || true
             ls -l frames
             # NO TWO FRAMES MAY BE THE SAME PICTURE. A duplicate is one frame and a claim about a screen nobody

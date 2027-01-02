@@ -3893,11 +3893,45 @@ html[data-theme][data-btns="5"] [class].picbtns [class].btn-sm:active{transform:
    sit lower in the line box than the box the row centres, so a header whose bottom edge is 8px under the text is
    inside the letters. 20px clears them at the device's own font, and the frames lane now measures the header on the
    device rather than trusting this number. */
-/* THE PROGRESS HEADER IS THE SUBJECT HEADER'S BOX, NOT A SECOND MEASUREMENT. Measured on the served build 2 January
-   2027 at 360x640: the subject's header is 56px with its name at 98..126 inside it, and the progress header was 44px
-   with a 45px name at 92..137 - so the hairline that ends the header was drawn through the word. The 56px fix had been
-   applied to the header that carries the progress chip and not to the header the progress screen draws. Both headers
-   now take the same box and the same line-height, and the rule is written for both rather than for one. */
-.hd.prog-head{height:auto;min-height:56px;align-items:center;padding-bottom:8px}
+/* ONE RULE, ONCE. Two edits left a second .hd.prog-head here with padding-bottom:8px, which came later in the file
+   and so silently overrode the 20px above it - the same shape of mistake as the :has() rule, a later rule quietly
+   undoing an earlier fix. The 20px box and the tight line-height are stated once. */
 .hd.prog-head h1{line-height:1.15}
-.hd.prog-head h1{line-height:1.15}
+/* THE BACK CONTROL IS A CONTROL IN THE HEADER ROW, NOT A BAND. His words on 2 January 2027, looking at the installed
+   1.5.360: «يبني زر رجوع يكون موجود في الجمب» - a back button should be on the side. The button was already this
+   control; it was a child of the screen's flex column, which stretched it to the full width, so a 40px control read
+   as a teal bar across the top and cost a row of the phone. Inside the header row it keeps its own width, its shape
+   and its 40px height, and the row keeps the height it had. */
+.hd-back{flex:0 0 auto;align-self:center;width:auto;max-width:max-content}
+.hd h1{min-width:0}
+/* the lesson screen has no header row of its own, so its control sits at the start edge inside the hero band */
+.hero-main > .hd-back{margin:0 0 8px}
+/* THE PROGRESS CHIP GOES TO THE FAR EDGE, AND ITS GLOW GOES OFF THE TITLE. Measured at 390px on the installed
+   1.5.360: the chip sat 14px from the name and carries a 20px-blur shadow, so the halo landed on the word - the gap
+   was never the whole problem. It moves past the avatar to the end of the row (order 3, the avatar 2), so the name
+   has the avatar between it and the glow, and the halo is cut back so it does not wash over the avatar's face. */
+/* THE CHIP IS PLACED AT THE END EDGE, BESIDE THE AVATAR, AND THE NAME KEEPS THE MIDDLE.
+   Measured on the render at 390px: the avatar is position:absolute at the end edge, so flex order cannot move it and
+   an auto margin has no free space to take once the row is space-between - both left the chip sitting 14px from the
+   name, which is where he saw it with its halo across the word. So the chip is placed where it belongs and the row
+   reserves the space for it and for the avatar; the name cannot run under either. The halo is cut back as well,
+   because a 20px blur beside a 12px gap is still a halo on the next thing. */
+.hd.prog-head{padding-inline-end:132px}
+.hd.prog-head > .prog-act{position:absolute;inset-inline-end:56px;top:50%;transform:translateY(-50%);
+  box-shadow:0 4px 10px hsl(var(--h) 65% 38% / .35) !important}
+/* THE PERCENTAGE STAYS, THE GLYPH GOES. At 390px the row is 346px wide and back + name + chip + avatar came to 329 of
+   it, so the chip could only sit 1px from the name - the same defect with a different number. Dropping the chart glyph
+   inside the chip takes it from 75px to 46px and the name gets its own space back; the number it carries is the point
+   of the control and the number stays. */
+.hd.prog-head > .prog-act svg{display:none}
+.hd.prog-head > .prog-act{padding:9px 12px}
+/* NOTHING STUCK TO ANYTHING. His rule on the installed 1.5.360: «ومش عايزهم لازقين في بعض». Measured before this
+   rule at 390px: the hero's title to its description was 10px and a unit row to the next block was 10px, which is
+   inside the shadow and reads as one block. Every pair in the hero and between the unit rows now has its own air. */
+.hero-main > * + *{margin-top:14px}
+.hero-main > .hd-back{margin:0}
+.second.one > .unit + .unit{margin-top:16px}
+.second.one > .unit:last-child{margin-bottom:16px}
+/* the lesson screen's back control sits in the hero band, so it keeps its own air above the kicker and never shares
+   a line with the title - the air comes from the hero's own rhythm, not from a second margin here */
+.hero-main > .hd-back{margin:0}

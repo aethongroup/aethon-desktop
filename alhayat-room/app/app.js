@@ -1787,6 +1787,15 @@ function viewSubjects() {
    The numbers are this subject's, not the program's: the same three numbers copied down a level would be a lie
    by the second screen. The label names the subject and its progress, the shape settled on الدرس - no
    repetition of the heading. */
+/* THE BACK CONTROL SITS IN THE HEADER'S START EDGE, NOT ACROSS THE TOP. His words on 2 January 2027, looking at the
+   installed 1.5.360: «يبني زر رجوع يكون موجود في الجمب» - a back button should be on the side. The bar he was looking
+   at was this same button stretched to the full width by the screen's own flex column, which turns a control into a
+   band that costs a row of the phone. It is a control inside the header row now: the row keeps its height and
+   nothing below it moves. */
+function backCtl(route) {
+  return `<button class="back hd-back" data-go="${route}">${backArrow()}${t("back")}</button>`;
+}
+
 function viewSubject(id) {
   const s = window.CONTENT.subjects.find((x) => x.id === id);
 /* THE REFERENCE ITEMS, ON THE SUBJECT'S OWN PAGE.
@@ -1850,9 +1859,11 @@ window.ahRefFilter = function (q) {
   const sd = subjDetail(s);
   const next = sd.next || s.units[0] && s.units[0].lessons[0] || null;
   const nextDone = next ? lessonDone(next) : 0;
+  /* THE SAME TWO NUMBERS WERE IN TWO PLACES. The kicker above this title printed lessons-done/total, and the stats
+     three lines down print the same pair under دروس خلصتها. One number lives in one place: the kicker goes, and the
+     stats keep it. (His words on the installed 1.5.360: «وفي حاجات واحدة اماكن غلط».) */
   const hero = next ? `<section class="hero hero-band subj-hero">
     <div class="hero-main">
-      <div class="hero-k">${st.done}/${st.total}</div>
       <h2 class="hero-t">${nextDone > 0 ? t("continue_lesson") : t("start_lesson")}</h2>
       <div class="hero-m" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><span dir="auto">${tt(next.title)}</span> · ${cnt(next.ex.length, "exercise")} · ${cnt(next.mins, "minute")}</div>
       <div class="hero-act"><button class="hero-btn" data-go="lesson/${next.id}">${nextDone > 0 ? t("resume") : t("start")}</button></div>
@@ -1869,8 +1880,7 @@ window.ahRefFilter = function (q) {
      it carries this subject's own numbers rather than a global percentage, and it opens a screen scoped to this
      subject. The bar no longer carries a progress destination at all. */
   const pctDone = st.total ? Math.round((st.done / st.total) * 100) : 0;
-  return `<button class="back" data-go="subjects">${backArrow()}${t("back")}</button>
-  <div class="hd prog-head"><div><h1>${tt(s.name)}</h1></div>
+  return `<div class="hd prog-head">${backCtl("subjects")}<div><h1>${tt(s.name)}</h1></div>
     <button class="hd-act prog-act" data-go="progress/${s.id}" aria-label="${escA(t("progress"))}">${I.chart}<span>${pctDone}%</span></button></div>
   ${hero}
   <div class="second one">
@@ -1914,10 +1924,11 @@ function lessonAction(l, p) {
   }
   return { k: t("lesson_done"), t: tt(l.title), m: t("all_done"), a: t("back"), go: "subject/" + l.subject };
 }
-function lessonHero(l, p) {
+function lessonHero(l, p, back) {
   const n = lessonAction(l, p);
   return `<section class="hero hero-band">
     <div class="hero-main">
+      ${back || ""}
       <div class="hero-k">${n.k}</div>
       <h2 class="hero-t" dir="${tdir(n.t)}">${n.t}</h2>
       ${n.m ? `<div class="hero-m" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><span dir="auto">${n.m}</span></div>` : ""}
@@ -1941,8 +1952,7 @@ function viewLesson(id) {
      explanation, examples and exercises, and on a phone the order is what decides which of them is seen.
      (This note sits here, outside the template, because the first attempt put it inside the backticks and it was
      rendered on the screen as part of the lesson.) */
-  return `<button class="back" data-go="subject/${l.subject}">${backArrow()}${t("back")}</button>
-  ${lessonHero(l, p)}
+  return `${lessonHero(l, p, backCtl(`subject/${l.subject}`))}
   <div class="second one">
   <div class="les-hd"><h2 dir="${tdir(l.title)}">${tt(l.title)}</h2>
     <div class="meta"><span class="chip">${cnt(l.mins, "minute")}</span><span class="chip">${cnt(l.ex.length, "exercise")}</span></div>
@@ -2017,8 +2027,7 @@ function viewProgress(id) {
   if (!s) {
     /* A progress route with no subject is a link from an older build or a typed address. It says what it needs
        and offers the subjects, rather than drawing a percentage about nothing. */
-    return `<button class="back" data-go="subjects">${backArrow()}${t("back")}</button>
-      <div class="hd prog-head"><div><h1>${t("progress")}</h1></div></div>
+    return `<div class="hd prog-head">${backCtl("subjects")}<div><h1>${t("progress")}</h1></div></div>
       <section class="card"><div class="empty">${t("progress_pick")}</div>
       <button class="btn ghost" data-go="subjects">${t("nav_subjects")}</button></section>`;
   }
@@ -2052,8 +2061,7 @@ function viewProgress(id) {
      repeat another screen's verb in the most prominent place on a screen that is a report. Every row already opens
      what it counts, so the report has nothing to do that the rows cannot. This is the first screen where the answer to
      "what is the one action" is "there isn't one", and the header says only what the screen is. */
-  return `<button class="back" data-go="subject/${s.id}">${backArrow()}${t("back")}</button>
-  <div class="hd prog-head"><div><h1>${tt(s.name)}</h1></div></div>
+  return `<div class="hd prog-head">${backCtl(`subject/${s.id}`)}<div><h1>${tt(s.name)}</h1></div></div>
   ${hero}
   <div class="second one">
   <section class="sect srows lead">
