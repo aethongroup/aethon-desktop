@@ -2944,6 +2944,38 @@ jobs:
           # gate-exit.sh so this and the three other deploy paths cannot each invent their own.
           bash tools/release/gate-exit.sh "the deployment's /versions/ read-back" "$RB" /tmp/readback-versions.txt
 
+      - name: The explainer refuses a planted failure before it grades a real one
+        # A GUARD NOBODY HAS WATCHED REFUSE IS A GUARD TAKEN ON FAITH. Measured 2027-01-01: gate-exit.sh
+        # had been in this path for weeks and had never been seen to fail - it passed every gate it
+        # graded, so nobody could say whether a real refusal would carry its finding or print a colour.
+        # The read-back it grades does fail, and when it did (2026-12-31, run 52891627146) the
+        # annotation stopped at "FAIL: 1 of 353 compared file(s) do not hold:" and the file list, which
+        # was the whole finding, never left the log.
+        # So this plants one on every run: a synthetic log in the shape the read-back writes, graded by
+        # the same script, and the step fails if the explainer passes it or refuses it without naming
+        # the file. No network, no dependency on anything this run deployed.
+        shell: bash
+        run: |
+          set -uo pipefail
+          bash tools/release/gate-exit.sh --self-test
+          T=$(mktemp -d)
+          printf 'selection: planted\nFAIL: 1 of 3 compared file(s) do not hold:\n  planted.html  served sha256 aaaa where the reference carries bbbb\n' > "$T/planted.log"
+          rc=0
+          out=$(bash tools/release/gate-exit.sh "planted read-back" 1 "$T/planted.log" 2>&1) || rc=$?
+          if [ "$rc" != "1" ]; then
+            echo "FAIL: the planted failure was graded $rc, not 1 - the explainer is not refusing a gate that failed"
+            printf '%s\n' "$out" | sed 's/^/  /'
+            exit 1
+          fi
+          case "$out" in
+            *planted.html*)
+              echo "the explainer refused the planted failure and carried the file it names" ;;
+            *)
+              echo "FAIL: the explainer refused the planted failure but the file it named never reached the annotation - a real refusal would name nothing either"
+              printf '%s\n' "$out" | sed 's/^/  /'
+              exit 1 ;;
+          esac
+
       - name: The host serves the bytes this run built
         timeout-minutes: 12
         # THE BIGGEST PUBLISHER IN THIS FLEET NEVER ASKED THE HOST WHAT IT SERVED. Everything above proves the
