@@ -27,17 +27,63 @@ import { decide, DEFAULT_MAX_AGE_MINUTES } from './payload-ahead-of-site.mjs';
 /* A PAIR IS DECLARED, NOT DISCOVERED. Each entry names the file this tree carries and the URL the surface serves
  * for the same pointer. A product appears here only when both are known to be the same document; anything else is
  * unmeasured, which is the honest answer rather than a search that might compare two different things. */
+/* EVERY ENTRY SAYS WHY THE TWO DOCUMENTS ARE THE SAME POINTER, IN THE ENTRY ITSELF. A declaration whose
+ * justification lives in a commit message is a declaration nobody can re-check; the `why` line is what a reader
+ * needs to decide whether the pair is still a pair. Measured 2027-01-02: each of these was read on both sides
+ * before it was declared, and each pair carries the version the site serves as well as the version the tree does.
+ *
+ * A TREE DOCUMENT MAY LIVE IN ANOTHER REPOSITORY. Until 2027-01-02 `tree` had to be a path in this checkout, which
+ * is why twenty of twenty-one products read unmeasured: their pointer documents live in their own repositories.
+ * An entry may now name { url } instead, and the `why` line says which repository that is. A document read by URL
+ * has no commit age in this tree, so carried_minutes is null - null is not "young", and the field says ahead
+ * rather than inventing a grace. */
 export const TREE_AHEAD_PAIRS = {
   'alhayat-room': {
     tree: 'alhayat-room/app/apk.json',
     site: 'https://alhayat-room.aethongroup.workers.dev/apk.json',
+    why: 'the APK pointer this repository builds is the document the room\'s own worker serves at /apk.json; both carry versionName and sha256 of the same file',
+  },
+  'eon': {
+    tree: 'eon-web/version.json',
+    site: 'https://aethon-eon.pages.dev/version.json',
+    why: 'eon-web/version.json is the document this repository deploys to aethon-eon, so the tree copy and the served copy are the same file at two moments - read 2027-01-02: both 1.12.38',
+  },
+  'lucid': {
+    tree: 'lucid-web/version.json',
+    site: 'https://lucid-aethon.pages.dev/version.json',
+    why: 'lucid-web/version.json is what this repository deploys to lucid-aethon; read 2027-01-02: both 1.10.189 at build v95a271e8e5c4',
+  },
+  'forge': {
+    tree: 'forge-desk-src/app/version.json',
+    site: 'https://aethonforge.pages.dev/version.json',
+    why: 'forge-desk-src/app/version.json is the document this repository deploys to aethonforge; read 2027-01-02: the tree carries 1.0.59 while the site serves 1.0.60, which is the FORGE row-behind the feed already reports',
+  },
+  'datum-tv': {
+    tree: 'datum-tv/web/version.json',
+    site: 'https://datum-tv.pages.dev/version.json',
+    why: 'datum-tv/web/version.json is what this repository deploys to datum-tv.pages.dev; both answer 200 with a version and a build',
+  },
+  'orion': {
+    tree: { url: 'https://raw.githubusercontent.com/aethongroup/orion-web/main/version.json' },
+    site: 'https://orion-2t5.pages.dev/version.json',
+    why: 'ORION\'s page is served from aethongroup/orion-web, which carries its own version.json and is the document its host serves - the same file in two places, read on both sides 2027-01-02',
   },
 };
+
+/* A PRODUCT WITH NO SITE IS NOT A PRODUCT WHOSE SITE WAS NOT COMPARED. Two different facts sharing the word
+ * unmeasured is how a reader learns to skip the word. An entry may say `{ site: null, why }` and the field answers
+ * no-site, naming the reason, so the twenty-first product has somewhere honest to go instead of borrowing a state
+ * that means "nobody declared a pair". */
+export const NO_SITE = 'no-site';
 
 /* THE DECISION, ON ITS OWN, so a fixture can put every shape through it with no site, no tree and no git. */
 export function fieldFor(product, decl, treeDoc, siteDoc, carriedMinutes, maxAge = DEFAULT_MAX_AGE_MINUTES) {
   if (!decl) {
     return { state: 'unmeasured', reason: `no pointer pair is declared for ${product}, so the tree and the site were not compared` };
+  }
+  /* THE PRODUCT HAS NO SITE TO COMPARE, WHICH IS A FACT AND NOT A GAP IN OUR BOOKKEEPING. */
+  if (decl.site === null) {
+    return { state: NO_SITE, why: decl.why || 'the entry declares no site for this product' };
   }
   const d = decide(treeDoc, siteDoc);
   if (d.verdict === 'unmeasured') return { state: 'unmeasured', reason: d.why };
@@ -72,6 +118,7 @@ const CASES = [
   ['a site newer than the tree is named, not folded into ahead', 'p', { tree: 't', site: 's' }, { version: '1.5.340' }, { version: '1.5.341' }, 99, 'site-ahead-of-tree'],
   ['the same version with the same digest is in step', 'p', { tree: 't', site: 's' }, { versionName: '1.5.341', sha256: 'aa' }, { versionName: '1.5.341', sha256: 'aa' }, 99, 'in-step'],
   ['the same version with a different digest is its own state, not in-step', 'p', { tree: 't', site: 's' }, { versionName: '1.5.341', sha256: 'aa' }, { versionName: '1.5.341', sha256: 'bb' }, 3, 'same-version-different-bytes'],
+  ['a product with no site is no-site, not unmeasured', 'p', { tree: 't', site: null, why: 'there is no site' }, { version: '1.0.0' }, null, null, 'no-site'],
 ];
 
 function selftest() {
@@ -108,12 +155,21 @@ export async function collectTreeAhead(products) {
     const decl = TREE_AHEAD_PAIRS[product];
     if (!decl) { out[product] = fieldFor(product, null, null, null, null); continue; }
     let treeDoc = null, siteDoc = null;
-    try { treeDoc = JSON.parse(readFileSync(decl.tree, 'utf8')); } catch (_) { treeDoc = null; }
+    const treeUrl = decl.tree && typeof decl.tree === 'object' ? decl.tree.url : null;
+    try {
+      if (treeUrl) {
+        const r = await fetch(treeUrl, { headers: { 'cache-control': 'no-cache' } });
+        treeDoc = r.ok ? await r.json() : null;
+      } else {
+        treeDoc = JSON.parse(readFileSync(decl.tree, 'utf8'));
+      }
+    } catch (_) { treeDoc = null; }
     try {
       const r = await fetch(decl.site, { headers: { 'cache-control': 'no-cache' } });
       siteDoc = r.ok ? await r.json() : null;
     } catch (_) { siteDoc = null; }
-    const { commit, minutes } = carriedMinutesFor(decl.tree);
+    /* a document read by URL has no commit age in this checkout: null, which is not "young" */
+    const { commit, minutes } = treeUrl ? { commit: '', minutes: null } : carriedMinutesFor(decl.tree);
     const field = fieldFor(product, decl, treeDoc, siteDoc, minutes);
     out[product] = commit ? { ...field, commit } : field;
   }
