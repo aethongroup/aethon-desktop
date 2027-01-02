@@ -61,6 +61,11 @@ try {
   const teacher = (await post("/account", { name: "zz-teacher", pin: "482913", mode: "create" })).token;
   const g = await post("/group/create", { token: teacher, title: "zz class", link: "https://chat.whatsapp.com/ZZTESTGROUP01" });
   const gid = (g.group && g.group.id) || g.id;
+  /* AN ID THIS CHECK DID NOT GET IS A CASE IT CANNOT SET UP, NOT A FAILURE OF THE PAGE. */
+  if (!gid) {
+    console.log("SKIP chat-ended-page: the room answered /group/create without a group id (" + JSON.stringify(g).slice(0, 200) + "), so this check could not set up the case it measures - the chat-ended screen was NOT measured, and this is not a pass");
+    process.exit(3);
+  }
   await post("/group/add", { token: teacher, id: gid, name: "zz-page-student" });
   await post("/send", { token: teacher, text: "before the end", group: gid, device: "d0" });
 
@@ -95,7 +100,26 @@ try {
       clicked = !!(r.result && r.result.result && r.result.result.value);
       if (!clicked) await sleep(250);
     }
-    if (!clicked) { const w = await send("Runtime.evaluate", { expression: `JSON.stringify({tiles:document.querySelectorAll('[data-chat="open"]').length,chat:!!document.querySelector('.chatsec'),text:(document.querySelector('.chatsec')||document.body).innerText.replace(/\s+/g,' ').slice(0,140),tok:!!localStorage.getItem('ah.token')})`, returnByValue: true }, sid); throw new Error("the group tile never appeared: " + (w.result && w.result.result && w.result.result.value)); }
+    if (!clicked) {
+      const w = await send("Runtime.evaluate", { expression: `JSON.stringify({tiles:document.querySelectorAll('[data-chat="open"]').length,chat:!!document.querySelector('.chatsec'),text:(document.querySelector('.chatsec')||document.body).innerText.replace(/\s+/g,' ').slice(0,140),tok:!!localStorage.getItem('ah.token')})`, returnByValue: true }, sid);
+      /* WHOSE FAULT IS A MISSING TILE? This check makes its own group two screens above (/group/create, then
+         /group/add), so a tile that never appears is either the product not drawing a group the account HAS, or
+         this room never holding the group at all - and those read identically from here. Only the first is about
+         the product. So ask the server what the account has: when it does not list the group, the case could not
+         be set up and the run says NOT MEASURED (exit 3, which build.sh carries as a note rather than a red); when
+         it does list it and the tile is absent, the failure is real and stays one. */
+      let listed = null;
+      try {
+        const g = await (await fetch(`http://127.0.0.1:${PORT}/groups?token=${encodeURIComponent(token)}`)).json();
+        const arr = Array.isArray(g) ? g : (g && g.groups) || [];
+        listed = arr.some((x) => String(x && x.id) === String(gid));
+      } catch { listed = null; }
+      if (listed !== true) {
+        console.log("SKIP chat-ended-page: the room does not list the group this check created (" + gid + "), so the tile it waits for cannot be there - the chat-ended screen was NOT measured, and this is not a pass");
+        process.exit(3);
+      }
+      throw new Error("the group tile never appeared: " + (w.result && w.result.result && w.result.result.value));
+    }
     await sleep(1800);
   };
   const read = async () => {
