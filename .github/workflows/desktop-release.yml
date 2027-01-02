@@ -95,6 +95,11 @@ on:
         type: string
       shell_kind:
         description: 'Which identity the packages record, for the site comparison. Empty keeps the existing rule for the product. content-id compares the page meta build (the 12-hex id in every app.asar) and ignores a display stamp in version.json.'
+      page_stamp_from:
+        description: 'A file carrying PINNED_STAMP (the product''s fetcher). When set, the page this cut fetched is compared to that stamp instead of to the site''s version.json, because on some hosts version.json belongs to another surface and cannot say what page is served. A page that carries no stamp is still refused.'
+        required: false
+        default: ''
+        type: string
         required: false
         default: ''
         type: string
@@ -590,7 +595,18 @@ jobs:
           # 403: Forbidden" to urllib - so a script that fetched its own input reported COULD-NOT-RUN on a
           # healthy site and turned the windows leg red beside the linux one (run 51617263380).
           VJSON=""
-          if [ -n "${SITE:-}" ]; then
+          STAMP_EXPECTED=""
+          if [ -n "${{ inputs.page_stamp_from }}" ]; then
+            # THE PIN IS THE AUTHORITY WHEN THE HOST'S version.json IS ANOTHER SURFACE'S DOCUMENT.
+            # alhayat-789.pages.dev answers its Android updater's version.json (versionCode, versionName,
+            # pageStamp, and no version), so the version comparison refused all three legs of the 2.6.27
+            # cut with "names no version". The page's own <meta name="build"> against the pin is the check
+            # that can be made there, and it is stricter where it matters: a page that has lost its stamp
+            # is refused by name, not excused.
+            STAMP_EXPECTED=$(grep -m1 -oE "^PINNED_STAMP *= *'[^']+'" "${{ inputs.page_stamp_from }}" | sed "s/.*'\([^']*\)'/\1/")
+            [ -n "$STAMP_EXPECTED" ] || { echo "FAIL: page_stamp_from names ${{ inputs.page_stamp_from }} but no PINNED_STAMP could be read from it, so the page this cut fetched cannot be compared with the stamp it was pinned to"; exit 1; }
+            echo "page identity: comparing the fetched page's own stamp with the pin $STAMP_EXPECTED (version.json is not read for this product)"
+          elif [ -n "${SITE:-}" ]; then
             VJSON=$(mktemp)
             if ! curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null; then
               echo "COULD-NOT-RUN: $SITE/version.json could not be read, so whether the page this cut fetched is the page the site names now was not measured (exit 3)."
@@ -608,7 +624,7 @@ jobs:
           attempt=0
           while :; do
             attempt=$((attempt + 1))
-            out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" 2>&1) || rc=$?
+            out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" --stamp-expected "${STAMP_EXPECTED:-}" 2>&1) || rc=$?
             printf 'attempt %s: %s\n' "$attempt" "$(printf '%s' "$out" | head -1)"
             [ "$rc" = 0 ] && break
             if [ "$attempt" -ge 3 ]; then printf '%s\n' "$out"; echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
@@ -1239,7 +1255,18 @@ jobs:
           # 403: Forbidden" to urllib - so a script that fetched its own input reported COULD-NOT-RUN on a
           # healthy site and turned the windows leg red beside the linux one (run 51617263380).
           VJSON=""
-          if [ -n "${SITE:-}" ]; then
+          STAMP_EXPECTED=""
+          if [ -n "${{ inputs.page_stamp_from }}" ]; then
+            # THE PIN IS THE AUTHORITY WHEN THE HOST'S version.json IS ANOTHER SURFACE'S DOCUMENT.
+            # alhayat-789.pages.dev answers its Android updater's version.json (versionCode, versionName,
+            # pageStamp, and no version), so the version comparison refused all three legs of the 2.6.27
+            # cut with "names no version". The page's own <meta name="build"> against the pin is the check
+            # that can be made there, and it is stricter where it matters: a page that has lost its stamp
+            # is refused by name, not excused.
+            STAMP_EXPECTED=$(grep -m1 -oE "^PINNED_STAMP *= *'[^']+'" "${{ inputs.page_stamp_from }}" | sed "s/.*'\([^']*\)'/\1/")
+            [ -n "$STAMP_EXPECTED" ] || { echo "FAIL: page_stamp_from names ${{ inputs.page_stamp_from }} but no PINNED_STAMP could be read from it, so the page this cut fetched cannot be compared with the stamp it was pinned to"; exit 1; }
+            echo "page identity: comparing the fetched page's own stamp with the pin $STAMP_EXPECTED (version.json is not read for this product)"
+          elif [ -n "${SITE:-}" ]; then
             VJSON=$(mktemp)
             if ! curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null; then
               echo "COULD-NOT-RUN: $SITE/version.json could not be read, so whether the page this cut fetched is the page the site names now was not measured (exit 3)."
@@ -1257,7 +1284,7 @@ jobs:
           attempt=0
           while :; do
             attempt=$((attempt + 1))
-            out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" 2>&1) || rc=$?
+            out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" --stamp-expected "${STAMP_EXPECTED:-}" 2>&1) || rc=$?
             printf 'attempt %s: %s\n' "$attempt" "$(printf '%s' "$out" | head -1)"
             [ "$rc" = 0 ] && break
             if [ "$attempt" -ge 3 ]; then printf '%s\n' "$out"; echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
@@ -1910,7 +1937,18 @@ jobs:
           # 403: Forbidden" to urllib - so a script that fetched its own input reported COULD-NOT-RUN on a
           # healthy site and turned the windows leg red beside the linux one (run 51617263380).
           VJSON=""
-          if [ -n "${SITE:-}" ]; then
+          STAMP_EXPECTED=""
+          if [ -n "${{ inputs.page_stamp_from }}" ]; then
+            # THE PIN IS THE AUTHORITY WHEN THE HOST'S version.json IS ANOTHER SURFACE'S DOCUMENT.
+            # alhayat-789.pages.dev answers its Android updater's version.json (versionCode, versionName,
+            # pageStamp, and no version), so the version comparison refused all three legs of the 2.6.27
+            # cut with "names no version". The page's own <meta name="build"> against the pin is the check
+            # that can be made there, and it is stricter where it matters: a page that has lost its stamp
+            # is refused by name, not excused.
+            STAMP_EXPECTED=$(grep -m1 -oE "^PINNED_STAMP *= *'[^']+'" "${{ inputs.page_stamp_from }}" | sed "s/.*'\([^']*\)'/\1/")
+            [ -n "$STAMP_EXPECTED" ] || { echo "FAIL: page_stamp_from names ${{ inputs.page_stamp_from }} but no PINNED_STAMP could be read from it, so the page this cut fetched cannot be compared with the stamp it was pinned to"; exit 1; }
+            echo "page identity: comparing the fetched page's own stamp with the pin $STAMP_EXPECTED (version.json is not read for this product)"
+          elif [ -n "${SITE:-}" ]; then
             VJSON=$(mktemp)
             if ! curl -fsS -H 'cache-control: no-cache' --max-time 30 "$SITE/version.json" -o "$VJSON" 2>/dev/null; then
               echo "COULD-NOT-RUN: $SITE/version.json could not be read, so whether the page this cut fetched is the page the site names now was not measured (exit 3)."
@@ -1928,7 +1966,7 @@ jobs:
           attempt=0
           while :; do
             attempt=$((attempt + 1))
-            out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" 2>&1) || rc=$?
+            out=$(python3 "$GITHUB_WORKSPACE/tools/release/page-vs-site.py" --page work/renderer/index.html --site "${SITE:-}" --kind "${SHELL_KIND:-}" --version-json "${VJSON}" --stamp-expected "${STAMP_EXPECTED:-}" 2>&1) || rc=$?
             printf 'attempt %s: %s\n' "$attempt" "$(printf '%s' "$out" | head -1)"
             [ "$rc" = 0 ] && break
             if [ "$attempt" -ge 3 ]; then printf '%s\n' "$out"; echo "::error::$(printf '%s' "$out" | head -1)"; exit "$rc"; fi
