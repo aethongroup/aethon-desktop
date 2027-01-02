@@ -45,6 +45,11 @@ on:
         required: false
         default: ''
         type: string
+      frames:
+        description: 'Set to "send" to upload the directions walk''s eleven frames for the owner to look at. Anything else uploads nothing: the frames are not published by default, because this repository is public and they show the library.'
+        required: false
+        default: ''
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -221,6 +226,20 @@ jobs:
           esac
           echo "this run measured $ASSET sha256 $SHA; gate=$GATE_OUTCOME pages=$PAGES_OUTCOME -> exit $CODE"
           bash tools/release/record-device-gate.sh "$TAG" "$ASSET" "$SHA" "$CODE" "$GITHUB_RUN_ID"
+
+      # THE ELEVEN FRAMES, ONLY WHEN THE OWNER ASKS FOR THEM. Whether a direction's home is right is a picture
+      # a person looks at, so the frames have to reach that person - and this repository is public, so they do
+      # not travel by default. This is the one path: dispatched with frames=send, and deleted once they have
+      # been handed over. Anything else uploads nothing at all.
+      - name: The eleven directions' frames, because this run was asked for them
+        if: ${{ always() && inputs.frames == 'send' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-frames-${{ github.run_id }}
+          path: |
+            ev/direction-*.png
+          if-no-files-found: ignore
+          retention-days: 1
 
       - name: Say what was captured
         if: always()
