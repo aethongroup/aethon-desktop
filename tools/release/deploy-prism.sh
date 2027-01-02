@@ -1117,7 +1117,15 @@ START=$(date -u +%s)
 # The release checks the tree out at the commit that deployed these bytes: the build id is a hash of
 # the tree, so cutting the release from a later main stamps a different id and the build step refuses
 # it. This script deploys from a checkout, so its own HEAD is that commit.
-SC="$(git rev-parse HEAD 2>/dev/null || true)"
+# TAKEN ONCE, FROM THE COMMIT THIS JOB CHECKED OUT, AND PROVED FETCHABLE BEFORE ANYTHING IS SENT. This used to be
+# `git rev-parse HEAD` read HERE, hundreds of lines after tools/ci/commit-record.sh had committed the deployment
+# record into this same working tree - so it named the record commit (cd8aea34 in run 53183888697) rather than the
+# commit whose bytes were deployed (2a2242b3). The record commit lives on refs/records/<surface>, not on a branch,
+# so prism-web-release could not fetch it and answered 422: the site went live with no file behind it. The value is
+# now captured once by tools/release/dispatch-sha.sh, which also asks the repository whether it can hand the commit
+# back - the question the release will ask - instead of asking the local clone, where a commit made minutes ago
+# always passes.
+SC="$(bash tools/release/dispatch-sha.sh)" || { echo "FAIL: this deploy cannot name a commit the repository can hand back, so the release would have no tree to cut. Nothing was dispatched."; exit 1; }
 test -n "$SC" || { echo "FAIL: this deploy cannot name the commit it is deploying, so the release would have no tree to cut"; exit 1; }
 # WHAT THIS IS ABOUT TO SEND, AND WHERE IT CAME FROM. Measured 2026-12-29 in prism-web-deploy run 52413652231:
 # the job was checked out at 4c8061a0 ("Note: switching to '4c8061a0...'" at 00:04:18, and its own HEAD_SHA line
@@ -1133,17 +1141,12 @@ printf '  pwd=%s\n' "$PWD"
 printf '  git rev-parse HEAD=%s\n' "$(git rev-parse HEAD 2>/dev/null || echo 'not a repository here')"
 printf '  GITHUB_SHA=%s GITHUB_REF=%s GITHUB_HEAD_REF=%s GITHUB_WORKSPACE=%s\n' \
   "${GITHUB_SHA:-<unset>}" "${GITHUB_REF:-<unset>}" "${GITHUB_HEAD_REF:-<unset>}" "${GITHUB_WORKSPACE:-<unset>}"
-if git cat-file -e "${SC}^{commit}" 2>/dev/null; then
-  printf '  the sha being sent is a commit in this clone\n'
-else
-  # A COMMIT THAT IS NOT REACHABLE IS NOT A REF, AND THIS SCRIPT SHOULD NOT HAND ONE TO A RELEASE. Measured
-  # 2026-12-29: prism-web-deploy run 52413652231 dispatched prism-web-release run 52414905283 with a sha that
-  # is in neither repository, and the failure surfaced two minutes later in the release's own checkout as
-  # "fatal: remote error: upload-pack: not our ref ..." - a different run, a different log, and no sentence
-  # saying which sha or which clone could not serve it. Refused here instead, by name, before anything is sent.
-  printf 'FAIL: this deploy is about to send %s as source_commit, and %s is not a commit in this clone (%s), so prism-web-release would be asked to check out a tree this repository cannot serve. Nothing was dispatched.\n' "$SC" "$SC" "$PWD"
-  exit 1
-fi
+printf '  the sha being sent is a commit the repository handed back when this script asked for it\n'
+# THE GUARD THAT USED TO SIT HERE ASKED THE WRONG PARTY. It ran `git cat-file -e "${SC}^{commit}"` in this clone,
+# and a commit made minutes ago by commit-record.sh always passes that - which is how run 53183888697 sent
+# cd8aea34. dispatch-sha.sh asks the repository instead, with the same fetch the release makes, so a commit that
+# cannot be handed back is refused there, by name, before this line is reached. Nothing is re-checked here: one
+# question, asked once, at the only place the value is taken.
 gh workflow run prism-web-release.yml --repo "$REPO" -f build="$B" -f source_commit="$SC" \
   || { echo "FAIL: could not dispatch the web release workflow for $B"; exit 1; }
 ID=""
