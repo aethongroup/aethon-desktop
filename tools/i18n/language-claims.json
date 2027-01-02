@@ -68,9 +68,11 @@
    ],
    "pack_dirs": [
     "forge/public/i18n",
-    "forge/public/i18n/apps"
+    "forge/public/i18n/apps",
+    "forge-desk-src/app/i18n",
+    "forge-desk-src/app/i18n/apps"
    ],
-   "note": "the desk tree is a wrapper that loads the served site and carries no packs; the packs are in aethongroup/forge at public/i18n (98 dictionaries) and public/i18n/apps (97)",
+   "note": "the packs are in aethongroup/forge at public/i18n (98 dictionaries) and public/i18n/apps (97), and that repository is private, so this tree could count none of them: measured 2027-01-02 the desk copy carried no i18n directory at all while the host served 98 packs, which is why FORGE read as a product with no languages. A byte-for-byte mirror of both sets is staged at forge-desk-src/app/i18n so the count is read rather than declared. aethongroup/forge stays the source of truth: the mirror is fetched from the host the deploy publishes, never edited here, and pack-meta reads it as 194 packs of machine text with 0 read by a person.",
    "clone": {
     "repo": "aethongroup/forge",
     "path": "forge"
