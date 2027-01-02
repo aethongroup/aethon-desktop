@@ -133,8 +133,23 @@ PER_LINE_ALL = ('reactivecircus/android-emulator-runner',)
 PER_LINE_PIPEFAIL_ONLY = ('./.github/actions/android-emu',)
 PIPEFAIL_OPT = re.compile(r'set[ \t]+-[a-z]*o[ \t]+pipefail|set[ \t]+-[a-z]*[eu][a-z]*o[ \t]+pipefail')
 
-# A pipeline that ends in a counter always prints something: 0 when the read found nothing.
-COUNTER = re.compile(r'\|\s*(?:wc\s+-[lw]|grep\s+-[a-zA-Z]*c\b)')
+# A pipeline that ends in a counter always prints something: 0 when the read found nothing. wc -c and wc -m
+# are the same fact as wc -l - a byte or character count of nothing is 0, not an empty string - and wc -c is
+# usually spelled with a redirect rather than a pipe (`wc -c < /tmp/dl-part.bin`), so the pipe is optional.
+COUNTER = re.compile(r'(?:^\s*|\|\s*)(?:wc\s+-[lwmc](?:\s+<)?|grep\s+-[a-zA-Z]*c\b)')
+
+# NUMERIC COMPARISONS ARE NOT DECIDED BY AN EMPTY READ, THEY FAIL. `[ "" -ge 5 ]` writes "integer expression
+# expected" and returns 2, so the branch is not taken and the step cannot go green on nothing. Only a STRING
+# comparison can be decided by two empty reads, which is the whole of rule 1's subject. Flagging the numeric
+# ones asked for guards that would have changed nothing, and a rule that asks for nothing gets ignored.
+NUMERIC_OPS = ('-eq', '-ne', '-gt', '-ge', '-lt', '-le')
+
+
+def _numeric_op(line):
+    for op in NUMERIC_OPS:
+        if re.search(r'(?:^|[\s\[(])' + re.escape(op) + r'(?:[\s\])]|$)', line):
+            return True
+    return False
 GREP_C = re.compile(r'^\s*"?\$\(\s*grep\s+-[a-zA-Z]*c\b')
 
 
@@ -360,6 +375,8 @@ def findings(paths):
                     asserted.add(_norm(m.group('operand')))
                     continue
                 if '$(' not in line:
+                    continue
+                if _numeric_op(line):
                     continue
                 got = operands(line)
                 if not got:
