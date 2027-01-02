@@ -302,7 +302,11 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
       const engineEntry = ex.some((e) => e && e.from === 'engine' && e.to === 'engine');
       if (!engineEntry) bad('a single-file engine is listed in extraResources, so electron-builder ships resources/engine', JSON.stringify(ex));
       else pass('a single-file engine is listed in extraResources');
-      if (ex.some((e) => e && e.from === 'page')) bad('a single-file engine does not claim a page directory it does not ship', JSON.stringify(ex));
+      const pageEntry = ex.some((e) => e && e.from === 'page' && e.to === 'page');
+      if (!pageEntry) bad('a single-file engine ships the page its server resolves as ../page, so resources/page exists', JSON.stringify(ex));
+      else pass('a single-file engine ships the page its server resolves as ../page');
+      if (!existsSync(join(d, 'out', 'page', 'index.html'))) bad('the page lands at out/page/index.html', 'missing');
+      else pass('the page lands at out/page/index.html');
       if (!existsSync(join(d, 'out', 'engine', 'page-server.js'))) bad('the engine file lands at out/engine/page-server.js', 'missing');
       else pass('the engine file lands at out/engine/page-server.js');
     }
@@ -1045,9 +1049,12 @@ if (ENGINE_DIR || ENGINE_FILE) {
   // fleet-wide one: no other caller declares engine_file.
   const pkgObj = JSON.parse(pkgFinal);
   pkgObj.build = pkgObj.build || {};
-  pkgObj.build.extraResources = ENGINE_DIR
-    ? [{ from: 'engine', to: 'engine' }, { from: 'page', to: 'page' }]
-    : [{ from: 'engine', to: 'engine' }];
+  // BOTH SHAPES SHIP BOTH DIRECTORIES. The first version of this fix gave a single-file engine only
+  // {from: engine} and the 2.6.27 linux leg then said "it installed but never started its engine": the file was
+  // in the package, and page-server.js resolves its page as ../page from resources/engine, which is
+  // resources/page - a directory that was not shipped, so it threw at load and the window opened around nothing.
+  // A page server without its page is the same defect one layer along.
+  pkgObj.build.extraResources = [{ from: 'engine', to: 'engine' }, { from: 'page', to: 'page' }];
   pkgFinal = JSON.stringify(pkgObj, null, 1);
 }
 writeFileSync(join(out, 'package.json'), pkgFinal);
