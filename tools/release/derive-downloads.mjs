@@ -2665,6 +2665,7 @@ if (process.argv.includes('--self-test')) {
       [true, true, false, 'https://github.com/aethongroup/aethon-desktop/releases/tag/ferry-v0.1.21']);
   }
   unblockCases();
+  declaredPlatformCases();
   repoShapeCases();
   /* A SELF-TEST THAT PRINTS FAIL AND EXITS 0 IS NOT A CHECK. This block collected `failures` and then exited 0
      regardless, so every case below the first failing one still ran and the process still reported success -
@@ -2951,6 +2952,9 @@ const UNLISTED = new Set(
   JSON.parse(readFileSync(new URL('./unlisted-products.json', import.meta.url), 'utf8'))
     .products.map((e) => String(e.product)),
 );
+/* WHICH PLATFORMS EACH PRODUCT DECLARES. Policy only - which platforms a product ships on; versions are measured, never
+   typed here. The feed row's declared_platforms block is built from this and the rows the generation found. */
+const PLATFORM_POLICY = JSON.parse(readFileSync(new URL('./platforms.policy.json', import.meta.url), 'utf8'));
 const HIDDEN_NOTE = {
   'cortex-full': 'Reads your notifications, which is why some countries block installing it from a browser. The plain CORTEX installs everywhere.'
 };
@@ -3229,6 +3233,57 @@ function repoShapeCases() {
   for (const [name, ok] of pass) console.log(`${ok ? 'PASS' : 'FAIL'}: ${name}`);
   if (bad.length) { console.error(`repo shape: ${bad.length}/${pass.length} case(s) failed`); process.exit(1); }
   console.log(`repo shape: ${pass.length}/${pass.length} cases passed`);
+}
+
+
+/* WHAT THE ROW SAYS WHEN THE PRODUCT IS NOT WHOLE. Three cases, one per way a product can disagree with itself, plus the
+   silence a whole product keeps. The first is ferry on 2027-01-02: mac and mac-intel declared, no version for either. */
+function declaredPlatformCases() {
+  const pass = [];
+  const check = (name, cond) => pass.push([name, !!cond]);
+  const ferry = declaredPlatformsSummary(['windows', 'linux', 'mac', 'mac-intel', 'android'],
+    { windows: { version: '0.1.26' }, linux: { version: '0.1.26' } });
+  check('a declared platform with no version at all is MISSING, not behind',
+        ferry && JSON.stringify(ferry.missing) === JSON.stringify(['mac', 'mac-intel', 'android']));
+  check('and the platforms it does carry are not called behind when they agree',
+        ferry && ferry.behind.length === 0 && ferry.newest === '0.1.26');
+  const lucid = declaredPlatformsSummary(['windows', 'linux', 'mac', 'android'],
+    { windows: { version: '1.10.189' }, linux: { version: '1.10.189' }, mac: { version: '1.10.188' } });
+  check('a platform behind the product newest is named with both numbers',
+        lucid && lucid.behind.length === 1 && lucid.behind[0].platform === 'mac'
+        && lucid.behind[0].version === '1.10.188' && lucid.behind[0].newest === '1.10.189');
+  check('and the absent platform is still called missing, not behind',
+        lucid && JSON.stringify(lucid.missing) === JSON.stringify(['android']));
+  check('a whole product has nothing to say, so the block is absent',
+        declaredPlatformsSummary(['windows', 'linux'], { windows: { version: '1.0.0' }, linux: { version: '1.0.0' } }) === null);
+  check('a product the policy does not declare has nothing to say either',
+        declaredPlatformsSummary([], { windows: { version: '1.0.0' } }) === null);
+  check('versions compare as versions, so 1.10.10 is not behind 1.10.9',
+        (() => { const r = declaredPlatformsSummary(['a', 'b'], { a: { version: '1.10.9' }, b: { version: '1.10.10' } });
+                 return r && r.behind.length === 1 && r.behind[0].platform === 'a' && r.newest === '1.10.10'; })());
+  const wired = attachDeclaredPlatforms({
+    ferry: { platforms: { windows: { version: '0.1.26' }, linux: { version: '0.1.26' } } },
+    whole: { platforms: { windows: { version: '1.0.0' }, linux: { version: '1.0.0' } } },
+    unlisted: { platforms: { windows: { version: '9.9.9' } } },
+  }, { products: { ferry: { platforms: ['windows', 'linux', 'mac', 'mac-intel', 'android'] },
+                   whole: { platforms: ['windows', 'linux'] } } });
+  check('the row carries the block when the product is not whole',
+        wired.ferry.declared_platforms && JSON.stringify(wired.ferry.declared_platforms.missing) === JSON.stringify(['mac', 'mac-intel', 'android']));
+  check('a whole product carries no block at all, not an empty one',
+        !Object.prototype.hasOwnProperty.call(wired.whole, 'declared_platforms'));
+  /* THE CALL, NOT ONLY THE FUNCTION. The three cases above drive the attach directly, so they would all pass in a
+     generator that computed the block and never wrote it into the document - the shape that makes a correct function
+     invisible. This is a shape check and it is labelled as one: it reads this file and requires the call site, because
+     the behavioural proof needs a live generation, which this file may not run by hand. The needle is assembled so the
+     assertion cannot match itself. */
+  check('the generator calls the attach, not only defines it',
+        readFileSync(fileURLToPath(import.meta.url), 'utf8').includes('attachDeclaredPlatforms(all, ' + 'PLATFORM_POLICY)'));
+  check('a product the policy does not declare carries no block',
+        !Object.prototype.hasOwnProperty.call(wired.unlisted, 'declared_platforms'));
+  const bad = pass.filter(([, ok]) => !ok);
+  for (const [name, ok] of pass) console.log(`${ok ? 'PASS' : 'FAIL'}: ${name}`);
+  if (bad.length) { console.error(`declared platforms: ${bad.length}/${pass.length} case(s) failed`); process.exit(1); }
+  console.log(`declared platforms: ${pass.length}/${pass.length} cases passed`);
 }
 
 function unblockCases() {
@@ -7214,6 +7269,70 @@ annotateRowsBehindProduct(all, parity, generated);
    claim" from its own release table - a second opinion that drifts - this writes the answer into the
    document both of them already read. A Worker that cannot find the field keeps its old behaviour
    instead of inventing a third rule. */
+
+/* WHAT A PRODUCT DECLARES AGAINST WHAT ITS OWN ROWS CARRY.
+ *
+ * The feed has always carried one row per platform, each with its own behind block against the SITE. That answers "is
+ * this download current with the page" and nothing else, so a product whose android is three versions ahead of its
+ * desktop, or whose mac was never published at all, read as a set of individually-correct rows. Measured 2027-01-02:
+ * lucid 1.10.189 on windows and linux against 1.10.188 on mac and 1.10.184 on android; the room 1.5.358 on android and
+ * the site against 1.5.354 on desktop and 1.5.278 on mac; ferry declaring mac and mac-intel with no version for either.
+ * Every row was right. The product was not, and nothing said so.
+ *
+ * So the row carries the comparison a reader actually needs: the platforms the product declares, the ones it carries, the
+ * ones it is MISSING (declared and never published - not behind, absent), and the ones that lag the product's own newest
+ * number. Silent when there is nothing to say, because a whole product with a "behind: []" block on every row is the noise
+ * that teaches a reader to skip the block that matters.
+ *
+ * Pure, so --self-test drives it with no network and no fixtures on disk.
+ */
+function declaredPlatformsSummary(declared, rows) {
+  const D = Array.isArray(declared) ? declared.filter(Boolean) : [];
+  if (!D.length) return null;
+  const R = rows || {};
+  const versionOf = (os) => (R[os] && typeof R[os].version === 'string' && R[os].version.trim() ? R[os].version.trim() : '');
+  const carried = D.filter((os) => versionOf(os));
+  const missing = D.filter((os) => !versionOf(os));
+  /* THE PRODUCT'S OWN NEWEST, compared the way versions are written rather than the way strings sort: 1.10.9 is older
+     than 1.10.10, and a plain string compare would call the second one behind. Numeric runs compare as numbers, text runs
+     as text, and a run one side does not have sorts last. */
+  const cmp = (a, b) => {
+    const pa = String(a).split(/(\d+)/).filter((x) => x !== '');
+    const pb = String(b).split(/(\d+)/).filter((x) => x !== '');
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const x = pa[i]; const y = pb[i];
+      if (x === undefined) return -1;
+      if (y === undefined) return 1;
+      const nx = /^\d+$/.test(x); const ny = /^\d+$/.test(y);
+      if (nx && ny) { const d = Number(x) - Number(y); if (d !== 0) return d < 0 ? -1 : 1; continue; }
+      if (x !== y) return x < y ? -1 : 1;
+    }
+    return 0;
+  };
+  const newest = carried.map(versionOf).sort(cmp).pop() || '';
+  const behind = carried
+    .filter((os) => versionOf(os) !== newest)
+    .map((os) => ({ platform: os, version: versionOf(os), newest }));
+  if (!missing.length && !behind.length) return null;
+  return { declared: D, carried, missing, newest, behind };
+}
+
+
+/* THE WIRING, AS A FUNCTION, SO THE ROW IS PROVABLE WITHOUT A GENERATION. A block that is computed correctly and never
+ * attached is the same defect as no block at all, and the only thing that would have caught it is a live generation -
+ * which is the one thing this file may not do by hand. So the attach is here, and --self-test drives it over a fixture
+ * product set. */
+function attachDeclaredPlatforms(all, policy) {
+  const products = (policy && policy.products) || {};
+  for (const p of Object.keys(all)) {
+    if (!all[p] || typeof all[p] !== 'object') continue;
+    const summary = declaredPlatformsSummary((products[p] || {}).platforms, all[p].platforms);
+    if (summary) all[p].declared_platforms = summary;
+    else delete all[p].declared_platforms;
+  }
+  return all;
+}
+
 for (const p of Object.keys(all)) {
   if (!all[p] || typeof all[p] !== 'object') continue;
   /* A PLATFORM THE FEED ITSELF MARKS UNAVAILABLE IS NOT A ROW THE PAGE SHOWS. everShipped() answers "did this
@@ -7228,6 +7347,10 @@ for (const p of Object.keys(all)) {
     (Boolean(resolved[p] && resolved[p][os] && resolved[p][os].ok) || everShipped(p, os))
     && !Object.prototype.hasOwnProperty.call(withheld, os));
 }
+/* AND WHAT THE PRODUCT DECLARES AGAINST WHAT IT CARRIES. The policy is the product's own list; the rows are what this
+   generation found. A product the policy does not declare keeps no block, so an undeclared product cannot look whole by
+   accident. */
+attachDeclaredPlatforms(all, PLATFORM_POLICY);
 
 /* THE BUILD-STATE REGISTRY IS READ ONCE HERE, NOT ONCE PER PAGE VIEW.
    Measured 2026-12-27: the account's Durable Objects daily free limit was reached at 16:36Z and every
