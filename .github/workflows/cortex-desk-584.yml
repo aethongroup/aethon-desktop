@@ -25,6 +25,10 @@ on:
         description: 'Optional: md5 of the CORTEX app.js this build must ship. Empty records whatever the live web is at build time.'
         required: false
         default: ''
+      payload:
+        description: 'The cortex-payload-v* release this package takes its web page from, named rather than found. A publishing build REFUSES without it: the payload is the page the other two containers carry, and a leg that rebuilds the site from its own commit packs a page the payload never held - measured 2027-01-02 on 5.162.47, where linux and mac recorded e864c77e0 and windows recorded d4960ed03 and the publish gate refused the release, correctly.'
+        required: false
+        default: ''
       publish:
         description: 'Attach this leg to the version draft and publish nothing. A PROVING RUN IS THE ONLY THING publish=false IS FOR: with it the leg uploads nothing at all, so a release cut for real needs publish=true on every leg, and a false here leaves the platform absent from the tag the gate reads (measured 2027-01-01 on cortex 5.162.45: four runs, and the missing platform was windows because of this input, not because anything failed).'
         required: false
@@ -158,7 +162,47 @@ jobs:
         with:
           name: cortex-site-tree
           path: cortex-site-tree
-      - name: Take the commit's CORTEX web (built from the committed tree) and record what was taken
+      - name: Take the page from the payload, so all three containers carry the same web
+        id: websrc
+        shell: bash
+        env:
+          PT: ${{ inputs.payload }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          # THE PAGE IS THE PAYLOAD'S, NOT THIS COMMIT'S. linux and mac already take their web from the payload
+          # release; this leg used to rebuild the site from the cortex-site-tree artifact and let mirror-live.mjs
+          # rewrite PAYLOAD-STAMP.json with the artifact's commit. Measured 2027-01-02 on 5.162.47: linux and mac
+          # wrote e864c77e0 into build-identity-*.json and windows wrote d4960ed03, and the publish gate refused the
+          # release with "the identity documents disagree about the commit these bytes were built from". Nothing on
+          # this leg was lying - it packed a different page. It now packs the payload's page, so the identities agree
+          # by construction rather than by agreement.
+          if [ -n "${PT:-}" ]; then
+            case "$PT" in
+              cortex-payload-v*) ;;
+              *) echo "FAIL: '$PT' is not a cortex-payload-v* tag, so it is not a CORTEX payload"; exit 1;;
+            esac
+            gh release download "$PT" --repo "$GITHUB_REPOSITORY" --pattern '*-web.tar.gz' -D /tmp/payloadweb --clobber \
+              || { echo "FAIL: $PT carries no -web.tar.gz, so the page this package would carry was not read"; exit 1; }
+            mkdir -p payload-web
+            tar -xzf /tmp/payloadweb/*-web.tar.gz -C payload-web
+            # The tarball holds the served tree at its root; accept a single wrapping directory if that is the shape.
+            if [ ! -f payload-web/version.json ] && [ "$(find payload-web -maxdepth 1 -type d | wc -l)" = "2" ]; then
+              only=$(find payload-web -maxdepth 1 -mindepth 1 -type d | head -1)
+              echo "payload web: the tarball wraps the tree in $only, using it"
+              mv "$only"/* payload-web/ 2>/dev/null || true
+            fi
+            test -f payload-web/version.json || { echo "FAIL: $PT's web tree carries no version.json, so the page it names cannot be read"; exit 1; }
+            echo "web source: $PT ($(node -p "require('./payload-web/version.json').build") version $(node -p "require('./payload-web/version.json').version"))"
+            echo "WEB_SRC=payload-web" >> "$GITHUB_ENV"
+          elif [ "${PUBLISH:-false}" = "true" ]; then
+            echo "FAIL: this is a publishing windows build and no payload was named, so it would pack a page rebuilt from its own commit instead of the page the payload carries. Pass -f payload=<cortex-payload-v...>; a proving run may omit it."
+            exit 1
+          else
+            echo "::warning::FINDING (proving run): no payload named, so this build packs the commit's own page and its identity will record this commit. It proves the leg; it is not a release build."
+            echo "WEB_SRC=cortex-site-tree" >> "$GITHUB_ENV"
+          fi
+      - name: Take the CORTEX web and record what was taken
         id: mirror
         shell: bash
         env:
@@ -187,9 +231,9 @@ jobs:
           # the commit being built. So the site tree is built from the commit (the build is deterministic: the
           # second-tree gate proves it) and the package is mirrored from that directory. Whether the live site
           # agrees is reported below as a finding and gates nothing.
-          node tools/release/mirror-live.mjs --from-dir cortex-site-tree --into cortex/desk-src/app \
+          node tools/release/mirror-live.mjs --from-dir "${WEB_SRC:-cortex-site-tree}" --into cortex/desk-src/app \
             --allow-extra aethon-auth.js,i18n-origin.json,PAYLOAD-STAMP.json 2>&1 | tee mirror.log
-          COMMITTED_BUILD=$(node -p "require('./cortex-site-tree/version.json').build")
+          COMMITTED_BUILD=$(node -p "require('./' + (process.env.WEB_SRC || 'cortex-site-tree') + '/version.json').build")
           LIVE_BUILD=$(curl -sS --max-time 20 https://cortex-datum.pages.dev/version.json 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).build||'')}catch(e){console.log('')}})" || true)
           if [ -z "$LIVE_BUILD" ]; then echo "::warning::FINDING (does not gate this build): the live site's build could not be read, so live-versus-committed was not compared"
           elif [ "$LIVE_BUILD" != "$COMMITTED_BUILD" ]; then echo "::warning::FINDING (does not gate this build): the live site serves $LIVE_BUILD and this commit builds $COMMITTED_BUILD, so the app packages a web that is not what the site serves right now"

@@ -422,12 +422,18 @@ if want_leg windows || want_leg linux || want_leg mac; then
   [ "$tv" = "$VERSION" ] || die "the tree on main is at desk version $tv, not $VERSION. The windows leg takes its version from that file, not from this chain, so it would attach $VERSION's windows asset to cortex-desktop-v$tv. Nothing was dispatched"
   say "tree: cortex/desk-src/package.json reads $VERSION on main"
 fi
+# THE WINDOWS LEG TAKES ITS PAGE FROM THE PAYLOAD TOO. It used to rebuild the site from its own commit's artifact,
+# and on 2027-01-02 the 5.162.47 release was refused because linux and mac recorded the payload's commit and windows
+# recorded the press's - three containers describing two trees. The payload tag is resolved before this dispatch so
+# the leg can be handed it. A proving run with no payload and no payload leg still dispatches, with no tag, and the
+# leg says in its own log that it packed the commit's page instead.
 if want_leg windows; then
-  dispatch_leg windows -f publish="$PUBLISH" -f expected_app_md5="$APP_MD5" || exit $?
+  if [ -n "${PAYLOAD_TAG:-}" ] || want_leg payload; then resolve_payload; fi
+  dispatch_leg windows -f payload="${PAYLOAD_TAG:-}" -f publish="$PUBLISH" -f expected_app_md5="$APP_MD5" || exit $?
   [ "$PUBLISH" = true ] && outcome_leg windows
   [ "$PUBLISH" = true ] || say "LEG windows: proving run, so it uploads nothing and there is no asset to read back"
 fi
-if want_leg linux || want_leg mac; then resolve_payload; fi
+if want_leg linux || want_leg mac; then resolve_payload; fi   # windows resolved it above; this is the same call for the legs that consume the web
 if want_leg linux; then
   dispatch_leg linux -f payload="$PAYLOAD_TAG" -f version="$VERSION" || exit $?
   outcome_leg linux
