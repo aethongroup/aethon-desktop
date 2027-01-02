@@ -4033,12 +4033,23 @@ async function askTheWriterIfDue(env, nowMs, deps) {
   }
   var d = feedDueDecision(read && read.doc && read.doc.generated, now.getTime());
   if (!d.due) return { fired: false, why: d.why, ageMinutes: d.ageMinutes };
+  /* THE CLOCK NEEDS ITS OWN CREDENTIAL, AND ITS ABSENCE IS A NAMED REFUSAL RATHER THAN A FALLBACK. GH_TOKEN on
+     this worker is a READER: it is installed from DL_WORKER_GH_TOKEN and the deploy only ever proves that it can
+     read tags on two repositories. Falling back to it would dispatch, be refused with 403, and read as "the clock
+     does not work" - so a missing FEED_DUE_TOKEN says exactly what is missing instead. Measured 2027-01-02: a
+     fine-grained PAT in that family answers 403 "Resource not accessible by personal access token" to a dispatch. */
+  var token = env && env.FEED_DUE_TOKEN;
+  if (!token) {
+    var missing = 'FEED_DUE_TOKEN is not set on this worker, so the clock cannot ask the writer to run - GH_TOKEN is a reader and is not used for a dispatch';
+    feedDueRow(env, 'no-token', { ageMinutes: d.ageMinutes, why: missing });
+    return { fired: false, why: missing, ageMinutes: d.ageMinutes };
+  }
   var status = null;
   var why = d.why;
   try {
     var res = await send("https://api.github.com/repos/" + FEED_DUE_REPO + "/actions/workflows/" + FEED_DUE_WORKFLOW + "/dispatches", {
       method: "POST",
-      headers: Object.assign({}, ghHeaders(env), { "content-type": "application/json" }),
+      headers: { accept: "application/vnd.github+json", "user-agent": "datum-dl-feed-clock", authorization: "Bearer " + token, "content-type": "application/json" },
       body: JSON.stringify({ ref: "main" }),
       signal: AbortSignal.timeout(8000),
     });

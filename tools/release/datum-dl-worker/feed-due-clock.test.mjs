@@ -44,7 +44,7 @@ check('the gate refuses a minute that is not a minute', feedDueGate('x'), false)
    the status, which is the measurement of whether the token can dispatch at all. */
 const { askTheWriterIfDue } = await import('./worker.js');
 const rows = [];
-const env = { DL_ANALYTICS: { writeDataPoint: (p) => rows.push(p) } };
+const env = { DL_ANALYTICS: { writeDataPoint: (p) => rows.push(p) }, FEED_DUE_TOKEN: 'not-a-real-token' };
 const staleDoc = { doc: { generated: '2027-01-02T09:34:31.897Z' } };
 const at = Date.parse('2027-01-02T10:20:00.000Z');   /* minute 20: gated */
 
@@ -68,5 +68,18 @@ rows.length = 0;
 await askTheWriterIfDue(env, at + 60000 * 9, { readDocument: async () => staleDoc, send: async () => { throw new Error('must not send on an ungated minute'); } });
 check('an ungated minute sends nothing and writes no row', rows.length, 0);
 
-console.log(bad ? `FAIL: feed-due clock: ${bad} case(s) did not behave` : `feed-due clock: ${13 + 8} cases, all as expected`);
+/* THE CREDENTIAL'S ABSENCE IS ITS OWN ROW, AND IT DOES NOT FALL BACK TO THE READER. A worker with no
+   FEED_DUE_TOKEN must not try GH_TOKEN: that would dispatch, be refused 403, and read as "the clock is broken"
+   instead of "the credential is missing". Proved by making send throw if it is ever called. */
+rows.length = 0;
+/* GH_TOKEN IS PRESENT AND MUST NOT BE USED. This is the real misconfiguration: the worker has its reader
+   installed and the dispatch credential missing, which is exactly the state that would silently 403. */
+const noToken = { DL_ANALYTICS: { writeDataPoint: (p) => rows.push(p) }, GH_TOKEN: 'a-reader' };
+const noTok = await askTheWriterIfDue(noToken, at, { readDocument: async () => staleDoc, send: async () => { throw new Error('a worker with no FEED_DUE_TOKEN must not send anything'); } });
+check('a worker with no FEED_DUE_TOKEN records no-token', rows.length === 1 ? rows[0].blobs[1] : 'no row', 'no-token');
+check('and the row names the secret that is missing', rows.length === 1 ? /FEED_DUE_TOKEN is not set/.test(rows[0].blobs[5]) : false, true);
+check('and it still carries the age it saw', rows.length === 1 ? rows[0].blobs[3] : 'no row', '45');
+check('and it reports not-fired', noTok.fired, false);
+
+console.log(bad ? `FAIL: feed-due clock: ${bad} case(s) did not behave` : `feed-due clock: ${13 + 12} cases, all as expected`);
 process.exit(bad ? 1 : 0);

@@ -767,6 +767,50 @@ jobs:
           done
           echo "PASS: GH_TOKEN put on aethon-dl and datum-dl from DL_WORKER_GH_TOKEN, which reads both repos"
 
+      # --- THE FEED CLOCK'S OWN CREDENTIAL, INSTALLED BESIDE THE READER AND NEVER IN PLACE OF IT -----------
+      #
+      # The every-minute cron on these workers asks feed-due to run when the document is past its line, and that
+      # dispatch needs Actions: write on aethon-desktop. GH_TOKEN above is a READER - the deploy proves only that
+      # it can read tags - so a clock given that token would fire, be refused 403, and read as "the clock does not
+      # work". One credential per job: the reader stays the reader, and this is the one thing that may dispatch.
+      - name: Put the feed clock's own token on both scripts, or say plainly that there is none
+        shell: bash
+        env:
+          CF: ${{ secrets.CF_API_TOKEN }}
+          FEED_DUE: ${{ secrets.FEED_DUE_TOKEN }}
+        run: |
+          set -uo pipefail
+          ACCT=958e5017e0e74e6858938ea978382ae9
+          if [ -z "${FEED_DUE:-}" ]; then
+            echo "SKIPPED: the repo secret FEED_DUE_TOKEN is not set, so the feed clock on aethon-dl and datum-dl has no credential to dispatch with."
+            echo "  Said out loud rather than passed over: the worker writes a no-token row when the document is due and it cannot dispatch, so the absence shows up in two places rather than as silence."
+            exit 0
+          fi
+          # A DISPATCH TOKEN IS PROVED AGAINST THE WORKFLOW IT WILL DISPATCH, before it is installed anywhere.
+          # Actions: read is part of Actions: read and write, so a 200 here means this token can see this workflow;
+          # 401/403/404 means it would be refused at the door, and installing it would put a dead credential on the
+          # host. Measured 2027-01-02: a fine-grained PAT without Actions: write answers 403 "Resource not
+          # accessible by personal access token" to exactly this kind of call.
+          U="https://api.github.com/repos/aethongroup/aethon-desktop/actions/workflows/feed-due.yml/runs?per_page=1"
+          CODE=$(curl -sS -o /tmp/feed-due-probe.json -w '%{http_code}' \
+            -H "Authorization: Bearer $FEED_DUE" -H 'Accept: application/vnd.github+json' "$U" || echo 000)
+          echo "  $U -> HTTP $CODE"
+          case "$CODE" in
+            200) ;;
+            401|403|404) echo "FAIL: FEED_DUE_TOKEN is refused by GitHub (HTTP $CODE) on the workflow it must dispatch. Rotate the secret: installing it would put a dead credential on the Worker, and the clock would record dispatch-refused every time it fired."; exit 1 ;;
+            *) echo "FAIL: the dispatch-token probe answered HTTP $CODE, which is neither a read nor a refusal"; exit 1 ;;
+          esac
+          for S in aethon-dl datum-dl; do
+            python3 -c 'import json,os;print(json.dumps({"name":"FEED_DUE_TOKEN","text":os.environ["FEED_DUE"],"type":"secret_text"}))' > /tmp/secret2.json
+            CODE=$(curl -sS -o /tmp/secret2.out -w '%{http_code}' -X PUT \
+              "https://api.cloudflare.com/client/v4/accounts/$ACCT/workers/scripts/$S/secrets" \
+              -H "Authorization: Bearer $CF" -H 'content-type: application/json' --data @/tmp/secret2.json || echo 000)
+            rm -f /tmp/secret2.json
+            echo "  FEED_DUE_TOKEN -> $S: HTTP $CODE (the value is never printed)"
+            [ "$CODE" = "200" ] || { echo "FAIL: the secret put on $S answered HTTP $CODE: $(head -c 300 /tmp/secret2.out)"; exit 1; }
+          done
+          echo "PASS: FEED_DUE_TOKEN put on aethon-dl and datum-dl from FEED_DUE_TOKEN, which may dispatch feed-due on aethon-desktop"
+
   token-health:
     needs: decide
     if: ${{ always() }}
