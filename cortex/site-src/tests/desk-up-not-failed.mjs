@@ -11,20 +11,37 @@
 //   nothing  #root holds an empty #screen and no desk. The backstop must fire, the sentence must appear,
 //            and the sentence must not name a cause this code never measured (a file that failed to load).
 //
+// SELF-CONTAINED: it serves its own fixture pages over http on an ephemeral port and copies the cover
+// from the tree beside it, so it runs from any directory with no server to start.
 // Usage: node tests/desk-up-not-failed.mjs
 // Exit: 0 both cases hold; 1 one does not; 3 could not run.
 import puppeteer from 'puppeteer-core';
-import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync, copyFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { mkdtempSync, writeFileSync, copyFileSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+const SITE = fileURLToPath(new URL('..', import.meta.url));
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
-const PORT = 8897;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+
+function serve(dir) {
+  const srv = createServer((req, res) => {
+    let f = join(dir, normalize(decodeURIComponent(req.url.split('?')[0]) || '/'));
+    try { if (statSync(f).isDirectory()) f = join(f, 'index.html'); } catch {}
+    try {
+      const body = readFileSync(f);
+      res.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' });
+      res.end(body);
+    } catch { res.writeHead(404); res.end('not found'); }
+  });
+  return new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok({ url: 'http://127.0.0.1:' + srv.address().port, close: () => new Promise((c) => srv.close(c)) })));
+}
 
 const dir = mkdtempSync(join(tmpdir(), 'deskup-'));
-copyFileSync('public/cortex-open.js', join(dir, 'cortex-open.js'));
+copyFileSync(join(SITE, 'public', 'cortex-open.js'), join(dir, 'cortex-open.js'));
 const pageFor = (desk) => `<!doctype html><html><head><meta charset="utf-8"><title>case</title>
 <style>#root{position:relative}#screen{width:800px;height:400px}#deskroot{width:800px;height:400px}</style>
 </head><body><div id="root"><div id="screen"></div>${desk ? '<div id="deskroot"><div class="ob-shell">desk</div></div>' : ''}</div>
@@ -32,17 +49,14 @@ const pageFor = (desk) => `<!doctype html><html><head><meta charset="utf-8"><tit
 writeFileSync(join(dir, 'desk.html'), pageFor(true));
 writeFileSync(join(dir, 'nothing.html'), pageFor(false));
 
-const server = spawn('python3', ['-m', 'http.server', String(PORT), '--directory', dir], { stdio: 'ignore' });
-await wait(900);
-
-async function run(name) {
+async function run(origin, name) {
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', userDataDir: '/tmp/deskup-' + name + '-' + Date.now(), args: ['--no-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 1200, height: 800 });
   await page.setCacheEnabled(false);
   const msgs = [];
   page.on('console', (m) => msgs.push(m.text()));
-  await page.goto(`http://localhost:${PORT}/${name}.html?cb=` + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+  await page.goto(origin + '/' + name + '.html?cb=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
   await wait(9500);
   const state = await page.evaluate(() => {
     const el = document.getElementById('cortexopen-failed');
@@ -53,16 +67,17 @@ async function run(name) {
 }
 
 const fails = [];
-let desk, nothing;
+let desk, nothing, server;
 try {
-  desk = await run('desk');
-  nothing = await run('nothing');
+  server = await serve(dir);
+  desk = await run(server.url, 'desk');
+  nothing = await run(server.url, 'nothing');
 } catch (e) {
-  server.kill();
+  if (server) await server.close();
   console.error('COULD NOT RUN: ' + e.message);
   process.exit(3);
 }
-server.kill();
+await server.close();
 
 if (!desk.up) fails.push('desk: the cover never reported the app up, so a painted desk was not counted as up');
 if (desk.backstop) fails.push('desk: the backstop fired over a desk that had painted - a working app declared dead');

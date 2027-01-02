@@ -5,27 +5,43 @@
 // body[data-desk] .home.os { display:none !important }, no desk renderer existed for the name, and the
 // screen was empty. The opening screen then told the person a file had failed to load.
 //
-// The fixture is the legacy value itself, and it carries a working case so a blank page cannot be
-// mistaken for a pass: three browsers, one stored value each.
+// Three browsers, one stored value each, and the third is the control that stops a page that never boots
+// from passing for a fix:
 //   "true"   the legacy boolean. The home view must be visible and the cover must not have spoken.
 //   "orbit"  a real desk layout. The desk must render, so the fallback above is not a fallback that
-//            swallows the real thing. (The cover's sentence over a rendered desk is the cover's own
-//            defect, measured and fixed separately; tests/desk-up-not-failed.mjs is its fixture.)
-//   absent   the default. The home view must be visible, so the two cases above are compared with a
-//            page that is known to work in this harness.
+//            swallows the real thing.
+//   absent   the default. The home view must be visible, so the two cases above are compared with a page
+//            known to work here.
 //
+// SELF-CONTAINED: it serves the tree it lives in over http on an ephemeral port, so it runs from any
+// directory, on any machine, with no server to start and no origin to supply.
 // Usage: node tests/desk-mode-legacy.mjs
 // Exit: 0 all three hold; 1 one does not; 3 could not run.
 import puppeteer from 'puppeteer-core';
-import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFileSync, statSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+const SITE = fileURLToPath(new URL('..', import.meta.url));
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
-const PORT = 8895;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const server = spawn('python3', ['-m', 'http.server', String(PORT), '--directory', 'public'], { stdio: 'ignore' });
-await wait(900);
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
 
-async function look(stored) {
+function serve(dir) {
+  const srv = createServer((req, res) => {
+    let f = join(dir, normalize(decodeURIComponent(req.url.split('?')[0]) || '/'));
+    try { if (statSync(f).isDirectory()) f = join(f, 'index.html'); } catch {}
+    try {
+      const body = readFileSync(f);
+      res.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' });
+      res.end(body);
+    } catch { res.writeHead(404); res.end('not found'); }
+  });
+  return new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok({ url: 'http://127.0.0.1:' + srv.address().port, close: () => new Promise((c) => srv.close(c)) })));
+}
+
+async function look(origin, stored) {
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', userDataDir: '/tmp/deskmode-' + Math.random().toString(36).slice(2), args: ['--no-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 1200, height: 800 });
@@ -36,7 +52,7 @@ async function look(stored) {
     sessionStorage.setItem('omni.unlocked', '1');
     if (v !== null) localStorage.setItem('omni.deskMode', v);
   }, stored);
-  await page.goto(`http://localhost:${PORT}/?cb=` + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+  await page.goto(origin + '/?cb=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
   await wait(9500);
   const state = await page.evaluate(() => {
     const home = document.querySelector('.home.os');
@@ -57,17 +73,18 @@ async function look(stored) {
 }
 
 const fails = [];
-let legacy, orbit, fresh;
+let legacy, orbit, fresh, server;
 try {
-  legacy = await look('true');
-  orbit = await look(JSON.stringify('orbit'));
-  fresh = await look(null);
+  server = await serve(join(SITE, 'public'));
+  legacy = await look(server.url, 'true');
+  orbit = await look(server.url, JSON.stringify('orbit'));
+  fresh = await look(server.url, null);
 } catch (e) {
-  server.kill();
+  if (server) await server.close();
   console.error('COULD NOT RUN: ' + e.message);
   process.exit(3);
 }
-server.kill();
+await server.close();
 
 if (!fresh.homeVisible) fails.push('default: the home view is not visible in this harness at all, so nothing below can be measured');
 if (fresh.said) fails.push('default: the cover spoke over a page with no stored desk mode, so this harness cannot tell a fault from a working page');

@@ -8,6 +8,14 @@
   --line: rgba(52, 211, 153, .2);
   --text: #e9f7ef;
   --muted: #8fb9a6;
+  /* THE SHELL'S OWN SENTINEL. <html class="shell-pending"> carries the no-stylesheet identity, and
+     src/main.js clears it only when this sheet has actually applied - the property below is how it asks,
+     because a fetch can fail offline, behind a captive portal, or arrive truncated. Nothing defined it
+     until 2027-01-02: the marker waited for a sentinel no stylesheet set, so it never came off, and
+     structure.css scopes two theme colour blocks away under html:not(.shell-pending) - the shell stayed on
+     the fallback identity for good. It lives in this sheet on purpose: this is the file whose arrival it
+     reports. */
+  --shell-css: 1;
 }
 html, body { margin: 0; height: 100%; }
 body {
