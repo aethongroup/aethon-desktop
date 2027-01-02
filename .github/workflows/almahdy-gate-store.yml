@@ -53,7 +53,19 @@ jobs:
       # or it refuses with the name taken - and then the gate moves to a new name at the cost of one line in
       # tools/android/publish-destinations.txt. The old project keeps serving until a new one exists, so the
       # gate store never blinks.
-      CF_ACCOUNT: a219dfe21bd9594e1d9903b361b4e1bf
+      # THIS IS 958e5017 ON PURPOSE, AND IT IS A REVERT, NOT AN UNFINISHED MOVE.
+      # The gate store moved to a219dfe2 on 30 Dec so the KV arms could be measured there. It could not be
+      # created: the run that followed (52710798395) answered "the project could not be created: HTTP 403
+      # Authentication error" at step 9, because the token this workflow reads is not a219dfe2's. The move is
+      # still the right destination and it waits on one thing - the repository secret CLOUDFLARE_API_TOKEN_GATE
+      # holding the a219dfe2 token, which carries Pages: Edit, D1: Edit and Workers KV Storage: Edit (the KV
+      # grant was added and read back on 30 Dec at 10:42).
+      # WHAT THIS COSTS, stated so nobody has to rediscover it: on 958e5017 the shared token has Pages and D1
+      # write - it deployed this store and seeded its owner on 29 Dec - but no Workers KV Storage, so the
+      # snapshot-cache check's arms 3, 4 and 5 stay unmeasured. Everything else about this workflow works here,
+      # which is why the store can be reseeded from the current tree today while that waits.
+      # WHEN THE SECRET IS SET, CHANGE THIS LINE BACK TO a219dfe21bd9594e1d9903b361b4e1bf IN THE SAME COMMIT.
+      CF_ACCOUNT: 958e5017e0e74e6858938ea978382ae9
       CF_API: https://api.cloudflare.com/client/v4
     steps:
       - name: The credentials this needs are present
