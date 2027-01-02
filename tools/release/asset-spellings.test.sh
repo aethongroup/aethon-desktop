@@ -74,6 +74,17 @@ out=$(run --assets "$work/declared.txt" --product ORION --tag orion-desktop-v0.6
 if [ "$rc" -eq 0 ]; then ok "a declared non-product name passes"; else bad "declared name wanted 0, got $rc: $out"; fi
 case "$out" in *'latest.yml'*) ok "the pass line names the declaration it used" ;; *) bad "the pass line does not name the declaration: $out" ;; esac
 
+# ---- 4b. a declared pattern is a pattern anywhere, and a pattern that matches nothing is not a hole -------
+# Measured 2027-01-02: the LUCID lane declared "build-identity-*.json" for the identity documents it uploads
+# under exactly that shape, and a checker that only understood a TRAILING star matched nothing and refused a
+# release whose names were all declared. A declaration that silently matches nothing looks like a declaration.
+{ cat "$work/clean.txt"; echo 'build-identity-linux.json'; echo 'build-identity-win.json'; } > "$work/pattern.txt"
+out=$(run --assets "$work/pattern.txt" --product ORION --tag orion-desktop-v0.6.94 --allow 'build-identity-*.json'); rc=$?
+if [ "$rc" -eq 0 ]; then ok "a star in the middle of a declared name matches the names it describes"; else bad "mid-string star wanted 0, got $rc: $out"; fi
+case "$out" in *'build-identity-*.json'*) ok "the pass line names the pattern it used" ;; *) bad "the pass line does not name the pattern: $out" ;; esac
+out=$(run --assets "$work/pattern.txt" --product ORION --tag orion-desktop-v0.6.94 --allow 'other-*.json'); rc=$?
+if [ "$rc" -eq 1 ]; then ok "a pattern that matches nothing leaves the names it does not describe refused"; else bad "non-matching pattern wanted 1, got $rc: $out"; fi
+
 # ---- 5. the allowlist is not a hole: undeclared, unprefixed names still fail ---------------------
 out=$(run --assets "$work/foreign.txt" --product ORION --tag orion-desktop-v0.6.94 --allow 'latest.yml'); rc=$?
 if [ "$rc" -eq 1 ]; then ok "a declared allowlist does not let an undeclared name through"; else bad "allowlist became a hole: wanted 1, got $rc: $out"; fi

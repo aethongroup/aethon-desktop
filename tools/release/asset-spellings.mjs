@@ -57,11 +57,19 @@ if (names.length === 0) {
   process.exit(3);
 }
 
+/* A DECLARED NAME MAY BE A PATTERN, AND THE PATTERN IS THE WHOLE NAME. A trailing star was all this understood,
+ * and it could not say "build-identity-<container>.json" - the identity documents LUCID uploads under exactly
+ * that shape - so the entry was written as "build-identity-*.json" and silently matched nothing. A declaration
+ * that matches nothing looks like a declaration and is a hole, so the star is a star anywhere in the name and
+ * every other character is literal. */
 function allowed(name) {
   for (const entry of allow) {
-    if (entry.endsWith('*')) {
-      if (name.startsWith(entry.slice(0, -1))) return entry;
-    } else if (name === entry) return entry;
+    if (!entry.includes('*')) {
+      if (name === entry) return entry;
+      continue;
+    }
+    const rx = new RegExp('^' + entry.split('*').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+    if (rx.test(name)) return entry;
   }
   return null;
 }
