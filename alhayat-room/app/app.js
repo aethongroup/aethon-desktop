@@ -790,11 +790,15 @@ function nav() {
      the code screen, so with those two gone from the bar a person inside them would see nothing lit at all - which
      reads as a screen that belongs nowhere. Measured 1 January 2027: the subject's progress lit الغرفة because
      "progress" matched no section. */
-  const active = state.route === "classroom" ? "subjects"
-    : state.route.startsWith("lesson") || state.route.startsWith("subject") ? "subjects"
-    : state.route === "progress" ? "subjects"
-    : state.route === "tools" || state.route === "tool" ? "code"
-    : state.route;
+  /* THE TEST IS ON THE ROUTE THAT IS ACTUALLY SET, WHICH CARRIES AN ID. go() sets state.route to the whole route -
+     "progress/<subject>" - and the comparison here used to be `state.route === "progress"`, which never matched.
+     So a subject's progress lit nothing on the served build (measured 2 January 2027 at 360x640: #/progress/powerpoint,
+     no bar item carries .on) and lit الغرفة on the installed package. A route is a section plus an id; the section is
+     what the bar names. */
+  const section = state.route.split("/")[0];
+  const active = section === "classroom" || section === "lesson" || section === "subject" || section === "progress" ? "subjects"
+    : section === "tools" || section === "tool" ? "code"
+    : section;
   /* THE MARK IS NOT A DESTINATION, SO IT IS NOT IN THE DESTINATION BAR. He said it twice, the second time with
      «وقولتلك»: the bottom bar carries the five places a student can go, and the app's own mark was a sixth thing sitting
      at the end of that row that pressed nothing. The mark already sits at the top of every screen; a logo in a nav row
@@ -2014,7 +2018,7 @@ function viewProgress(id) {
     /* A progress route with no subject is a link from an older build or a typed address. It says what it needs
        and offers the subjects, rather than drawing a percentage about nothing. */
     return `<button class="back" data-go="subjects">${backArrow()}${t("back")}</button>
-      <div class="hd"><div><h1>${t("progress")}</h1></div></div>
+      <div class="hd prog-head"><div><h1>${t("progress")}</h1></div></div>
       <section class="card"><div class="empty">${t("progress_pick")}</div>
       <button class="btn ghost" data-go="subjects">${t("nav_subjects")}</button></section>`;
   }
@@ -2049,7 +2053,7 @@ function viewProgress(id) {
      what it counts, so the report has nothing to do that the rows cannot. This is the first screen where the answer to
      "what is the one action" is "there isn't one", and the header says only what the screen is. */
   return `<button class="back" data-go="subject/${s.id}">${backArrow()}${t("back")}</button>
-  <div class="hd"><div><h1>${tt(s.name)}</h1></div></div>
+  <div class="hd prog-head"><div><h1>${tt(s.name)}</h1></div></div>
   ${hero}
   <div class="second one">
   <section class="sect srows lead">

@@ -1,10 +1,10 @@
 {
-  "version": "1.5.357",
-  "webVersion": "1.5.357",
+  "version": "1.5.358",
+  "webVersion": "1.5.358",
   "date": "2027-01-02",
   "notes": {
-    "ar": "قارئ الشاشة بقى يقرا الصفحة. اللي بيقرا البرنامج بصوت - أو بيقراه من بره - كان بيسمع اسم البرنامج وبس؛ دلوقتي الشاشة اللي قدامك بتوصل له كاملة، وخانة الاسم وخانة الـ PIN بقى لكل واحدة اسمها.",
-    "en": "A screen reader now reads the page. Before this, the accessibility tree carried the app's own header and nothing from inside the page - the subjects, the code, the room were invisible to TalkBack and to anything reading the app from outside. The page now reaches the tree, and the door's two fields each carry their own name."
+    "ar": "شاشة تقدم المادة بقت توريك إنك في المواد، ومكان اسم المادة مبقاش فيه خط بيقطع الاسم.",
+    "en": "A subject's progress screen now shows you are in the subjects, and the line that ends the header no longer cuts through the subject's name."
   },
   "id_def": 4
 }
