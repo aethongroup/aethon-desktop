@@ -50,8 +50,13 @@ export function flattenRows(doc) {
   const rows = [];
   const products = (doc && doc.products) || {};
   for (const [product, entry] of Object.entries(products)) {
+    /* THE PRODUCT'S OWN REPOSITORY, WHICH THE DOCUMENT NOW NAMES. Measured 2027-01-02: alhayat's rows pointed at
+       the download host's route and named no repository, so they could not be placed at all - and the generator
+       now writes `repository` on the product block, where it already knows the answer. A row's own url still wins,
+       because a product can ship one platform from another repository. */
+    const productRepo = entry && typeof entry.repository === 'string' ? entry.repository.trim() : '';
     const platforms = (entry && entry.platforms) || {};
-    for (const [os, row] of Object.entries(platforms)) rows.push({ product, os, row: row || {} });
+    for (const [os, row] of Object.entries(platforms)) rows.push({ product, os, row: row || {}, productRepo });
   }
   return rows;
 }
@@ -139,11 +144,11 @@ export function checkDocument(doc, releases, nowMs) {
   const unmeasuredRepos = new Set();
   const unmeasuredRows = [];
   const productsSeen = new Map();
-  for (const { product, os, row } of rows) {
+  for (const { product, os, row, productRepo } of rows) {
     const tag = row && typeof row.tag === 'string' ? row.tag.trim() : '';
     if (!tag) { unnamed += 1; continue; }
     named += 1;
-    const repo = repoOfRow(row);
+    const repo = repoOfRow(row) || (productRepo || '');
     const seen = productsSeen.get(product) || { rows: 0, placed: 0 };
     seen.rows += 1; if (repo) seen.placed += 1; productsSeen.set(product, seen);
     /* NO FALLBACK FOR A ROW THAT NAMES NO REPOSITORY. Measured 2027-01-02 on the first run of this fix: the CLI
@@ -321,6 +326,10 @@ function selfTest() {
   const rescued = checkDocument(doc({ products: { alhayat: { platforms: { windows: { tag: 'cortex-desktop-v5.162.47', url: 'https://datum-dl.pages.dev/dl/alhayat/windows' } } } } }), releases, now);
   ok(rescued.findings.every((f) => f.kind !== 'tag-missing'), "a row naming no repository is not compared against the default repository's releases");
   ok(rescued.unmeasured.some((u) => /alhayat\/windows/.test(u)), 'and it is named as unmeasured, row and all');
+  /* AND A PRODUCT THAT NAMES ITS REPOSITORY ONCE IS PLACED. The document writes it on the product block, because a
+     product ships from one repository and repeating it on six rows is six chances to disagree. */
+  const productRepo = checkDocument(doc({ products: { alhayat: { repository: 'aethongroup/alhayat-downloads', platforms: { windows: { tag: 'alhayat-desktop-v2.6.25', url: 'https://datum-dl.pages.dev/dl/alhayat/windows' } } } } }), { [REPO]: [], 'aethongroup/alhayat-downloads': ['alhayat-desktop-v2.6.25'] }, now);
+  ok(productRepo.findings.length === 0 && productRepo.unmeasured.length === 0, 'a row is placed by the repository its product names', JSON.stringify(productRepo.findings) + JSON.stringify(productRepo.unmeasured));
 
   console.log(`check-published-document: ${failures.length === 0 ? 'all cases as expected' : `${failures.length} case(s) did not behave`}`);
   if (failures.length) process.exit(1);
@@ -370,7 +379,7 @@ async function main() {
       /* ONE RELEASE LIST PER REPOSITORY THE DOCUMENT NAMES, plus this one for a row whose url names none. The rows
          decide which repositories are read: a product that ships from its own repository is checked there. */
       const repos = new Set([args.repo]);
-      for (const { row } of flattenRows(doc)) { const r = repoOfRow(row); if (r) repos.add(r); }
+      for (const { row, productRepo } of flattenRows(doc)) { const r = repoOfRow(row) || productRepo; if (r) repos.add(r); }
       releases = {};
       for (const repo of repos) releases[repo] = await fetchReleases(repo, token);
       releases[''] = releases[args.repo] || [];

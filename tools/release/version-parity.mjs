@@ -456,6 +456,13 @@ export function parityFromRows(products, rows = PRODUCT_ROWS, seriesDecl = SERIE
     };
     entries.push({
       product,
+      /* WHERE THIS PRODUCT'S RELEASES LIVE, BECAUSE THE READER SHOULD NOT HAVE TO GUESS. Measured 2027-01-02 on
+         the published document: alhayat's six rows pointed at the download host's route and named no repository,
+         so a check that resolves a row's tag against its repository could not place them at all - and redline and
+         majlis could only be placed because their urls happen to carry github.com/<owner>/<repo>. A document that
+         leaves a reader to infer where a release lives is the same defect as a page that hides its own staleness,
+         one layer down. repoFor reads the router's own declaration, so this is not a second copy of the fact. */
+      ...(repoFor(product) ? { repository: repoFor(product) } : {}),
       versions,
       platforms: all.map((r) => `${r.os} ${shownVersion(r.version)}`).join(', '),
       lagging,
