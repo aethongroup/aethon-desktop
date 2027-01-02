@@ -574,6 +574,7 @@
     "tools/release/check-cut-specs.mjs",
     "tools/release/check-desk-package-files.mjs",
     "tools/release/check-dl-rules.mjs",
+    "tools/release/check-feed-cadence.mjs",
     "tools/release/check-identity-writers.mjs",
     "tools/release/check-nur-census.py",
     "tools/release/check-package-page.mjs",
