@@ -81,6 +81,21 @@ on:
         default: 'false'
         type: string
 
+# ONE COMMIT'S RECORDS DO NOT RACE EACH OTHER. This listener fires once per completed deploy workflow, so a push
+# that completes nine deploys starts nine runs for the same commit - measured 2027-01-02: nine queued at once, seven
+# of them holding runner slots simultaneously, each 4 to 8 minutes, and each pushing a commit to the same
+# tools/ci/surface-deployments.jsonl. They were not slow because reading a host is slow; they were slow because they
+# were pushing the same file at each other.
+#
+# Serialised, not cancelled. A cancellation here loses a line, and the line is the point: run 52626223981 deployed
+# alhayat-room 1.5.338, was cancelled by its own concurrency before its commit step, and no line was ever written.
+# So the group is the commit and cancel-in-progress is false - the runs queue behind each other, each still writes
+# its own surface's line, and a run that finds nothing new to write exits in seconds rather than holding a slot.
+# The clock and a dispatch have no commit to key on, so they key on their own run id and never collide.
+concurrency:
+  group: surface-record-${{ github.event.workflow_run.head_sha || github.run_id }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
   actions: read
