@@ -84,8 +84,15 @@ jobs:
           page="https://orion-2t5.pages.dev/version.json?v=$(date +%s)"
           # THE SHELL'S NUMBER IS THE PRODUCT'S NUMBER, AND THE CUT PUBLISHES IT UNCHANGED.
           # This used to read the page's product block and add one, which made the desktop version its own
-          # history: the block is written BY the last desktop release, so every cut numbered itself one above
-          # the previous cut. Measured 2026-12-29: the shell was 0.6.90 - VERSION-ORDER and the page's
+          # history.
+          # THAT BLOCK IS NOT WRITTEN HERE, AND HAS NOT BEEN SINCE 2026-12-11. This comment used to say it was
+          # "written BY the last desktop release"; that was true only while aethon-desktop's orion-web-ship.yml
+          # existed. That file was deleted on 2026-12-11 (13f40efd) and aethongroup/orion-web took its own deploy:
+          # the block is written there, by tools/resolve-product-version.mjs run from that repo's tools/ship.sh,
+          # and no cut in this repository writes it or can. Measured 2027-01-02: 0.6.94 published at 05:58:12Z and
+          # the block still said 0.6.42, from a page built on 30 December - two lanes spent an hour looking here
+          # because a sentence that was once measured had been remembered instead of re-read.
+          # Measured 2026-12-29: the shell was 0.6.90 - VERSION-ORDER and the page's
           # top-level version both said so - while the block still said 0.6.42, and a cut dispatched with no
           # version input published 0.6.43, a number nobody chose and 47 behind its own shell.
           # "Publish unchanged" is not a no-op: it says the shell has already moved past the last release.
