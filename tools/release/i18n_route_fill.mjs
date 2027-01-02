@@ -237,6 +237,7 @@ function admit(source, out, back, rejected) {
   const v = proofVerdict(source, 'x', { out }, back ? { out: back } : null);
   if (v.state === 'drift') return { state: 'drift', back: v.back };
   if (v.state === 'skipped') return { state: 'short-label', out: v.out };
+  if (v.state === 'unproven') return { state: 'unproven', out: v.out };
   if (v.state === 'refused') return { state: 'refused' };
   return { state: 'proven', out: v.out, back: v.back };
 }
@@ -394,7 +395,11 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
      started refusing a changed placeholder set (140ae8eee) they were hitting the drift branch and failing
      while the fill's own self-test said nothing, because this file was never re-run after that commit. The
      answer now keeps the placeholder, so each case hits the branch it names. */
-  ok(admit('Calls left today: {n}', 'Anrufe heute: {n}', null).state === 'refused', 'an answer with no back-translation must keep the English');
+  /* A CELL WHOSE PROOF NEVER ARRIVED IS WRITTEN UNPROVEN, NOT THROWN AWAY. It was 'refused' here until 2027-01-02,
+     which the write path reads as "keep the English" - so a truncated or failed back-translation call discarded a
+     translation that had already been paid for. Only evidence that the sense was lost (the next case) replaces a
+     value with English. */
+  ok(admit('Calls left today: {n}', 'Anrufe heute: {n}', null).state === 'unproven', 'an answer with no back-translation is written unproven, not discarded');
   ok(admit('Calls left today: {n}', 'Anrufe heute: {n}', 'Calls left today: {n}').state === 'proven', 'a faithful round trip must be writable');
   ok(admit('Calls left today: {n}', 'Anrufe heute', 'Calls left today: {n}').state === 'drift', 'an answer that dropped the placeholder must be a drift, not a fill');
   ok(admit('Photo', 'x', 'Photo').state === 'short-label', 'a short label is written but never recorded as proven');
@@ -545,7 +550,7 @@ if ((IS_PROGRAM && WANTS_SELF_TEST)) {
   ok(agreeInMeaning('Positionsgenauigkeit', 'Positionsgenauigkeit ±') === true, 'a stray symbol is not a disagreement');
   if (bad.length) { bad.forEach((b) => console.error('self-test FAILED: ' + b)); process.exit(1); }
   console.log('self-test passed: the batch after a subrequest refusal is the number the door answered, capped at half; a cell is translated from its English value and never from its key, and an identifier key with no English value is refused by name; a door refusal stops the run after one attempt and a single refused cell does not; '
-    + 'drift, a quota refusal, a model error and a missing back-translation all keep the English; '
+    + 'drift, a quota refusal and a model error keep the English, while a missing back-translation is written unproven rather than thrown away; '
     + 'a proven cell is the only one written as proven; a short label is written and never claimed as proven; '
     + 'a count cell that cannot be right on its own never reaches a batch');
   process.exit(0);
@@ -1345,7 +1350,7 @@ for (const code of targets) {
         if (restoredWhitespace) { prov[code][x.in] = { source: 'machine', proven: 'shape restored from the source (spacing and/or terminal mark the door dropped): the app concatenates and the label carries its own punctuation', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10), whitespace_restored: true }; }
         else prov[code][x.in] = adm.state === 'proven'
           ? { source: 'machine', proven: adm.state === 'proven-by-agreement' ? 'two routes agreed in meaning' : 'back-translation kept the sense', second: adm.state === 'proven-by-agreement' ? (log.agreements[code] || []).slice(-1)[0][2] : undefined, back: adm.back, route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10) }
-          : { source: 'machine', proven: sameRouteOnly ? 'not proven: the only reading came from the same route that wrote it' : adm.state === 'short-label' ? 'short label: no back-translation can prove it' : 'not proven', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10) };
+          : { source: 'machine', proven: sameRouteOnly ? 'not proven: the only reading came from the same route that wrote it' : adm.state === 'short-label' ? 'short label: no back-translation can prove it' : adm.state === 'unproven' ? 'not proven: no back-translation came back, so this cell is written unproven and a later pass can prove or replace it' : 'not proven', route: route === 'translate' ? 'm2m' : 'instruct', model: route === 'translate' ? 'm2m100' : 'llama', at: new Date().toISOString().slice(0, 10) };
       }
     }
     /* THE DOOR'S SUBREQUEST BUDGET IS A HARD CLOUDFLARE BOUND, AND THE FILL HAS TO LIVE INSIDE IT. Measured
