@@ -217,6 +217,17 @@ case "$CODE" in
     echo "  the gate's own lines, every one of them:"
     printf '%s\n' "$SENTS" | sed -e 's/^/    /'
     echo "  what this is not: a failure of the thing being measured. Exit 1 would mean the gate looked and the answer is wrong; 3 means the gate could not look, and both stop the job."
+    # WHICH OF THE TWO REDS IS THIS? A repair can publish correctly and still end red because the read-back was
+    # blind, and that is a different fact from a publish that never happened. Both are red - that is settled -
+    # but a reader at 2am must be able to tell which without opening the log, so the gate's own lines decide the
+    # sentence. Ordered: "published" first, because a gate that published and then could not read says both.
+    if printf '%s\n' "$SENTS" | grep -qiE 'the deploy itself published|the bytes were published|published: its stamp|was published and'; then
+      echo "  WHICH ONE HAPPENED: THE BYTES WERE PUBLISHED AND THE PROOF IS MISSING. The publish went out and the gate's own line above says so; what could not be measured is whether it landed right. This is not a publish that failed."
+    elif printf '%s\n' "$SENTS" | grep -qiE 'nothing was (published|deployed|uploaded)|nothing is published|not deploying|was not deployed|so nothing was uploaded'; then
+      echo "  WHICH ONE HAPPENED: THE PUBLISH DID NOT HAPPEN. Nothing was uploaded, so there is nothing to read back and nothing a later reader could mistake for a green."
+    else
+      echo "  WHICH ONE HAPPENED: this run's own lines do not say whether anything was published, so treat the publish as UNKNOWN - neither published nor not-published - until someone establishes it from the host."
+    fi
     exit 3 ;;
   78)
     if [ -z "$LOG" ] || [ ! -f "$LOG" ]; then
