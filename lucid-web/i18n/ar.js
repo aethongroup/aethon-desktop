@@ -3,7 +3,7 @@
    a key that is absent falls back to English, so this file degrades one string at a time. */
 window.LUCIDTR = window.LUCIDTR || {};
 window.LUCIDTR["ar"] = {
- "_meta": {"date": "2026-12-21", "date_source": "the pack's last change", "hand": ["*", "The update service is answering with old information. Try again shortly."], "hand_all_at": 337, "machine": "", "note": "hand: the update row's stale sentence was written by hand on 2026-12-24, not by the route; the rest of this pack is machine and unreviewed."},
+ "_meta": {"date": "2026-12-21", "date_source": "the pack's last change", "hand": ["*", "The update service is answering with old information. Try again shortly."], "hand_all_at": 337, "machine": "", "note": "hand: this pack is hand-written in Egyptian Arabic. The note that came in with the bulk import on 2026-01-02 said \"the rest of this pack is machine and unreviewed\"; that is the sentence the 29 machine-filled packs carry about their one hand-corrected row, and it does not describe this pack. The evidence, checkable in a minute: ar-EG and ar-SA differ in 170 of their 337 cells and read as colloquial and fusha respectively, which one machine route does not produce, and tools/release/lucid-web-i18n-origin.json does not list ar, ar-EG or ar-SA among its machine-made locales."},
 
  "I can't answer right now. I'll be back at {time}.": "مش قادر أرد دلوقتي. هرجع تاني الساعة {time}.", "New chat": "محادثة جديدة",
  "All": "الكل",
