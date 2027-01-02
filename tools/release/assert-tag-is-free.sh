@@ -95,7 +95,11 @@ PYLINK
 }
 
 ref_exists() {
-  if [ -n "${TAG_REF_CMD:-}" ]; then [ "$($TAG_REF_CMD)" = "yes" ]; return; fi
+  if [ -n "${TAG_REF_CMD:-}" ]; then
+    _tr=$($TAG_REF_CMD 2>/dev/null || true)
+    [ -n "$_tr" ] || { echo "COULD-NOT-RUN: TAG_REF_CMD answered nothing, so whether the tag exists was not measured"; exit 3; }
+    [ "$_tr" = "yes" ]; return
+  fi
   local code
   code=$(curl -s -o /dev/null -w '%{http_code}' -m 30 -H "Authorization: Bearer ${GH_TOKEN:-}" \
     "https://api.github.com/repos/$REPO/git/ref/tags/$TAG") || return 2

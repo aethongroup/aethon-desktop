@@ -168,7 +168,8 @@ case "$ATTEMPTS" in ''|*[!0-9]*) cannot "ATTEMPTS='$ATTEMPTS' is not a whole num
 
 adb wait-for-device
 for i in $(seq 1 90); do
-  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  _boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+  [ -n "$_boot" ] && [ "$_boot" = "1" ] && break
   sleep 2
 done
 sleep 5

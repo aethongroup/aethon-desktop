@@ -323,12 +323,14 @@ jobs:
             BODY=$(printf '%s' "$RESP" | sed '$d')
             VER=$(printf '%s' "$BODY" | jq -r '.version // empty' 2>/dev/null)
             LAST="HTTP $CODE, version '${VER}'"
-            if [ -n "$VER" ] && [ "$(core "$VER")" = "$(core "$TO")" ]; then
+            _core_ver=$(core "$VER" 2>/dev/null || true); _core_to=$(core "$TO" 2>/dev/null || true)
+            if [ -n "$VER" ] && [ -n "$_core_ver" ] && [ -n "$_core_to" ] && [ "$_core_ver" = "$_core_to" ]; then
               echo "the feed answers $(core "$VER"): the app has a newer build to find, so what happens next is the updater and not the feed"
               echo "waited $(( $(date +%s) - START ))s for it"
               exit 0
             fi
-            if [ -n "$VER" ] && [ "$(core "$VER")" != "$(core "$TO")" ] && [ "$(printf '%s\n%s\n' "$(core "$VER")" "$(core "$TO")" | sort -V | tail -1)" = "$(core "$VER")" ]; then
+            _later=$(printf '%s\n%s\n' "$_core_ver" "$_core_to" | sort -V | tail -1)
+            if [ -n "$VER" ] && [ -n "$_core_ver" ] && [ -n "$_core_to" ] && [ "$_core_ver" != "$_core_to" ] && [ "$_later" = "$_core_ver" ]; then
               echo "COULD-NOT-RUN: the feed has moved past this pair. $URL answers $VER and this run proves $TO, so the app would be offered $VER and the version afterwards would not be the one this row names."
               echo "               Nothing here is a verdict about the updater: the pair this row names is no longer the pair on offer."
               echo "               Owner: whoever cut $VER. Next: prove $TO -> $VER, or point this row at the pair the feed now serves."

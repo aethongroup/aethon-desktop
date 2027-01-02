@@ -262,7 +262,11 @@ while [ "$i" -lt "$N" ]; do
   # web payload is opened here, before it can be made public, and asserted twice: the file the host serves
   # (index.html) and the file that says what it is (version.json) must both be at the root, and version.json
   # must name this release's product, version and build.
-  if [ "$(jq -r ".[$((i-1))].payload // empty" "$EXPECT")" = "web" ]; then
+  # AN EXPECTATION WITH NO PAYLOAD FIELD IS NOT "NOT A WEB PAYLOAD": the empty answer skipped the web checks in
+  # silence. It is named instead.
+  _payload=$(jq -r ".[$((i-1))].payload // empty" "$EXPECT" 2>/dev/null || true)
+  [ -n "$_payload" ] || { echo "FAIL: expectation row $i carries no payload field, so whether it is a web payload was not measured"; exit 1; }
+  if [ "$_payload" = "web" ]; then
     PROD=$(jq -r ".[$((i-1))].product // empty" "$EXPECT")
     rm -rf "$WORK/$C/payload"; mkdir -p "$WORK/$C/payload"
     gh release download "$TAG" --pattern "$A" --dir "$WORK/$C/payload" >/dev/null 2>&1 \

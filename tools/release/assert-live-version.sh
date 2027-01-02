@@ -118,7 +118,8 @@ norm_b() { printf '%s' "${1#*-}"; }
 # the deploy did not land.
 ver_ok() { # got want
   if [ "$DOWNLOAD_CLAIM" = yes ]; then
-    [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]
+    _later=$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)
+    [ "$_later" = "$1" ]
   else
     [ "$1" = "$2" ]
   fi
@@ -131,7 +132,11 @@ while [ "$i" -lt "$ATTEMPTS" ]; do
   BODY=$(curl -fsS --max-time 20 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$SITE/version.json" 2>&1) || BODY=""
   GOT_V=$(printf '%s' "$BODY" | jq -r '.version // empty' 2>/dev/null)
   GOT_B=$(printf '%s' "$BODY" | jq -r '.build // empty' 2>/dev/null)
-  [ -n "$GOT_V" ] && [ -n "$GOT_B" ] && ver_ok "$GOT_V" "$WANT_V" && [ "$(norm_b "$GOT_B")" = "$(norm_b "$WANT_B")" ] && break
+  # BOTH SIDES OF THE BUILD COMPARISON ARE READS: two values that both normalized to nothing compared equal and
+  # the poll passed on a document that carried no build.
+  _nb_got=$(norm_b "$GOT_B" 2>/dev/null || true); _nb_want=$(norm_b "$WANT_B" 2>/dev/null || true)
+  [ -n "$_nb_got" ] && [ -n "$_nb_want" ] || { echo "COULD-NOT-RUN: the served build and the wanted build could not both be normalized ('$_nb_got', '$_nb_want'), so they were not compared"; exit 3; }
+  [ -n "$GOT_V" ] && [ -n "$GOT_B" ] && ver_ok "$GOT_V" "$WANT_V" && [ "$_nb_got" = "$_nb_want" ] && break
   [ "$i" -lt "$ATTEMPTS" ] && sleep "$STEP"
 done
 WAITED=$(( (i - 1) * STEP ))

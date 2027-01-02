@@ -198,7 +198,9 @@ jobs:
           # Six empty reads must not fall out of the loop as success: the curl above is tolerant of a
           # 404 while a release settles, so the settled state is asserted here, once, in the open.
           test -s /tmp/payload.tar.gz || { echo "FAIL: nothing was ever read back from $BASE/$NAME, so there is no payload to build from"; exit 1; }
-          test "$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)" = "$SHA" || { echo "FAIL: the payload bytes on disk are not the ones the manifest names"; exit 1; }
+          _got=$(sha256sum /tmp/payload.tar.gz | cut -d' ' -f1)
+          [ -n "$_got" ] || { echo "FAIL: the payload on disk could not be hashed, so whether it is the one the manifest names was not measured"; exit 1; }
+          test "$_got" = "$SHA" || { echo "FAIL: the payload bytes on disk are not the ones the manifest names (they hash to $_got)"; exit 1; }
 
       - name: Put the payload's app/ into the wrapper and check what landed
         shell: bash
@@ -579,7 +581,11 @@ jobs:
           rm -rf /tmp/back && mkdir -p /tmp/back
           gh release download "${{ inputs.tag }}" --repo "$RELEASES_REPO" --pattern '*.apk' --dir /tmp/back --clobber
           BACK=$(ls /tmp/back/*.apk | head -1)
-          test "$(sha256sum "$BACK" | cut -d' ' -f1)" = "$(sha256sum "$APK" | cut -d' ' -f1)" || { echo "FAIL: the published file is not the one this build produced"; exit 1; }
+          # BOTH SIDES ARE READS: two files that both failed to hash compared equal, and the read-back passed.
+          _back_h=$(sha256sum "$BACK" 2>/dev/null | cut -d' ' -f1)
+          _apk_h=$(sha256sum "$APK" 2>/dev/null | cut -d' ' -f1)
+          [ -n "$_back_h" ] && [ -n "$_apk_h" ] || { echo "FAIL: a hash could not be read ('$_back_h', '$_apk_h'), so whether the published file is this build's was not measured"; exit 1; }
+          test "$_back_h" = "$_apk_h" || { echo "FAIL: the published file is not the one this build produced"; exit 1; }
           echo "published and read back: $(basename "$BACK") $(stat -c%s "$BACK") bytes"
           sha256sum "$BACK"
 
