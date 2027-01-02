@@ -21,9 +21,23 @@ name: A release body names the commit it was built from
 # 267 seen lines - 1745 lines, each seeded by whichever read happened to reach that far - and the run printed
 # "1482 historical bodies name no commit against 1478 recorded", four over, so the denominator moved with the
 # numerator. An hourly job whose runs all fail does not keep a record current; it writes a partial view into the
-# file a ratchet is compared against. The record is now derived from the tag set (--rebuild-record), and this
-# workflow runs when a person runs it, after a change to the rule or a rebuild of the record.
+# file a ratchet is compared against. The record is now derived from the tag set (--rebuild-record).
+#
+# AND IT RUNS WHEN A RELEASE PUBLISHES, NOT WHEN A PERSON REMEMBERS. Measured 2027-01-02: this workflow was
+# dispatch-only, and its newest run was twenty hours old while the fleet published three bodies that named no
+# commit that same morning. A count that only moves when somebody looks is not a ratchet - it measures whether
+# anyone remembered, and the number on disk is as old as the last memory. A schedule is not the answer either:
+# measured the same day, every scheduled workflow in this repository runs about seven and a half hours late and
+# drops most of its fires. `release: published` cannot be forgotten and cannot be throttled.
+#
+# IT CANNOT CARRY EVERY PUBLISH, WHICH IS WHY tools/release/promote-release.sh ASKS FOR A READING TOO. A release
+# published by a workflow acting with GITHUB_TOKEN fires no release event at all - this repository measured that
+# on 2026-12-22 (prism-android-v1.0.154, published by a promote holding GITHUB_TOKEN, no release-event run of any
+# workflow exists for it). So the one place that knows a release just became public asks for the reading itself,
+# and this event catches the publishes that carry a token the API will announce.
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       rule_from:

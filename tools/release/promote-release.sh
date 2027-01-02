@@ -35,12 +35,14 @@ EXTRA=()
 # publish was refused by this script a line later, on the same evidence. Measured in the fixture before it
 # could be measured on ferry-v0.1.20.
 ALLOW_MISSING=""
+COMMIT=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) REPO="${2:?--repo needs OWNER/NAME}"; shift 2 ;;
     --allow-missing) ALLOW_MISSING="${2:?--allow-missing needs a platform name}"; shift 2 ;;
     --draft=false) shift ;;                       # implied: this script IS the promote
     --dry-run) DRY=true; shift ;;                 # run every check, publish nothing
+    --commit) COMMIT="${2:?--commit needs a 40-hex sha}"; shift 2 ;;   # the tree the bytes were built from, for a lane that knows it
     *) if [ -z "$TAG" ] && [ "${1#-}" = "$1" ]; then TAG="$1"; else EXTRA+=("$1"); fi; shift ;;
   esac
 done
@@ -210,6 +212,42 @@ esac
 # The flags the caller passed are translated by api-flags.sh, which has its own cases and refuses a flag
 # it does not know. Inline translation here is what shipped "--latest" to `gh api` and left a green release
 # as a draft on 2026-12-19.
+# THE BODY NAMES THE COMMIT BEFORE THE RELEASE GOES PUBLIC, AND THIS IS THE ONE PLACE THAT KNOWS WHEN THAT IS.
+# Every lane that flips a release public calls this script, and until now none of them could be sure the body it
+# was publishing said which tree the bytes came from: the sentence was written by a step in the lane that BUILT
+# the release, and a run that died before that step, or a draft published by a different run, went public without
+# it. Measured 2027-01-01 and 2027-01-02: cortex-desktop-v5.162.45 and lucid-desktop-v1.10.187 were created by
+# lanes that do call name-the-commit.sh and never reached it, and three PRISM web releases published with a build
+# id and no commit. The count of bodies naming no commit is a ratchet that may only shrink, so a lane that cannot
+# say what it built must stop here rather than add to it.
+# WHERE THE COMMIT COMES FROM, in order: --commit, for a lane that knows it (a web build has no identity
+# document to read); otherwise the identity documents already on the release, one per container, each carrying
+# the source commit it measured. name-the-commit.sh refuses if those disagree, and refuses if there is nothing to
+# read. Either way nothing is published, and the release stays a draft, which is the safe side.
+if [ "${DRY:-false}" = "true" ]; then
+  echo "dry run: the body would be made to name its commit before publishing, and nothing was written"
+else
+  # A BODY THAT ALREADY NAMES ITS COMMIT NEEDS NOTHING DONE TO IT, and most of the fleet is in that state: the
+  # seventeen lanes that call name-the-commit.sh themselves have written the sentence by the time they promote.
+  # Asking for identity documents from a release that never carried any would refuse those lanes for a defect
+  # they do not have, so the check reads the body first and only writes when there is nothing there.
+  BODY_NOW=$(gh api "repos/$REPO/releases/$RELID" --jq '.body // ""' 2>/dev/null || true)
+  if printf '%s' "$BODY_NOW" | grep -qE '\b[0-9a-f]{40}\b'; then
+    echo "the body already names a commit, so the sentence is not rewritten here"
+    NAMED_ALREADY=1
+  fi
+  NAME_ARGS=(--repo "$REPO")
+  if [ -n "$COMMIT" ]; then NAME_ARGS+=(--commit "$COMMIT"); else NAME_ARGS+=(--from-identity); fi
+  if [ "${NAMED_ALREADY:-0}" = "1" ]; then
+    :
+  elif ! bash "$HERE/name-the-commit.sh" "$TAG" "${NAME_ARGS[@]}"; then
+    echo "REFUSED: $TAG was not made public. Its body does not name the commit its bytes were built from, and a"
+    echo "  release that cannot say which tree it is does not become public: the reader cannot check it out, and"
+    echo "  the release-body count may only shrink. Pass --commit <40-hex> when this lane knows the tree, or make"
+    echo "  sure the release carries its build-identity documents. Nothing was changed."
+    exit 1
+  fi
+fi
 PATCH_ARGS=(-X PATCH "repos/$REPO/releases/$RELID" -F draft=false)
 if [ "${#EXTRA[@]}" -gt 0 ]; then
   if ! API_OUT=$(bash "$HERE/api-flags.sh" "${EXTRA[@]}"); then
@@ -227,6 +265,24 @@ gh api "${PATCH_ARGS[@]}" > /dev/null
 NOW=$(gh api "repos/$REPO/releases/$RELID" --jq '.draft')
 [ "$NOW" = "false" ] || { echo "FAIL: the edit returned and $TAG still reads draft=$NOW (release $RELID)"; exit 1; }
 echo "PUBLISHED: $TAG is public (release $RELID)"
+
+# AND THE COUNT MOVES WHEN A RELEASE PUBLISHES, NOT WHEN SOMEBODY REMEMBERS TO LOOK. release-body-commit.yml was
+# dispatch-only, and measured 2027-01-02 its newest run was twenty hours old while the fleet published three
+# bodies that named no commit - a ratchet whose number is as stale as the last person's memory is not a ratchet.
+# The workflow now also listens for `release: published`, and that event cannot carry every publish: a release
+# published by a workflow acting with GITHUB_TOKEN fires no event at all (this file's own feed note records that,
+# measured 2026-12-22 on prism-android-v1.0.154). So the one place that knows a release just became public asks
+# for the reading itself. A refused dispatch is not a failed publish - the release is public either way - so it
+# is reported and not fatal, the same shape as the feed dispatch below.
+if [ "${DRY:-false}" = "true" ]; then
+  echo "dry run: the release-body reading would be asked for here"
+else
+  if gh workflow run release-body-commit.yml --repo "$REPO" --ref main >/dev/null 2>&1; then
+    echo "asked release-body-commit.yml for a reading, so the count moves with this publish"
+  else
+    echo "COULD-NOT-RUN: $TAG is public and the release-body reading could not be dispatched (the token this job holds may lack actions: write). The count will not move until something else runs it; the release itself is unaffected."
+  fi
+fi
 
 # TELL THE FEED THE RELEASE EXISTS. A release published by a workflow acting with GITHUB_TOKEN fires no
 # `release: published` event, so a listener on that event cannot hear it. Measured 2026-12-22: PRISM's
