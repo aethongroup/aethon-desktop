@@ -84,6 +84,31 @@ PROSE = {'why', 'reason', 'note', '_comment', '_doc', '_note', 'carried', 'retir
 # question gets answered: parts=[(kind, where)], note = what the key is, hint_line_ok = whether a "line"
 # field in this file has been checked against the reader that matches on it.
 BASELINES = {
+    # THE THREE FILES THIS MORNING'S OWN WORK ADDED, answered 2027-01-02. The question is the one at the top of this
+    # file, and the answers are different for each: one is a decision map whose keys are check names, one is a
+    # measurement whose fields are not identities at all, and one is a single sentence with its measurement in a
+    # trailing comment.
+    'red-owners.json': dict(
+        parts=[('map', 'jobs')],
+        note='key is the job name, or "<workflow>::<job>" when the name is not unique across the fleet ("deploy" is a '
+             'job in a dozen workflows), and the value is the lane that acts on that red. The check is the thing; the '
+             'lane beside it is a decision recorded against it, and a check that changes workflow keeps the same name. '
+             'The reader is tools/ci/red-owners.py, and tools/ci/gate-red-reaches-a-person.yml fails the receipt that '
+             'names a red no lane owns'),
+    'open-reds.json': dict(
+        parts=[('map', '.')],
+        note='the top-level fields are the reading, not keys: open, failed, cancelled, window, since, newest. A red '
+             'has no identity that survives an hour - its run id names one execution and its workflow name repeats - so '
+             'this file does not key anything and the run id inside newest is evidence about the newest red rather than '
+             'an identity the reader matches on. The reader is tools/ci/open-reds.py, which is also the only writer; '
+             'the file carries the time it was measured'),
+    'open-reds.txt': dict(
+        parts=[('lines', None)],
+        note='one sentence, and the key is the whole sentence before the trailing comment: the counts, the cancellation '
+             'split and the newest red named by its workflow and its own sentence. The measured time and the newest '
+             "red's timestamp sit in the comment after it, because a date in an identity is stale by tomorrow and here "
+             'the date IS the measurement. tools/ci/open-reds.py writes it and tools/ci/open-reds.py --line prints it '
+             'with no network, so a wake can open the file cheaply'),
     # FIFTEEN THAT WERE NEVER CLASSIFIED, answered 2026-12-25. Each one had a reader and a key that
     # names a thing; nobody had said which. The question for each is the one at the top of this file.
     # THE ONE THAT WAS LEFT UNCLASSIFIED, answered 2026-12-27. The gate was red on the tree it guards - "1 baseline

@@ -127,8 +127,15 @@ def one_line(summary):
         parts.append(f"newest: {n.get('workflow')} at {n.get('created_at')} - {what}")
     else:
         parts.append("newest: no red in this window")
-    parts.append(f"measured {summary['generated']}")
-    return "; ".join(parts)
+    # THE TIMES GO IN A TRAILING COMMENT, NOT IN THE SENTENCE. This file sits in tools/ci, whose baseline lint reads a
+    # line's text before a trailing comment as its identity and refuses a date there - and it is right to: a date in an
+    # identity is stale by tomorrow. Here the date is the measurement, which is exactly what the comment is for, and the
+    # reader still sees how old the number is without asking anybody.
+    times = [f"measured {summary['generated']}"]
+    n2 = summary.get("newest")
+    if n2 and n2.get("created_at"):
+        times.append(f"newest red created {n2['created_at']}")
+    return "; ".join(parts) + "  # " + "; ".join(times)
 
 
 def self_test():
