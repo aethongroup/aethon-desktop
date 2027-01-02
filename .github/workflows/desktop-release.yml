@@ -95,11 +95,11 @@ on:
         type: string
       shell_kind:
         description: 'Which identity the packages record, for the site comparison. Empty keeps the existing rule for the product. content-id compares the page meta build (the 12-hex id in every app.asar) and ignores a display stamp in version.json.'
-      page_stamp_from:
-        description: 'A file carrying PINNED_STAMP (the product''s fetcher). When set, the page this cut fetched is compared to that stamp instead of to the site''s version.json, because on some hosts version.json belongs to another surface and cannot say what page is served. A page that carries no stamp is still refused.'
         required: false
         default: ''
         type: string
+      page_stamp_from:
+        description: 'A file carrying PINNED_STAMP (the product''s fetcher). When set, the page this cut fetched is compared to that stamp instead of to the site''s version.json, because on some hosts version.json belongs to another surface and cannot say what page is served. A page that carries no stamp is still refused.'
         required: false
         default: ''
         type: string
