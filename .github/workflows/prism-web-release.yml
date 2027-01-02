@@ -257,6 +257,16 @@ jobs:
           elif [ "$rel" != 0 ]; then
             echo "COULD-NOT-RUN: could not read whether $TAG exists, so nothing was created and nothing was uploaded"; exit 3
           fi
+          # THE BODY NAMES THE COMMIT BEFORE THE RELEASE GOES PUBLIC, AND THIS STEP ALREADY KNOWS IT. The tag
+          # two blocks up is created at $GITHUB_SHA precisely so the object names the commit it was built from,
+          # and then the body was written with a build id and nothing else: measured 2027-01-02, three releases
+          # published that morning (vf8151dd16d8d at 10:22, v7ddb8b3c1f24 at 09:59, v9932273eaa3f at 09:32)
+          # carried "PRISM web build <id>, the build the live site serves" and no commit, so the release-body
+          # gate counted every one of them as new debt. A build id is a content hash of the tree, not a commit:
+          # it tells a reader which site the payload was, and nothing about which tree to check out. The body
+          # carries both now, and the sentence is written here rather than by a later step, because a step that
+          # runs later is a step a failed run never reaches.
+          bash tools/release/name-the-commit.sh "$TAG" --commit "$GITHUB_SHA" --repo "${{ github.repository }}"
           # Through the shared publisher: a published release's assets are immutable, so a file whose bytes
           # changed is a new version, not a replacement under an existing tag.
           bash "$GITHUB_WORKSPACE/tools/release/publish-release-asset.sh" "$TAG" "$ZIP" /tmp/SHA256SUMS.txt
