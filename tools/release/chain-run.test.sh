@@ -63,6 +63,18 @@ esac
 FAKE
 chmod +x "$fake/gh"
 
+cat > "$fake/curl" <<'FAKECURL'
+#!/usr/bin/env bash
+# The chain reads the site's version.json to learn which commit the payload would pack. Anything else is handed to
+# the real curl, so the fake cannot quietly answer for a tool it does not model.
+case "$*" in
+  *version.json*) echo '{"product":"cortex","build":"v1953ca08078d","version":"5.162.45","source_commit":"deadbeefcafe"}'; exit 0 ;;
+  *) real=$(PATH=${PATH#*:} command -v curl) || { echo "no real curl behind the fake" >&2; exit 127; }; exec "$real" "$@" ;;
+esac
+FAKECURL
+chmod +x "$fake/curl"
+
+
 cat > "$fake/node" <<'FAKENODE'
 #!/usr/bin/env bash
 # The chain's only use of node is tools/release/served-vs-committed.mjs, which measures the live site against
@@ -101,6 +113,9 @@ run "a leg that refuses names its step and sentence" 1 "LEG windows REFUSED" leg
 run "a green leg with no asset on the release" 1 "carries no asset matching" noasset --from windows
 run "a gate that leaves the release a draft" 1 "is still a draft" stilldraft --from publish
 run "a site that does not serve this tree" 1 "does not serve this repository's tree" drifty --from windows
+# THE ID AGREES AND THE NUMBER DOES NOT, which is the 2027-01-02 shape: the served tree's desk reads 5.162.45 and
+# the cut is 5.162.46, so a payload packed from that tree would ship a .45 desktop under a .46 tag.
+run "a served tree whose desk is a version behind the cut" 1 "reads 5.162.45, not 5.162.46" green --from windows --version 5.162.46
 # A PLAN DISPATCHES NOTHING, SO IT CANNOT READ AN OUTCOME. This is the case that cost three presses of the chain
 # on 2027-01-02: --dry-run skipped the legs on purpose and then asked whether the leg it had just not dispatched
 # had done its work, so the plan for a version with no payload yet refused naming the release that leg creates.
@@ -131,6 +146,25 @@ open(p,'w').write(s.replace(old,new))
 PLANT2
 out="$(cd "$work" && SCEN=noasset CHAIN_START_SECONDS=0 CHAIN_POLL_SECONDS=0 PATH="$fake:$PATH" bash "$sut" --version 5.162.45 --repo owner/repo --publish true --wait-minutes 1 --from windows 2>&1)"; got=$?
 if [ "$got" = 1 ]; then echo "  FAIL fault 2 not caught (a missing asset still passed)"; fail=$((fail+1)); else echo "  ok   fault 2 caught (exit $got)"; pass=$((pass+1)); fi
+cp "$good" "$sut"; chmod +x "$sut"
+
+echo "-- planted fault 3: the served desk version never compared"
+python3 - "$sut" <<'PLANT3'
+import sys
+p = sys.argv[1]; s = open(p).read()
+old = '  if [ "$desk" != "$VERSION" ]; then'
+assert old in s, "the comparison this fault plants on has moved"
+i = s.index(old)
+j = s.index('  fi\n', i) + len('  fi\n')
+open(p, 'w').write(s[:i] + s[j:])
+PLANT3
+out="$(cd "$work" && SCEN=green CHAIN_START_SECONDS=0 CHAIN_POLL_SECONDS=0 PATH="$fake:$PATH" bash "$sut" --version 5.162.46 --repo owner/repo --publish true --wait-minutes 1 --from windows 2>&1)"; got=$?
+# The fault is caught when the sentence naming both numbers is gone. What happens after it is a different refusal
+# (the tree version check), which is why this asserts on the sentence and not on the exit code.
+case "$out" in
+  *"reads 5.162.45, not 5.162.46"*) echo "  FAIL fault 3 not caught (a .45 desktop under a .46 cut passed the site check)"; fail=$((fail+1)) ;;
+  *) echo "  ok   fault 3 caught (the sentence naming both numbers is gone)"; pass=$((pass+1)) ;;
+esac
 cp "$good" "$sut"; chmod +x "$sut"
 
 echo "$pass passed, $fail failed"

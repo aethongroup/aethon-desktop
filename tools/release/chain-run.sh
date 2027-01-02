@@ -267,6 +267,58 @@ site_is_the_tree() {
   [ "$rc" -le 1 ] || cannot "served-vs-committed.mjs exited $rc, which is could-not-run rather than a verdict: $(printf '%s' "$out" | tail -1)"
 }
 
+# THE BUILD ID AGREES AND THE NUMBER DOES NOT. served-vs-committed compares ids, and on 2027-01-02 both sides read
+# v1953ca08078d while the desk inside the served tree was 5.162.45 - so the precondition said MATCH while a payload
+# packed from that tree would have carried a .45 desktop under a .46 tag. The payload packs the tree the site was
+# serving (release-payload.yml sets PACKED_COMMIT=$SERVED_COMMIT), so the number inside that tree is the number that
+# would ship. This reads it, prints both numbers side by side, and refuses when they differ.
+#
+# version.json is blanked out of the build id derivation, so a version can never move an id: that is why comparing
+# ids could not see this and why the comparison has to be made on the number itself.
+served_desk_is_the_version() {
+  local reg site commit dir desk
+  # THE REGISTRY IS READ FROM BESIDE THIS SCRIPT, not from the caller's working directory: a plan run from
+  # anywhere would otherwise find no products.json, report no site, and skip the comparison silently - a check
+  # that goes quiet when it cannot look.
+  reg="$(dirname "$0")/products.json"
+  site=$(python3 - "$reg" "$PRODUCT" <<'PYSITE'
+import json, sys
+path, product = sys.argv[1], sys.argv[2]
+try:
+    d = json.load(open(path))
+except Exception:
+    print(''); raise SystemExit(0)
+prods = d.get('products', d)
+print(((prods.get(product) or {}).get('site') or ''))
+PYSITE
+)
+  if [ -z "$site" ]; then
+    say "site: $PRODUCT declares no site, so the served tree's own desk version was not compared"
+    return 0
+  fi
+  dir=$(python3 - "$reg" "$PRODUCT" <<'PYDIR'
+import json, sys
+path, product = sys.argv[1], sys.argv[2]
+try:
+    d = json.load(open(path))
+except Exception:
+    print(''); raise SystemExit(0)
+prods = d.get('products', d)
+print(((prods.get(product) or {}).get('desktop') or {}).get('dir') or '')
+PYDIR
+)
+  [ -n "$dir" ] || { say "site: $PRODUCT declares no desktop directory, so the served tree's desk version was not compared"; return 0; }
+  commit=$(curl -sS --max-time 20 "$site/version.json" 2>/dev/null | jq -r '.source_commit // empty' 2>/dev/null)
+  [ -n "$commit" ] || cannot "the site at $site answered no source_commit, so which tree the payload would pack - and what number is inside it - was not measured"
+  desk=$(gh api "repos/$REPO/contents/$dir/package.json?ref=$commit" --jq .content 2>/dev/null | tr -d '\n' | base64 -d 2>/dev/null | jq -r .version 2>/dev/null)
+  [ -n "$desk" ] || cannot "the tree at $commit could not be read for $dir/package.json, so the number the payload would carry was not measured"
+  # SIDE BY SIDE, ALWAYS. One line with both numbers is what would have caught 2027-01-02 before the run.
+  say "cut $VERSION; the served tree at $commit carries $dir $desk"
+  if [ "$desk" != "$VERSION" ]; then
+    die "the site serves the tree at $commit, and that tree's $dir/package.json reads $desk, not $VERSION. The payload packs the tree the site serves, so a release cut now would publish $VERSION with a $desk desktop inside it. Deploy the site from the commit that carries $VERSION first."
+  fi
+}
+
 if [ "$PRINT_LEGS" = 1 ]; then
   json="["
   first=1
@@ -344,6 +396,7 @@ if want_leg site; then
 fi
 if want_leg windows || want_leg linux || want_leg mac; then
   site_is_the_tree
+  served_desk_is_the_version
   tv=$(tree_version)
   [ -n "$tv" ] || cannot "could not read cortex/desk-src/package.json from main, so the version these legs will build is unmeasured and the tag they attach to is a guess"
   [ "$tv" = "$VERSION" ] || die "the tree on main is at desk version $tv, not $VERSION. The windows leg takes its version from that file, not from this chain, so it would attach $VERSION's windows asset to cortex-desktop-v$tv. Nothing was dispatched"
