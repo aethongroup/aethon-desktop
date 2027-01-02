@@ -181,7 +181,10 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
-          bash tools/release/promote-release.sh "$TAG" --repo "${{ github.repository }}"
+          # --commit "$BUILD_SHA": the build run's own head_sha, the tree this job checked out and checked the
+          # release against - not GITHUB_SHA, which is this publishing workflow's own commit and not what the
+          # bytes were built from. promote-release.sh now refuses to publish a body that names no commit.
+          bash tools/release/promote-release.sh "$TAG" --repo "${{ github.repository }}" --commit "$BUILD_SHA"
           STATE=$(gh release view "$TAG" --repo "${{ github.repository }}" --json isDraft --jq '.isDraft')
           if [ "$STATE" != "false" ]; then
             echo "FAIL: the release is still a draft after the publish step (isDraft=$STATE), so nothing below measures a public release"

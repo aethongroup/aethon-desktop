@@ -118,13 +118,12 @@ jobs:
           script: |
             bash tools/device/prism_1060_gate_run.sh
           logcat-declared: none
-      - name: Publish, now that the bytes and the app are checked
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -e
-          bash tools/release/promote-release.sh prism-android-v1.0.60 --repo "${{ github.repository }}"
-          echo "prism-android-v1.0.60 is published"
+      # THE PUBLISH STEP IS GONE, AND THIS IS WHY. It promoted prism-android-v1.0.60, which has been public
+      # since 2026-12-06T04:58:03Z, so it published nothing new - and a gate lane promoting a build it did not
+      # make is the wrong place for that decision: the only commit it could name is the one the tag already
+      # points at, which would satisfy promote-release.sh's new check by naming a tree this lane never checked
+      # out. Measured 2027-01-02: this lane was one of three that would have started refusing at promote, and it
+      # is the only one of the three where the refusal was the correct answer rather than a missing flag.
       - name: "Provenance: the release says which commit built its bytes"
         if: always()
         shell: bash
