@@ -135,6 +135,13 @@ if (staleFile) {
   console.log('stale-file: ' + staleFile + ' (' + Object.keys(staleByLocale).length + ' locale(s), ' + Object.values(staleByLocale).reduce((n, a) => n + a.length, 0) + ' cell(s) the source drift gate found)');
 }
 const deadline = Date.now() + (Number(budgetMin || 8) * 60000);
+/* WHAT THE PRODUCT'S CODE ASKS FOR, ONCE, FOR BOTH THE QUEUE AND THE WRITE. The queue builds it inside the
+   per-locale function and the write-time check runs in another one, so it lives here rather than being rebuilt or
+   threaded through four call sites. Measured 2027-01-02: the write-time check read a name from an enclosing scope
+   that its own function could not see, so every fill died with "asked is not defined" the moment it had an answer
+   to write - after the first locale had already been paid for, and with the rest of the queue never asked. */
+let ASKED = null;
+const askedSet = () => (ASKED && ASKED.keys ? ASKED.keys : null);
 const log = { product: name, date: '2026-12-10', proven: process.argv.includes('--no-prove') ? 'OFF: every written cell is unproven (--no-prove)' : 'back-translation per batch', route: resolveRoute(opt('route')).label + ', guard v6', short_label_path: {}, english_kept: {}, filled: {} };
 const load = (p) => {
   if (!fs.existsSync(p)) return null;
@@ -237,7 +244,17 @@ function admit(source, out, back, rejected) {
    2026-12-18. One refused cell among answered ones is a cell, not a closed door, so the whole batch has to be
    refused before the run stops. Pure, so the self-test can prove each shape offline. */
 function poolRefusalFrom(status, j) {
-  if (status === 429 || status === 403) return 'http ' + status + (j && j.error ? ' ' + String(j.error).slice(0, 80) : '');
+  /* THE EDGE NAMES ITS CAUSE IN MORE THAN ONE SHAPE, AND AN UNREAD CAUSE STOPS THE RUN. This read only `error`, so a
+     429 whose body said {errors:[{code:"rate_limited"}]} arrived as a bare "http 429", classified as http_429 -
+     which is the code that means "the edge refused and named no cause" and stops the whole run instead of skipping
+     the one locale. Measured 2027-01-02: the rate-skip proof planted exactly that body and the fill never asked the
+     second locale. A door that changes the shape of its own refusal must not turn a rate limit into a stop, so every
+     field the door has been seen to use is read here, and the string still goes through the one classifier. */
+  if (status === 429 || status === 403) {
+    const e0 = j && Array.isArray(j.errors) && j.errors[0];
+    const named = (j && (j.error || j.message)) || (e0 && (e0.code || e0.message)) || '';
+    return 'http ' + status + (named ? ' ' + String(named).slice(0, 80) : '');
+  }
   const res = (j && j.results) || [];
   if (res.length && res.every((x) => x && x.rejected === 'account_quota')) {
     return 'account_quota: ' + String((res[0] && res[0].message) || 'the Workers AI allocation is spent').slice(0, 160);
@@ -822,6 +839,7 @@ function queueFor(code) {
      panel prints. The answer is the product's own evidence (a shipped asks-list, or the callee its pack keys are
      passed to), and when there is none the rule keeps refusing and this run says so loudly. */
   const asked = askedFor(resolve(dir, '..'), dir, Object.keys(enPack));
+  ASKED = asked;
   /* ONE ROW PER RUN, AND IT IS LOUD WHEN IT HAS SOMETHING TO SAY. A product whose evidence cannot be read keeps
      today's refusal, and this is where that becomes visible instead of looking like a decision. */
   announce(name, asked, countRefusedSingleToken(dir, asked));
@@ -1186,7 +1204,7 @@ for (const code of targets) {
          is to the question asked. A cell whose pack carries no English value has nothing to translate - the key
          is an identifier, not a sentence - and a value that repeats its own key is answering the key. Both are
          refused and kept English with the reason, so the next run sees the cell was never translatable. */
-      const defect = sourceDefect(x.in, src, x.out, asked.keys);
+      const defect = sourceDefect(x.in, src, x.out, askedSet());
       if (defect) {
         const why = defect === 'no-english-source'
           ? 'no english source: the pack carries no value for this key, so there is nothing to translate and the key is not a sentence'
