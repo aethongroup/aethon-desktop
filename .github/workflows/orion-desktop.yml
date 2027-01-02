@@ -13,7 +13,7 @@ on:
         # the one place it is written down. A value passed here is not ignored either - the resolve job below
         # refuses it by name if it disagrees with the tree, because a version quietly replaced is one the
         # dispatcher believes and the release does not.
-        description: 'Version the desktop app carries. Empty reads orion/VERSION-ORDER.'
+        description: 'Version the desktop app carries. Empty takes the shell version the page serves - orion/VERSION-ORDER was deleted on 2027-01-02 because nothing read it and it said 0.6.90 while the page served 0.6.94.'
         required: false
         default: ''
         type: string
