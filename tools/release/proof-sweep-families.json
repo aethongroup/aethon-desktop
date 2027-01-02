@@ -135,6 +135,14 @@
         "windows"
       ],
       "_prefix_note": "Confirmed 2026-12-21: v1.1.0 and v1.0.1 each publish Majlis-Setup-*.exe, Majlis-*.dmg, majlis_*_amd64.deb and Majlis-*.AppImage, so all three platforms are declared. v1.0.0 carries only a tar.gz and a zip and declares nothing. tag_prefix is the bare v only because the plan reads this repository's own release list, which holds nothing but MAJLIS releases."
+    },
+    {
+      "label": "ALMAHDY",
+      "tag_prefix": "almahdy-desk-",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
     }
   ],
   "android": [
