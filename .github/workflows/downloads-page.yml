@@ -1953,6 +1953,16 @@ jobs:
         if: ${{ inputs.skip_deploy != 'true' && steps.identical.outputs.same != 'yes' }}
         run: node tools/release/check-deploy.mjs downloads
 
+      # A ROW MUST NOT PRINT A VERSION ITS OWN DOOR DOES NOT SERVE. Measured 2027-01-02: an alhayat row was read
+      # twice in one morning as a wrong-product defect when the row itself said retired, named its successor in
+      # its door, and kept its own last version on purpose for an installed client. The rule is written here as a
+      # check rather than remembered as a feeling: a build row's door must serve the size the row states, and a
+      # retired row must name its successor. Run against the document about to be published, so a row that does
+      # not describe its file is refused before anyone can click it.
+      - name: Every row describes the file its own door hands over
+        if: ${{ inputs.skip_deploy != 'true' && steps.identical.outputs.same != 'yes' }}
+        run: node tools/release/check-door-serves-the-row.mjs --document downloads/versions.json --platforms windows,android
+
       # Does the edge already serve this generation? That is the only question left in this job, and it is
       # not a yield. This step used to ask "is a newer generation already on its way?" and stand down if so,
       # which starves under a steady release stream: every run is newest for a moment and every one defers
