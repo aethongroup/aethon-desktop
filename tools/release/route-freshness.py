@@ -774,35 +774,60 @@ def generator_runs():
     return {"runs": runs, "newest": runs[0], "last_success": success[0] if success else None}
 
 
-GENERATOR_STALE_MINUTES = 360
+def generator_age_fault(gen, doc_t=None, now=None, cadence=None, cadence_note=""):
+    """(fault, fact, stale_reason) for the generator's own clock, read from the document it writes.
 
+    A RUN'S OVERALL CONCLUSION IS NOT A GENERATION. Measured 2027-01-02 03:18: build.json was ten minutes old
+    and every generation run since 18:18:14Z had written a document, but each one ended red in its site job (a
+    look-digest refusal in the site's own repository) and the verdict job cascaded off it. The clock used to
+    read the newest run whose conclusion was "success", so it printed "the last successful generation run
+    finished 420 min ago ... the generator has stopped producing" about a generator that was producing every
+    hour. A composite verdict over jobs that do not generate cannot answer whether anything generated, and a
+    true-sounding sentence about a stopped generator costs a reader the hour it takes to disprove it.
 
-def generator_age_fault(gen, now=None, limit_minutes=GENERATOR_STALE_MINUTES):
-    """(fault, why) for the second age: when did the generator last SUCCEED.
-
-    Two ages are not one. A document's own generated stamp cannot tell a stopped generator from a quiet
-    night - on 2026-12-25/26 the feed sat 95 and 94 minutes between generations while every route agreed
-    with every row, and the only thing that separated "nobody pushed" from "the generator is dead" was the
-    age of the last successful run. Both are asserted and both red at six hours, so a dead generator is
-    caught inside one shift and a quiet night inside a six-hour window is not a red at all.
+    So the clock is the document's own stamp against the workflow's OWN cadence, which is what the source age
+    already asserts. The run list is still read, and only to say which of two things was seen when the document
+    is past the cadence: runs are firing and none of them wrote a document, or no run has started since the
+    document was written. A quiet night is not a red - the 2026-12-25/26 windows of 95 and 94 minutes between
+    generations sit far inside a 300 min cadence. A run that is red while the document is fresh is named in
+    the fact line and is not this fault: its red belongs to whichever job failed, and that job has its own
+    verdict in its own run.
     """
     now = now or datetime.now(timezone.utc)
-    if not gen or gen.get("error"):
-        return None, "the generator's own clock could not be read this run, so its age was not measured"
-    last = gen.get("last_success")
-    if not last:
-        return None, ("no successful generation run appears in the run list, so the age of the last one "
-                      "was not measured - which is not the same as a fresh one")
-    stamp = last.get("finished") or last.get("created")
-    age = (now - stamp).total_seconds() / 60.0
-    if age > limit_minutes:
-        return True, (f"the last successful generation run {last['id']} finished "
-                      f"{stamp.strftime('%Y-%m-%dT%H:%M:%SZ')}, {age:.0f} min ago, past the "
-                      f"{limit_minutes} min limit - the generator has stopped producing, which the "
-                      f"document's own age cannot tell apart from a quiet night")
-    return False, (f"the last successful generation run {last['id']} finished "
-                   f"{stamp.strftime('%Y-%m-%dT%H:%M:%SZ')}, {age:.0f} min ago, inside the "
-                   f"{limit_minutes} min limit")
+    newest = None
+    if gen and not gen.get("error"):
+        newest = gen.get("newest")
+    if cadence is None:
+        return None, (f"the workflow's cadence was not read ({cadence_note or 'no read'}), so how old the "
+                      f"document may be before the generator has stopped is UNMEASURED"), ""
+    if doc_t is None:
+        return None, ("the document's own stamp could not be read, so the generator's age was not measured - "
+                      "which is not the same as a fresh one"), ""
+    age = (now - doc_t).total_seconds() / 60.0
+    doc_stamp = doc_t.strftime('%Y-%m-%dT%H:%M:%SZ')
+    run_note = ""
+    if newest is not None:
+        run_note = (f"; the newest run {newest['id']} ({newest['event']}, "
+                    f"{newest.get('conclusion') or newest.get('status')}) started "
+                    f"{newest['created'].strftime('%Y-%m-%dT%H:%M:%SZ')}")
+        if (newest.get("conclusion") or "") != "success":
+            run_note += (", and that conclusion covers every job the run carries, including the ones that do "
+                         "not generate, so it is not this clock")
+    if age <= cadence:
+        return False, (f"the document was written {doc_stamp}, {age:.0f} min ago, inside the {cadence} min "
+                       f"cadence ({cadence_note}){run_note}"), ""
+    fact = (f"the document was written {doc_stamp}, {age:.0f} min ago, past the {cadence} min cadence "
+            f"({cadence_note}){run_note}")
+    if newest is not None and newest.get("created") and newest["created"] > doc_t:
+        reason = (f"runs are firing and none of them wrote a document: the newest run {newest['id']} "
+                  f"({newest['event']}, {newest.get('conclusion') or newest.get('status')}) started "
+                  f"{newest['created'].strftime('%Y-%m-%dT%H:%M:%SZ')}, and the document is still the one written "
+                  f"{doc_stamp}, {age:.0f} min ago, past the {cadence} min cadence")
+    else:
+        started = newest['created'].strftime('%Y-%m-%dT%H:%M:%SZ') if newest is not None else "never"
+        reason = (f"no run has started since the document was written: it was written {doc_stamp}, {age:.0f} min "
+                  f"ago, past the {cadence} min cadence, and the newest run started {started}")
+    return True, fact, reason
 
 
 def print_generator_row(gen, now=None):
@@ -818,6 +843,9 @@ def print_generator_row(gen, now=None):
           f"{n['created'].strftime('%Y-%m-%dT%H:%M:%SZ')}, {age:.0f} min old")
 
 
+_CRONS_MEMO = []
+
+
 def workflow_crons():
     """The cron set the workflow carries on the default branch, and which of those it treats as a full read.
 
@@ -827,6 +855,8 @@ def workflow_crons():
     could take a full read" would blame a run that never had that job - which is exactly the wrong
     sentence to hand someone at 06:00. The file says which cron takes the full read; read it there.
     """
+    if _CRONS_MEMO:
+        return _CRONS_MEMO[0]
     try:
         req = urllib.request.Request(RF_WORKFLOW_URL, headers={"User-Agent": "route-freshness"})
         with urllib.request.urlopen(req, timeout=20) as r:
@@ -845,7 +875,8 @@ def workflow_crons():
         for c in re.findall(r"github\.event\.schedule\s*==\s*'([^']+)'", line):
             if c not in full:
                 full.append(c)
-    return {"crons": crons, "full_read_crons": full}
+    _CRONS_MEMO.append({"crons": crons, "full_read_crons": full})
+    return _CRONS_MEMO[0]
 
 
 def print_cron_row(crons_state):
@@ -1204,11 +1235,14 @@ def source_stamp_guard(dupfeed, feed=None):
           f"({clock['dup_age']:.0f} min old) - a separate fact from the generator's clock above")
     gen_runs = generator_runs()
     print_generator_row(gen_runs)
-    # THE SECOND AGE. A document's own stamp cannot tell a stopped generator from a quiet night, so the age
-    # of the last SUCCESSFUL generation is printed beside it and both decide the exit at six hours.
-    generator_stale, generator_age_line = generator_age_fault(gen_runs)
-    print(f"GENERATOR AGE: {generator_age_line}")
+    # THE GENERATOR'S OWN CLOCK, read from the document it writes against the workflow's own cadence. It is NOT
+    # the newest run's conclusion: a conclusion covers every job the run carries, and on 2027-01-02 a generator
+    # producing every hour read as stopped because each run's site job failed in the site's own repository.
     crons_state = workflow_crons()
+    _gen_cad, _gen_cad_note = generation_cadence(crons_state)
+    generator_stale, generator_age_line, generator_stale_reason = generator_age_fault(
+        gen_runs, doc_t=clock["t"], cadence=_gen_cad, cadence_note=_gen_cad_note)
+    print(f"GENERATOR AGE: {generator_age_line}")
     print_cron_row(crons_state)
     try:
         state = json.load(open(RF_STATE))
@@ -2729,7 +2763,9 @@ def main():
     # stopped generator the run printed "ok: every route serves the newest published release ..." and then
     # exited 1 on the generator's age - two true sentences, and a reader who stops at the ok line reads a
     # green. So the age is read before the green line and the line is withheld when the age is the fault.
-    generator_stale, _ = generator_age_fault(generator_runs())
+    _gen_cad2, _gen_cad_note2 = generation_cadence(workflow_crons())
+    generator_stale, _, generator_stale_reason = generator_age_fault(
+        generator_runs(), doc_t=_stamp(feed.get("generated") or ""), cadence=_gen_cad2, cadence_note=_gen_cad_note2)
     if not behind and not payload_grew and not other_grew and rev and not QUIET and not generator_stale:
         churn_note = ""
         if payload_churn or other_churn:
@@ -2763,8 +2799,7 @@ def main():
     # first version of this referenced a name that existed only in the other function, and the whole check
     # died with a NameError AFTER printing a green - a crash that reads as a red exit with no verdict line.
     if generator_stale:
-        print("GENERATOR STALE: the generator has not produced a document inside its own limit - this is a "
-              "stopped generator, not a quiet night, and it is a fault of the clock rather than of any route")
+        print(f"GENERATOR STALE: {generator_stale_reason}")
     code = freshness_exit(behind, missing_rows, payload_grew, other_grew, id_fail, strict, agree, no_baseline,
                           feed_stale=feed_stale, generator_stale=bool(generator_stale))
     # A could-not-measure never turns a red green; it only keeps a run from claiming a green it did not earn.
@@ -2880,33 +2915,62 @@ def self_test_source_clock():
 
 
 def self_test_generator_age():
-    """The second age: a document's stamp cannot tell a stopped generator from a quiet night.
+    """The generator's clock reads the document it writes, not a run's overall conclusion.
 
-    Measured 2026-12-25/26: two quiet windows, 95 and 94 minutes between generations, every route agreeing
-    with every row. With only the document's own age asserted, a dead generator and a night with no pushes
-    read the same. Each case below is that distinction, and the last two hold the exit code itself.
+    Measured 2027-01-02 03:18: the feed was ten minutes old and every generation run since 18:18:14Z had
+    written a document, but each one ended red in its site job and the verdict job cascaded off it. A clock
+    reading "the newest successful run" then said the generator had stopped producing. The cases below are
+    both directions of that, and the ones after them hold the sentence itself: stale must say which of the
+    two things it saw, and a red run beside a fresh document must not be called a stopped generator.
     """
-    now = datetime(2026, 12, 26, 3, 30, tzinfo=timezone.utc)
+    now = datetime(2027, 1, 2, 3, 30, tzinfo=timezone.utc)
+    cad, note = 300, "the workflow's longest cron gap is 240 min (37 */4 * * *) plus a 60 min grace"
 
-    def gen(finished_min_ago, conclusion="success"):
-        stamp = now - timedelta(minutes=finished_min_ago)
-        row = {"id": 1, "conclusion": conclusion, "created": stamp, "finished": stamp}
-        return {"runs": [row], "newest": row,
-                "last_success": row if conclusion == "success" else None}
+    def gen(min_ago, conclusion="success"):
+        stamp = now - timedelta(minutes=min_ago)
+        row = {"id": 1, "event": "schedule", "conclusion": conclusion, "created": stamp, "finished": stamp}
+        return {"runs": [row], "newest": row}
 
     cases = [
-        ("a success 30 minutes ago", gen(30), False),
-        ("a success 359 minutes ago", gen(359), False),
-        ("a success 400 minutes ago", gen(400), True),
-        ("a newest run that failed and no success in the list", gen(30, "failure"), None),
-        ("the run list could not be read", {"error": "403"}, None),
+        ("a document 10 min old, newest run red in its site half", gen(8, "failure"), 10, False),
+        ("a document 10 min old, newest run green", gen(8), 10, False),
+        ("a document 10 min old, run list unreadable", {"error": "403"}, 10, False),
+        ("a document 400 min old, a run fired 5 min ago and wrote nothing", gen(5, "failure"), 400, True),
+        ("a document 400 min old, no run since it was written", gen(500, "failure"), 400, True),
+        ("a document 400 min old, run list unreadable", {"error": "403"}, 400, True),
+        ("the document's own stamp could not be read", gen(8), None, None),
     ]
     bad = 0
-    for label, g, want in cases:
-        got, why = generator_age_fault(g, now)
+    for label, g, doc_min_ago, want in cases:
+        doc_t = None if doc_min_ago is None else now - timedelta(minutes=doc_min_ago)
+        got, fact, reason = generator_age_fault(g, doc_t=doc_t, now=now, cadence=cad, cadence_note=note)
         ok = got == want
         bad += 0 if ok else 1
-        print("SELF-TEST generator age: %-52s -> %s (want %s) %s" % (label, got, want, "PASS" if ok else "FAIL"))
+        print("SELF-TEST generator clock: %-58s -> %s (want %s) %s"
+              % (label, got, want, "PASS" if ok else "FAIL"))
+    stale_doc = now - timedelta(minutes=400)
+    _, _, reason = generator_age_fault(gen(5, "failure"), doc_t=stale_doc, now=now, cadence=cad, cadence_note=note)
+    ok = "runs are firing and none of them wrote a document" in reason
+    bad += 0 if ok else 1
+    print("SELF-TEST generator clock: %-58s -> %s %s"
+          % ("stale says runs are firing and none wrote one", "ok" if ok else reason[:70], "PASS" if ok else "FAIL"))
+    _, _, reason = generator_age_fault(gen(500, "failure"), doc_t=stale_doc, now=now, cadence=cad, cadence_note=note)
+    ok = "no run has started since the document was written" in reason
+    bad += 0 if ok else 1
+    print("SELF-TEST generator clock: %-58s -> %s %s"
+          % ("stale says no run started since it was written", "ok" if ok else reason[:70], "PASS" if ok else "FAIL"))
+    _, fact, _ = generator_age_fault(gen(8, "failure"), doc_t=now - timedelta(minutes=10), now=now,
+                                     cadence=cad, cadence_note=note)
+    ok = "not this clock" in fact
+    bad += 0 if ok else 1
+    print("SELF-TEST generator clock: %-58s -> %s %s"
+          % ("a red run beside a fresh document is not a stop", "ok" if ok else fact[:70], "PASS" if ok else "FAIL"))
+    got, fact, _ = generator_age_fault(gen(8), doc_t=now - timedelta(minutes=10), now=now,
+                                       cadence=None, cadence_note="no cron set could be read")
+    ok = got is None and "UNMEASURED" in fact
+    bad += 0 if ok else 1
+    print("SELF-TEST generator clock: %-58s -> %s %s"
+          % ("an unread cadence says UNMEASURED", "ok" if ok else fact[:70], "PASS" if ok else "FAIL"))
     base = dict(behind=[], missing_rows=[], payload_grew=False, other_grew=False, id_fail=[], strict=False,
                 agree=True, no_baseline=False)
     for label, over, want in (("a stopped generator, nothing else wrong", dict(generator_stale=True), 1),
@@ -2914,7 +2978,8 @@ def self_test_generator_age():
         got = freshness_exit(**dict(base, **over))
         ok = got == want
         bad += 0 if ok else 1
-        print("SELF-TEST generator age: %-52s -> exit %s (want %s) %s" % (label, got, want, "PASS" if ok else "FAIL"))
+        print("SELF-TEST generator clock: %-58s -> exit %s (want %s) %s"
+              % (label, got, want, "PASS" if ok else "FAIL"))
     return 2 if bad else 0
 
 
