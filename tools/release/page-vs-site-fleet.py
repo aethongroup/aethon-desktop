@@ -37,14 +37,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def products_from_workflows(root):
     wf = os.path.join(root, '.github', 'workflows')
     out = {}
+    uncovered = []
     if not os.path.isdir(wf):
-        return out
+        return out, uncovered
     for name in sorted(os.listdir(wf)):
         if not name.endswith(('.yml', '.yaml')) or name.startswith('retired-'):
             continue
         if 'desktop' not in name:
             continue
         text = open(os.path.join(wf, name), encoding='utf-8', errors='replace').read()
+        # ONLY A PRODUCT THAT RUNS THIS COMPARISON CAN FAIL IT. forge-desktop2.yml is a bespoke workflow with its
+        # own site check and no page-vs-site call, so counting it made this gate report an impossible comparison
+        # for a product that never makes it - a false red, which teaches the same lesson as a false green. A
+        # workflow that does not call the shared guard is named as not covered and is not a failure.
+        if 'page-vs-site.py' not in text and 'desktop-release.yml' not in text:
+            uncovered.append(name)
+            continue
         site = None
         # SITE: AS WELL AS site: - forge-desktop2.yml declares its site as an env var, and a scan that only read
         # the workflow-call input reported a fleet of five and quietly omitted the product that was in the hole.
@@ -62,7 +70,7 @@ def products_from_workflows(root):
         product = re.sub(r'\.ya?ml$', '', name)
         product = re.sub(r'-desktop2?$', '', product)
         out[product] = {'site': site, 'kind': (k.group(1) if k else ''), 'workflow': name}
-    return out
+    return out, uncovered
 
 
 def main(argv):
@@ -72,7 +80,16 @@ def main(argv):
         root = argv[argv.index('--root') + 1]
     if '--site-map' in argv:
         site_map = json.load(open(argv[argv.index('--site-map') + 1], encoding='utf-8'))
-    products = site_map if site_map is not None else products_from_workflows(root)
+    uncovered = []
+    if site_map is not None:
+        products = site_map
+    else:
+        products, uncovered = products_from_workflows(root)
+    if uncovered:
+        shown = ', '.join(sorted(uncovered)[:6])
+        more = '' if len(uncovered) <= 6 else ' and %d more' % (len(uncovered) - 6)
+        print('not covered: %d workflow(s) do not call the shared page comparison, so this gate says nothing about'
+              ' them (%s%s)' % (len(uncovered), shown, more))
     if not products:
         print('COULD-NOT-RUN: no product names a site in its desktop workflow, so whether any of them can pass the'
               ' comparison was not measured')
