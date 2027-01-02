@@ -56,6 +56,21 @@ export function flattenRows(doc) {
   return rows;
 }
 
+/* A ROW'S TAG LIVES IN THE ROW'S OWN REPOSITORY, NOT IN THIS ONE. Measured 2027-01-02, this check's first live
+   run: 11 findings, every one of them a row for redline or majlis naming a tag "the release list this run read
+   does not carry" - and the list it read was aethon-desktop's, while redline's releases live in
+   redline-downloads and majlis's in majlis-desktop. derive-downloads resolves every row through repoOf(product)
+   for exactly that reason. So the repository is read off the row itself: its download url names
+   github.com/<owner>/<repo>/releases/download/<tag>/<file>, which is the release that file came from. A row whose
+   url does not name one is UNMEASURED, not missing - the document did not say where to look. */
+export function repoOfRow(row) {
+  const explicit = row && typeof row.repository === 'string' ? row.repository.trim() : '';
+  if (/^[\w.-]+\/[\w.-]+$/.test(explicit)) return explicit;
+  const url = row && typeof row.url === 'string' ? row.url : '';
+  const m = url.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/releases\/download\//i);
+  return m ? `${m[1]}/${m[2]}` : '';
+}
+
 /** A tag index from either an array of tags or the API's release objects. */
 export function releaseIndex(releases) {
   const index = new Map();
@@ -113,18 +128,47 @@ export function checkDocument(doc, releases, nowMs) {
     return { findings, unmeasured, facts };
   }
 
-  const index = releaseIndex(releases);
+  /* `releases` is an index for ONE repository or a map of repository -> index; a row is compared with the index of
+     the repository its own url names. */
+  const byRepo = (releases && typeof releases === 'object' && !Array.isArray(releases) && !(releases instanceof Map) && typeof releases.get !== 'function')
+    ? releases
+    : { '': releases };
+  const indexFor = (repo) => (byRepo[repo] ? releaseIndex(byRepo[repo]) : null);
   let named = 0;
   let unnamed = 0;
+  const unmeasuredRepos = new Set();
+  const unmeasuredRows = [];
+  const productsSeen = new Map();
   for (const { product, os, row } of rows) {
     const tag = row && typeof row.tag === 'string' ? row.tag.trim() : '';
     if (!tag) { unnamed += 1; continue; }
     named += 1;
+    const repo = repoOfRow(row);
+    const seen = productsSeen.get(product) || { rows: 0, placed: 0 };
+    seen.rows += 1; if (repo) seen.placed += 1; productsSeen.set(product, seen);
+    const index = indexFor(repo);
+    if (!index) {
+      /* The document did not say which repository this tag lives in, so whether it exists was not measured. */
+      unmeasuredRepos.add(repo || '<unnamed>');
+      unmeasuredRows.push(`${product}/${os}`);
+      unmeasured.push(`row ${product}/${os} names ${tag} and its url does not name the repository that tag lives in, so whether the release exists was not measured`);
+      continue;
+    }
     const hit = index.get(tag);
     if (!hit) {
-      findings.push({ kind: 'tag-missing', tag, product, os, sentence: `row ${product}/${os} names ${tag}, which the release list this run read does not carry` });
+      findings.push({ kind: 'tag-missing', tag, repo, product, os, sentence: `row ${product}/${os} names ${tag}, which ${repo || 'the release list'} does not carry` });
     } else if (hit.draft) {
-      findings.push({ kind: 'tag-draft', tag, product, os, sentence: `row ${product}/${os} names ${tag}, which is a draft release and cannot be downloaded by anyone reading this document` });
+      findings.push({ kind: 'tag-draft', tag, repo, product, os, sentence: `row ${product}/${os} names ${tag}, which is a draft release in ${repo || 'the release list'} and cannot be downloaded by anyone reading this document` });
+    }
+  }
+  /* A COUNT THAT CAN ONLY GO DOWN, AND A FINDING WHEN A PRODUCT CANNOT BE PLACED AT ALL. "Unmeasured" is the word
+     that hides things, so it is a number here rather than a silence: N rows named, N printed on one line, and a
+     product whose every row fails to name a repository is a finding about the DOCUMENT - the reader cannot tell
+     where that product ships from, which is not the row's fault and not a shrug either. */
+  if (unmeasuredRows.length) facts.push(`rows not measured: ${unmeasuredRows.length} (${unmeasuredRows.join(', ')}) - their urls name no repository, so whether those releases exist was not measured; this count may only go down`);
+  for (const [product, seen] of productsSeen) {
+    if (seen.rows > 0 && seen.placed === 0) {
+      findings.push({ kind: 'repo-unresolvable', product, sentence: `every row of ${product} (${seen.rows}) names a release without naming the repository it lives in, so nothing about ${product}'s rows was measured - that is a finding about the document, which must say where a product ships from` });
     }
   }
   facts.push(`${rows.length} row(s): ${named} name a release, ${unnamed} name none (a product with nothing published says so rather than naming a release, and that is reported here, not failed)`);
@@ -177,7 +221,7 @@ async function confirmMissingTags(result, repo, token) {
   const kept = [];
   for (const f of result.findings) {
     if (f.kind !== 'tag-missing') { kept.push(f); continue; }
-    const answer = await releaseByTag(repo, token, f.tag);
+    const answer = await releaseByTag(f.repo || repo, token, f.tag);
     if (answer.found === true && !answer.draft) {
       result.facts.push(`${f.tag} is not on the page of releases this run read, and the API confirms it exists and is published - the list was behind, not the row`);
       continue;
@@ -202,17 +246,19 @@ function selfTest() {
     if (condition) { console.log(`PASS ${label}`); } else { failures.push(label); console.log(`FAIL ${label}`); }
   };
   const now = Date.parse('2027-01-02T10:40:00Z');
+  const url = (tag) => `https://github.com/aethongroup/aethon-desktop/releases/download/${tag}/${tag}.zip`;
   const doc = (over = {}) => ({
     generated: '2027-01-02T10:22:38.616Z',
     staleAfter: '2027-01-02T11:22:38.616Z',
     max_age_seconds: 3600,
     products: {
-      cortex: { platforms: { windows: { tag: 'cortex-desktop-v5.162.47', version: '5.162.47' }, web: { version: '5.162.47', url: 'https://datum-dl.pages.dev/download/x.zip' } } },
-      prism: { platforms: { web: { tag: 'prism-web-vf8151dd16d8d', version: '1.0.160' } } },
+      cortex: { platforms: { windows: { tag: 'cortex-desktop-v5.162.47', version: '5.162.47', url: url('cortex-desktop-v5.162.47') }, web: { version: '5.162.47', url: 'https://datum-dl.pages.dev/download/x.zip' } } },
+      prism: { platforms: { web: { tag: 'prism-web-vf8151dd16d8d', version: '1.0.160', url: url('prism-web-vf8151dd16d8d') } } },
     },
     ...over,
   });
-  const releases = ['cortex-desktop-v5.162.47', 'prism-web-vf8151dd16d8d'];
+  const REPO = 'aethongroup/aethon-desktop';
+  const releases = { [REPO]: ['cortex-desktop-v5.162.47', 'prism-web-vf8151dd16d8d'] };
 
   const good = checkDocument(doc(), releases, now);
   ok(good.findings.length === 0, 'a document inside its bound whose rows resolve has no findings');
@@ -230,12 +276,12 @@ function selfTest() {
   ok(String((stale.findings.find((f) => f.kind === 'stale') || {}).sentence || '').includes('passed its own staleAfter'), 'and the sentence says it passed its own bound, not that it is old');
 
   // THE PLANTED CASE: a row names a release that is not in the list.
-  const missing = checkDocument(doc({ products: { prism: { platforms: { web: { tag: 'prism-web-vdeadbeef', version: '1.0.161' } } } } }), releases, now);
+  const missing = checkDocument(doc({ products: { prism: { platforms: { web: { tag: 'prism-web-vdeadbeef', version: '1.0.161', url: url('prism-web-vdeadbeef') } } } } }), releases, now);
   ok(missing.findings.some((f) => f.kind === 'tag-missing' && f.tag === 'prism-web-vdeadbeef'), 'a row naming a release the list does not carry is a finding that names the tag');
   ok(String((missing.findings.find((f) => f.kind === 'tag-missing') || {}).sentence || '').includes('prism/web'), 'and it names the row, not only the tag');
 
   // A draft is not an offer.
-  const draft = checkDocument(doc({ products: { prism: { platforms: { web: { tag: 'prism-web-vf8151dd16d8d' } } } } }), [{ tag_name: 'prism-web-vf8151dd16d8d', draft: true }], now);
+  const draft = checkDocument(doc({ products: { prism: { platforms: { web: { tag: 'prism-web-vf8151dd16d8d', url: url('prism-web-vf8151dd16d8d') } } } } }), { [REPO]: [{ tag_name: 'prism-web-vf8151dd16d8d', draft: true }] }, now);
   ok(draft.findings.some((f) => f.kind === 'tag-draft'), 'a row naming a draft release is a finding');
 
   // An empty document is broken, not fresh.
@@ -251,6 +297,18 @@ function selfTest() {
   const unnamed = checkDocument(doc({ products: { forge: { platforms: { windows: { version: '1.0.59', note: 'no release yet' } } } } }), releases, now);
   ok(unnamed.findings.length === 0, 'a row that names no release is not a finding');
   ok(unnamed.facts.some((f) => f.includes('name none')), 'and it is counted in the report rather than dropped');
+
+  /* A ROW IS CHECKED IN ITS OWN REPOSITORY. Measured on this check's first live run: 11 findings, every one of them
+     a redline or majlis row judged against aethon-desktop's release list while its releases live in
+     redline-downloads and majlis-desktop. */
+  const other = 'aethongroup/redline-downloads';
+  const placed = checkDocument(doc({ products: { redline: { platforms: { windows: { tag: 'redline-desktop-v0.8.60', url: 'https://github.com/aethongroup/redline-downloads/releases/download/redline-desktop-v0.8.60/R.exe' } } } } }), { [REPO]: [], [other]: ['redline-desktop-v0.8.60'] }, now);
+  ok(placed.findings.length === 0, "a row whose url names another repository is checked there, not here");
+  const absentThere = checkDocument(doc({ products: { redline: { platforms: { windows: { tag: 'redline-desktop-v0.9.99', url: 'https://github.com/aethongroup/redline-downloads/releases/download/redline-desktop-v0.9.99/R.exe' } } } } }), { [REPO]: [], [other]: ['redline-desktop-v0.8.60'] }, now);
+  ok(absentThere.findings.some((f) => f.kind === 'tag-missing' && f.repo === other), "and a tag that is missing IN ITS OWN repository is still a finding, naming that repository");
+  const unplaced = checkDocument(doc({ products: { majlis: { platforms: { windows: { tag: 'v1.1.1', url: 'https://example.invalid/v1.1.1/x.zip' } } } } }), releases, now);
+  ok(unplaced.findings.some((f) => f.kind === 'repo-unresolvable'), "a product whose every row names no repository is a finding about the document, not a shrug");
+  ok(unplaced.facts.some((f) => /rows not measured: 1 /.test(f)), "and the unmeasured rows are counted and named rather than silently skipped");
 
   console.log(`check-published-document: ${failures.length === 0 ? 'all cases as expected' : `${failures.length} case(s) did not behave`}`);
   if (failures.length) process.exit(1);
@@ -292,14 +350,26 @@ async function main() {
   }
 
   let releases;
+  const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
   try {
-    releases = args.releases ? JSON.parse(readFileSync(args.releases, 'utf8')) : await fetchReleases(args.repo, process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '');
+    if (args.releases) {
+      releases = JSON.parse(readFileSync(args.releases, 'utf8'));
+    } else {
+      /* ONE RELEASE LIST PER REPOSITORY THE DOCUMENT NAMES, plus this one for a row whose url names none. The rows
+         decide which repositories are read: a product that ships from its own repository is checked there. */
+      const repos = new Set([args.repo]);
+      for (const { row } of flattenRows(doc)) { const r = repoOfRow(row); if (r) repos.add(r); }
+      releases = {};
+      for (const repo of repos) releases[repo] = await fetchReleases(repo, token);
+      releases[''] = releases[args.repo] || [];
+      console.log(`fact: read the release list of ${repos.size} repositories (${[...repos].join(', ')})`);
+    }
   } catch (e) {
     console.log(`COULD-NOT-RUN: the release list could not be read (${e.message}), so no row's tag was compared with anything. Nothing here is a verdict about the rows.`);
     process.exit(3);
   }
 
-  const result = await confirmMissingTags(checkDocument(doc, releases, nowMs), args.repo, process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '');
+  const result = await confirmMissingTags(checkDocument(doc, releases, nowMs), args.repo, token);
 
   for (const f of result.facts) console.log(`fact: ${f}`);
   for (const u of result.unmeasured) console.log(`unmeasured: ${u}`);
