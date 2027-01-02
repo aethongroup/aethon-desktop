@@ -64,6 +64,26 @@ cannot() { echo "COULD-NOT-RUN: $*"; exit 3; }
 test "$PUBLISH" = "true" || test "$PUBLISH" = "false" || die "--publish takes true or false, not '$PUBLISH'"
 
 TAG="cortex-desktop-v$VERSION"
+
+# A SPENT NUMBER IS KNOWABLE IN THREE SECONDS, SO THE PLAN ASKS IT BEFORE ANY LEG QUEUES. The preflight job is
+# named "Plan the chain, and refuse here rather than three builds later", and on 2027-01-02 it refused 10m41s
+# into a Windows build that had already passed the installer, the three setups, twenty installs, the GPU rescue
+# and the update test - for a tag that was already spent. The desktop lanes carry the same question as "The
+# version is not already spent"; this is the same tool, asked here, so the chain does what its own name says.
+version_is_not_spent() {
+  # The self-test has no repository and no token, and a case that asks the API would be testing the network.
+  [ "${SELFTEST:-0}" = 1 ] && return 0
+  [ -n "${VERSION:-}" ] || return 0   # no version yet: the check below says so in its own words
+  local out rc
+  out=$(node "$(dirname "$0")/refuse-spent-version.mjs" --repo "$REPO" --tag "$TAG" 2>&1); rc=$?
+  case "$rc" in
+    0) say "spent: $TAG has no release yet, so this number is free" ;;
+    1) die "$out" ;;
+    *) cannot "the repository could not be asked whether $TAG is already spent, so whether this number is spent was not measured: $out" ;;
+  esac
+}
+
+version_is_not_spent
 # THE SITE DEPLOY IS NOT A LEG OF THIS CHAIN. It is triggered by a push to the paths it watches and it is
 # dispatchable on its own, but cortex-web-deploy.yml does not accept workflow_call, so a caller cannot run it -
 # and while it sat in this list, every press that started before it (from=payload, which is the normal start for
