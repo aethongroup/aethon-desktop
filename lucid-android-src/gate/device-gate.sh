@@ -1102,8 +1102,11 @@ echo "=== 8. what the app logged"; elapsed
 adb_t logcat -d > "$OUT/logcat.txt" 2>/dev/null
 echo "  logcat: $(wc -l < "$OUT/logcat.txt") lines"
 if grep -qE "FATAL EXCEPTION|ANR in $PKG|Force finishing activity $PKG" "$OUT/logcat.txt"; then
-  grep -nE "FATAL EXCEPTION|ANR in $PKG|Force finishing activity $PKG" "$OUT/logcat.txt" | head -10 | sed 's/^/  /'
-  grep -A6 "ANR in $PKG" "$OUT/logcat.txt" | grep -m1 "Reason:" | cut -c1-200 | sed 's/^/  /'
+  # THE MARKER IS NOT THE DIAGNOSIS. This used to print the marker line and stop, so a crash arrived
+  # without its class, its message or its top frame - and on 2027-01-02 that was all run 53279505168 said
+  # about a fatal crash. The report prints the marker and the lines after it; it cannot change the verdict,
+  # because the `fail` below is still this gate's own.
+  bash "$(dirname "${BASH_SOURCE[0]}")/../../tools/release/crash-report.sh" "$OUT/logcat.txt" "$PKG" || echo "  crash-report: could not read $OUT/logcat.txt"
   fail "the log carries a crash or an ANR for $PKG"
 else
   note "no crash and no ANR for $PKG in $(wc -l < "$OUT/logcat.txt") lines"
