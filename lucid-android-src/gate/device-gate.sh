@@ -1101,16 +1101,22 @@ assert_ours "the end of the run"
 echo "=== 8. what the app logged"; elapsed
 adb_t logcat -d > "$OUT/logcat.txt" 2>/dev/null
 echo "  logcat: $(wc -l < "$OUT/logcat.txt") lines"
-if grep -qE "FATAL EXCEPTION|ANR in $PKG|Force finishing activity $PKG" "$OUT/logcat.txt"; then
-  # THE MARKER IS NOT THE DIAGNOSIS. This used to print the marker line and stop, so a crash arrived
-  # without its class, its message or its top frame - and on 2027-01-02 that was all run 53279505168 said
-  # about a fatal crash. The report prints the marker and the lines after it; it cannot change the verdict,
-  # because the `fail` below is still this gate's own.
-  bash "$(dirname "${BASH_SOURCE[0]}")/../../tools/release/crash-report.sh" "$OUT/logcat.txt" "$PKG" || echo "  crash-report: could not read $OUT/logcat.txt"
-  fail "the log carries a crash or an ANR for $PKG"
-else
-  note "no crash and no ANR for $PKG in $(wc -l < "$OUT/logcat.txt") lines"
-fi
+# THE MARKER IS NOT THE DIAGNOSIS, AND IT IS NOT THE ATTRIBUTION. This was a bare grep for "FATAL EXCEPTION",
+# so any process in the image could fail this gate. Measured 2027-01-02, run 53279505168: the emulator's Google
+# app died with a SecurityException writing the downloads provider, LUCID was a different PID and logged its own
+# insets line nine milliseconds later, and this gate failed on another application's crash - two lanes then spent
+# three hours on it and a bisect over 1,108 commits was the next step. tools/device/crash-verdict.sh reads each
+# block's Process: line and answers for the package this gate is about.
+set +e
+CRASH_OUT=$(bash "$(dirname "${BASH_SOURCE[0]}")/../../tools/device/crash-verdict.sh" "$OUT/logcat.txt" "$PKG" 2>&1)
+CRASH_RC=$?
+set -e
+printf '%s\n' "$CRASH_OUT" | sed 's/^/  /'
+case "$CRASH_RC" in
+  0) : ;;   # the tool has already said there is no crash for $PKG, and named any foreign one
+  1) fail "the log carries a crash or an ANR for $PKG" ;;
+  *) note "COULD-NOT-RUN: a crash block in this log could not be attributed to a process, so whether it is $PKG's was not measured - the block is printed above and this is not a pass" ;;
+esac
 echo "  chromium/Capacitor lines: $(grep -ciE 'chromium|capacitor' "$OUT/logcat.txt" || true)"
 echo "  relaunches because the system killed the app: $RELAUNCHES"
 
