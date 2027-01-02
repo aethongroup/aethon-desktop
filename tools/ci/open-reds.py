@@ -6,6 +6,11 @@ unread in one day, and the fix is not more volume - it is putting the number whe
 red gets filed. Every lane's wake opens by reading this file and saying the number before it does anything else, so a count
 that stops moving while reds are known is visible in the same place the next job is picked.
 
+WHY NO SCHEDULE REFRESHES IT. A workflow that rewrote this file on a timer would be the obvious design and it cannot
+run here: this account refuses private-repo Actions minutes, so a scheduled job is a job that never starts - a new
+instance of the defect the file exists to remove. The refresh lives in the lanes' own wakes, which already fire, and every
+line ends with the time it was measured so a reader knows how old the number is without asking anyone.
+
 WHAT IT IS. A cache of one measurement, written by this tool and read by a person or a wake. It is never the source of
 truth: the Actions API is, and this tool is the only thing that writes it, so a stale file says "generated <when>" rather
 than pretending to be current.

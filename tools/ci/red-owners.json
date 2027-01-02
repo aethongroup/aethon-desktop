@@ -40,7 +40,7 @@
     "desk-copy": "landing-and-dispatch",
     "dialog-gate": "landing-and-dispatch",
     "expression-cap": "landing-and-dispatch",
-    "fast-lints": "landing-and-dispatch",
+    "fast-lints": "push-lane",
     "gate-rules-live-in-one-file": "landing-and-dispatch",
     "hash-guarded-binary": "landing-and-dispatch",
     "icon-scan": "landing-and-dispatch",
