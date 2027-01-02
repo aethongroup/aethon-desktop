@@ -133,6 +133,12 @@ jobs:
       lang: en
       slug: orion
       app_id: com.aethon.orion
+      # ORION'S PHONE APP IS ITS OWN PRODUCT WITH ITS OWN TAG FAMILY. orion-android-v* publishes the APK, so no .apk
+      # belongs on a desktop tag, and without this the shared workflow defaulted to auto and refused the 0.6.94 cut
+      # for an .apk that has been public since 2026-12-30 (run 53255923771's bookkeeping job, 2027-01-02). This is
+      # the "none" the input documents: the step prints that reason and stops, and a missing APK still follows the
+      # product's own lane.
+      carries_android: none
       site: https://orion-2t5.pages.dev
       tag: ${{ needs.version.outputs.tag }}
       version: ${{ needs.version.outputs.version }}
