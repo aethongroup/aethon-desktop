@@ -168,6 +168,12 @@ jobs:
         env:
           PT: ${{ inputs.payload }}
           PUBLISH: ${{ inputs.publish }}
+          # gh needs a token to read a release asset, and this job's own token cannot: the release belongs to a
+          # different permission scope. Measured 2027-01-02 on chain run 53293898928: this step passed on the
+          # proving press 53288438678 and failed on the chain press, because the proving run never reached a
+          # release that needed reading - the token is what the difference exposed. The linux leg's download
+          # step carries the same line for the same reason.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           # THE PAGE IS THE PAYLOAD'S, NOT THIS COMMIT'S. linux and mac already take their web from the payload
