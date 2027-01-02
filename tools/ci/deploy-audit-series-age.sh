@@ -43,7 +43,18 @@
 # two missed hourly fires). A dispatch cannot write a scheduled line, so this state clears only when the trigger fires
 # again - which is why the message names the trigger rather than the series.
 #
+# A SCHEDULER THAT IS DEAD IS NOT ALWAYS AN EMERGENCY, AND A RED NOBODY CAN CLEAR IS NOT AN ALARM. The scheduled arm used to
+# fail at 150 minutes. Measured 2027-01-02: the newest scheduled line was 340 minutes old while the series itself was
+# current, because orion-web's writer also runs on every push - so this watcher redded on every push, dispatched an audit
+# each time, and none of it could be cleared from inside any repository, because what was missing was the platform's own
+# cron. A permanent red is how a reader learns to ignore an alarm, so the scheduled arm now escalates instead: WARN at
+# 150 minutes, carrying the measured age and how many hourly fires are missing, written into the job summary so it is not
+# only a log line; FAIL at 1440 minutes, because a scheduler that has been dead for a day is a fact the account needs.
+# Neither arm dispatches: a dispatch writes a workflow_dispatch line and can never write a scheduled one, so asking is
+# noise, not a cure. The series stopping entirely is still a FAIL on its own sentence - that one somebody can act on.
+#
 # usage: deploy-audit-series-age.sh [--repo owner/name] [--path path] [--bound-minutes N] [--cron-bound-minutes N]
+#                                   [--cron-fail-minutes N]
 #                                   [--now ISO] [--series-file F] [--commit LABEL]
 # exit:  0 the newest line is inside the bound, 1 it is older than the bound, 3 nothing could be measured
 set -uo pipefail
@@ -52,6 +63,7 @@ REPO=aethongroup/orion-web
 PATH_IN_REPO=tools/deploy-audit-series.txt
 BOUND=720
 CRON_BOUND=150
+CRON_FAIL=1440
 NOW=""
 SERIES_FILE=""
 COMMIT_LABEL=""
@@ -63,12 +75,13 @@ while [ "$#" -gt 0 ]; do
     --path) PATH_IN_REPO="${2:-}"; shift 2 ;;
     --bound-minutes) BOUND="${2:-}"; shift 2 ;;
     --cron-bound-minutes) CRON_BOUND="${2:-}"; shift 2 ;;
+    --cron-fail-minutes) CRON_FAIL="${2:-}"; shift 2 ;;
     --now) NOW="${2:-}"; shift 2 ;;
     --series-file) SERIES_FILE="${2:-}"; shift 2 ;;
     --commit) COMMIT_LABEL="${2:-}"; shift 2 ;;
     --no-dispatch) DISPATCH=no; shift ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
-    *) echo "usage: deploy-audit-series-age.sh [--repo owner/name] [--path path] [--bound-minutes N] [--cron-bound-minutes N] [--now ISO] [--series-file F] [--commit LABEL]" >&2; exit 2 ;;
+    *) echo "usage: deploy-audit-series-age.sh [--repo owner/name] [--path path] [--bound-minutes N] [--cron-bound-minutes N] [--cron-fail-minutes N] [--now ISO] [--series-file F] [--commit LABEL]" >&2; exit 2 ;;
   esac
 done
 
@@ -199,9 +212,15 @@ if [ "$AGE_M" -gt "$BOUND" ]; then
 fi
 # THE SCHEDULER'S OWN HEARTBEAT. Everything above measures the series as a whole, and a push writes to it too, so a
 # series kept fresh by pushes says nothing about whether the scheduled trigger is firing at all. Any clock that fires
-# without a person counts here - the platform cron, the audit-dispatch Worker, and this watcher's own dispatch - because
+# without a person counts here - the platform cron, a Worker cron, and this watcher's own dispatch - because
 # all three are clocks. They are not interchangeable as evidence: this watcher fires on every push, so its lines say
-# nothing about the Worker, which is why it writes watcher-clock and never worker-cron.
+# nothing about the platform cron, which is why it writes watcher-clock and never worker-cron.
+#
+# THERE IS NO WORKER. Checked 2027-01-02 at orion-web head 1243f8e: tools/audit-dispatch/ is not in that repository and
+# never was committed, so trigger=worker-cron has no writer. The label is still accepted here because the day someone
+# commits the Worker its lines must satisfy this bound rather than read as silence - but the message no longer sends a
+# person looking for a directory that does not exist. What is missing is the platform's cron, and saying so is the whole
+# remedy this repository can offer.
 SCHEDULED=$(printf '%s\n' "$BODY" | grep -E ' trigger=(schedule|worker-cron|watcher-clock) ' | awk 'NF { last=$0 } END { print last }')
 if [ -z "${SCHEDULED:-}" ]; then
   echo "COULD-NOT-RUN: $WHERE carries no line from a scheduled trigger, so the age of the scheduler was not measured. Push-triggered lines cannot stand in for it."
@@ -217,11 +236,23 @@ SCHED_AGE=$(( ( NOW_S - SCHED_THEN ) / 60 ))
 echo "newest scheduled line: $SCHED_STAMP ($SCHED_AGE minutes old against a ${CRON_BOUND}-minute bound)"
 printf '  %s\n' "$(printf '%s' "$SCHEDULED" | cut -c1-200)"
 if [ "$SCHED_AGE" -gt "$CRON_BOUND" ]; then
-  echo "SCHEDULED-STALE: the series is being written, but not by the schedule. The newest line from a scheduled trigger is ${SCHED_AGE} minutes old, so at least two hourly fires went missing; pushes are what kept the series looking alive."
-  ASKED=""
-  if [ "$DISPATCH" = yes ]; then ASKED=$(ask_writer); [ -n "$ASKED" ] && echo "$ASKED"; fi
-  echo "FAIL: the scheduled trigger is dead while the series looks fresh. ${ASKED:-The dispatch was turned off for this run (--no-dispatch), so nobody was woken.} A dispatch writes a workflow_dispatch line and cannot write a scheduled one, so this clears only when the trigger itself fires again. What to do: read aethongroup/orion-web's deploy-audit.yml, whose schedule is '17 * * * *', and the Worker in its tools/audit-dispatch/ that is meant to replace the platform trigger."
-  exit 1
+  # HOW MANY FIRES ARE MISSING, COUNTED RATHER THAN ASSERTED. An hourly trigger that last fired SCHED_AGE minutes ago has
+  # missed every slot after that one, so the number of missing fires is the age in hours, less the one that landed.
+  MISSED=$(( SCHED_AGE / 60 - 1 ))
+  [ "$MISSED" -ge 1 ] || MISSED=1
+  LINE="SCHEDULED-STALE: the series is being written, but not by the schedule. The newest line from a scheduled trigger is ${SCHED_AGE} minutes old, so ${MISSED} hourly fire(s) went missing; pushes are what kept the series looking alive."
+  echo "$LINE"
+  if [ "$SCHED_AGE" -gt "$CRON_FAIL" ]; then
+    # A DAY IS THE POINT WHERE IT STOPS BEING LATE. Nobody inside these repositories can clear this, which is exactly why
+    # it is worth saying loudly: the scheduler has stopped, not lagged, and every cron this account owns inherits that.
+    echo "FAIL: the scheduled trigger has been dead for ${SCHED_AGE} minutes, past the ${CRON_FAIL}-minute bound, so this is a scheduler that has stopped rather than one that is late. ${MISSED} hourly fire(s) are missing and no dispatch can write a scheduled line, so nothing here can clear it. What to do: this is the platform's scheduler, not orion-web's file - aethongroup/orion-web's deploy-audit.yml carries '17 * * * *' and its push trigger is what keeps the series alive; the account's own dropped fires are the finding to carry to whatever owns scheduled alarms."
+    [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '### The deployment audit schedule has stopped\n\n%s\n' "$LINE" >> "$GITHUB_STEP_SUMMARY"
+    exit 1
+  fi
+  # LATE, NOT STOPPED. Named, measured, put where a reader looks, and not a red - because the honest state is that the
+  # platform's cron is unreliable and every schedule this account owns inherits it.
+  [ -n "${GITHUB_STEP_SUMMARY:-}" ] && printf '### Warning: the deployment audit schedule is late\n\n%s\n\nThe series itself is current; the push trigger is writing it. Nothing here can restore the platform cron.\n' "$LINE" >> "$GITHUB_STEP_SUMMARY"
+  echo "WARN: the scheduled trigger is late, not dead, and this run is not red for it. ${MISSED} hourly fire(s) are missing; the series itself moved ${AGE_M} minutes ago. no dispatch can write a scheduled line, so nothing in this repository clears it - aethongroup/orion-web's deploy-audit.yml carries the '17 * * * *' schedule and a push trigger, and the platform's own dropped fires are the fault. Escalates to a FAIL at ${CRON_FAIL} minutes."
 fi
 echo "FRESH: the series moved ${AGE_M} minutes ago, inside the ${BOUND}-minute bound, and the scheduled trigger fired ${SCHED_AGE} minutes ago, inside its ${CRON_BOUND}-minute bound"
 exit 0

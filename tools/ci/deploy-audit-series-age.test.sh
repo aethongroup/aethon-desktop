@@ -106,15 +106,29 @@ has 'a second fire says the gap is already recorded' "$OUT" "ALREADY RECORDED:"
 ok 'a second fire adds no line' "$(wc -l < "$T/gap.txt" | tr -d ' ')" "2"
 
 # 11. THE SCHEDULER'S OWN HEARTBEAT. The series is fresh because a push wrote to it, and the scheduled trigger has not
-#     fired for six hours: the state that was invisible on 2026-12-30 and the reason this arm exists.
+#     fired for six hours: the state that was invisible on 2026-12-30 and the reason this arm exists. Since 2027-01-02
+#     that state is a NAMED WARNING, not a red: the platform's cron is the thing missing, no repository can restore it,
+#     and a red nobody can clear is the thing that teaches a reader to ignore the alarm. It escalates to a FAIL at the
+#     long bound instead, and it never dispatches - a dispatch cannot write a scheduled line, so asking is noise.
 printf '2026-12-28T20:30:00+0200 trigger=schedule audit-deployments: 82/99 projects\n2026-12-29T02:50:00+0200 trigger=push audit-deployments: 82/99 projects\n' > "$T/scheddead.txt"
 : > "$T/gh-calls"
 OUT=$(PATH="$T/bin:$PATH" GH_TOKEN=stub bash tools/ci/deploy-audit-series-age.sh --series-file "$T/scheddead.txt" --now "$NOW" --commit abc1234 2>&1); rc=$?
-ok 'a fresh series behind a dead scheduler reds' "$rc" "1"
+ok 'a fresh series behind a late scheduler warns and does not red' "$rc" "0"
 has 'the scheduler arm says SCHEDULED-STALE' "$OUT" "SCHEDULED-STALE:"
 has 'the scheduler arm prints the scheduled line it read' "$OUT" "2026-12-28T20:30:00+0200"
-has 'the scheduler arm says a dispatch cannot clear it' "$OUT" "cannot write a scheduled one"
-has 'the scheduler arm still asks the writer to run' "$(cat "$T/gh-calls")" "workflow run deploy-audit.yml"
+has 'the scheduler arm counts the missing fires' "$OUT" "5 hourly fire(s) went missing"
+has 'the scheduler arm says no dispatch can clear it' "$OUT" "no dispatch can write a scheduled line"
+has 'the scheduler arm names the long bound it escalates to' "$OUT" "Escalates to a FAIL at 1440 minutes"
+if printf '%s' "$(cat "$T/gh-calls")" | grep -q 'workflow run deploy-audit.yml'; then
+  bad=$((bad+1)); echo "FAIL the scheduler arm must not dispatch: a dispatch cannot write a scheduled line"
+else
+  n=$((n+1))
+fi
+# THE WARNING HAS TO BE WHERE A READER LOOKS, not only in a log nobody opens: it goes into the job summary too.
+: > "$T/summary.md"
+GITHUB_STEP_SUMMARY="$T/summary.md" bash tools/ci/deploy-audit-series-age.sh --series-file "$T/scheddead.txt" --now "$NOW" --no-dispatch >/dev/null 2>&1
+has 'the warning is written into the job summary' "$(cat "$T/summary.md")" "the deployment audit schedule is late"
+has 'the summary carries the measured age' "$(cat "$T/summary.md")" "SCHEDULED-STALE:"
 
 # 12. NO SCHEDULED LINE AT ALL IS COULD-NOT-RUN, not a fresh scheduler and not a dead one.
 printf '2026-12-29T02:50:00+0200 trigger=push audit-deployments: 82/99 projects\n' > "$T/nosched.txt"
@@ -122,13 +136,26 @@ OUT=$(PATH="$T/bin:$PATH" GH_TOKEN=stub bash tools/ci/deploy-audit-series-age.sh
 ok 'a series with no scheduled line is could-not-run' "$rc" "3"
 has 'the no-scheduled-line arm says COULD-NOT-RUN' "$OUT" "COULD-NOT-RUN"
 
-# 13. THE SCHEDULER BOUND AT ITS EDGE: 150 minutes is inside, 151 is not.
+# 13. THE SCHEDULER BOUND AT ITS EDGE: 150 minutes is inside, 151 is late - and late is a warning that exits 0, because
+#     the bound that reds is the long one. Both halves are asserted so neither the bound nor the escalation can drift.
 printf '2026-12-29T00:30:00+0200 trigger=schedule audit-deployments: x\n2026-12-29T02:50:00+0200 trigger=push audit-deployments: x\n' > "$T/cronedge.txt"
 bash tools/ci/deploy-audit-series-age.sh --series-file "$T/cronedge.txt" --now "$NOW" --no-dispatch >/dev/null 2>&1; rc=$?
 ok 'exactly the scheduler bound is inside it' "$rc" "0"
 printf '2026-12-29T00:29:00+0200 trigger=schedule audit-deployments: x\n2026-12-29T02:50:00+0200 trigger=push audit-deployments: x\n' > "$T/cronedge2.txt"
-bash tools/ci/deploy-audit-series-age.sh --series-file "$T/cronedge2.txt" --now "$NOW" --no-dispatch >/dev/null 2>&1; rc=$?
-ok 'one minute past the scheduler bound is stale' "$rc" "1"
+OUT=$(bash tools/ci/deploy-audit-series-age.sh --series-file "$T/cronedge2.txt" --now "$NOW" --no-dispatch 2>&1); rc=$?
+ok 'one minute past the scheduler bound warns rather than reding' "$rc" "0"
+has 'the edge past the bound says WARN' "$OUT" "WARN: the scheduled trigger is late"
+
+# 13b. THE LONG BOUND AT ITS EDGE, which is what makes the escalation real rather than asserted: 1440 minutes is still a
+#      warning, 1441 is a FAIL. A day is the point where a scheduler has stopped rather than lagged.
+printf '2026-12-28T03:00:00+0200 trigger=schedule audit-deployments: x\n2026-12-29T02:50:00+0200 trigger=push audit-deployments: x\n' > "$T/failedge.txt"
+bash tools/ci/deploy-audit-series-age.sh --series-file "$T/failedge.txt" --now "$NOW" --no-dispatch >/dev/null 2>&1; rc=$?
+ok 'exactly the long bound is still a warning' "$rc" "0"
+printf '2026-12-28T02:59:00+0200 trigger=schedule audit-deployments: x\n2026-12-29T02:50:00+0200 trigger=push audit-deployments: x\n' > "$T/failedge2.txt"
+OUT=$(bash tools/ci/deploy-audit-series-age.sh --series-file "$T/failedge2.txt" --now "$NOW" --no-dispatch 2>&1); rc=$?
+ok 'one minute past the long bound is a FAIL' "$rc" "1"
+has 'the long-bound arm says the scheduler has stopped rather than lagged' "$OUT" "stopped rather than one that is late"
+has 'the long-bound arm counts the missing fires' "$OUT" "hourly fire(s) are missing"
 
 # 14. THE WORKER'S DISPATCH COUNTS AS A SCHEDULED TRIGGER. A Worker cron that asks for the run is the replacement for the
 #     platform trigger, so its lines have to satisfy the same bound, or the fix would read as the failure.
