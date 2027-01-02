@@ -337,6 +337,18 @@ jobs:
             # THE PROGRESS CONTROL IS THE SUBJECT'S, NOT A PLACE IN THE BAR. It carries the subject's own percentage
             # and its accessible name is تقدمي; the bar no longer has a progress destination at all, which the frames
             # above show by the five labels it carries.
+            # THE LESSON PAGE, WHICH IS THE SCREEN THAT CHANGED MOST AND HAD NO FRAME OF ITS OWN. It opens from a lesson
+            # row on the subject page, and its own header row (back at one edge, the avatar at the other) is the thing
+            # being checked, so it is photographed before anything else moves.
+            tap_any "a lesson" "شاشة بوربوينت" "Hello, I am" "الدرس" || true
+            sleep 3
+            ensure_app
+            capture "a lesson" frames/5b-lesson.png "$SUBJECT_LABELS"
+            require_label "الهدف" "a lesson"
+            tap_any "back to the subject" "رجوع" "Back" || true
+            sleep 2
+            ensure_app
+
             tap_any "the subject's progress control" "تقدمي" "%" || true
             sleep 3
             ensure_app

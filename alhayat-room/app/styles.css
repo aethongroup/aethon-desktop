@@ -3902,6 +3902,12 @@ html[data-theme][data-btns="5"] [class].picbtns [class].btn-sm:active{transform:
    control; it was a child of the screen's flex column, which stretched it to the full width, so a 40px control read
    as a teal bar across the top and cost a row of the phone. Inside the header row it keeps its own width, its shape
    and its 40px height, and the row keeps the height it had. */
+/* THE HEADER ROW IS THE FULL WIDTH OF THE SCREEN, NOT THE WIDTH OF WHAT IT HOLDS. Measured on the lesson render at
+   390px: its .hd was 130..260 - 130px wide, shrink-to-fit - so the back control sat at 190..260 and the avatar at
+   130..174, a little pair floating a third of the way in with the rest of the row empty. The subject page's .hd is
+   22..368 because its name div stretches it. The row stretches now on every screen, so the two controls land on the
+   two edges wherever the screen is. */
+#view > .hd{align-self:stretch;width:100%}
 .hd-back{flex:0 0 auto;align-self:center;width:auto;max-width:max-content}
 .hd h1{min-width:0}
 /* the lesson screen has no header row of its own, so its control sits at the start edge inside the hero band */
