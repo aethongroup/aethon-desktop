@@ -125,3 +125,26 @@ hand-edited record:
 and any patch that adds a key also needs its `keyset_drift` entry in
 `tools/release/i18n-key-parity-stash.json`, inserted textually - the parity check reads 97 packs, not two, and
 a key that lands in English and Arabic only is drift that has to be counted rather than left to be discovered.
+
+## The clean sequence for cutting a patch, in the order that stops all three of the above
+
+Three rounds on 2027-01-01 went into patches that did not apply, or applied onto a tree that was not the tree.
+The sequence that avoids all of it, in order:
+
+1. `git fetch origin` and **write down the head you are cutting against**: `git rev-parse origin/main`. Quote it
+   in the commit message and in the message that carries the patch. A patch cut against a base you fetched
+   earlier is a patch against a tree that no longer exists.
+2. Branch from that head, and set the sparse paths **before applying anything**, including paths the patch
+   *adds*: `git sparse-checkout add <dir>` for every directory the patch touches. A path outside the set fails
+   the apply with "No such file or directory", which is indistinguishable from a conflict until you look.
+3. Apply the prerequisites first, then the patch, with `--reject` so a partial failure names its hunks instead
+   of rolling everything back; confirm `find . -name '*.rej'` is empty before going on.
+4. Build and test **on the rebased tree**. Tests that moved under you are the reason: the run that counts is the
+   one on the tree you are shipping, not the one before the rebase.
+5. `git status --short` before committing, and read every path in it. A file in that list that the patch does not
+   name - especially one already on main - is a polluted tree, and cutting from it puts an unreviewed extra into
+   the patch. The converse is worth as much: a path that looks unrelated may be the patch's own change, so read
+   the diff before deleting it.
+6. `git format-patch -1 --stdout > <patch>`, then `git apply --check <patch>` on a clean checkout of the head
+   from step 1 (with the prerequisites applied, if it needs them), and quote that result.
+7. Send the patch and its sha256 in the same message. A sha quoted from memory is not a sha.
