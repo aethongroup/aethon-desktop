@@ -240,10 +240,23 @@
       /* The app's own chrome, on screen: #root is unhidden by app.js only when it is ready to render,
          and #screen then holds the home grid. One painted frame after that is the earliest moment the
          opening screen can leave without showing a dark window. */
+      /* A desk shell renders into #deskroot, beside #screen, and hides the only view #screen holds.
+         Measured 2027-01-02 on cortex-datum: in desk mode the shell was on screen and this check read the
+         page as empty, so the cover declared a working app dead. A visible desk is the app being up. */
+      function deskUp() {
+        try {
+          var d = document.getElementById('deskroot');
+          if (!d) return false;
+          var b = d.getBoundingClientRect();
+          return b.width > 0 && b.height > 0;
+        } catch (e) { return false; }
+      }
+
       function chromeUp() {
         try {
           var r = document.getElementById('root');
           if (!r || r.hidden) return false;
+          if (deskUp()) return true;
           var sc = document.getElementById('screen');
           if (!sc) return false;
           for (var i = 0; i < sc.children.length; i++) {
@@ -262,6 +275,13 @@
         /* the app's own report instant: this is the moment the opening screen decides the app is up.
            A probe must read THIS, not the page's first paint - the overlay's own fill satisfies that. */
         try { console.log('[cortex] open up now=' + Math.round(performance.now()) + ' chrome=' + (chromeUp() ? 1 : 0) + ' frames=' + frames); } catch (e) {}
+        /* Take the backstop's sentence back when the app arrives after it spoke. It said the app had not
+           shown itself; it has now. Measured 2027-01-02: a slow desk launch kept a sentence on screen that
+           told the person to reinstall a working app. */
+        try {
+          var said = document.getElementById('cortexopen-failed');
+          if (said && said.parentNode) said.parentNode.removeChild(said);
+        } catch (e) {}
         /* the app is up; leave as soon as the floor allows, never before it */
         var el = (((window.performance && performance.now) ? performance.now() : Date.now()) - created) / 1000;
         var start = Math.max(0, FLOOR - el);
@@ -294,7 +314,11 @@
 
       /* What a person sees when the opening screen falls over a page that never painted. English only on
          purpose: the app's own dictionaries are loaded by app.js, and app.js failing to arrive is exactly
-         the case this sentence exists for, so it cannot depend on the thing that did not load. */
+         the case this sentence exists for, so it cannot depend on the thing that did not load.
+         IT NAMES WHAT WAS MEASURED AND NOTHING ELSE. It used to say a file had not loaded, which is a cause
+         this code never checked: measured 2027-01-02 on cortex-datum, the desk had painted and the page
+         still told the person a file was missing, which sends them hunting a build fault that is not
+         there. What this knows is that the app has not shown itself. */
       function sayIt() {
         try {
           if (document.getElementById('cortexopen-failed')) return;
@@ -309,7 +333,7 @@
             'background:#04100b;color:#e8f5ee;border-top:1px solid rgba(255,255,255,.16);text-align:center;' +
             'direction:ltr;unicode-bidi:isolate;white-space:normal;overflow-wrap:anywhere;' +
             'font:500 15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
-          d.textContent = 'CORTEX could not start: a file it needs did not load, so this page stayed empty. '
+          d.textContent = 'CORTEX has not shown itself: this page stayed empty for eight seconds. '
             + 'Reinstall the app, or run it from a complete copy of it.';
           document.body.appendChild(d);
         } catch (e) {}
@@ -410,7 +434,9 @@
            reads as "the app is broken" and gives no next step. The mark fades at 8s whatever happens;
            this sentence is what is left behind when the page underneath never arrived. */
         try { console.log('[cortex] open backstop fired now=' + Math.round(performance.now())); } catch (e) {}
-        try { sayIt(); } catch (e) {}
+        /* Say it only when the page really has nothing on it. A desk shell is the page working, and the
+           sentence is not for that page. */
+        try { if (!deskUp()) sayIt(); } catch (e) {}
         finish();
       }, 8000);   /* last resort only: a page that never paints cannot hold the mark */
       watchChrome();                     /* and the normal exit is the app's first paint */
