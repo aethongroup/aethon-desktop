@@ -6,6 +6,14 @@ name: Al-Hayat site deploy (gated tree, Pages)
 # is exactly the defect the person reported: his phone checks, is told it is current, and never sees
 # the fix.
 #
+# THIS LANE NO LONGER PUBLISHES PRODUCTION, AND THE REASON IS A SECOND WRITER. Two trees carry a pointer for
+# one app: bench-alhayat's committed site/ and aethon-desktop's own site-src/site, which alhayat-android-publish.yml
+# writes from the release it just built and then deploys to the same Pages project. Whichever ran last decided
+# which APK a phone was offered, and the live version.json - naming aethon-desktop's release asset - is the file
+# that says which one is real. aethon-desktop's lane builds and releases that APK, so it owns production; this
+# lane publishes the product repository's tree to the site-preview branch, where it is visible and reviewable and
+# where it cannot overwrite the pointer a release wrote. Measured 2027-01-02 (main's ruling).
+#
 # This publishes the SAME committed tree through the Pages API, and it does not invent a gate: it runs
 # bench-alhayat's own tools/gate-site.sh on the commit, and refuses unless that commit is the one it was
 # asked for and its pointer names the APK whose sha256 it was given. A deployment is atomic, so the
@@ -120,9 +128,12 @@ jobs:
           # and the deployment record carries a commit that is the tree.
           DIRTY=$(git status --porcelain)
           [ -z "$DIRTY" ] || { echo "FAIL: the tree is not clean, so a commit cannot name what was uploaded:"; echo "$DIRTY"; exit 1; }
-          bash "$GITHUB_WORKSPACE/tooling/tools/release/wrangler.sh" pages deploy site --project-name alhayat --branch main \
+          # A PREVIEW BRANCH, NOT main. Production is aethon-desktop's release lane: it publishes the pointer and
+          # the APK that the release just built, and a second publisher on the same project is how a phone gets
+          # offered an APK that no release wrote. This tree stays visible at site-preview and cannot move the alias.
+          bash "$GITHUB_WORKSPACE/tooling/tools/release/wrangler.sh" pages deploy site --project-name alhayat --branch site-preview \
             --commit-hash "$SITE_COMMIT" \
-            --commit-message "site ${{ inputs.want_version }} from $SITE_COMMIT" 2>&1 | tee /tmp/wrangler.log
+            --commit-message "site-preview: ${{ inputs.want_version }} from $SITE_COMMIT" 2>&1 | tee /tmp/wrangler.log
       - name: The deployment this run made serves its own version document
         # THE DEPLOYMENT THE RUN MADE IS ASKED WHAT IT SERVES. wrangler's own completion line carries the
         # deployment's address - not the production alias - and deploy-readback.sh turns a 200 on this
@@ -177,11 +188,17 @@ jobs:
         run: cd tooling && bash tools/ci/commit-record.sh alhayat-789
 
       - name: The live pointer is the one this run published
+        # THE DEPLOYMENT THIS RUN MADE, NOT THE PRODUCTION ALIAS. This lane publishes a preview branch, so the
+        # alias still serves whatever the release lane last wrote - asking it whether it names this run's version
+        # would be a check that can only be red on a correct run.
         shell: bash
         run: |
           set -euo pipefail
+          DEPLOYED_AT=$(grep -oE 'https://[a-z0-9-]+\.alhayat-789\.pages\.dev' /tmp/wrangler.log | head -1 || true)
+          [ -n "$DEPLOYED_AT" ] || { echo "FAIL: wrangler printed no deployment address, so there is nothing to ask what it serves"; exit 1; }
+          echo "asking the deployment this run made: $DEPLOYED_AT"
           for i in 1 2 3 4 5 6; do
-            CODE=$(curl -sS -o /tmp/live.json -w '%{http_code}' --max-time 20 "https://alhayat-789.pages.dev/version.json" || echo 000)
+            CODE=$(curl -sS -o /tmp/live.json -w '%{http_code}' --max-time 20 "$DEPLOYED_AT/version.json" || echo 000)
             if [ "$CODE" = "200" ]; then
               N=$(python3 -c "import json;print(json.load(open('/tmp/live.json')).get('versionName',''))" 2>/dev/null || echo '')
               if [ "$N" = "${{ inputs.want_version }}" ]; then
@@ -219,15 +236,15 @@ jobs:
           GOT=""
           for i in 1 2 3 4 5 6; do
             curl -sS -H "Authorization: Bearer $CF_API_TOKEN" \
-              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/alhayat/deployments?env=production&per_page=1" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/alhayat/deployments?env=preview&per_page=1" \
               -o /tmp/latest-dep.json || true
             GOT=$(python3 -c 'import json;d=json.load(open("/tmp/latest-dep.json"));r=(d.get("result") or [{}])[0];print((r.get("deployment_trigger",{}).get("metadata",{}) or {}).get("commit_hash") or "")' 2>/dev/null || echo '')
             if [ "$GOT" = "$WANT" ]; then
-              echo "PASS: the host's newest production deployment names commit $WANT"
+              echo "PASS: the host's newest preview deployment names commit $WANT"
               exit 0
             fi
             echo "attempt $i: the host records commit '${GOT:-none}'"
             sleep 15
           done
-          echo "::error::FAIL: the host's newest production deployment names '${GOT:-no commit}' and this run deployed $WANT - an anonymous deployment is one nobody can trace to a tree"
+          echo "::error::FAIL: the host's newest preview deployment names '${GOT:-no commit}' and this run deployed $WANT - an anonymous deployment is one nobody can trace to a tree"
           exit 1

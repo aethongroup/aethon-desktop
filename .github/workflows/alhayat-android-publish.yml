@@ -1002,6 +1002,35 @@ jobs:
           case "$RD" in False|false) ;; *) echo "FAIL: the host says the tree this deployment published was dirty ($RD)"; exit 1 ;; esac
           echo "the live site carries this run's pointer and this run's bytes: $SHA, from commit $SITE_COMMIT, tree clean"
 
+      - name: The deployment record line, written by the run that made the production deployment
+        # THIS LANE OWNS PRODUCTION alhayat SINCE 2027-01-02. The site-preview branch belongs to
+        # alhayat-site-deploy.yml, which publishes the product repository's tree; production is this lane's,
+        # because it publishes the pointer and the APK that this release just built.
+        #
+        # AND A DEPLOYER THAT WRITES NO LINE IS A SURFACE PROVENANCE CALLS UNRECORDED. That is not hypothetical:
+        # the redline-monitor red of 2026-12-30 was a host serving a deployment whose workflow recorded nothing,
+        # with 1746 lines in the record and none of them its own. A refusal here is reported and does not fail a
+        # deploy that already landed - the provenance run is where a missing line becomes a red that names it.
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          SITE_COMMIT=$(git -C site-src rev-parse HEAD)
+          rc=0
+          node tools/ci/record-deployment.mjs --surface alhayat-789 --from-host \
+            --commit "$GITHUB_SHA" --source-commit "$SITE_COMMIT" \
+            --run-id "$GITHUB_RUN_ID" --workflow alhayat-android-publish.yml || rc=$?
+          echo "record rc=$rc"
+          exit 0
+
+      - name: Commit the record line
+        # A line that only ever existed on a runner is not a record.
+        shell: bash
+        run: bash tools/ci/commit-record.sh alhayat-789
+
       - name: The release's provenance, read back from the release itself
         # RUNS EVEN WHEN THE PUBLISH DID NOT. The line this step writes is the record of what built these bytes,
         # and a publish job that fails before it leaves a release nobody can trace - measured 2026-12-19 on
