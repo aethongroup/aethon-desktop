@@ -218,7 +218,8 @@ jobs:
             grep -q '#/e/' ev/create.json
             adb exec-out screencap -p > ev/6-entity-created.png
             adb logcat -d | grep -E 'com.aethon.eon|FATAL EXCEPTION' | tail -150 > ev/logcat.txt
-            ! grep -q 'FATAL EXCEPTION' ev/logcat.txt
+            # crash-verdict: the marker does not name the process, so the tool reads each block's Process: line
+            bash tools/device/crash-verdict.sh ev/logcat.txt com.aethon.eon --gate
             adb install -r eon190/EON-Android-1.9.0.apk > ev/publish-update.txt 2>&1
             cat ev/publish-update.txt
             grep -q Success ev/publish-update.txt

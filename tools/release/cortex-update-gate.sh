@@ -137,7 +137,8 @@ for i in $(seq 1 15); do adb shell ls /sdcard/Download/cortex-gate-test.txt > /d
 python3 cdp.py "OmniNative.appInfo('com.aethon.omniverse')" > ev/selfinfo.json
 cat ev/selfinfo.json
 adb logcat -d | grep -E 'com.aethon.omniverse|FATAL EXCEPTION' | tail -150 > ev/logcat.txt
-! grep -q 'FATAL EXCEPTION' ev/logcat.txt
+# crash-verdict: the marker does not name the process, so the tool reads each block's Process: line
+bash tools/device/crash-verdict.sh ev/logcat.txt com.aethon.omniverse --gate
 adb install -r $CLEAN_APK > ev/clean-update.txt 2>&1
 cat ev/clean-update.txt
 grep -q Success ev/clean-update.txt

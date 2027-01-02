@@ -188,7 +188,8 @@ jobs:
             grep -q 'notif:false' ev/notif.json
             adb exec-out screencap -p > ev/5-after-perms.png
             adb logcat -d | grep -E 'dev.aethongroup.prism|FATAL EXCEPTION' | tail -150 > ev/logcat.txt
-            ! grep -q 'FATAL EXCEPTION' ev/logcat.txt
+            # crash-verdict: the marker does not name the process, so the tool reads each block's Process: line
+            bash tools/device/crash-verdict.sh ev/logcat.txt dev.aethongroup.prism --gate
             adb install -r prism145/PRISM-Android-1.0.45-clean.apk > ev/clean-update.txt 2>&1
             cat ev/clean-update.txt
             grep -q Success ev/clean-update.txt

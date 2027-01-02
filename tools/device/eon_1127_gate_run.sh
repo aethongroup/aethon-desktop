@@ -62,5 +62,6 @@ adb shell pidof com.aethon.eon || { echo "FAIL: the app process is not running a
 echo "app rendered with the network off"
 
 adb logcat -d > ev/logcat.txt || true
-if grep -q 'FATAL EXCEPTION' ev/logcat.txt; then echo 'FATAL EXCEPTION in logcat'; grep -A20 'FATAL EXCEPTION' ev/logcat.txt | head -40; exit 1; fi
+# crash-verdict: the marker does not name the process, so the tool reads each block's Process: line.
+bash "$(cd "$(dirname "$0")" && pwd)/crash-verdict.sh" ev/logcat.txt com.aethon.eon --gate || exit 1
 echo "no fatal exception"

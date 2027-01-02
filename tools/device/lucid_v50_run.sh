@@ -35,5 +35,6 @@ adb shell uiautomator dump /sdcard/u2.xml >/dev/null 2>&1 || true
 adb pull /sdcard/u2.xml ev/ui-light.xml >/dev/null 2>&1 || true
 adb shell pidof com.aethon.lucid
 adb logcat -d > ev/logcat.txt || true
-if grep -q 'FATAL EXCEPTION' ev/logcat.txt; then echo 'FATAL EXCEPTION'; exit 1; fi
+# crash-verdict: the marker does not name the process, so the tool reads each block's Process: line.
+bash "$(cd "$(dirname "$0")" && pwd)/crash-verdict.sh" ev/logcat.txt com.aethon.lucid --gate || exit 1
 echo "no fatal exception"

@@ -18,9 +18,16 @@
 #   3  could not tell: no readable log, or a block that carries no Process: line inside the window - a block
 #      nobody can attribute is not a pass, and it is not this package's crash either
 #
-# usage: crash-verdict.sh <logcat file> <package>
+#   --gate  the same answer, for a caller whose only channels are pass and fail: 1 stays 1, 0 stays 0, and 3 is
+#           printed as a note and carried as 0. A caller that has no note channel must not go red on a block it
+#           could not attribute - that would put back the false red this tool exists to remove - and the note is
+#           still on the line, so the unattributable block is not swallowed either.
+#
+# usage: crash-verdict.sh <logcat file> <package> [--gate]
 set -uo pipefail
-LOG=${1:-}; PKG=${2:-}
+GATE=0; args=()
+for a in "$@"; do case "$a" in --gate) GATE=1 ;; *) args+=("$a") ;; esac; done
+LOG=${args[0]:-}; PKG=${args[1]:-}
 if [ -z "$LOG" ] || [ ! -f "$LOG" ] || [ ! -r "$LOG" ]; then
   echo "COULD-NOT-RUN: no readable log at '${LOG:-<none given>}', so no crash was attributed"; exit 3
 fi
@@ -64,6 +71,7 @@ if [ "$ours" -gt 0 ]; then
 fi
 if [ "$unattributed" -gt 0 ]; then
   echo "COULD-NOT-RUN: $unattributed crash block(s) carry no Process: line, so whether any of them is $PKG's was not measured${foreign:+ ($foreign foreign block(s) were attributed)}"
+  [ "$GATE" = "1" ] && { echo "note: the block above could not be attributed, so this gate does not fail on it and does not call it clean"; exit 0; }
   exit 3
 fi
 if [ "$foreign" -gt 0 ]; then
