@@ -72,6 +72,25 @@ on:
         required: false
         default: 'main'
         type: string
+      surface:
+        # WHICH SURFACE THIS FILL WRITES. Empty lets the preflight read it from the queue, which is right for a fill
+        # of one surface and is why a single-surface fill is not refused for failing to name one. Name it when the
+        # product's gate measures several and the queue could speak more than one of them; "all" compares every one,
+        # for a fill that writes them all.
+        description: 'the surface this fill writes (web, desktop, android), or all for a fill that writes every one. Empty reads it from the queue.'
+        required: false
+        default: ''
+        type: string
+      cells_path:
+        # A REQUEST FOR EXACTLY THESE CELLS. Empty means the whole queue, which is what a scheduled run does. A
+        # committed file of {locale: [keys]} makes the batch exactly that file: the preflight checks every cell in
+        # it against the slot list built from the tree as it stands, hands on the ones that are still slots, counts
+        # the ones already translated and costs nothing for them, and refuses by name on a cell the tree no longer
+        # has - a stale list is a spend on cells that do not exist and no ledger line would ever show it.
+        description: 'path to a committed cells file on the run branch ({locale: [keys]}); the fill is handed exactly these cells. Empty means the whole queue.'
+        required: false
+        default: ''
+        type: string
       first_run:
         # A PRODUCT WITH NO RECORD IS NOT FILLED BLIND. Measured 2027-01-01: four of the five products have no
         # i18n-fill-record.json in the tree at all (eon, cortex, ident, sentrix; prism has one), so each of their
@@ -130,6 +149,8 @@ jobs:
       REPO_IN: ${{ inputs.repo }}
       KIND_IN: ${{ inputs.kind }}
       LOCALES_IN: ${{ inputs.locales }}
+      CELLS_PATH: ${{ inputs.cells_path }}
+      SURFACE: ${{ inputs.surface }}
       ROUTE_IN: ${{ inputs.route }}
       # The input is budget_minutes, not budget: actionlint caught `inputs.budget` here on 2026-12-23, so this
       # line had always been empty and every run silently took the 8-minute default below. A name that does not
@@ -300,6 +321,8 @@ jobs:
           args+=( --record "$(dirname "$FILL_DIR")/i18n-fill-record.json" )
           args+=( --state "${STATE_FILE:-}" --override-reason "${OVERRIDE_REASON:-}" )
           args+=( --sources-out "${RUNNER_TEMP:-/tmp}/missing-slots.json" --stale-out "${RUNNER_TEMP:-/tmp}/stale-slots.json" )
+          [ -n "${CELLS_PATH:-}" ] && args+=( --cells-file "$CELLS_PATH" --cells-out "${RUNNER_TEMP:-/tmp}/missing-slots.batch.json" )
+          [ -n "${SURFACE:-}" ] && args+=( --surface "$SURFACE" )
           if [ "${SELF_FILL:-}" = "1" ]; then
             args+=( --self-fill --repo "$GITHUB_REPOSITORY" )
             [ -n "${RELEASE_TOKEN:-}" ] && args+=( --release-token "$RELEASE_TOKEN" )
@@ -314,7 +337,14 @@ jobs:
           # a three-week-old file won over the real cause. A name that carries the run id cannot collide, so no
           # ordering decision is needed and the hazard does not come back when a third refusal source is added.
           grep -hE '^REFUSED-BEFORE-SPEND' /tmp/preflight.log | head -1 > "/tmp/preflight-refusal-${GITHUB_RUN_ID:-0}.txt" || true
-          echo "PREFLIGHT_SOURCES=${RUNNER_TEMP:-/tmp}/missing-slots.json" >> "$GITHUB_ENV"
+          # THE FILL IS HANDED THE BATCH, NOT THE QUEUE. When a cells file was named the preflight wrote the checked
+          # batch beside the queue, and pointing the fill at the queue would spend on every cell the tree has
+          # rather than the ones the dispatch asked for.
+          if [ -n "${CELLS_PATH:-}" ]; then
+            echo "PREFLIGHT_SOURCES=${RUNNER_TEMP:-/tmp}/missing-slots.batch.json" >> "$GITHUB_ENV"
+          else
+            echo "PREFLIGHT_SOURCES=${RUNNER_TEMP:-/tmp}/missing-slots.json" >> "$GITHUB_ENV"
+          fi
           echo "PREFLIGHT_STALE=${RUNNER_TEMP:-/tmp}/stale-slots.json" >> "$GITHUB_ENV"
           exit "$rc"
 
