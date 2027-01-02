@@ -397,7 +397,7 @@ html[data-theme=dark] .abdmkl{display:inline-block}
 /* Export modal */
 #xmodal{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(2,3,8,.85);backdrop-filter:blur(8px)}
 #xmodal.open{display:flex}
-#xbox{width:min(92vw,420px);background:var(--panel2);border:1px solid var(--line);border-radius:18px;padding:22px;text-align:center}
+#xbox{width:min(92vw,420px);background:var(--panel2);border:1px solid var(--line);border-radius:18px;padding:22px;text-align:center;display:flex;flex-direction:column;overflow:hidden}
 #xbar{height:8px;border-radius:5px;background:rgba(255,255,255,.08);margin:14px 0;overflow:hidden}
 #xbarFill{height:100%;width:0%;background:linear-gradient(90deg,var(--acc1),var(--acc2));transition:width .2s}
 #xstage{font-size:13px;color:var(--dim);margin-top:6px}
@@ -458,12 +458,18 @@ html[data-theme=dark] .abdmkl{display:inline-block}
   #mediaGrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
   #xmodal,#pmod,#musicOv,#sfxOv{align-items:flex-end}
   #xbox,#pmbox,#musicBox,#sfxBox{width:100%;max-width:100%;border-radius:18px 18px 0 0;max-height:78dvh;overflow-y:auto;padding-bottom:calc(18px + var(--sab))}
+  #xbox{overflow:hidden}
   /* Measured at a 390x693 phone: the export sheet's four action controls sat at y=722 to y=864, every one of
      them below the fold, in a sheet that scrolls without saying so. A tap by position hit the page behind the
      button and the export read as broken. The action footer sticks to the bottom edge of the sheet, so the
      confirm, the split row, the snapshot and the cancel are on screen the moment the sheet opens, and the
      format and quality options above them still scroll. */
-  #xbox .desk-acts{position:sticky;bottom:0;z-index:3;margin-top:10px;padding:10px 0 2px;background:var(--panel2);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+  /* The footer used to be sticky with an opaque panel behind it, so options scrolling underneath would not
+     show through. The panel was a different surface from the sheet: at 390 the split block sat on
+     near-white while at 1440 the same block sat on the sheet's own grey, and the two widths read as two
+     different sheets. The actions now sit outside the scroll area instead - the sheet is a flex column,
+     #xdone scrolls, and this block is its sibling - so there is nothing to shield and no panel to show. */
+  #xbox .desk-acts{margin-top:10px;padding:10px 0 2px;display:flex;flex-direction:column;gap:6px}
 }
 /* Narrow widths: the toolbar used to push the brand block off the edge (worst in RTL, where the
    start edge is the right one). The toolbar now scrolls the way #transport and #tlHead already do,
@@ -7488,14 +7494,14 @@ function capWords(){
        it and a border across its top, so options scrolling under it read as content under a bar rather
        than as a cut strip. Above that height nothing changes: the footer keeps the sheet's own surface,
        so no band appears where the sheet already fits. */
-    '@media (min-width:641px){#xbox{max-height:calc(100dvh - 24px);overflow-y:auto}}',
+    '@media (min-width:641px){#xbox{max-height:calc(100dvh - 24px);overflow:hidden}}',
     /* The merged settings card is taller than the four blocks it replaced on a phone, and the phone sheet
        stopped at 78dvh: at 390x693 the content came to 543 against a 539 viewport, so the sticky action
        footer pinned itself over the second and third rows with 4px of scroll to reveal them. 86dvh gives
        the sheet the room the merged card needs and leaves the footer where it was. */
     '@media (max-width:640px){#xbox{max-height:86dvh}}',
-    '@media (min-width:641px) and (max-height:740px){#xbox .desk-acts{position:sticky;bottom:0;z-index:3;margin-top:10px;padding:10px 0 2px;background:var(--panel2);border-top:1px solid var(--line)}}',
     '#desk{display:flex;flex-direction:column;gap:7px}',
+    '#xbox>#xdone{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:8px}',
     '.desk-file{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--line);padding-bottom:7px}',
     /* A monospace stack breaks the Arabic joins, so the Arabic face takes the file name instead. This is
        its own array entry, not a second line inside the entry above: a raw newline inside a single-quoted
@@ -7916,7 +7922,10 @@ function capWords(){
     acts.appendChild(spBox);
     acts.appendChild(bar);
     acts.appendChild(row);
-    desk.appendChild(acts);
+    /* The actions live outside the scroll area: the sheet is a flex column, #xdone scrolls, and this block
+       is its sibling, so nothing ever passes underneath the buttons. It used to be a sticky footer inside
+       the scroll area with an opaque panel behind it to hide what slid under. */
+    $("xbox").appendChild(acts);
 
     function sync() {
       try { syncSplit(); } catch (e) {}
