@@ -122,8 +122,12 @@ dispatch_leg() { # leg, then -f pairs
   local file; file=$(leg_file "$leg")
   local started id="" i concl
   started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  # A DRY RUN DISPATCHES NOTHING, so it must not print a dispatch as if it made one. Measured 2027-01-02: the
+  # preflight's dry run printed "LEG windows: cortex-desk-584.yml -f publish=true" and 236 ms later refused with
+  # "it concluded success, and cortex-desktop-v5.162.46 could not be read back" - a sentence about a run that
+  # never existed, which sent the reader looking for a missing release when the missing thing was the run.
+  if [ "$DRY" = 1 ]; then say "LEG $leg: would dispatch $file $* (dry run: nothing was pressed)"; return 0; fi
   say "LEG $leg: $file $*"
-  if [ "$DRY" = 1 ]; then return 0; fi
   gh workflow run "$file" --repo "$REPO" --ref main "$@" >/dev/null 2>/tmp/chain-dispatch.err \
     || die "LEG $leg: gh refused the dispatch itself: $(head -1 /tmp/chain-dispatch.err)"
   # A DISPATCH THAT STARTS NOTHING IS NOT A START. Measured class: an event created by a token that cannot
@@ -167,6 +171,9 @@ release_assets() { gh release view "$TAG" --repo "$REPO" --json assets --jq '.as
 
 outcome_leg() { # leg
   local leg="$1" pattern names
+  # NOTHING WAS DISPATCHED, SO NOTHING CONCLUDED ANYTHING. Reading a leg back in a dry run grades a release
+  # against a run that does not exist, and the refusal it produces names the wrong missing thing.
+  if [ "$DRY" = 1 ]; then say "LEG $leg: dry run, nothing dispatched, so there is no run to read back"; return 0; fi
   case "$leg" in
     windows|linux|mac)
       pattern=$(leg_asset "$leg")
