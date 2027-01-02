@@ -171,7 +171,11 @@ jobs:
           # release withdrawn and re-cut, is not the thing anybody checked - see known-issues, "Withdrawing a
           # build does not withdraw it from the feed".
           REF=$(gh api "repos/${{ github.repository }}/git/ref/tags/$FROM_TAG" --jq '.object.sha')
-          if [ "$(gh api "repos/${{ github.repository }}/git/ref/tags/$FROM_TAG" --jq '.object.type')" = "tag" ]; then
+          # AN UNREADABLE OBJECT TYPE IS NOT "NOT A TAG": the empty answer left REF as the first read, which is
+          # the tag object rather than the commit it points at, and the sweep would then measure the wrong commit.
+          _otype=$(gh api "repos/${{ github.repository }}/git/ref/tags/$FROM_TAG" --jq '.object.type' 2>/dev/null || true)
+          [ -n "$_otype" ] || { echo "COULD-NOT-RUN: the type of the object $FROM_TAG points at could not be read, so which commit this sweep measures is unknown"; exit 3; }
+          if [ "$_otype" = "tag" ]; then
             REF=$(gh api "repos/${{ github.repository }}/git/tags/$REF" --jq '.object.sha')
           fi
           case "$REF" in

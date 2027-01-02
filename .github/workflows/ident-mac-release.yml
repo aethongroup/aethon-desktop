@@ -566,7 +566,10 @@ jobs:
           printf '%s\n' "$ALL_TAGS" | sed 's#.*refs/tags/##' | grep -v '\^{}$' | sed 's/^ident-mac-v//; s/^sentrix-mac-v//' | sort -V | tail -1 > /tmp/highest.txt
           HIGH=$(cat /tmp/highest.txt)
           echo "highest mac version published: ${HIGH:-none}   this cut: $WANT"
-          if [ -n "$HIGH" ] && [ "$(printf '%s\n%s\n' "$HIGH" "$WANT" | sort -V | tail -1)" != "$WANT" ]; then
+          # The higher of the two, read once. $HIGH is guarded non-empty above and $WANT is this cut's version,
+          # so the comparison is between two values rather than between two substitutions.
+          _higher=$(printf '%s\n%s\n' "$HIGH" "$WANT" | sort -V | tail -1)
+          if [ -n "$HIGH" ] && [ "$_higher" != "$WANT" ]; then
             echo "FAIL: $WANT is not above the highest mac release ($HIGH), so the updater and the router would both ignore it"; exit 1
           fi
       - name: Create the release (new tag only)

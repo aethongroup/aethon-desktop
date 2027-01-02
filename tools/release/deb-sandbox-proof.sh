@@ -29,7 +29,9 @@ done
 mkdir -p "$EV"
 
 SUDO=
-[ "$(id -u)" = 0 ] || SUDO=sudo
+_uid=$(id -u)
+[ -n "$_uid" ] || { echo "COULD-NOT-RUN: id -u answered nothing, so whether this proof runs as root is unknown"; exit 3; }
+[ "$_uid" = 0 ] || SUDO=sudo
 
 # 1. install it the way a person does
 if ! $SUDO apt-get update -qq; then echo "COULD-NOT-RUN: apt-get update failed, so the install was not measured"; exit 3; fi

@@ -3002,7 +3002,11 @@ jobs:
           # writer names the files from the tag rather than refusing here, because the gate is the one that decides.
           [ -n "$FROM_TAG" ] || FROM_TAG="$TAG_PROD"
           [ -n "$FROM_TAG" ] || { echo "::error::FAIL: the tag $TAG names no product, so the unblock files cannot be named after one"; exit 1; }
-          if [ -n "${SLUG:-}" ] && [ "$(printf '%s' "$SLUG" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$FROM_TAG" | tr 'A-Z' 'a-z')" ]; then
+          # Both sides are known non-empty by the guards above, so this reads them once and compares the
+          # values rather than comparing two substitutions.
+          _slug_lc=$(printf '%s' "${SLUG:-}" | tr 'A-Z' 'a-z')
+          _tag_lc=$(printf '%s' "$FROM_TAG" | tr 'A-Z' 'a-z')
+          if [ -n "$_slug_lc" ] && [ "$_slug_lc" != "$_tag_lc" ]; then
             echo "NOTE: the caller's slug is $SLUG and the tag $TAG names $FROM_TAG; the unblock files follow the tag, which is what the publish gate reads."
           fi
           # THE PRODUCT'S OWN SPELLING NAMES THE FILES WHEN THE TAG NAMES THE SAME PRODUCT. The publish gate is handed

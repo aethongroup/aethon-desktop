@@ -948,7 +948,8 @@ jobs:
           # would remove the route that tells the truth about the staleness. The run stays red on that row;
           # the router stays serving. A row the sweep did call the router's prints FAIL: and is rolled back
           # exactly as before.
-          if [ -f "$RUNNER_TEMP/verdict" ] && [ "$(cat "$RUNNER_TEMP/verdict")" = "generation-unordered" ] \
+          _verdict=$(cat "$RUNNER_TEMP/verdict" 2>/dev/null || true)
+          if [ -n "$_verdict" ] && [ "$_verdict" = "generation-unordered" ] \
               && ! grep -q '^FAIL: ' "$GITHUB_WORKSPACE/readback-failures.txt" 2>/dev/null; then
             echo "the readback named the served document, not the router (generation-unordered): no rule disagreed in a way the router can fix, so the router is left serving and this run stays red on the document's row"
             exit 0
