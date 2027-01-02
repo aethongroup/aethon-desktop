@@ -136,7 +136,7 @@ PIPEFAIL_OPT = re.compile(r'set[ \t]+-[a-z]*o[ \t]+pipefail|set[ \t]+-[a-z]*[eu]
 # A pipeline that ends in a counter always prints something: 0 when the read found nothing. wc -c and wc -m
 # are the same fact as wc -l - a byte or character count of nothing is 0, not an empty string - and wc -c is
 # usually spelled with a redirect rather than a pipe (`wc -c < /tmp/dl-part.bin`), so the pipe is optional.
-COUNTER = re.compile(r'(?:^\s*|\|\s*)(?:wc\s+-[lwmc](?:\s+<)?|grep\s+-[a-zA-Z]*c\b)')
+COUNTER = re.compile(r'(?<![\w-])(?:wc\s+-[lwmc]|grep\s+-[a-zA-Z]*c\b)')
 
 # NUMERIC COMPARISONS ARE NOT DECIDED BY AN EMPTY READ, THEY FAIL. `[ "" -ge 5 ]` writes "integer expression
 # expected" and returns 2, so the branch is not taken and the step cannot go green on nothing. Only a STRING
