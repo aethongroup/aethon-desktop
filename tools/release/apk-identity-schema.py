@@ -197,9 +197,17 @@ def fleet_sentence(counts, by_verdict, total):
     was this file's, and the one sentence a reader saw was false about the fleet. A gate that fails must
     say what it counted.
     """
+    # A RETIRED ROW IS NOT ONE OF THE FLEET'S LIVE SURFACES. Counting it in the denominator made the sentence say
+    # "16 of 20" about a fleet with nineteen live rows, and a reader who checks the arithmetic finds it wrong - which
+    # is how a correct finding loses its audience.
+    retired = counts.pop("RETIRED", 0) if isinstance(counts, dict) else 0
+    total = total - retired
     bad = total - counts.get("OK", 0)
     parts = [f"{v}={counts.get(v, 0)} ({', '.join(by_verdict[v])})" for v in sorted(by_verdict)]
-    return f"{bad} of {total} published APK identity documents are not OK - " + "; ".join(parts)
+    sentence = f"{bad} of {total} published APK identity documents are not OK - " + "; ".join(parts)
+    if retired:
+        sentence += f" - and {retired} retired row(s) not graded, because a retired product has no package of its own"
+    return sentence
 
 
 def main(argv):
@@ -240,6 +248,29 @@ def main(argv):
     for product, body in sorted(feed.get("products", {}).items()):
         row = (body.get("platforms") or {}).get("android")
         if not row:
+            continue
+        # A RETIRED ROW IS NOT A PUBLISHED SURFACE, AND A ROW WITH NO URL IS A NAMED ABSENCE.
+        # Measured 2027-01-02: alhayat's android row is retired_of alhayat-room, carries a version, a tag and a
+        # sha256, and carries no url at all - so this reader threw KeyError and reported the whole fleet as
+        # "COULD-NOT-READ=1", which reads as a document that would not open. It was neither: there is no live
+        # package behind that row to grade. A crash on a missing field hides every other row behind it, so both
+        # shapes get their own verdict and neither is an exception.
+        state = str(row.get("state") or "").lower()
+        if state == "retired" or row.get("retired") is True:
+            verdict = "RETIRED"
+            detail = (f"retired_of {row.get('retired_of') or 'another product'} - not a live surface, so there is "
+                      f"no document of its own to grade")
+            counts[verdict] = counts.get(verdict, 0) + 1
+            print(f"{product:<14} {row.get('version',''):<9} {verdict:<26} {detail}")
+            continue
+        if not row.get("url"):
+            verdict, detail = "NO-ARTIFACT", (f"the feed row names version {row.get('version')} and carries no "
+                                              f"artifact url, so there is nothing to open")
+            counts[verdict] = counts.get(verdict, 0) + 1
+            print(f"{product:<14} {row.get('version',''):<9} {verdict:<26} {detail}")
+            if verdict != "OK":
+                bad.append(product)
+                by_verdict.setdefault(verdict, []).append(product)
             continue
         try:
             raw, found = doc_from_url(row["url"], row.get("size"))
