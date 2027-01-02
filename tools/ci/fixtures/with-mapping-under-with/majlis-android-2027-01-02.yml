@@ -1,0 +1,370 @@
+name: MAJLIS Android - build, prove and publish
+
+# MAJLIS carried windows, linux, linux-deb, mac and mac-intel and no Android row at all, while the rule for every
+# product is Windows, Android and Linux. The source was there the whole time: aethongroup/majlis (private) carries
+# android/ with AndroidManifest.xml, res, src, assets, and a build.sh doing aapt2 -> ecj -> d8 -> zip -> zipalign ->
+# apksigner. The sentence that said otherwise was true of the desktop directory and was being repeated as a fact about
+# the repository.
+#
+# THE BUILD IS MAJLIS'S OWN. build.sh hardcodes its toolchain at /tmp/android/android-14, /tmp/android/android-34-ext12/
+# android.jar and /tmp/ecj.jar, writes to /tmp/apkbuild and signs keys/majlis-release.jks with alias majlis and
+# passwords from ${KSPASS}/${KEYPASS} as `file:` paths. This workflow puts those three things where the script already
+# looks and runs the script. A cut that rewrites the product's build builds something nobody else builds.
+#
+# THE KEY IS NEVER IN THE TREE. It arrives from MAJLIS_KEYSTORE_B64, is written only under the checked-out product,
+# and the tree is thrown away at the end of the job. When the secret is absent the run says so by name, builds with a
+# throwaway key so compile/link/dex are still proved, calls that APK what it is, and cannot publish.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to cut. aethongroup/majlis android/AndroidManifest.xml must already carry it.'
+        required: true
+      publish:
+        description: 'Publish when every gate passes. false builds and gates only.'
+        required: false
+        default: 'false'
+      plant_icon_difference:
+        description: 'Proof run only: paint one pixel in the committed icon set before the gate, so the gate must refuse. Never with publish=true - a planted run cannot publish.'
+        required: false
+        default: '0'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: majlis-android-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The product's own tree
+        id: src
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: aethongroup/majlis
+          ref: main
+          path: majlis-src
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - name: If that checkout failed, say which credential failed
+        if: steps.src.outcome != 'success'
+        shell: bash
+        run: |
+          echo "FAIL: aethongroup/majlis could not be checked out (outcome '${{ steps.src.outcome }}'). That is the credential, not the source: secrets.RELEASE_TOKEN is what reads the other private org repositories here (aethongroup/bench-alhayat is read the same way), so it either lacks access to aethongroup/majlis or is empty."
+          exit 1
+
+      - name: The version this cut names is the version the manifest carries
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAN=majlis-src/android/AndroidManifest.xml
+          test -f "$MAN" || { echo "FAIL: aethongroup/majlis carries no android/AndroidManifest.xml"; exit 1; }
+          VN=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$MAN" | head -1)
+          VC=$(sed -n 's/.*android:versionCode="\([0-9]*\)".*/\1/p' "$MAN" | head -1)
+          test -n "$VN" || { echo "FAIL: $MAN names no versionName"; exit 1; }
+          if [ "$VN" != "${{ inputs.version }}" ]; then
+            echo "FAIL: this dispatch asks for ${{ inputs.version }} and the manifest says $VN. The number a cut names must be the number the product carries."
+            exit 1
+          fi
+          echo "manifest says versionName=$VN versionCode=$VC"
+
+      - name: The toolchain build.sh expects, at the paths it expects
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /tmp/android/android-14 /tmp/android/android-34-ext12
+          # The runner owns these before anything is copied into them: `cp -a` preserves ownership and timestamps, and
+          # into a root-owned directory it fails with "Operation not permitted" before it copies a single file.
+          sudo chown -R "$(id -u):$(id -g)" /tmp/android
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;34.0.0" "platforms;android-34" >/dev/null
+          cp -a "$ANDROID_HOME/build-tools/34.0.0/." /tmp/android/android-14/
+          cp "$ANDROID_HOME/platforms/android-34/android.jar" /tmp/android/android-34-ext12/android.jar
+          # A mirror that rate-limits this runner is the instrument, not the product: run 52995033984 died here with
+          # "curl: (22) ... error: 429" and the step exited 22, which reads like a red about the app. Try a few times,
+          # then say COULD-NOT-RUN and name what was refused.
+          ecj_ok=""; ecj_code=""
+          for attempt in 1 2 3; do
+            if curl -fsSL --retry 2 --retry-delay 5 -o /tmp/ecj.jar https://repo1.maven.org/maven2/org/eclipse/jdt/ecj/3.33.0/ecj-3.33.0.jar; then ecj_ok=yes; break; fi
+            ecj_code=$?
+            echo "attempt $attempt: ecj.jar fetch failed (curl exit $ecj_code)"
+            sleep 20
+          done
+          if [ -z "$ecj_ok" ]; then
+            echo "COULD-NOT-RUN: ecj could not be fetched from repo1.maven.org after three attempts (last curl exit $ecj_code; 22 with 'error: 429' means the mirror rate-limited this runner). Nothing was built and nothing about the app was measured - that is the instrument, not the product."
+            exit 3
+          fi
+          for f in aapt2 d8 zipalign apksigner; do test -x /tmp/android/android-14/$f || { echo "FAIL: build.sh needs /tmp/android/android-14/$f and it is not there"; exit 1; }; done
+          test -s /tmp/android/android-34-ext12/android.jar || { echo "FAIL: build.sh needs /tmp/android/android-34-ext12/android.jar"; exit 1; }
+          test -s /tmp/ecj.jar || { echo "FAIL: build.sh needs /tmp/ecj.jar"; exit 1; }
+          echo "toolchain in place at the three hardcoded paths"
+
+      - name: The signing key, or an honest word about not having it
+        id: key
+        shell: bash
+        env:
+          MAJLIS_KEYSTORE_B64: ${{ secrets.MAJLIS_KEYSTORE_B64 }}
+          MAJLIS_KEYSTORE_PASSWORD: ${{ secrets.MAJLIS_KEYSTORE_PASSWORD }}
+          MAJLIS_KS_PASS: ${{ secrets.MAJLIS_KS_PASS }}
+        run: |
+          set -uo pipefail
+          mkdir -p majlis-src/android/keys
+          echo "have_key=no" >> "$GITHUB_OUTPUT"
+          if [ -n "${MAJLIS_KEYSTORE_B64:-}" ]; then
+            printf '%s' "$MAJLIS_KEYSTORE_B64" | base64 -d > majlis-src/android/keys/majlis-release.jks
+            if [ -s majlis-src/android/keys/majlis-release.jks ]; then
+              # Two secrets in this repository hold a majlis password. Rather than trust the name, ask the keystore:
+              # whichever one opens it is the password, and the run says which name that was.
+              for cand in MAJLIS_KEYSTORE_PASSWORD MAJLIS_KS_PASS; do
+                pw="${!cand:-}"
+                [ -n "$pw" ] || continue
+                if keytool -list -keystore majlis-src/android/keys/majlis-release.jks -storetype PKCS12 -storepass "$pw" >/dev/null 2>&1; then
+                  # apksigner reads one password per line from a file: the store password, then the key password.
+                  # One line only reaches "end of file" on the second read, which is how the third run stopped.
+                  printf '%s\n%s\n' "$pw" "$pw" > "$RUNNER_TEMP/ks.pass"
+                  ALIASES=$(keytool -list -keystore majlis-src/android/keys/majlis-release.jks -storetype PKCS12 -storepass "$pw" | sed -n 's/^\([^,]*\),.*/\1/p' | tr -d '\r')
+                  echo "secrets.$cand opens the keystore; entries: $(echo "$ALIASES" | tr '\n' ' ')"
+                  if echo "$ALIASES" | grep -qx "majlis"; then
+                    echo "have_key=yes" >> "$GITHUB_OUTPUT"
+                    echo "signing with the release key from MAJLIS_KEYSTORE_B64, alias majlis, password from secrets.$cand"
+                  else
+                    echo "COULD-NOT-RUN signing: the keystore in MAJLIS_KEYSTORE_B64 opens with secrets.$cand but holds no alias 'majlis' (it holds: $(echo "$ALIASES" | tr '\n' ' ')). aethongroup/majlis android/build.sh signs with --ks-key-alias majlis, so this cut cannot be signed without either a key under that alias or a change to the product's script."
+                  fi
+                  break
+                fi
+              done
+            else
+              echo "FAIL: MAJLIS_KEYSTORE_B64 decoded to nothing"
+              exit 1
+            fi
+          else
+            echo "MAJLIS_KEYSTORE_B64 is not set in this repository's secrets."
+          fi
+          if [ "$(grep -c 'have_key=yes' "$GITHUB_OUTPUT")" -eq 0 ]; then
+            PW=$(head -c 32 /dev/urandom | base64 | tr -d '\n=+/')
+            printf '%s\n%s\n' "$PW" "$PW" > "$RUNNER_TEMP/ks.pass"
+            keytool -genkeypair -keystore majlis-src/android/keys/majlis-release.jks -storetype PKCS12 \
+              -storepass "$PW" -keypass "$PW" -alias majlis -keyalg RSA -keysize 2048 -validity 1 \
+              -dname "CN=throwaway-not-a-release, O=ci" >/dev/null 2>&1
+            echo "::warning::no usable release key this run. Building with a throwaway key: the compile, link and dex are proved, the APK is NOT a release and will not be published."
+          fi
+
+      - name: The APK carries the product's own words
+        id: i18n
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC=majlis-src/public/i18n
+          DST=majlis-src/android/assets/i18n
+          test -d "$SRC" || { echo "FAIL: $SRC is not in the checkout. The app reads its words from assets/i18n/<code>.json inside the APK, so without the product's locale files every screen would show key names."; exit 1; }
+          mkdir -p "$DST"
+          rm -f "$DST"/*.json
+          # The pack directory also holds the site's own index, key list, glossary, readiness table and tier table.
+          # They are not dictionaries and the app must not read one as a language.
+          for f in "$SRC"/*.json; do
+            case "$(basename "$f")" in
+              index.json|keys.json|glossary.json|ready.json|tiers.json) continue;;
+            esac
+            cp "$f" "$DST"/
+          done
+          N=$(ls "$DST"/*.json | wc -l)
+          test "$N" -gt 0 || { echo "FAIL: no locale file reached $DST"; exit 1; }
+          echo "copied $N locale packs from $SRC into $DST"
+          # English and Arabic are not in the pack directory: they are inline in the product's app.js. Take them from
+          # there rather than inventing them, and let it fail loudly if the literal is not what it expects.
+          node tools/release/i18n-inline.mjs majlis-src/public/app.js "$DST"
+          test -s "$DST/en.json" || { echo "FAIL: $DST still has no en.json after reading the product's own I18N literal. English is the dictionary every other language falls back to."; exit 1; }
+          EN=$(jq 'keys | length' "$DST/en.json")
+          test "$EN" -ge 50 || { echo "FAIL: $DST/en.json holds $EN keys, too few to be the app's words"; exit 1; }
+          echo "assets/i18n now holds $(ls "$DST"/*.json | wc -l) dictionaries; en.json has $EN keys"
+
+      - name: Build the APK with the product's own script
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          export KSPASS="$RUNNER_TEMP/ks.pass" KEYPASS="$RUNNER_TEMP/ks.pass"
+          ( cd majlis-src/android && sh build.sh ) 2>&1 | tee /tmp/build.log
+          APK="/tmp/apkbuild/majlis-${{ inputs.version }}.apk"
+          test -f "$APK" || { echo "FAIL: build.sh finished and $APK is not there. It writes /tmp/apkbuild/majlis-<versionName>.apk; what it printed is above."; exit 1; }
+          if [ "${{ steps.key.outputs.have_key }}" = "yes" ]; then
+            OUT="$GITHUB_WORKSPACE/MAJLIS-Android-${{ inputs.version }}-release.apk"
+          else
+            OUT="$GITHUB_WORKSPACE/MAJLIS-Android-${{ inputs.version }}-UNSIGNED-THROWAWAY.apk"
+          fi
+          cp "$APK" "$OUT"
+          echo "apk=$OUT" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$(basename "$OUT")" >> "$GITHUB_OUTPUT"
+
+      - name: The APK says which package and version it is
+        shell: bash
+        run: |
+          set -euo pipefail
+          BADGING=$(/tmp/android/android-14/aapt2 dump badging "${{ steps.build.outputs.apk }}")
+          echo "$BADGING" | head -2
+          echo "$BADGING" | grep -q "package: name='app.majlis' versionCode='[0-9]*' versionName='${{ inputs.version }}'" \
+            || { echo "FAIL: the APK's own badging does not say app.majlis at version ${{ inputs.version }}"; exit 1; }
+          /tmp/android/android-14/apksigner verify --print-certs "${{ steps.build.outputs.apk }}" | head -3
+          sha256sum "${{ steps.build.outputs.apk }}" | tee "${{ steps.build.outputs.apk }}.sha256"
+
+      # THE ICON GATE MAJLIS DID NOT HAVE. Every other product in the fleet carries this step; MAJLIS published
+      # 1.2.3 on 1 Jan with no comparison between the mark inside the APK and the mark in the tree, and the
+      # coverage table said so in a sentence that had gone stale ("the workflow has never run"). Modelled on the
+      # step that refuses in alhayat-room-android-publish.yml, including the two details that were learned the
+      # hard way there: the tool is proved with --self-test before it is trusted, and the exit code is read from
+      # a file rather than from a pipe into tee, because a brace group piped to tee is a subshell and its code
+      # never reaches the case.
+      - name: "The launcher icon inside the built APK is the product's mark ${{ inputs.plant_icon_difference == '1' && '(PLANTED PROOF RUN - a difference is expected, and this step is meant to fail)' || '(a difference fails this job, and so does a cut that could not measure)' }}"
+        id: icon_gate
+        if: always()
+        env:
+          PLANT: ${{ inputs.plant_icon_difference }}
+        shell: bash
+        run: |
+          set +e
+          # THE PATH IS NAMED HERE RATHER THAN READ FROM AN OUTPUT. tools/ci/icon-gate-step-fixture.sh runs this
+          # step's own body and plants a pixel at the APK it finds in the trace, and an output is a name the
+          # fixture cannot resolve - so a step that reads one is a gate nobody can prove by making it fail. It
+          # failed exactly that way on 2027-01-01: "the step's own trace named no APK inside the workspace".
+          # alhayat-room names the built file under $GITHUB_WORKSPACE for this reason, and so does this now.
+          apk=$(ls "$GITHUB_WORKSPACE"/MAJLIS-Android-*.apk 2>/dev/null | head -1)
+          tree="$GITHUB_WORKSPACE/majlis-src"
+          if [ ! -f "$apk" ]; then
+            echo "COULD-NOT-RUN: $apk is not in this workspace, so this cut's icon was not measured" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error title=No built APK for this product::the icon in $apk was not measured"
+            exit 3
+          fi
+          if [ ! -d "$tree" ]; then
+            echo "COULD-NOT-RUN: $tree is not in this checkout, so the icon in $apk has no source to be compared to" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 3
+          fi
+          # A PLANTED RUN CANNOT PUBLISH. The plant paints a pixel in the tree, so the bytes it produced are not the
+          # product's mark; publishing them would ship a wrong icon. Both inputs are named in the refusal.
+          if [ "${PLANT:-}" = "1" ] && [ "${{ inputs.publish }}" = "true" ]; then
+            echo "FAIL: plant_icon_difference=1 and publish=true together - a planted run proves the gate refuses and must never publish the bytes it painted" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [ "${PLANT:-}" = "1" ]; then
+            bash "$GITHUB_WORKSPACE/tools/release/icon-plant.sh" --tree "$tree" --plant | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "${PIPESTATUS[0]}" = "0" ] || { echo "COULD-NOT-RUN: the plant could not be made, so the gate's ability to refuse a difference was not proved" | tee -a "$GITHUB_STEP_SUMMARY"; exit 3; }
+          fi
+          python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --self-test
+          ICON_OUT="$RUNNER_TEMP/icon-report.txt"
+          { echo "### Launcher icon in $apk"
+            echo "tree: $tree (named by this step, not discovered)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 "$GITHUB_WORKSPACE/tools/release/apk-launcher-icon.py" --apk "$apk" --tree "$tree" > "$ICON_OUT" 2>&1
+          ICON_RC=$?
+          tee -a "$GITHUB_STEP_SUMMARY" < "$ICON_OUT"
+          case "$ICON_RC" in
+            0) if [ "${PLANT:-}" = "1" ]; then
+                 echo "FAIL: a pixel was planted in the committed set and the comparison still said equal, so this check cannot see a difference it was given" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1
+               fi
+               echo "PASS: the launcher icon in $apk is the mark in $tree" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            1) if [ "${PLANT:-}" = "1" ]; then
+                 echo "FAIL (PLANTED, DELIBERATE): this run's own plant_icon_difference input painted one pixel in the committed icon set, and the comparison caught it. This red is the proof that the gate refuses a difference - it is not a defect in the product, the icons on main are untouched, and the publish step refuses a planted run." | tee -a "$GITHUB_STEP_SUMMARY"
+                 echo "::error title=Planted difference, deliberate red::the icon gate caught the one painted pixel, which is what this run was dispatched to prove"
+                 exit 1
+               fi
+               echo "FAIL: the launcher icon in $apk is not the mark in $tree - the report above names every layer that differs" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1 ;;
+            *) echo "COULD-NOT-RUN: the icon check exited $ICON_RC, so nothing is claimed about this icon" | tee -a "$GITHUB_STEP_SUMMARY"; exit 3 ;;
+          esac
+
+      # THE HARNESS, FROM THIS RUN'S OWN COMMIT. .github/actions/android-emu copies harness/tools over tools/ and
+      # refuses to run a checker it cannot vouch for, so the workspace that calls it has to carry harness/tools. Without
+      # this the gate stops before it measures anything: run 52970960191 failed at the action's first line with
+      # "this workspace has no harness/tools" and every step after it was skipped.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: harness
+
+      - name: No verdict in the gate script is overridden by a leftover exit
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Two reds on 31 Dec came from replacing a check by its first FAIL line and leaving the old block's trailing
+          # `exit 1` and `fi` under the new one: the script printed PASS and exited 1. The checker below reads this file's
+          # own script block and refuses that shape, and its self-test plants the shape so the checker itself is proved.
+          python3 tools/ci/workflow-exit-tail.py --self-test
+          python3 tools/ci/workflow-exit-tail.py .github/workflows/majlis-android.yml
+
+      - name: A device takes the APK this run built
+        # THE REPOSITORY'S OWN EMULATOR GATE, not a second one. .github/actions/android-emu is what every other
+        # Android product here proves an install with: it opens /dev/kvm and says whether it opened, starts adb before
+        # the launch, and bounds the boot wait so an emulator that never boots exits 3 in minutes instead of hanging.
+        #
+        # The first four runs of this workflow used reactivecircus/android-emulator-runner with target: google_apis and
+        # hung for nine minutes at a stretch: the runner had no hardware acceleration, the action fell back to
+        # "-accel off", and the emulator refused it outright - "Software CPU emulation (-accel off) is not supported.
+        # A hardware CPU accelerator is required". Meanwhile it polled sys.boot_completed against a device that did not
+        # exist. The AOSP image (target: default) is also the one this repository measured as the one that boots here;
+        # the Google APIs image wedges its own launcher. majlis needs no Play services.
+        uses: ./.github/actions/android-emu
+        with:
+          target: default
+          api-level: 34
+          arch: x86_64
+          app-id: app.majlis
+          gate-timeout-minutes: 20
+          silence-timeout-seconds: 600
+          logcat-declared: none
+          env:
+            # The one value the workflow supplied to the inline script, now an argument to the file.
+            APK: ${{ steps.build.outputs.apk }}
+          # THE GATE LIVES IN tools/android/majlis-device-gate.sh. It was an inline script until 2027-01-02, when it
+          # measured 20,664 characters against GitHub's 21,000-character cap - 336 to spare - and a step that crosses
+          # makes this whole workflow inert rather than failing a step.
+          script: |
+            bash tools/android/majlis-device-gate.sh
+      - name: Keep the first screen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: majlis-first-screen
+          path: |
+            majlis-*.png
+            # THE ROOM SCREEN'S OWN HIERARCHY, because a frame shows what a screen looks like and not what the app
+            # built. The beat already writes majlis-room-dump.xml into the workspace (majlis-room-beat.sh: the dump is
+            # sized and kept for exactly this reason); without this line it stayed on the runner and the next person
+            # proving a tab strip had a picture to argue about instead of bounds to read.
+            majlis-*.xml
+            MAJLIS-Android-*.apk
+            MAJLIS-Android-*.apk.sha256
+          if-no-files-found: warn
+          # THE FRAMES AND THE DUMP ARE PROOF, NOT OUTPUT. Two weeks is long enough to read a run's own evidence
+          # back while the change is still being argued about, and short enough that a product cutting every day
+          # does not keep ninety days of screenshots in the repository's storage for ever.
+          retention-days: 14
+
+      - name: Publish, only from a real key and only when asked
+        if: steps.key.outputs.have_key == 'yes' && inputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK="${{ steps.build.outputs.apk }}"
+          TAG="majlis-rooms-v${{ inputs.version }}"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && { echo "FAIL: release $TAG already exists. A published version is not replaced; cut a new number."; exit 1; }
+          # --target, because a tag with no target is a tag the next reader has to guess at: GitHub would point it
+          # at whatever the default branch held when the release was created, which is not necessarily the commit
+          # these bytes were built from. Every other product's publish names it; this one did not.
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "MAJLIS Rooms ${{ inputs.version }} for Android" \
+            --notes "MAJLIS Rooms ${{ inputs.version }} for Android, built from aethongroup/majlis main at $GITHUB_SHA by the product's own android/build.sh. The app draws its own screens: no WebView, no remote page in the shipped path." \
+            "$APK" "$APK.sha256"
+          echo "published $TAG"
+
+      - name: A throwaway key cannot publish
+        if: steps.key.outputs.have_key != 'yes' && inputs.publish == 'true'
+        shell: bash
+        run: |
+          echo "COULD-NOT-RUN publish: this run was built with a throwaway key because MAJLIS_KEYSTORE_B64 is not set. The build and the install proof above are real; the release is not made. Add MAJLIS_KEYSTORE_B64 and MAJLIS_KEYSTORE_PASSWORD, then dispatch again with publish=true."

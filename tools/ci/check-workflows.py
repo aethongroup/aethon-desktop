@@ -329,6 +329,35 @@ PLACEHOLDER_PATTERNS = [
 ]
 
 
+def with_mapping(doc):
+    """[(job, step, key)] for a value under a step's `with:` that is a mapping or a list.
+
+    THIS IS THE RULE THAT WOULD HAVE CAUGHT 2027-01-02. Two workflows were pushed that morning with the one value their
+    gate needed passed as `env: {APK: ...}` inside the composite action's `with:`. That is valid YAML, it is not a
+    string, and GitHub refuses the entire workflow file for it. The symptom is a run named after the file's path, no job
+    in it, 0s, on every push - which reads exactly like a queue, and nothing is failing, so nothing is even asking to be
+    read. It went unnoticed behind a second, real defect: the frames step was 21,845 characters against the 21,000 cap,
+    and removing the cap changed nothing because this refusal sat behind it.
+
+    `with:` carries a map of input name to STRING. A nested map is not an input, it is a shape GitHub will not compile,
+    and it is exactly what a person writes when they want to hand a step one value.
+    """
+    found = []
+    for job_name, job in (doc.get("jobs") or {}).items():
+        if not isinstance(job, dict):
+            continue
+        for step in job.get("steps") or []:
+            if not isinstance(step, dict):
+                continue
+            with_ = step.get("with")
+            if not isinstance(with_, dict):
+                continue
+            for key, value in with_.items():
+                if isinstance(value, (dict, list)):
+                    found.append((job_name, str(step.get("name") or step.get("uses") or "(unnamed step)"), str(key)))
+    return found
+
+
 def placeholder_text(doc):
     """[(job, step, line number, line, what it is)] for editor and tool placeholders left in a step's script."""
     found = []
@@ -399,6 +428,18 @@ for f in files:
     if not isinstance(doc, dict) or not doc.get("jobs"):
         bad += 1
         fail("FAIL [no-jobs] %s: no jobs block, so GitHub would accept the file and never run a job" % f)
+        continue
+    nested = with_mapping(doc)
+    if nested:
+        bad += 1
+        for job_name, step_name, key in nested:
+            fail("FAIL [with-mapping] %s: job %s step \"%s\" passes `%s:` under `with:` as a mapping or a list. "
+                  "`with:` carries input name to string, and GitHub refuses the WHOLE workflow file for a nested value: "
+                  "every push produces a run named after the path with no job in it, at 0s, which reads like a queue "
+                  "and fails nothing, so nothing asks to be read. Measured 2027-01-02 on majlis-android.yml and "
+                  "alhayat-room-android-published-frames.yml. Pass the value as a string - an argument to the script, "
+                  "or an input the action declares - and keep the mapping out of `with:`."
+                  % (f, job_name, step_name, key))
         continue
     placeholders = placeholder_text(doc)
     if placeholders:
