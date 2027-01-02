@@ -241,7 +241,8 @@ resolve_payload() {
   # tools/release/payload-tag.sh, so neither can wait for a name the other did not publish.
   local out rc
   out=$(bash "$(dirname "$0")/payload-tag.sh" "$PRODUCT" "$VERSION" --repo "$REPO" 2>&1); rc=$?
-  [ "$rc" -eq 0 ] || die "$out"
+  # payload-tag.sh states its own refusal with its own prefix; prefixing it again printed "FAIL: FAIL: ...".
+  [ "$rc" -eq 0 ] || { printf '%s\n' "$out"; exit 1; }
   PAYLOAD_TAG="$out"
   say "payload: $PAYLOAD_TAG (found by the product's own tag format)"
 }
@@ -320,7 +321,12 @@ if [ "${SELFTEST:-0}" = 1 ]; then
     'cortex-payload-v5.162.46-vabc1234' 'cortex-payload-v5.162.46-' 0 'exists, and it is the'
   case_match 'a created tag that is NOT the planned prefix stops the chain' \
     'cortex-payload-v5.162.46-vdeadbee' 'cortex-payload-v5.162.46-vabc' 1 'this chain did not plan'
-  [ "$fails" = 0 ] && { echo "SELF-TEST OK: 2 cases - the read-back accepts the tag the plan named and stops the chain on any other"; exit 0; }
+  # THE LEG CREATED NOTHING AT ALL, which is the other way this branch fires: a payload leg that concluded
+  # success and left no tag. It is reachable in a real run - the leg is dispatched, then read back - and it was
+  # the one branch in this function with no case of its own.
+  case_match 'a payload leg that created no tag at all stops the chain' \
+    '' 'cortex-payload-v5.162.46-' 1 'nothing to take their web tree from'
+  [ "$fails" = 0 ] && { echo "SELF-TEST OK: 3 cases - the read-back accepts the tag the plan named, stops the chain on any other, and stops it when the leg created nothing"; exit 0; }
   echo "SELF-TEST FAILED: $fails"; exit 1
 fi
 
