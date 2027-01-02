@@ -84,7 +84,7 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content> <mar
       return 1
     fi
     if [ "$info" != "yes" ]; then
-      echo "FAIL: the engine started but did not answer /api/info, so the app that is running is not serving"
+      echo "FAIL: the engine started but answered neither /api/info nor its own page at /, so the app that is running is not serving anything"
       return 1
     fi
   fi
@@ -170,6 +170,54 @@ verdict() {  # <sha> <installed> <engine> <info> <window> <frame> <content> <mar
   return 0
 }
 
+# THE PORT, FROM THE APP'S OWN SENTENCE, IN EVERY SHAPE A PRODUCT WRITES IT. This read 'on [0-9.]*:[0-9]*'
+# and nothing else, so it saw "engine: on 0.0.0.0:8742" and was blind to "engine: listening on 8742" and to
+# "page-server: serving /opt/Al-Hayat/resources/page on http://127.0.0.1:8742". Al-Hayat 2.6.27's deb wrote
+# both of those, started its engine and loaded its own page from that port; run 53282095093's linux leg read
+# no port, printed "engine: no, api: no" and failed the package. A reader that knows one product's phrasing
+# calls every other product's working engine absent. Last matching line wins, and a number outside the port
+# range is not a port.
+port_from_log() {  # <log path>; prints the port or nothing
+  local f="$1" p=""
+  [ -f "$f" ] || return 0
+  p=$(grep -oE 'on (https?://)?[0-9.]*:?[0-9]+' "$f" 2>/dev/null | tail -1 | grep -oE '[0-9]+$' || true)
+  if [ -n "$p" ] && { [ "$p" -lt 1024 ] || [ "$p" -gt 65535 ]; }; then p=""; fi
+  printf '%s' "$p"
+}
+
+# A LOG THAT IS NOT THERE IS NOT AN ENGINE THAT DID NOT START. Every read in this script - the port, the
+# mark, the handover - comes out of $EV/app.log, and when that file is absent each read returns nothing and
+# the verdict turns the nothing into "it installed but never started its engine": the package is failed for a
+# file the instrument never saw. That is the same false positive as reading one log name and meaning another,
+# so it is refused the same way - COULD-NOT-RUN, not a verdict on the package.
+need_app_log() {  # <log path>; 0 when it is there, 3 when the run never wrote one
+  if [ ! -f "$1" ]; then
+    echo "COULD-NOT-RUN: the app writes its log to $1 and no such file appeared, so its engine, its window and its frame were never observed - this is not a verdict on the package"
+    return 3
+  fi
+  return 0
+}
+
+# THE ENGINE HAS ANSWERED WHEN IT ANSWERS ITS OWN PAGE. /api/info is FERRY's route; the shared page server
+# (tools/desktop/page-server.js) serves files only, and it answers an unknown path with 404 and a 12-byte body
+# that says "not found". A bare "curl -s succeeded and wrote something" therefore reads that refusal as an
+# answer and prints "api: yes" about a server that declined the request: the gate passing an unproven one.
+# So the row takes a real answer from /api/info (HTTP 2xx, non-empty), or a 200 that carries the page itself,
+# and it names which of the two proved it. Neither is a product's shape being assumed for another's.
+engine_answered() {  # <port> <ev dir>; prints the route that answered, or nothing
+  local port="$1" ev="$2"
+  if curl -fsS --max-time 2 "http://127.0.0.1:$port/api/info" > "$ev/info.json" 2>/dev/null && [ -s "$ev/info.json" ]; then
+    printf '%s' "/api/info"
+    return 0
+  fi
+  if curl -fsS --max-time 3 "http://127.0.0.1:$port/" > "$ev/page.html" 2>/dev/null \
+     && grep -qiE '<!doctype|<html' "$ev/page.html"; then
+    printf '%s' "its own page at /"
+    return 0
+  fi
+  return 1
+}
+
 self_test() {
   local ok=0 total=0
   case_run() {  # <name> <want> <sha> <installed> <engine> <info> <window> <frame> <content> [mark]
@@ -212,6 +260,44 @@ self_test() {
   # measurement gap in one package, not a fault in the product, so it passes naming what it could not measure.
   KIND=appimage case_run "the AppImage never reported its mark, so it is NOT MEASURED rather than red" 0 yes yes yes yes yes yes yes not-painted
   case_run "the opening screen drew its mark"                      0 yes yes yes yes yes yes yes 151x151
+  # THE ANSWER ROW, PROVED AGAINST THE SERVER IT IS ASKED ABOUT. The shared page server refuses /api/info with
+  # 404 and a body that says "not found", and the old row took any non-empty body as an answer. This starts the
+  # real server, so the case is about the thing rather than about a belief.
+  if command -v node >/dev/null 2>&1; then
+    _ev=$(mktemp -d); mkdir -p "$_ev/page"; _p=""
+    printf '%s\n' '<!doctype html><html><head><title>t</title></head><body>page</body></html>' > "$_ev/page/index.html"
+    PAGE_DIR="$_ev/page" node tools/desktop/page-server.js > "$_ev/server.log" 2>&1 &
+    _sp=$!
+    for i in $(seq 1 40); do _p=$(port_from_log "$_ev/server.log"); [ -n "$_p" ] && break; sleep 0.25; done
+    _route=$(engine_answered "${_p:-0}" "$_ev" || true)
+    _old=$(curl -s --max-time 2 "http://127.0.0.1:${_p:-0}/api/info" 2>/dev/null | head -c 40)
+    kill -TERM "$_sp" 2>/dev/null || true; wait "$_sp" 2>/dev/null || true
+    total=$((total+1))
+    if [ "$_route" = "its own page at /" ]; then ok=$((ok+1)); echo "PASS self-test: the answer row is proved by the page server's own page, and not by the 404 its /api/info returns (that body said '${_old}')"
+    else echo "FAIL self-test: the answer row said '${_route}' about the page server, whose /api/info returned '${_old}'"; fi
+    rm -rf "$_ev"
+  else
+    echo "SKIPPED self-test: no node on this machine, so the answer row was not proved against the page server here (the linux and windows legs run this where node is set up)"
+  fi
+  # THE PORT IN EVERY SHAPE A PRODUCT WRITES IT. Al-Hayat 2.6.27's own log holds all three of these lines, and
+  # the reader below saw none of them.
+  _ev=$(mktemp -d)
+  printf '%s\n' "engine: on 0.0.0.0:8742" > "$_ev/host.log"
+  printf '%s\n' "engine: the product names port 8742" "page-server: serving /opt/Al-Hayat/resources/page on http://127.0.0.1:8742" "engine: listening on 8742" > "$_ev/bare.log"
+  printf '%s\n' "no port here at all" > "$_ev/none.log"
+  _p1=$(port_from_log "$_ev/host.log"); _p2=$(port_from_log "$_ev/bare.log"); _p3=$(port_from_log "$_ev/none.log")
+  total=$((total+1))
+  if [ "$_p1" = 8742 ] && [ "$_p2" = 8742 ] && [ -z "$_p3" ]; then ok=$((ok+1)); echo "PASS self-test: the port is read from 'on host:port', from a URL and from a bare 'listening on <port>', and a log with no port gives none"
+  else echo "FAIL self-test: port reading: host:port='$_p1' url-and-bare='$_p2' none='$_p3'"; fi
+  # A LOG THAT IS NOT THERE IS A COULD-NOT-RUN, NOT "ENGINE: NO".
+  _said=$(need_app_log "$_ev/absent.log" 2>&1); _rc=$?
+  total=$((total+1))
+  if [ "$_rc" = 3 ] && printf '%s' "$_said" | grep -q 'COULD-NOT-RUN'; then ok=$((ok+1)); echo "PASS self-test: no app log is a could-not-run (exit $_rc), not a red about the engine"
+  else echo "FAIL self-test: an absent log gave exit $_rc and said: $_said"; fi
+  need_app_log "$_ev/none.log" >/dev/null 2>&1; _rc=$?
+  total=$((total+1))
+  if [ "$_rc" = 0 ]; then ok=$((ok+1)); echo "PASS self-test: a log that exists is accepted"; else echo "FAIL self-test: an existing log was refused with exit $_rc"; fi
+  rm -rf "$_ev"
   echo "self-test: $ok/$total"
   [ "$ok" = "$total" ]
 }
@@ -352,10 +438,10 @@ if [ "$INSTALLED" = yes ]; then
   # The engine says which port it took, and the app quits itself a few seconds after it photographs the
   # window, so every read below happens while it is still alive.
   for i in $(seq 1 60); do
-    PORT=$(grep -o 'on [0-9.]*:[0-9]*' "$EV/app.log" 2>/dev/null | tail -1 | grep -o '[0-9]*$' || true)
+    PORT=$(port_from_log "$EV/app.log")
     if [ -n "$PORT" ]; then
       ENGINE=yes
-      if curl -s --max-time 2 "http://127.0.0.1:$PORT/api/info" > "$EV/info.json" 2>/dev/null && [ -s "$EV/info.json" ]; then INFO=yes; fi
+      if ANSWER_ROUTE=$(engine_answered "$PORT" "$EV"); then INFO=yes; fi
     fi
     # The title the app actually sets is the product name - main.js: title: PRODUCT - not "FERRY by DATUM",
     # which is what this searched for and could never have matched.
@@ -485,7 +571,13 @@ if [ "$INSTALLED" = yes ]; then
   elif grep -q 'opening screen' "$EV/app.log" 2>/dev/null; then
     MARK=not-painted
   fi
-  echo "engine: $ENGINE, api: $INFO, window: $WINDOW, frame: $FRAME, mark: $MARK"
+  # Before any verdict is read out of these rows: if the log the app writes is not on disk, none of them was
+  # measured, and the rows below are blanks rather than facts.
+  if ! need_app_log "$EV/app.log"; then
+    kill -TERM "$XVFBJOB" 2>/dev/null || true
+    exit 3
+  fi
+  echo "engine: $ENGINE, api: $INFO${ANSWER_ROUTE:+ (answered at $ANSWER_ROUTE)}, window: $WINDOW, frame: $FRAME, mark: $MARK"
   if [ "$FRAME" = yes ]; then
     # The frame is the evidence, and its own content decides: a splash and a blank surface both fail here.
     # FERRY ships a committed page with its own looks, and the one it opens in is not the teal the shared
