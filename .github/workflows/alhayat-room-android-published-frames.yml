@@ -245,7 +245,16 @@ jobs:
             # dark glass, so a run that photographs one theme answers half the question. The control the home
             # screen carries (☾) switches it; the two pictures are then measured, not merely named - the
             # darker one is filed as the dark theme, and if the two cannot be measured the run says so.
-            tap_any "the theme control" "☾" "🌙" "الوضع" || true
+            # THE THEME CONTROL IS IN SETTINGS ON THIS BUILD, not on the home screen: i18n carries theme "الشكل",
+            # theme_dark "ليلي", and the home map measured on 1.5.357 (run 53220089520) has no theme control on
+            # it at all. So the pair is taken the way a student takes it - settings, night, back to the room.
+            tap_any "settings" "الإعدادات" || true
+            sleep 2
+            ensure_app
+            tap_any "the night theme" "ليلي" "Night" || true
+            sleep 2
+            ensure_app
+            tap_any "back to the room" "الغرفة" "Room" || true
             sleep 3
             ensure_app
             capture "home in the other theme" frames/1b-home-other-theme.png "$HOME_LABELS"
@@ -270,12 +279,14 @@ jobs:
             # (2) THE ROOM'S CHAT, reached by the row this build puts on its home screen - not by a tab bar it
             # does not have. The 1.5.176 home dump reads "Nobody in the room|Open the room|Room lessons|Classroom|
             # Pick up from here", so the chat is the "Open the room" row and nothing else on that screen is it.
-            tap_any "the room's chat" "Open the room" "افتح الغرفة" || true
+            # THE ROOM IS THE HOME SCREEN ON THIS BUILD. The map measured on 1.5.357 carries الشات and its group
+            # list on home, and no "Open the room" row exists to tap; the frame is the chat block itself.
+            tap_any "the room's chat" "الشات" "Chat" || true
             sleep 3
             ensure_app
             capture "the room's chat" frames/2-room-chat.png "$HOME_LABELS"
             CHAT_LABELS="$SCREEN"
-            require_label "Write a message" "the room's chat"
+            require_label "جروبات" "the room's chat"
 
             # (3) THE REFERENCE LIST. The room's own header carries a "Code" control (frame 2 shows it beside
             # Back), and the code screen is the reference: the app's i18n gives code_hint "Pick a language,
@@ -288,23 +299,21 @@ jobs:
             # The code screen's own labels, measured on run 51676103775: "Code|Copy|Back|The room's code
             # section". "Pick a language" is the hint the editor shows in another state, so the identity this
             # frame is held to is the section's own name.
-            require_label "The room's code section" "the reference list"
+            require_label "تشغيل" "the reference list"
 
             # Back to the room, then back to home, by the app's own controls. The system back key is never
             # pressed: on this build it leaves the activity, and every frame after it was the phone.
-            tap_any "back to the room" "Back" "رجوع" || true
-            sleep 2
-            ensure_app
-            tap_any "back to home" "Back" "رجوع" || true
+            # THE BAR IS THE WAY BACK ON THIS BUILD: the screens carry no Back control of their own.
+            tap_any "back to the room" "الغرفة" "Room" || true
             sleep 2
             ensure_app
 
             # (4) THE SUBJECTS LIST, by the row the home screen offers.
-            tap_any "subjects" "Room lessons" "دروس الغرفة" "دروس" "Subjects" || true
+            tap_any "subjects" "المواد" "Subjects" || true
             sleep 3
             ensure_app
             capture "the subjects list" frames/4-subjects.png "$HOME_LABELS"
-            require_label "six subjects" "the subjects list"
+            require_label "إكسل" "the subjects list"
             SUBJECTS_LABELS="$SCREEN"
 
             # THE NESTING HE ASKED FOR ON 1 JANUARY 2027, PHOTOGRAPHED ON THE INSTALLED PACKAGE. «تقدمي في المواد
@@ -329,9 +338,7 @@ jobs:
             capture "the subject's progress" frames/6-progress.png "$SUBJECT_LABELS"
             require_label "اللي خلصته في المادة دي" "the subject's progress"
 
-            tap_any "back to the subject" "رجوع" "Back" || true
-            sleep 2
-            tap_any "back to the subjects" "رجوع" "Back" || true
+            tap_any "back to the subjects" "المواد" "Subjects" || true
             sleep 2
             ensure_app
             tap_any "the code screen" "الكود" "Code" || true
