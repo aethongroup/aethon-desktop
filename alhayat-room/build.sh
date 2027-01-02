@@ -207,10 +207,39 @@ if (s.indexOf(line) === -1) throw new Error("the copied sw.js lost its placehold
 // install a new worker. With the version alone, a page edited without a bump was served from the old cache
 // for ever, and the worker could not tell that deploy from the last one - measured on the fleet 2026-12-22.
 const crypto = require("crypto");
-const h = crypto.createHash("sha256");
-for (const f of ["index.html", "app.js", "styles.css", "i18n.js"]) {
-  try { h.update(fs.readFileSync("deploy/public/" + f)); } catch (e) { h.update(f); }
+/* THE PACKS ARE PART OF THE SHELL S IDENTITY. The name hashed the four files the page is made of and nothing else,
+   so a deploy that changed only a language pack left the cache name where it was: the worker had no reason to
+   install, and a device kept serving the old pack from the cache under a name nothing had moved. That is the same
+   defect this block already fixed once for the version-only name, one level down - the version moved and the
+   payload was never in the name at all.
+   The list is the app s own LANGS, read from the built app.js, not the directory listing: a pack the app does not
+   read must not move the name, and a language added later must. */
+const packNames = () => {
+  const src = fs.readFileSync("deploy/public/app.js", "utf8");
+  const m = src.match(/const LANGS = \[([^\]]*)\]/);
+  if (!m) throw new Error("app/app.js no longer declares LANGS, so the cache name cannot know which packs the app reads");
+  return m[1].split(",").map((x) => x.replace(/[^A-Za-z-]/g, "")).filter(Boolean);
+};
+const shellDigest = (mutatePack) => {
+  const h = crypto.createHash("sha256");
+  for (const f of ["index.html", "app.js", "styles.css", "i18n.js"]) {
+    try { h.update(fs.readFileSync("deploy/public/" + f)); } catch (e) { h.update(f); }
+  }
+  const packs = packNames();
+  for (const l of packs) {
+    let bytes;
+    try { bytes = fs.readFileSync("deploy/public/i18n/" + l + ".json"); } catch (e) { bytes = Buffer.from("i18n/" + l); }
+    if (mutatePack && l === packs[0]) bytes = Buffer.concat([bytes, Buffer.from("x")]);
+    h.update(bytes);
+  }
+  return h.digest("hex");
+};
+/* THE FIXTURE. One pack byte changed must move the name; if it does not, the packs are not in the digest and this
+   build would ship a cache nothing can invalidate. */
+if (shellDigest(true) === shellDigest(false)) {
+  throw new Error("the cache name does not change when a pack changes: the packs are not in the digest, so a deploy that changes only a pack leaves every device on the old one");
 }
+const h = { digest: () => shellDigest(false) };
 // THE NAME CARRIES THE IDENTITY OF THE PAGE AS WELL AS THE VERSION. The page prints the content id in its meta
 // and this worker name has to describe the same build, or the host says two things about one deploy - which is
 // the check-worker-stamp question, and the fleet reads a page naming an id against a worker naming only a
