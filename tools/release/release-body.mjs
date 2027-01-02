@@ -168,10 +168,10 @@ function selfTest() {
   t('a package that cannot be read says so instead of staying silent', () => build({ commit: head, product: 'x', version: '1', audit: [], pkg: '/nope.asar' }), 'was not measured:');
   t('a package whose page loads from file:// says so', () => build({ commit: head, product: 'x', version: '1', audit: [], pkg: fixtureAsar() }), (s) => /serveScheme/.test(s));
   t('a release carrying two of four declared platforms says so', () => platformsSentence({ product: 'lucid', declared: 'windows linux linux-deb mac', carried: 'windows linux' }), (s) => s.includes('Published on 2 of 4 declared platforms') && s.includes('linux-deb and mac are not'));
-  t('the missing platform is named, and one missing is singular', () => platformsSentence({ product: 'ident', declared: 'windows linux mac', carried: 'windows linux' }), (s) => s.includes('mac is not'));
+  t('the missing platform is named, and one missing is singular', () => platformsSentence({ product: 'acme', declared: 'windows linux mac', carried: 'windows linux' }), (s) => s.includes('mac is not'));
   t('a release carrying every declared platform says nothing', () => platformsSentence({ product: 'lucid', declared: 'windows linux mac', carried: 'windows linux mac' }), '');
-  t('a single-platform product says nothing at all', () => platformsSentence({ product: 'nur', declared: 'android', carried: 'android' }), '');
-  t('a single declared platform says nothing even when it is missing', () => platformsSentence({ product: 'nur', declared: 'android', carried: 'windows' }), '');
+  t('a single-platform product says nothing at all', () => platformsSentence({ product: 'acme', declared: 'android', carried: 'android' }), '');
+  t('a single declared platform says nothing even when it is missing', () => platformsSentence({ product: 'acme', declared: 'android', carried: 'windows' }), '');
   t('no declaration says nothing rather than inventing a denominator', () => platformsSentence({ product: 'x', declared: '', carried: 'windows' }), '');
   t('the carrying list reads in the declaration order, not the shell sort order', () => platformsSentence({ product: 'lucid', declared: 'windows linux mac android', carried: 'mac linux windows' }), (s) => s.includes('is on windows, linux and mac'));
   t('a carried list in commas reads the same as one in spaces', () => platformsSentence({ product: 'lucid', declared: 'windows,linux,mac', carried: 'windows,linux' }), (s) => s.includes('Published on 2 of 3 declared platforms'));
