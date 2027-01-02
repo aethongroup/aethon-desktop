@@ -34,19 +34,22 @@ export function writeManifest(dir, stamp, sourceCommit, builtAt) {
     if (!n.equals(readFileSync(dir + '/' + f))) stamped[f] = createHash('sha256').update(n).digest('hex');
   }
   const fingerprint = createHash('sha256').update(files.map((f) => f + ':' + (stamped[f] || manifest[f])).join('\n')).digest('hex');
-  /* THE COMMIT TRAVELS WITH THE ID, and it is not allowed to be lost by a caller that does not pass one.
-     i18n_restamp.mjs rewrites this manifest too; a writer that dropped the field on the way through would
-     turn a recorded commit into null every time a pack was restamped, and the next build would take its own
-     HEAD back as the answer. So an absent argument keeps the commit this id already carries, and a new id
-     carries none rather than inheriting one from bytes it did not describe. */
+  /* THE COMMIT IS NOT WRITTEN HERE ANY MORE. It was carried forward so a restamp would not lose it, and the
+     carry is exactly what made the field stale: a build whose id did not move kept the previous build's commit,
+     so the host served a document naming a commit that was not the one that deployed it (measured 2027-01-02:
+     cortex-datum served source_commit e864c77e under a deploy of de6d39e9). The field is a fact about the run,
+     not about the tree - a tree's identity is its id, which is why tools/ci/generated-tree-rule.sh has to mask
+     version.json:source_commit out of a "is this tree its own build" comparison. So it is written once, by the
+     producer, at its own head, in version.json; a committed manifest has no run to name and names none.
+     carried-stamp.mjs already answers headCommit when a previous manifest carries no commit, so the build
+     records the commit that produced the bytes rather than the one an older build recorded. */
   let prev = {};
   try { prev = JSON.parse(readFileSync(dir + '/manifest-files.json', 'utf8')); } catch { prev = {}; }
-  const commit = /^[0-9a-f]{40}$/.test(String(sourceCommit || '')) ? String(sourceCommit)
-    : (prev.build === stamp && /^[0-9a-f]{40}$/.test(String(prev.source_commit || '')) ? String(prev.source_commit) : null);
-  /* THE DATE IS CARRIED THE SAME WAY, and for the same reason: a writer that dropped it would send the next
-     build back to its own clock for bytes it did not build. */
+  /* THE DATE IS STILL CARRIED, and it is a different thing: a writer that dropped it would send the next build
+     back to its own clock for bytes it did not build. It is derived from the commit by the caller, so it cannot
+     outlive the commit it describes. */
   const when = /^\d{4}-\d{2}-\d{2}T/.test(String(builtAt || '')) ? String(builtAt)
     : (prev.build === stamp && /^\d{4}-\d{2}-\d{2}T/.test(String(prev.built_at || '')) ? String(prev.built_at) : null);
-  writeFileSync(dir + '/manifest-files.json', JSON.stringify({ build: stamp, source_commit: commit, built_at: when, fingerprint, count: files.length, files: manifest, stamped }, null, 0) + '\n');
+  writeFileSync(dir + '/manifest-files.json', JSON.stringify({ build: stamp, built_at: when, fingerprint, count: files.length, files: manifest, stamped }, null, 0) + '\n');
   return { count: files.length, fingerprint };
 }
