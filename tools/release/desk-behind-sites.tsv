@@ -48,6 +48,17 @@ maktab-library-desktop		https://maktab-library.pages.dev		Maktab Library desktop
 # document), so the honest verdict is COULD-NOT-RUN named with the tag - the finding, not a gap in this file.
 alhayat-desktop		https://alhayat-789.pages.dev		AL-HAYAT desktop	Al-Hayat lane
 alhayat-room-desktop		https://alhayat-room.aethongroup.workers.dev		AL-HAYAT ROOM desktop	Al-Hayat lane
+# AL-MAHDI desktop family, added 2027-01-02 after the daily row-bytes pass found it publishing and unwatched:
+# almahdy-desk-v1.0.48 published 2027-01-01T09:17:45Z with 11 assets and no build-identity-*.json, and the family
+# had no row here or in either identity file, so nothing compared it with the store it packages. It cuts its own
+# release (.github/workflows/almahdy-desk.yml publishes almahdy-desk-v<version> itself and calls only
+# unblock-for-release.sh), so it inherits neither the stamp step nor the identity writer that desktop-release.yml
+# carries. THAT IS A PATTERN, NOT AN ACCIDENT: redline-desktop and majlis cut their own releases and skip the same
+# writer, so three families now fork the release path and lose the identity document - it wants fixing once, in the
+# fork, rather than three times per family. NO WRITER ROW IS ADDED AND NO WRITER DATE IS INVENTED: that absence is
+# the finding, so the check says UNDECIDED and fails for this family until a lane decides whether it gets a writer
+# or a declared reason. Declaring it instead would silence a gap that is open.
+almahdy-desk		https://almahdy-store.pages.dev		AL-MAHDI desktop	Al-Mahdi lane
 # THE EIGHT FAMILIES THE 2026-12-22 AUDIT FOUND SHIPPING DESKTOP BUILDS WITH NO ROW. Added by the lane that owns
 # this file, not by their own lanes: five lanes editing one TSV is how a file becomes nobody's, so one owner
 # keeps it and each lane is told its row exists and that a COULD-NOT-RUN on it is theirs to clear.

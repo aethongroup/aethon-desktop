@@ -42,7 +42,7 @@ all_tags() {
 }
 
 desk_families() {
-  all_tags | grep -oE '^[a-z0-9-]+-(desktop|mac)-v[0-9]' | sed -E 's/-v[0-9]$//' | sort -u
+  all_tags | grep -oE '^[a-z0-9-]+-(desktop|desk|mac)-v[0-9]' | sed -E 's/-v[0-9]$//' | sort -u
 }
 
 tsv_families() {
