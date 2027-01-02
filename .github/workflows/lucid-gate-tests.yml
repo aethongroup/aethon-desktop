@@ -44,6 +44,8 @@ on:
       - 'tools/release/publish-wait.sh'
       - 'tools/ci/publish-gate-selftest.sh'
       - 'tools/release/check-gate-table.py'
+      - 'tools/release/page-vs-site-fleet.py'
+      - 'tools/release/page-vs-site.py'
       - 'tools/release/check-gate-table-selftest.sh'
       - 'tools/release/device-gate-products.json'
       - 'tools/ci/stub-gh.sh'
@@ -206,6 +208,14 @@ jobs:
       # listed lucid only while nur-android-device.yml had been writing markers for a day, so NUR 1.0.24 published
       # saying it had no device gate. The case that matters below is a product with a gate that must still be
       # reported as having one.
+      # CAN EVERY PRODUCT'S DESKTOP CUT PASS THE PAGE-VS-SITE COMPARISON AT ALL? Measured by hand on 2027-01-02:
+      # NUR and FORGE were both impossible and nobody noticed, because a permanently red guard reads as "no
+      # desktop release" and then as capacity. This walks every product's version.json and served page and fails
+      # only when the comparison is impossible or the document names nothing - a stale page is a note, not a
+      # failure. It is red while FORGE declares no stamp and ALHAYAT's document names nothing.
+      - name: every product's page comparison can pass
+        if: ${{ !cancelled() }}
+        run: python3 tools/release/page-vs-site-fleet.py
       - name: the gate table agrees with the workflows that write markers
         if: ${{ !cancelled() }}
         run: |
