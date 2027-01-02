@@ -25,7 +25,7 @@
 #        unblock-gate.sh --self-test
 set -uo pipefail
 
-EXPECT=""; ASSETS=""; PRODUCT=""; TAG=""
+EXPECT=""; ASSETS=""; PRODUCT=""; TAG=""; FAMILIES=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --expect) EXPECT="$2"; shift 2 ;;
@@ -36,6 +36,11 @@ while [ $# -gt 0 ]; do
     # COULD-NOT-RUN and the release did not publish. The release tag names the product and the asset names carry it;
     # this takes it from there and refuses when the two disagree.
     --tag) TAG="$2"; shift 2 ;;
+    # THE FAMILIES A TAG CAN BE CUT FOR, DECLARED BY THE CALLER. Without a declared list the gate cannot tell a
+    # product called "maktab-library" from a product called "maktab" cut for a family called "library", and a rule
+    # that strips whatever follows the last dash would compare a product to half its own name - the same class of
+    # bug as reading the product out of an asset name. An unknown suffix is COULD-NOT-RUN, never a guess.
+    --families) FAMILIES="$2"; shift 2 ;;
     --self-test) SELF_TEST=1; shift ;;
     *) echo "unblock-gate: unknown argument $1" >&2; exit 64 ;;
   esac
@@ -78,10 +83,30 @@ check() { # check <expect> <assets> <product>
   # a derivation that is nearly right refuses every correct release. The expectations file is written by the
   # lane that cut the release, so it is the one place that knows what the product is called.
   # FROM THE TAG FIRST, because the tag is the artifact's own name for itself and no caller can forget to send it.
+  # THE TAG'S PRODUCT IS THE WHOLE NAME, NOT ITS FIRST WORD. Until 2027-01-02 this cut the tag twice - at "-v" and
+  # then at the FIRST "-" - so "alhayat-room-desktop-v1.5.354" became "alhayat" and a release that declared its own
+  # name, Al-Hayat.Room, was refused by a check that had thrown the second word away. The family suffix is dropped
+  # from a DECLARED list instead, and what is left is the product.
   local from_tag=""
   if [ -n "$TAG" ]; then
-    from_tag="${TAG%%-v*}"          # lucid-desktop-v1.10.179 -> lucid-desktop
-    from_tag="${from_tag%%-*}"      # lucid-desktop          -> lucid
+    local tag_prod="${TAG%%-v*}" fam hit=""
+    if [ -z "$FAMILIES" ]; then
+      echo "COULD-NOT-RUN: no families were declared (--families), so which part of the tag $TAG is the product and which part is the family it was cut for was not measured"
+      return 3
+    fi
+    for fam in $(printf '%s' "$FAMILIES" | tr ',' ' '); do
+      case "$tag_prod" in
+        *-"$fam") hit="$fam"; break ;;
+      esac
+    done
+    if [ -n "$hit" ]; then
+      from_tag="${tag_prod%-$hit}"
+    else
+      case "$tag_prod" in
+        *-*) echo "COULD-NOT-RUN: the tag $TAG ends with '${tag_prod##*-}', which is not one of the declared families ($FAMILIES), so which part of the tag is the product was not measured"; return 3 ;;
+        *) from_tag="$tag_prod" ;;
+      esac
+    fi
   fi
   if [ -z "$product" ]; then product="$from_tag"; fi
   if [ -z "$product" ]; then
@@ -89,9 +114,18 @@ check() { # check <expect> <assets> <product>
   fi
   # AND WHEN BOTH ARE KNOWN THEY HAVE TO AGREE. A declaration that contradicts the tag is the wrong product being
   # handed to a gate, which is the failure this removes rather than renames.
-  if [ -n "$from_tag" ] && [ -n "$product" ] && [ "$(printf '%s' "$from_tag" | tr 'A-Z' 'a-z')" != "$(printf '%s' "$product" | tr 'A-Z' 'a-z')" ]; then
-    echo "REFUSED: the tag $TAG names the product '$from_tag' and the expectations name '$product'. The artifact and the declaration disagree, so which unblock files this release should carry is not something this gate will guess."
-    return 1
+  # EXACT, AFTER NORMALISING BOTH SIDES TO LETTERS AND DIGITS. A tag is a URL-safe slug and a filename is the
+  # product's own name, so "alhayat-room" and "Al-Hayat.Room" are the same product spelled for two different
+  # audiences - but a PREFIX rule would let a release declaring "Nur.Library" pass a nur tag, which is the one thing
+  # this comparison exists to stop. Equality after normalisation accepts the punctuation difference and nothing else.
+  if [ -n "$from_tag" ] && [ -n "$product" ]; then
+    local _tag_norm _prod_norm
+    _tag_norm=$(printf '%s' "$from_tag" | tr -cd 'A-Za-z0-9' | tr 'A-Z' 'a-z')
+    _prod_norm=$(printf '%s' "$product" | tr -cd 'A-Za-z0-9' | tr 'A-Z' 'a-z')
+    if [ "$_tag_norm" != "$_prod_norm" ]; then
+      echo "REFUSED: the tag $TAG names the product '$from_tag' and the expectations name '$product'. The artifact and the declaration disagree, so which unblock files this release should carry is not something this gate will guess."
+      return 1
+    fi
   fi
   [ -n "$product" ] || { echo "COULD-NOT-RUN: neither --product nor the expectations file names the product, so which unblock files this release should carry is unknown"; return 3; }
   local slug
@@ -158,10 +192,10 @@ self_test() {
   case_() { # name want_expect want_assets want_product want_exit [want_text] [tag]
     local name="$1" ex="$2" as="$3" prod="$4" want="$5" want_text="${6:-}" tag="${7:-}"
     local got
-    local saved_tag="$TAG"; TAG="$tag"
+    local saved_tag="$TAG" saved_fams="$FAMILIES"; TAG="$tag"; FAMILIES="desktop"
     check "$ex" "$as" "$prod" > "$dir/out" 2>&1
     got=$?
-    TAG="$saved_tag"
+    TAG="$saved_tag"; FAMILIES="$saved_fams"
     total=$((total+1))
     if [ "$got" = "$want" ] && { [ -z "$want_text" ] || grep -qi -- "$want_text" "$dir/out"; }; then
       ok=$((ok+1)); echo "PASS self-test: $name (exit $got)"
@@ -247,6 +281,24 @@ EOF
 [{"container":"win","asset":"LUCID.Setup.1.10.168.exe"}]
 EOF
   case_ "neither tag nor expectations carrying a version is could-not-run" "$dir/expect-nover.json" "$dir/all.txt" "LUCID" 3 "COULD-NOT-RUN"
+
+  # THE TAG'S PRODUCT IS ITS WHOLE NAME. alhayat-room-desktop-v1.5.354 names a product called alhayat-room, and
+  # this gate cut that at the first dash, threw "room" away, and refused the release's own declared name.
+  cat > "$dir/room-expect.json" <<'EOF'
+[{"container":"win","asset":"Al-Hayat.Room-1.5.354-x64.exe","version":"1.5.354"}]
+EOF
+  cat > "$dir/room.txt" <<'EOF'
+Al-Hayat.Room-1.5.354-x64.exe
+Al-Hayat-Room-windows-unblock-1.5.354.txt
+Al-Hayat-Room-windows-unblock-1.5.354.cmd
+EOF
+  case_ "a product whose name has a second word matches its own tag" "$dir/room-expect.json" "$dir/room.txt" "Al-Hayat.Room" 0 "" "alhayat-room-desktop-v1.5.354"
+  # AND THE MATCH IS EXACT AFTER NORMALISING, NEVER A PREFIX. A release that declares a longer product than its tag
+  # names is the fault this comparison exists for: "Nur.Library" under a nur tag would be accepted by a prefix rule.
+  case_ "a declaration that only starts with the tag's word refuses" "$dir/expect.json" "$dir/all.txt" "LUCID.Extra" 1 "disagree" "lucid-desktop-v1.10.168"
+  # AN UNDECLARED SUFFIX IS COULD-NOT-RUN, NOT A GUESS. Stripping whatever follows the last dash would compare
+  # maktab-library to half its own name, so a suffix nobody declared stops the gate instead of being cut away.
+  case_ "an undeclared family suffix is could-not-run" "$dir/expect.json" "$dir/all.txt" "LUCID" 3 "COULD-NOT-RUN" "lucid-tools-mobile-v1.10.168"
 
   echo "self-test: $ok/$total"
   [ "$ok" = "$total" ]

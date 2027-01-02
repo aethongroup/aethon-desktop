@@ -291,7 +291,11 @@ if jq -r '.[].container' "$EXPECT" | grep -qE '^(win|mac|linux)'; then
   # cross-checks it against the asset names, and refuses when they disagree. The expectations' product is passed too
   # and is now a cross-check rather than the only source - it was missing three times in one night and each time the
   # release did not publish.
+  # THE FAMILIES ARE DECLARED, NOT STRIPPED. unblock-gate.sh drops one of these suffixes from the tag to find the
+  # product; a list it invents for itself would cut "maktab-library" down to "maktab". The workflow that cuts the
+  # release declares them (UNBLOCK_FAMILIES), and desktop is the family every desktop cut in this repository uses.
   bash "$(dirname "$0")/unblock-gate.sh" --expect "$EXPECT" --assets "$WORK/assets.txt" --tag "$TAG" \
+    --families "${UNBLOCK_FAMILIES:-desktop}" \
     --product "$(jq -r '[.[] | .product // empty] | map(select(. != "")) | first // ""' "$EXPECT" 2>/dev/null)"
   _ub=$?
   case "$_ub" in

@@ -292,6 +292,9 @@ concurrency:
 env:
   PRODUCT: ${{ inputs.product }}
   INPUT_ASSET_ALLOWLIST: ${{ inputs.asset_allowlist }}
+  # THE FAMILY THIS CUT IS FOR, DECLARED. unblock-gate.sh drops exactly this suffix from the tag to find the
+  # product; a list it invented for itself would cut "maktab-library" down to "maktab".
+  UNBLOCK_FAMILIES: desktop
   SLUG: ${{ inputs.slug }}
   CREDIT: ${{ inputs.credit }}
   APP_ID: ${{ inputs.app_id }}
