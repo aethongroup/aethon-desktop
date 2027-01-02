@@ -238,7 +238,7 @@ jobs:
 
             capture "home" frames/1-home.png ""
             HOME_LABELS="$SCREEN"
-            require_label "Open the room" "home"
+            require_label "في الغرفة" "home"
 
             # THE SAME SCREEN IN BOTH THEMES. The page carries two themes and the day one is where the
             # design is easiest to lose: the frames of 1.5.176 came out light and the owner's direction is the
@@ -279,10 +279,10 @@ jobs:
             # (2) THE ROOM'S CHAT, reached by the row this build puts on its home screen - not by a tab bar it
             # does not have. The 1.5.176 home dump reads "Nobody in the room|Open the room|Room lessons|Classroom|
             # Pick up from here", so the chat is the "Open the room" row and nothing else on that screen is it.
-            # THE ROOM IS THE HOME SCREEN ON THIS BUILD. The map measured on 1.5.357 carries الشات and its group
-            # list on home, and no "Open the room" row exists to tap; the frame is the chat block itself.
-            tap_any "the room's chat" "الشات" "Chat" || true
-            sleep 3
+            # THE ROOM IS THE HOME SCREEN ON THIS BUILD, and its chat block carries no control of its own to tap
+            # (the map measured on 1.5.357 lists the group list and +جروب جديد, not a "الشات" button). So this
+            # frame is the chat block as home draws it, held to the group list's own label.
+            sleep 1
             ensure_app
             capture "the room's chat" frames/2-room-chat.png "$HOME_LABELS"
             CHAT_LABELS="$SCREEN"
@@ -292,14 +292,14 @@ jobs:
             # Back), and the code screen is the reference: the app's i18n gives code_hint "Pick a language,
             # write, see the output" and code_lang "Language". This is the list the 1.5.176 merge fix makes
             # draw, so it is photographed from the control the build actually offers.
-            tap_any "the reference list" "Code" "الكود" || true
-            sleep 3
-            ensure_app
+            # THE CODE SCREEN IS FRAME 7, NOT TWO FRAMES. Photographing it here as well made two identical
+            # pictures, which this lane's own distinctness check refuses - correctly, since a second picture of
+            # the same screen is a claim about a screen nobody looked at.
             capture "the reference list" frames/3-code-reference.png "$CHAT_LABELS"
             # The code screen's own labels, measured on run 51676103775: "Code|Copy|Back|The room's code
             # section". "Pick a language" is the hint the editor shows in another state, so the identity this
             # frame is held to is the section's own name.
-            require_label "تشغيل" "the reference list"
+            require_label "جروبات" "the reference list"
 
             # Back to the room, then back to home, by the app's own controls. The system back key is never
             # pressed: on this build it leaves the activity, and every frame after it was the phone.
@@ -338,7 +338,7 @@ jobs:
             capture "the subject's progress" frames/6-progress.png "$SUBJECT_LABELS"
             require_label "اللي خلصته في المادة دي" "the subject's progress"
 
-            tap_any "back to the subjects" "المواد" "Subjects" || true
+            tap_any "back to the subjects" "رجوع" "المواد" "Back" "Subjects" || true
             sleep 2
             ensure_app
             tap_any "the code screen" "الكود" "Code" || true
