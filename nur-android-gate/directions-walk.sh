@@ -50,21 +50,66 @@ settings_is_up() {  # $1 = dump
   python3 "$PN" find "$1" "الاتجاه" "Direction" >/dev/null 2>&1
 }
 
+front_is_app() {  # 0 when the app is the window in front
+  local f
+  f=$(adb shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | sed 's/^ *//')
+  case "${f:-}" in
+    *"$PKG/"*|*"$PKG "*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+app_in_dump() {  # $1 = dump; 0 when the dump carries a node from the app's own package
+  grep -q "package=\"$PKG\"" "${1:-}" 2>/dev/null
+}
+
+ensure_app_in_front() {  # prints every look; 0 when the app is the window in front
+  local i f
+  for i in 1 2 3 4 5 6; do
+    if front_is_app; then
+      [ "$i" -gt 1 ] && note "the app is the window in front (look $i)"
+      return 0
+    fi
+    f=$(adb shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus' | sed 's/^ *//')
+    note "look $i: the app is not the window in front - it is '${f:-the device did not name it}' - so the app is started again"
+    adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+    sleep 2
+  done
+  front_is_app && return 0
+  return 1
+}
+
 open_settings() {  # $1 = label; 0 when the Settings screen is on the glass
-  local label="${1:-1}" i d xy
+  local label="${1:-1}" i d xy nodes pkgs
+  # THE APP HAS TO BE THE THING ON THE GLASS BEFORE ITS CONTROLS CAN BE FOUND. Run 53257685806 took six looks
+  # and found no Settings control, and said nothing about why: the dumps had nodes, they were just not the
+  # app's. A walk that starts from whatever is on the screen is a walk that measures the screen, not the app.
+  if ! ensure_app_in_front; then
+    note "the app could not be brought to the front, so its Settings control was never on the glass"
+    return 1
+  fi
   for i in 1 2 3 4 5 6; do
     d="$EV/settings-open-$label-$i.xml"
     if ! ui_dump "$d"; then sleep 1; continue; fi
+    nodes=$(grep -o '<node' "$d" 2>/dev/null | wc -l)
+    pkgs=$(grep -o 'package="[^"]*"' "$d" 2>/dev/null | sort -u | head -3 | tr '\n' ' ')
     if settings_is_up "$d"; then
-      note "Settings is on the glass (look $i of 6)"
+      note "Settings is on the glass (look $i of 6: $nodes node(s), packages ${pkgs:-none})"
       return 0
+    fi
+    if ! app_in_dump "$d"; then
+      note "look $i: $nodes node(s) and not one from $PKG (packages: ${pkgs:-none}) - this is another window's tree, so the app is started again"
+      adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+      sleep 2
+      continue
     fi
     xy=$(python3 "$PN" find "$d" "الإعدادات" "Settings" 2>/dev/null || true)
     if [ -n "$xy" ]; then
+      note "look $i: the app's own tree, $nodes node(s), Settings control at $xy - tapping it"
       adb shell input tap $xy >/dev/null 2>&1 || true
       sleep 2
     else
-      # the control is not on this screen: the app may be on another route, so ask it for home first
+      note "look $i: the app's own tree, $nodes node(s), but no Settings control in it - going back to its home"
       adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
       sleep 1
     fi

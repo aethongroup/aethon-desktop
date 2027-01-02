@@ -32,9 +32,16 @@ S="$STUB_DIR"
 case "${1:-} ${2:-}" in
   "shell dumpsys")
     if [ "${3:-}" = "window" ]; then
-      echo "  mCurrentFocus=Window{2b0e0e2 u0 com.google.android.apps.nexuslauncher/com.android.quickstep.RecentsActivity}"
+      case "$(cat "$S/state" 2>/dev/null || echo home)" in
+        launcher) echo "  mCurrentFocus=Window{2b0e0e2 u0 com.google.android.apps.nexuslauncher/com.android.quickstep.RecentsActivity}" ;;
+        *)        echo "  mCurrentFocus=Window{3af9beb u0 com.aethon.nur/com.aethon.nur.MainActivity}" ;;
+      esac
       exit 0
     fi
+    exit 0 ;;
+  "shell am")
+    # the launcher's intent, the way a tap on the icon arrives: the app comes to the front
+    echo home > "$S/state"
     exit 0 ;;
   "shell uiautomator")
     if [ -e "$S/empty_dumps" ]; then
@@ -46,7 +53,8 @@ case "${1:-} ${2:-}" in
     case "$(cat "$S/state" 2>/dev/null || echo home)" in
       home)     cp "$S/home.xml" "$S/current.xml" ;;
       settings) cp "$S/settings.xml" "$S/current.xml" ;;
-      home*)    n="${1:-}"; st=$(cat "$S/state"); cp "$S/home-${st#home}.xml" "$S/current.xml" ;;
+      launcher) cp "$S/launcher.xml" "$S/current.xml" ;;
+      home*)    st=$(cat "$S/state"); cp "$S/home-${st#home}.xml" "$S/current.xml" ;;
     esac
     exit 0 ;;
   "pull "*)
@@ -84,10 +92,12 @@ STUB
 }
 
 home_xml() {  # $1 = path, $2 = include the Settings control (yes|no)
+  # the package attribute is not decoration: it is how every reader here tells the app's tree from another
+  # window's, and a fixture without it is a dump no real device produces
   {
-    printf '<?xml version="1.0"?><hierarchy rotation="0"><node class="android.webkit.WebView" bounds="[0,63][1080,1838]">'
-    [ "${2:-yes}" = "yes" ] && printf '<node text="الإعدادات" class="android.widget.Button" bounds="[65,107][186,228]" />'
-    printf '<node text="نور" class="android.widget.TextView" bounds="[288,984][792,1092]" />'
+    printf '<?xml version="1.0"?><hierarchy rotation="0"><node class="android.webkit.WebView" package="com.aethon.nur" bounds="[0,63][1080,1838]">'
+    [ "${2:-yes}" = "yes" ] && printf '<node text="الإعدادات" class="android.widget.Button" package="com.aethon.nur" bounds="[65,107][186,228]" />'
+    printf '<node text="نور" class="android.widget.TextView" package="com.aethon.nur" bounds="[288,984][792,1092]" />'
     printf '</node></hierarchy>'
   } > "$1"
 }
@@ -96,10 +106,10 @@ settings_xml() {  # $1 = path, $2 = numbers to leave out (space separated)
   local out skip=" $2 "
   {
     printf '<?xml version="1.0"?><hierarchy rotation="0"><node class="android.webkit.WebView" bounds="[0,63][1080,1838]">'
-    printf '<node text="الاتجاه" class="android.widget.TextView" bounds="[900,300][1050,360]" />'
+    printf '<node text="الاتجاه" class="android.widget.TextView" package="com.aethon.nur" bounds="[900,300][1050,360]" />'
     for n in 1 2 3 4 5 6 7 8 9 10 11; do
       case "$skip" in *" $n "*) continue ;; esac
-      printf '<node text="%s" class="android.widget.Button" bounds="[%d,400][%d,500]" />' "$(arabic "$n")" $(( 40 + (n - 1) * 90 )) $(( 40 + n * 90 ))
+      printf '<node text="%s" class="android.widget.Button" package="com.aethon.nur" bounds="[%d,400][%d,500]" />' "$(arabic "$n")" $(( 40 + (n - 1) * 90 )) $(( 40 + n * 90 ))
     done
     printf '</node></hierarchy>'
   } > "$1"
@@ -123,7 +133,7 @@ run_case() {  # $1 = name, $2 = settings skip, $3 = home has settings (yes|no)
   home_xml "$d/home.xml" "${3:-yes}"
   settings_xml "$d/settings.xml" "${2:-}"
   for n in 1 2 3 4 5 6 7 8 9 10 11; do
-    printf '<?xml version="1.0"?><hierarchy rotation="0"><node class="android.webkit.WebView" bounds="[0,63][1080,1838]"><node text="الإعدادات" class="android.widget.Button" bounds="[65,107][186,228]" /><node text="اتجاه %s" class="android.widget.TextView" bounds="[100,900][900,1000]" /></node></hierarchy>' "$n" > "$d/home-$n.xml"
+    printf '<?xml version="1.0"?><hierarchy rotation="0"><node class="android.webkit.WebView" package="com.aethon.nur" bounds="[0,63][1080,1838]"><node text="الإعدادات" class="android.widget.Button" package="com.aethon.nur" bounds="[65,107][186,228]" /><node text="اتجاه %s" class="android.widget.TextView" package="com.aethon.nur" bounds="[100,900][900,1000]" /></node></hierarchy>' "$n" > "$d/home-$n.xml"
   done
   echo home > "$d/state"
   : > "$d/chosen"
@@ -175,8 +185,31 @@ CASES=$((CASES + 1))
 grep -q 'could not get idle state' "$TMP/emptydump/out.txt" \
   && ok "the run carries uiautomator's own message, so an empty tree is attributable" \
   || bad "the run did not say why the dumps were empty: $(head -2 "$TMP/emptydump/out.txt" | tr '\n' '|')"
-grep -q 'nexuslauncher' "$TMP/emptydump/out.txt" \
+grep -q 'the window in front was:' "$TMP/emptydump/out.txt" \
   && ok "the run says which window was in front when it saw nothing" \
+  || bad "the run did not name the window in front"
+
+# 5. the app is not the window in front when the walk starts: it must front the app, say so, and then walk
+d="$TMP/behind"
+make_stub "$d"
+home_xml "$d/home.xml" yes
+settings_xml "$d/settings.xml" ""
+printf '<?xml version="1.0"?><hierarchy rotation="0"><node text="Phone" class="android.widget.TextView" package="com.google.android.apps.nexuslauncher" bounds="[65,1416][215,1585]" /><node text="Chrome" class="android.widget.TextView" package="com.google.android.apps.nexuslauncher" bounds="[665,1416][815,1585]" /></hierarchy>' > "$d/launcher.xml"
+for n in 1 2 3 4 5 6 7 8 9 10 11; do
+  printf '<?xml version="1.0"?><hierarchy rotation="0"><node class="android.webkit.WebView" bounds="[0,63][1080,1838]"><node text="الإعدادات" class="android.widget.Button" bounds="[65,107][186,228]" /><node text="اتجاه %s" class="android.widget.TextView" bounds="[100,900][900,1000]" /></node></hierarchy>' "$n" > "$d/home-$n.xml"
+done
+echo launcher > "$d/state"
+: > "$d/chosen"
+OUT=$(STUB_DIR="$d" PATH="$d/bin:$PATH" EV="$d/ev" PN="$PN" PKG=com.aethon.nur bash "$WALK" 2>&1)
+RC=$?
+printf '%s\n' "$OUT" > "$d/out.txt"
+CASES=$((CASES + 1))
+[ "$RC" = 0 ] && ok "a walk that starts behind the launcher still walks the eleven (exit 0)" || bad "the walk did not recover from the launcher being in front (exit $RC)"
+grep -q 'the app is not the window in front' "$d/out.txt" \
+  && ok "the run says the app was not in front before it started" \
+  || bad "the run did not say the app was behind: $(head -3 "$d/out.txt" | tr '\n' '|')"
+grep -q 'nexuslauncher' "$d/out.txt" \
+  && ok "the run names the window that was in front instead of the app" \
   || bad "the run did not name the window in front"
 
 rm -rf "$TMP"
