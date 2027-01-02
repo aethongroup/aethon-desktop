@@ -696,6 +696,51 @@ jobs:
               echo "Nothing was deployed and no gate refused: this run is waiting for the desktop release that carries $V, not red. Cut it, publish it, and run this deploy again."; } >> "$GITHUB_STEP_SUMMARY"
             echo "::error title=HOLD - WAITING FOR RELEASE $V::HOLD: $1"
             echo "HOLD: waiting for the release that carries $V - publishing it closes this" >> "$GITHUB_STEP_SUMMARY"
+            # CLOSING ITS OWN HOLD, WITHIN FOUR BOUNDS. A hold that knows exactly what it is waiting for and
+            # tells nobody is the same defect as a leg that resolves a fact and never hands it on: measured
+            # 2027-01-02, this hold named "no published desktop release carries 1.10.190" and the only reader of
+            # that sentence was a person who opened the log.
+            #
+            # 1. IT PRESSES ONLY THE VERSION THIS TREE ALREADY SERVES. $V comes from lucid-web/version.json, and
+            #    nothing here invents, bumps or re-cuts a number.
+            # 2. IT IS A NO-OP WHEN THE RELEASE EXISTS OR ONE IS IN FLIGHT. Two deploys racing must not cut twice,
+            #    and a re-run must not either.
+            # 3. IT SAYS WHAT IT DID, in the same shape as the count line: which version, which dispatch, what it
+            #    waits for now.
+            # 4. IT STAYS RED WHATEVER HAPPENS. A hold that fired a cut and went green would be claiming a deploy
+            #    it did not make.
+            CUT_WF=lucid-desktop-release.yml
+            TAG=lucid-desktop-v$V
+            PRESSED=""
+            if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+              PRESSED="nothing to press: $TAG already exists"
+            else
+              INFLIGHT=$(gh run list --repo "$REPO" --workflow "$CUT_WF" --limit 50 \
+                  --json databaseId,displayTitle,status,createdAt 2>/dev/null \
+                | python3 -c "import json,sys;v=sys.argv[1];rows=json.load(sys.stdin);live=[r for r in rows if r.get('status') in ('queued','in_progress','requested','waiting','pending') and v in (r.get('displayTitle') or '')];print(live[0]['databaseId'] if live else '')" "$V" 2>/dev/null || echo '')
+              if [ -n "$INFLIGHT" ]; then
+                PRESSED="nothing to press: run $INFLIGHT of $CUT_WF is already cutting $V"
+              else
+                # THE PAYLOAD THE CUT NEEDS, FOUND RATHER THAN INVENTED. The cut takes a payload tag and every
+                # leg fails if the payload disagrees with the version, so a payload that is not there is not
+                # something to guess at.
+                PT=$(gh release list --repo "$REPO" --limit 200 --json tagName 2>/dev/null \
+                  | python3 -c "import json,sys;v=sys.argv[1];t=[r['tagName'] for r in json.load(sys.stdin) if r['tagName'].startswith('lucide-payload-v'+v+'-')];print(sorted(t)[-1] if t else '')" "$V" 2>/dev/null || echo '')
+                SHA=$(gh api "repos/$REPO/commits/main" --jq .sha 2>/dev/null || echo '')
+                if [ -z "$PT" ]; then
+                  PRESSED="nothing to press: no lucide-payload-v$V-* release exists either, so the cut has no payload to build and this hold cannot close itself"
+                elif [ -z "$SHA" ]; then
+                  PRESSED="nothing to press: main's commit could not be read, and a cut built from a guessed commit is worse than a hold"
+                elif gh workflow run "$CUT_WF" --repo "$REPO" -f payload_tag="$PT" -f tag="$TAG" -f version="$V" -f source_sha="$SHA" >/dev/null 2>&1; then
+                  PRESSED="pressed $CUT_WF for $TAG: payload $PT, source $SHA - it waits for that cut to publish, and this deploy runs again when it does"
+                else
+                  PRESSED="the dispatch of $CUT_WF for $TAG FAILED; nothing was pressed and this hold stands"
+                fi
+              fi
+            fi
+            echo "HOLD, and what this run did about it: $PRESSED"
+            echo "::notice title=HOLD - what was pressed::$PRESSED"
+            { echo; echo "- version the tree serves: \`$V\`"; echo "- what this run did: $PRESSED"; } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }
           case "$RC" in
