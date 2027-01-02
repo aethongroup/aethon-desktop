@@ -1,28 +1,28 @@
 {
-  "generated": "2027-01-02T09:28:59Z",
-  "open": 98,
-  "failed": 17,
+  "generated": "2027-01-02T09:45:11Z",
+  "open": 91,
+  "failed": 30,
   "cancelled": {
-    "superseded": 34,
-    "replaced_while_running": 47,
+    "superseded": 23,
+    "replaced_while_running": 38,
     "killed_no_successor": 0,
     "never_started_no_successor": 0,
-    "total": 81,
+    "total": 61,
     "note": "superseded = never started, a newer run of the same workflow on the same branch replaced it: the system working. replaced_while_running = a job was already on a runner when the next push cancelled it: cancel-in-progress doing its job. killed_no_successor = a job was running and nothing replaced the run: this is the bucket a person should look at. never_started_no_successor = dropped before any runner took it, with nothing behind it: a concurrency group sharing a name across products, or a person clearing a queue. The API does not say who cancelled a run, so these are named as buckets rather than attributed."
   },
   "window": 400,
   "window_hours": 3,
   "truncated": true,
-  "since": "2027-01-02T06:28:03Z",
+  "since": "2027-01-02T06:44:22Z",
   "newest": {
-    "run": 53278017170,
-    "workflow": "nur-web deploy",
-    "created_at": "2027-01-02T09:23:56Z",
+    "run": 53280047358,
+    "workflow": "Proof - a failing step's reason survives in the summary",
+    "created_at": "2027-01-02T09:43:40Z",
     "jobs": [
-      "Deploy nur-web at the commit named in the dispatch"
+      "proof"
     ],
     "steps": [
-      "deploy.sh - its gates, then the upload"
+      "A gate that refuses, wrapped so its reason is recorded"
     ],
     "sentence": ""
   }
