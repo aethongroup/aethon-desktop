@@ -1799,7 +1799,7 @@ function renderLockedDashboard(v){
     el('h3',{style:'margin-top:14px'},L('This device','الجهاز ده')),
     el('div',{class:'card'},
       el('div',{},el('b',{},dev.name||''),' · ',String(dev.browser||'')),
-      el('div',{class:'mut',translate:'no'},(dev.tz||'')),
+      el('div',{class:'mut',translate:'no'},tzText(dev.tz)),
       el('div',{class:'mut'},L('First open: ','أول فتح: '),shDate(dev.first)),
       el('div',{class:'mut'},L('Last open: ','آخر فتح: '),shDate(dev.last))),
     (shEvents().length?el('div',{},el('h3',{style:'margin-top:14px'},L('Recent on this device','آخر اللي حصل على الجهاز')),
@@ -1894,6 +1894,17 @@ function shDevice(){
     if(!(last&&last.kind==='open'&&now-(last.at||0)<3600000))shLog('open',d.name,'open')}
   d.last=now;d.tz=tz||d.tz;shSet(SHK.dev,d);return d;
 }
+/* THE ZONE, IN THE LANGUAGE THE READER IS IN. resolvedOptions().timeZone is an IANA id, not a label: on any machine
+   whose clock is UTC - every CI runner - it is the three Latin letters "UTC", and those letters were landing inside
+   Arabic sentences (the console's device line, the overview metric and the device card), which the Arabic screen
+   scan reads as an English word in an Arabic interface. Measured 2027-01-02: with TZ=UTC the scan fails the
+   Dashboard on this one word, with TZ=Africa/Cairo it passes, so the defect is the raw value and not the screen.
+   The Arabic name for UTC is التوقيت العالمي المنسق; the abbreviation ت ع م is also correct but three separated
+   letters read badly inside a sentence, so the full name is used. Every other zone keeps its IANA id on purpose:
+   it is an identifier, the scan already treats it as one, and inventing Arabic names for four hundred zones is not
+   something I can verify. */
+const UTC_NAMES={'UTC':1,'UCT':1,'GMT':1,'ZULU':1,'ETC/UTC':1,'ETC/GMT':1,'ETC/UCT':1,'ETC/ZULU':1,'ETC/UNIVERSAL':1};
+function tzText(tz){if(!tz)return '';return UTC_NAMES[String(tz).toUpperCase()]?'التوقيت العالمي المنسق':String(tz)}
 function shBytes(n){if(n==null)return '—';if(n<1024)return fmtN(n)+' B';if(n<1024*1024)return fmtN(Math.round(n/1024))+' KB';return fmtN(Number((n/1048576).toFixed(1)))+' MB'}
 function shAgo(ts){const s=Math.max(0,Math.round((Date.now()-(ts||0))/1000));
   /* An age is a time, so it goes through the locale too: "3s" was Latin digits and a Latin unit in the
@@ -2161,7 +2172,7 @@ VIEWS.Console=async v=>{
  push(Date.now(),'ok',L('boot · build ','بدء · نسخة ')+(buildId||L('unknown','مش معروفة')));
  push(Date.now(),'info',L('catalogue · ','الكتالوج · ')+fmtN((CAT.templates||[]).length)+L(' templates, ',' قالب، ')+fmtN((CAT.nodes||[]).length)+L(' node types',' نوع عقدة'));
  push(Date.now(),'info',L('i18n · ','اللغات · ')+fmtN(langs)+L(' languages',' لغة'));
- push(Date.now(),'info',L('device · ','الجهاز · ')+d.name+' · '+d.browser+' · '+(d.tz||''));
+ push(Date.now(),'info',L('device · ','الجهاز · ')+d.name+' · '+d.browser+' · '+tzText(d.tz));
  push(Date.now(),'info',L('storage · ','التخزين · ')+fmtN(localStorage.length)+L(' keys',' مفتاح'));
  ev.slice(0,40).forEach(e=>push(e.at,e.kind==='device'?'ok':'info',(e.kind||'event')+' · '+e.text));
  if(!ev.length)push(Date.now(),'warn',L('no activity recorded yet','مفيش نشاط متسجل لسه'));
@@ -2187,7 +2198,7 @@ VIEWS.Devices=async v=>{
    el('div',{class:'ov-metric'},L('Registered','اتسجل'),el('span',{class:'u',translate:'no'},fmtD(d.first))),
    el('div',{class:'ov-metric'},L('Last seen','آخر ظهور'),el('span',{class:'u',translate:'no'},shAgo(d.last)+' '+L('ago','فاتت'))),
    el('div',{class:'ov-metric'},L('Sessions','الجلسات'),el('span',{class:'u',translate:'no'},fmtN(d.opens||1))),
-   el('div',{class:'ov-metric'},L('Time zone','المنطقة الزمنية'),el('span',{class:'u',translate:'no'},d.tz||'—')),
+   el('div',{class:'ov-metric'},L('Time zone','المنطقة الزمنية'),el('span',{class:'u',translate:'no'},tzText(d.tz)||'—')),
    el('div',{class:'ov-metric'},L('Country','البلد'),el('span',{class:'u'},L('not read here','مش مقروء هنا'))),
    el('div',{class:'ov-metric'},L('Device id','معرّف الجهاز'),el('span',{class:'u',translate:'no'},d.id)));
  const side=el('div',{class:'ov-panel',style:'padding:15px 17px'});
