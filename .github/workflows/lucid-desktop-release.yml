@@ -280,7 +280,7 @@ jobs:
         run: |
           set -uo pipefail
           names=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name') \
-            || { echo "::error::COULD-NOT-RUN: the assets of $TAG could not be read, so whether they agree on the product's spelling was not measured"; exit 3; }
+            || { echo "::error::COULD-NOT-RUN: the assets of $TAG could not be read, so whether they agree on the product's spelling was not measured. WHO CAN CLOSE THIS: whoever published the release this cut attached to - the assets on the tag are this cut's own, so a release whose assets cannot be read is a GitHub-side read failing, not another lane's work waiting."; exit 3; }
           printf '%s\n' "$names" > /tmp/spellings-assets.txt
           sprc=0
           node tools/release/asset-spellings.mjs --assets /tmp/spellings-assets.txt --tag "$TAG" --product LUCID \
@@ -626,7 +626,7 @@ jobs:
             # the feed at all, and this step reported that as a release whose routes are behind - a red that names
             # the wrong thing, which is the shape this repo has spent a week removing. A could-not-read says
             # COULD-NOT-RUN, names the input it could not read, and exits 3 so the runner's red carries the number.
-            echo "COULD-NOT-RUN: the download feed could not be read for $CARRIED (exit 3 from the read-back), so whether the routes serve $TAG was not measured. The release is public and its bytes are unaffected; nothing here says a route serves it, and nothing here says it does not."
+            echo "COULD-NOT-RUN: the download feed could not be read for $CARRIED (exit 3 from the read-back), so whether the routes serve $TAG was not measured. The release is public and its bytes are unaffected; nothing here says a route serves it, and nothing here says it does not. WHO CAN CLOSE THIS: the download-feed lane - it owns the generation that writes this document, and a generation that has not run since $TAG published is its queue, not this cut's failure."
             {
               echo "### $TAG: the feed could not be read"
               echo ""
