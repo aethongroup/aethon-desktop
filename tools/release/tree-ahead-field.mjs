@@ -78,15 +78,20 @@ export const NO_SITE = 'no-site';
 
 /* THE DECISION, ON ITS OWN, so a fixture can put every shape through it with no site, no tree and no git. */
 export function fieldFor(product, decl, treeDoc, siteDoc, carriedMinutes, maxAge = DEFAULT_MAX_AGE_MINUTES) {
+  /* ONE NAME FOR THE SENTENCE. This returned `reason` while every other state returned `why`, so on 2027-01-02
+     fifteen rows in the live document read `state: unmeasured` with the explanation filed under a key no reader of
+     the other states looks at - reported as "unmeasured with no reason", which is what it looked like. The sentence
+     was always there; the field was named differently for two of the six states, and a field whose name depends on
+     which state it is in is a field nobody can read without knowing the state first. */
   if (!decl) {
-    return { state: 'unmeasured', reason: `no pointer pair is declared for ${product}, so the tree and the site were not compared` };
+    return { state: 'unmeasured', why: `no pointer pair is declared for ${product}, so the tree and the site were not compared` };
   }
   /* THE PRODUCT HAS NO SITE TO COMPARE, WHICH IS A FACT AND NOT A GAP IN OUR BOOKKEEPING. */
   if (decl.site === null) {
     return { state: NO_SITE, why: decl.why || 'the entry declares no site for this product' };
   }
   const d = decide(treeDoc, siteDoc);
-  if (d.verdict === 'unmeasured') return { state: 'unmeasured', reason: d.why };
+  if (d.verdict === 'unmeasured') return { state: 'unmeasured', why: d.why };
   if (d.verdict === 'in-step') return { state: 'in-step', why: d.why };
   if (d.verdict === 'behind-tree') return { state: 'site-ahead-of-tree', why: d.why };
   /* THE SAME VERSION IS NOT THE SAME FILE. Two sides can both say 1.5.341 and serve different bytes; a version
@@ -119,16 +124,22 @@ const CASES = [
   ['the same version with the same digest is in step', 'p', { tree: 't', site: 's' }, { versionName: '1.5.341', sha256: 'aa' }, { versionName: '1.5.341', sha256: 'aa' }, 99, 'in-step'],
   ['the same version with a different digest is its own state, not in-step', 'p', { tree: 't', site: 's' }, { versionName: '1.5.341', sha256: 'aa' }, { versionName: '1.5.341', sha256: 'bb' }, 3, 'same-version-different-bytes'],
   ['a product with no site is no-site, not unmeasured', 'p', { tree: 't', site: null, why: 'there is no site' }, { version: '1.0.0' }, null, null, 'no-site'],
+  /* THE FIELD'S NAME DOES NOT DEPEND ON WHICH STATE IT IS IN. Every state carries its sentence as `why`, so a
+     reader that finds `unmeasured` does not have to know that two of the six states filed theirs under `reason`. */
+  ['THE PLANTED CASE: every state carries its sentence as why, never under a second name', 'p', null, null, null, null, 'unmeasured', true],
 ];
 
 function selftest() {
   let bad = 0;
-  for (const [name, product, decl, tree, site, age, want] of CASES) {
+  for (const [name, product, decl, tree, site, age, want, wantWhy] of CASES) {
     const field = fieldFor(product, decl, tree, site, age);
     const got = field.state;
     const digests = field.state === 'same-version-different-bytes' ? (field.tree_sha256 && field.site_sha256) : true;
+    /* The sentence has ONE name. A state that carries `reason` instead of `why` is the defect this case is for. */
+    const whyOk = !wantWhy || (typeof field.why === 'string' && field.why.length > 0 && !Object.prototype.hasOwnProperty.call(field, 'reason'));
     if (got !== want) { console.log(`FAIL self-test: ${name} - decided ${got}, expected ${want}`); bad += 1; }
     else if (!digests) { console.log(`FAIL self-test: ${name} - the state did not carry both digests`); bad += 1; }
+    else if (!whyOk) { console.log(`FAIL self-test: ${name} - the state carried its sentence as ${Object.prototype.hasOwnProperty.call(field, 'reason') ? 'reason' : 'nothing'} instead of why: ${JSON.stringify(field)}`); bad += 1; }
     else console.log(`PASS self-test: ${name}`);
   }
   console.log(bad ? `FAIL: tree-ahead-field: ${bad} of ${CASES.length} cases did not behave` : `tree-ahead-field: ${CASES.length} cases, all as expected`);

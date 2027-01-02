@@ -7509,7 +7509,7 @@ function productCensus(all) {
 const treeAhead = await collectTreeAhead(all);
 for (const [name, v] of Object.entries(all)) {
   if (!v || typeof v !== 'object') continue;
-  v.tree_ahead_of_site = treeAhead[name] || { state: 'unmeasured', reason: 'this product was not in the map the comparison returned, so nothing was compared' };
+  v.tree_ahead_of_site = treeAhead[name] || { state: 'unmeasured', why: 'this product was not in the map the comparison returned, so nothing was compared' };
 }
 console.log('tree ahead of site: ' + Object.entries(treeAhead).filter(([, f]) => f && f.state === 'ahead').map(([n]) => n).join(', ') || 'none');
 /* A DIFFERENT FILE UNDER THE SAME VERSION IS ITS OWN LINE, not a member of the ahead list above. It is published in
