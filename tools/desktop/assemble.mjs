@@ -282,6 +282,48 @@ if ((IS_PROGRAM && process.argv.includes('--self-test')) || WANT_REFUSALS) {
     fired('asar-allowlist-names-a-file-the-shell-does-not-carry');
     expectFail('an allowlist entry for a shell file nothing copies is refused by name', r, 'ghost-module.js');
   }
+  // 0a-engine-file-extra-resources. THE SINGLE-FILE ENGINE WAS COPIED, DECLARED AND NEVER SHIPPED. extraResources
+  //     was written only when --engine (the whole directory) was given, so a caller passing --engine-file got the
+  //     file in out/engine, engine.entry in the asar config, and no extraResources entry - electron-builder then
+  //     shipped the declaration and not the file. Caught on Al-Hayat's 2.6.27 linux leg, on the installed package:
+  //     "the package declares engine page-server.js and does not carry it: /opt/Al-Hayat/resources/engine/
+  //     page-server.js is not on disk". The windows leg was green throughout, which is why this case exists
+  //     rather than another cut.
+  {
+    const d = tree('engine-file-extra-resources');
+    const eng = join(d, 'page-server.js');
+    writeFileSync(eng, '// the shared page server\n');
+    const r = run(d, ['--engine-file', eng, '--engine-port', '8742']);
+    if (r.code !== 0) bad('a tree with a single-file engine assembles', r.out.trim().split('\n')[0]);
+    else {
+      let pkg = null;
+      try { pkg = JSON.parse(readFileSync(join(d, 'out', 'package.json'), 'utf8')); } catch (e) { bad('the assembled package.json is readable JSON', String(e)); }
+      const ex = (pkg && pkg.build && pkg.build.extraResources) || [];
+      const engineEntry = ex.some((e) => e && e.from === 'engine' && e.to === 'engine');
+      if (!engineEntry) bad('a single-file engine is listed in extraResources, so electron-builder ships resources/engine', JSON.stringify(ex));
+      else pass('a single-file engine is listed in extraResources');
+      if (ex.some((e) => e && e.from === 'page')) bad('a single-file engine does not claim a page directory it does not ship', JSON.stringify(ex));
+      if (!existsSync(join(d, 'out', 'engine', 'page-server.js'))) bad('the engine file lands at out/engine/page-server.js', 'missing');
+      else pass('the engine file lands at out/engine/page-server.js');
+    }
+  }
+  // 0a-engine-dir-extra-resources. The control: the whole-directory engine still ships BOTH the engine and the page,
+  //     so the fix above cannot have narrowed the shape FERRY uses.
+  {
+    const d = tree('engine-dir-extra-resources');
+    mkdirSync(join(d, 'engine-src', 'page'), { recursive: true });
+    writeFileSync(join(d, 'engine-src', 'ferry-server.js'), '// engine\n');
+    writeFileSync(join(d, 'engine-src', 'page', 'index.html'), '<html></html>');
+    const r = run(d, ['--engine', join(d, 'engine-src'), '--engine-entry', 'ferry-server.js']);
+    if (r.code !== 0) bad('a tree with a whole-directory engine assembles', r.out.trim().split('\n')[0]);
+    else {
+      const pkg = JSON.parse(readFileSync(join(d, 'out', 'package.json'), 'utf8'));
+      const ex = (pkg.build && pkg.build.extraResources) || [];
+      const names = ex.map((e) => e && e.from).sort().join(',');
+      if (names !== 'engine,page') bad('a whole-directory engine still ships engine and page', JSON.stringify(ex));
+      else pass('a whole-directory engine still ships engine and page');
+    }
+  }
   // 0a-allowlist-generated. The property that replaces the refusal: a template whose allowlist names no shell modules
   //     at all still produces a package.json that names every one of them, because the list is written from COPIED.
   {
