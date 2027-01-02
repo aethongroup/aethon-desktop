@@ -147,11 +147,6 @@ on:
           - linux
           - mac
           - none
-      allow_missing:
-        description: 'The one platform that may be absent from the release, or empty. Only mac, and only when its build did not publish: the note then says so, generated from the feed, and every other platform still has to be on the release.'
-        required: false
-        default: ''
-        type: string
       carries_android:
         description: 'Android, in ONE input, because GitHub allows 25 dispatch inputs and the second Android input was the 26th - every dispatch answered 422 from 08:56 on 2026-12-28. auto (default) keeps the rule every lane had: a product with <slug>-android-publish.yml or <slug>-android-release.yml claims Android, the release must carry an .apk before it is published, and a version with no matching APK dispatches the product''s own Android lane (declare instead writes the gap into this release note; a lane not wired in tools/release/android-dispatch.tsv declares rather than firing a dispatch nobody proved). none: this family''s Android app is a separate product with its own tag family, so no .apk belongs on this tag - the step prints that and stops, and a missing APK still follows the lane. declare: as none, and the gap is written into the note. off: as none, and neither a dispatch nor a note. Any other value fails, so a typo cannot quietly drop the assertion.'
         required: false
@@ -179,7 +174,7 @@ on:
         default: 'false'
         type: string
       others_phrase:
-        description: 'The platforms this release does carry, as they read in the missing-macOS sentence, e.g. "Windows and Linux". Required when allow_missing names mac: the script default is true only for the product it was written for, and a false sentence is worse than a missing one.'
+        description: 'The platforms this release does carry, as they read in the missing-macOS sentence, e.g. "Windows and Linux". Required when the run leaves macOS out - a runner refused twice - because the script default is true only for the product it was written for, and a false sentence is worse than a missing one.'
         required: false
         default: ''
         type: string
@@ -258,7 +253,6 @@ on:
       publish: { required: false, type: string, default: 'false' }
       body_writer: { required: false, type: string, default: 'replace' }
       platforms: { required: false, type: string, default: 'all' }
-      allow_missing: { required: false, type: string, default: '' }
       carries_android: { required: false, type: string, default: 'auto' }
       mac_unrun_note: { required: false, type: string, default: '' }
       # true on a second dispatch of the same release after a REFUSED mac runner. The first refusal is a red
@@ -317,7 +311,6 @@ env:
   ENGINE_DATA_ENV: ${{ inputs.engine_data_env }}
   ENGINE_FILE: ${{ inputs.engine_file }}
   ENGINE_PORT: ${{ inputs.engine_port }}
-  ALLOW_MISSING: ${{ inputs.allow_missing }}
   # Derived from carries_android, not a second input: GitHub allows 25 dispatch inputs and a second
   # Android input made 26, so every dispatch answered 422 (2026-12-28, from the desktop cut at 08:56).
   ANDROID_FOLLOW: ${{ (inputs.carries_android == 'declare' && 'declare') || (inputs.carries_android == 'off' && 'off') || 'trigger' }}
@@ -1736,14 +1729,15 @@ jobs:
       contents: write
     needs: [dispatch-guard]
     # A release builds all three; finishing a release whose other legs already published builds one.
-    # AND A RELEASE DECLARED FINISHED-WITHOUT-MACOS DOES NOT SCHEDULE THE LEG AT ALL. allow_missing said the
-    # release may be finished without macOS, and then the job was still gated only on platforms - so on
-    # 2026-12-22/23 the mac leg queued on macos-15-intel with no runner offered, the matrix could never
-    # complete, and ferry-v0.1.20 sat as a draft for hours after windows and linux had both built. A queued
-    # leg is a wall, not a failure: nothing times out, nothing turns red, the run just waits. An input that
-    # says "may be missing" has to mean the leg is not scheduled, or it is an input that lies. The finalize
-    # job is `if: always()`, so it still runs and states the hole through mac_unrun_note.
-    if: (inputs.platforms == 'all' || inputs.platforms == 'mac') && inputs.allow_missing != 'mac'
+    # THE LEG IS ALWAYS ATTEMPTED, AND NOTHING CAN DECLARE IT AWAY. Until 2027-01-02 a dispatch input
+    # (allow_missing) could name macOS as absent before anything was tried, and the job was gated on it - so
+    # the leg was never scheduled and every run read "mac: skipped", which looks like a finished job. The
+    # input is deleted rather than defaulted: a workflow that cannot accept the value cannot be told it at
+    # 3am. What keeps a refused runner from becoming a wall is the attempt being bounded and the refusal
+    # being counted - timeout-minutes on this job, the requeue job below for a leg cancelled with no runner,
+    # and finalize's rule that a runner refused twice writes the missing-platform sentence with the refusal
+    # quoted in it.
+    if: (inputs.platforms == 'all' || inputs.platforms == 'mac')
     runs-on: ${{ inputs.mac_runner != '' && inputs.mac_runner || 'macos-15' }}
     # WHAT THIS LEG WRAPPED, CARRIED TO THE JOB THAT PUBLISHES. The identity document says which page
     # a release carries; only the leg that fetched and assembled the app knows, so it hands the stamp it
@@ -2225,7 +2219,7 @@ jobs:
     # 'cancelled', did not fire, and the retry the release note promises never ran. finalize waived the leg on all
     # three, which is why the release published with the hole named while this job stayed skipped. Not a wider
     # condition: the same three states the waiver already decides on.
-    if: always() && contains(fromJSON('["cancelled","timed_out","abandoned"]'), needs.mac.result) && (inputs.platforms == 'all' || inputs.platforms == 'mac') && inputs.allow_missing != 'mac'
+    if: always() && contains(fromJSON('["cancelled","timed_out","abandoned"]'), needs.mac.result) && (inputs.platforms == 'all' || inputs.platforms == 'mac')
     runs-on: ubuntu-latest
     # A LOOP, BECAUSE ONE TRY IS NOT A MEASUREMENT. On 2026-12-27 every cancelled mac leg in the fleet had the
     # same fingerprint - zero steps, no runner name, about fifteen minutes between start and cancel - which is a
@@ -3068,26 +3062,17 @@ jobs:
         run: |
           set -e
           [ -n "${GH_TOKEN:-}" ] || { echo "::error::REFUSING TO PUBLISH: secrets.RELEASE_TOKEN is empty in this repository, so $TAG would be made public with the default workflow token, which cannot write a release. Set RELEASE_TOKEN and re-run."; exit 1; }
-          # A platform may be declared missing, and only the one this note has a sentence for. Anything
-          # else in this input is a mistake, and a mistake here is what turns "a platform that did not
-          # publish is not a release" into a release that quietly lacks one.
-          ALLOW="${ALLOW_MISSING:-}"
-          # AUTO: THE RELEASE'S OWN RESULT DECIDES, NOT A FLAG TYPED BEFORE THE RUN. Measured 2026-12-22 on
-          # three Al-Hayat 1.5.75 attempts: a dispatcher cannot know whether a macOS machine will appear, so
-          # the flag was wrong in one direction or the other every time - empty when mac never got a runner
-          # (the release stayed a draft), and mac when mac then built (the release stayed a draft again, and
-          # the cleanup deleted the finished bytes with it). Both refusals were correct; the input was the
-          # defect. auto means: mac built, so nothing is missing; mac did not, so mac is the one platform
-          # this release names as missing. The note is then written from what happened, which cannot be
-          # wrong, instead of from what someone expected.
-          # EMPTY MEANS AUTO, AND THAT IS THE CHANGE OF 2026-12-27. The flag was still something a dispatcher
-          # had to remember to pass, and the fleet shows what forgetting it costs: forge 1.0.59, ident 2.2.97,
-          # prism 1.0.157, cortex 5.162.26, redline 0.8.60, alhayat 2.6.25 and alhayat-room 1.5.281 each have
-          # Windows and Linux built and a macOS that cannot be built at all, and each waits as a draft. What a
-          # leg did is a fact of the run, so the release reads it rather than asking for a prediction. An
-          # explicit value still wins, and a required platform is untouched: linux and windows are refused
-          # below exactly as before.
-          [ -n "$ALLOW" ] || ALLOW="auto"
+          # THE RUN DECIDES, AND THERE IS NOTHING ELSE TO DECIDE WITH. allow_missing was deleted on
+          # 2027-01-02: the input said which platform a cut was not building, and it was answered by a person
+          # at dispatch time, so the answer could be wrong in both directions and usually was - empty when mac
+          # never got a runner (the release stayed a draft), mac when mac then built (the draft again, and the
+          # cleanup deleted the finished bytes with it). Measured 2026-12-22 on three Al-Hayat 1.5.75
+          # attempts, and again on 2026-12-27 across seven products that each waited as a draft with Windows
+          # and Linux built and a macOS that could not be built at all. What a leg did is a fact of the run, so
+          # the release reads it: mac built or was skipped, so nothing is missing; mac was cancelled without a
+          # runner, so mac is the one platform this release names as missing and the note says why; mac ran and
+          # failed, so nothing is published. Linux and windows are refused below exactly as before.
+          ALLOW="auto"
           if [ "$ALLOW" = "auto" ]; then
             case "${MAC_RESULT:-}" in
               success|skipped) ALLOW=""; echo "auto: macOS ended '${MAC_RESULT}', so nothing is missing and no sentence is written." ;;
@@ -3109,7 +3094,8 @@ jobs:
           #   - linux or windows failing or being cancelled still stops the release. Those can always be built,
           #     so a release without one of them is a failure, not a capacity accident.
           #   - macOS failing or being cancelled is waived automatically, with the sentence the feed generator
-          #     writes, and only when linux and windows both built. Nobody has to remember allow_missing.
+          #     writes, and only when linux and windows both built. Nobody has to remember anything: there is
+          #     no input to remember with.
           #   - a leg that was skipped was not asked for (platforms names one leg to finish a release whose
           #     other legs are already on the tag), so it is not a failure and not a waiver.
           # The macOS row in the feed keeps answering the previous version, which is honest, and the note says
@@ -3131,7 +3117,7 @@ jobs:
           # The explanation of WHY a macOS leg is absent runs whoever asked for it, so a release that names
           # the hole also says whether the hole was a machine we never got.
           # THE REASON COMES FROM THE RUN, NOT FROM A SENTENCE SOMEBODY HAS TO REMEMBER TO PASS - and it is
-          # defined here, before the branch that first needs it, because it is called on the allow_missing path
+          # defined here, before the branch that first needs it, because it is called on the waived path
           # too. Defined inside that branch it was a "command not found" everywhere else: run 51358346060's
           # finalize died at "line 140: mac_unrun_note: command not found" after windows and linux had built.
           #
@@ -3252,24 +3238,12 @@ jobs:
           fi
           case "$ALLOW" in
             ''|mac) ;;
-            *) echo "FAIL: allow_missing is '$ALLOW'; the only platform this release note can describe as missing is mac, so nothing else may be declared missing"; exit 1 ;;
+            *) echo "FAIL: the resolved platform is '$ALLOW'; the only platform this release note can describe as missing is mac, so nothing else can be named missing"; exit 1 ;;
           esac
-          # A DECLARED GAP OWES THE SAME SENTENCE AS A MISSING RUNNER. A dispatch with allow_missing=mac never
-          # enters the branch above, so without this the release publishes with mac absent and no reason - which
-          # is the state four products are in today. The function reads the run and the feed and writes the note.
+          # A GAP OWES THE SAME SENTENCE AS A MISSING RUNNER. A release that goes out without macOS publishes
+          # with a reason, never with a hole: the function reads the run and the feed and writes the note, and
+          # it names which of the three ways the mac went missing this was.
           if [ "$ALLOW" = "mac" ]; then mac_unrun_note; fi
-          # The phrase default belongs to the waiver, not to the branch that happens to set the flag. A run
-          # dispatched with allow_missing=mac skips the auto branch above, so OTHERS_PHRASE stayed empty and
-          # the guard further down refused the release with "allow_missing=mac needs others_phrase" - a
-          # waiver that exists so nobody has to remember, refusing when someone does remember. Measured on
-          # run 49821329335 (2026-12-16), which was dispatched with allow_missing=mac and died on its own
-          # phrase with both Windows and Linux assets already on the tag. The default is only used when both
-          # of those legs really built, so the sentence cannot name a platform this release does not carry.
-          if [ "$ALLOW" = "mac" ] && [ -z "${OTHERS_PHRASE:-}" ] && [ "$LINUX_RESULT" = "success" ] && [ "$WINDOWS_RESULT" = "success" ]; then
-            OTHERS_PHRASE="Windows and Linux"
-            export OTHERS_PHRASE
-            echo "note: allow_missing=mac was passed without others_phrase, and both Windows and Linux built, so the note names those two"
-          fi
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > assets.txt \
             || { echo "FAIL: $TAG does not exist, so no leg published"; exit 1; }
           cat assets.txt
@@ -3322,7 +3296,7 @@ jobs:
           if [ "$ALLOW" = "mac" ]; then
             for pat in "${macpats[@]}"; do
               if grep -qE -- "$pat" assets.txt; then
-                echo "FAIL: allow_missing says macOS did not publish, but $TAG carries an asset matching $pat - the note would say macOS is missing while it is there"
+                echo "FAIL: the run says macOS did not publish, but $TAG carries an asset matching $pat - the note would say macOS is missing while it is there"
                 miss=1
               fi
             done
@@ -3333,7 +3307,7 @@ jobs:
             grep -qE -- "$pat" assets.txt || { echo "FAIL: the release carries no asset matching $pat"; miss=1; }
           done
           if [ "$ALLOW" = "mac" ]; then
-            echo "allow_missing=mac: this release is being finished without macOS, and the note says so in the generator's own words"
+            echo "this release is being finished without macOS, and the note says so in the generator's own words"
           else
             n=$(grep -cE -- '\.dmg$' assets.txt || true)
             [ "$n" -ge 2 ] || { echo "FAIL: $n dmg(s) on the release; the workflow builds arm64 and x64"; miss=1; }
@@ -3371,7 +3345,7 @@ jobs:
             # reads before downloading (Nur desktop ships Windows and Linux, and its Android app is a
             # different product on a different version).
             [ -n "${OTHERS_PHRASE:-}" ] || {
-              echo "FAIL: allow_missing=mac needs others_phrase - the missing-macOS sentence names the platforms this release does carry, and nothing is published on a sentence this workflow had to guess. Pass e.g. \"Windows and Linux\"."; exit 1; }
+              echo "FAIL: a release finished without macOS needs others_phrase - the missing-macOS sentence names the platforms this release does carry, and nothing is published on a sentence this workflow had to guess. Pass e.g. \"Windows and Linux\"."; exit 1; }
             # The fifth argument is the caller's own sentence, used only when the feed names NO mac
             # version for this product at all - a product that has never shipped mac has no version to
             # point a mac user at, and the feed cannot name one until a mac leg publishes. When the feed
@@ -3492,7 +3466,7 @@ jobs:
           # so it was six families' worth of "publish whatever this leg happened to have attached".
           # tools/release/publish-platforms.sh reads the platforms the tag's family builds for from
           # tools/release/products.json and what the release actually carries, and publishes only when every
-          # one is there - or when the DISPATCHER declared the missing platform through allow_missing AND the
+          # one is there - or when the RUN left a platform out and the
           # release's own platform set, which annotate-platforms.sh writes from the same assets, names exactly
           # that platform. The declaration is passed below; it is what makes the ALLOW=mac case data rather than
           # a phrase this file has to remember. Until 2026-12-23 this comment described that route and the gate
@@ -3529,19 +3503,20 @@ jobs:
           fi
 
           prc=0
-          # THE DISPATCHER'S DECLARATION, AND NOTHING ELSE, OPENS THE DOOR FOR A MISSING PLATFORM. allow_missing
-          # is a dispatch input: a person said which platform this cut is not building. The gate publishes on it
-          # only when the release's own platform set names exactly that platform and its note says so, and it
-          # refuses a declaration that does not match the gap. Without the input this is the refusal it has been
-          # since 2026-12-19 - a page saying "something is missing" is not permission to publish.
+          # A GAP THE RUN PROVED, AND NOTHING ELSE, OPENS THE DOOR FOR A MISSING PLATFORM. There is no input to
+          # declare it with any more: ALLOW is derived above from what the mac leg actually did, and it is mac
+          # only when the leg was cancelled without a runner. The gate publishes on it only when the release's
+          # own platform set names exactly that platform and its note says so, and it refuses a declaration that
+          # does not match the gap. Without that proof this is the refusal it has been since 2026-12-19 - a page
+          # saying "something is missing" is not permission to publish.
           # THE DECLARATION THE GATE READS IS THE ONE THIS STEP DERIVED, NOT THE RAW INPUT. Measured
-          # 2026-12-25 on ferry-v0.1.26: allow_missing=auto is resolved above into ALLOW='mac' when the mac leg
+          # 2026-12-25 on ferry-v0.1.26: auto was resolved above into ALLOW='mac' when the mac leg
           # was cancelled, but this line passed the raw 'auto' through, so publish-platforms compared 'auto'
           # against the gap 'mac', refused, and left the release a draft - after both other legs had built and
           # after the row had already said mac was missing for an infrastructure reason. auto is a way of
           # deciding, never a platform name.
           # The derived platform travels to the steps after this one through GITHUB_ENV, never as the raw input:
-          # a later step that read allow_missing directly would treat 'auto' as "mac is missing" even on a run
+          # a later step that read the raw flag would treat 'auto' as "mac is missing" even on a run
           # where mac built, which is the same defect one step downstream.
           echo "ALLOW_PLATFORM=$ALLOW" >> "$GITHUB_ENV"
           bash tools/release/publish-platforms.sh "$TAG" --repo "$GITHUB_REPOSITORY" ${ALLOW:+--allow-missing "$ALLOW"} || prc=$?
@@ -4103,7 +4078,7 @@ jobs:
         #
         # So the other half. A desktop release at a version with no matching APK either dispatches that
         # product's Android lane for the same version, or writes the gap into its own note, the way
-        # allow_missing writes a missing platform. Trigger by default, declare as the explicit opt-out: the
+        # a platform left out of a release writes a missing platform. Trigger by default, declare as the explicit opt-out: the
         # default should be that the phone follows the desktop, not that someone remembered.
         #
         # IT CANNOT FIRE TWICE. The marker <!-- android-follow:version=X ... --> is written to the release

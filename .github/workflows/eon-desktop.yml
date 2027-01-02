@@ -37,11 +37,6 @@ on:
           - linux
           - mac
           - none
-      allow_missing:
-        description: 'The one platform that may be absent, or empty. Only mac, and only when its build did not publish: finalize then writes the sentence itself and still refuses any other missing platform.'
-        required: false
-        default: ''
-        type: string
       mac_unrun_note:
         description: 'What the release note says about macOS, passed from here because it is a fact about this product and not about the shared workflow.'
         required: false
@@ -129,7 +124,6 @@ jobs:
       background: '#030c1b'
       publish: ${{ inputs.publish }}
       platforms: ${{ inputs.platforms }}
-      allow_missing: ${{ inputs.allow_missing }}
       mac_unrun_note: ${{ inputs.mac_unrun_note }}
       # THE MISSING-MACOS SENTENCE NAMES ONLY WHAT THIS RELEASE CARRIES. It used to read
       # "Windows, Linux and Android are 1.12.28", and on 2026-12-16 that was false: the Android

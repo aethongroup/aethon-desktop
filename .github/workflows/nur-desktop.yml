@@ -15,14 +15,9 @@ on:
         description: 'Shell the site must be serving, e.g. nur-web-v71. Required: the package must say which shell it carries.'
         required: true
         type: string
-      # The same two inputs EON's caller exposes, and no wider: a platform may be declared missing only by
-      # being named on a manual dispatch. This workflow has no release trigger, so no release event can set
-      # either of them, and both default to empty/false.
-      allow_missing:
-        description: 'The one platform that may be absent, or empty. Only mac, and only when its build did not publish: finalize then writes the sentence itself and still refuses any other missing platform.'
-        required: false
-        default: ''
-        type: string
+      # A PLATFORM CANNOT BE DECLARED MISSING ANY MORE. allow_missing is gone from the shared workflow, so a
+      # dispatch has nothing to type and a default has nothing to carry: the mac leg always attempts, and the
+      # note below is what the run did rather than what somebody expected.
       mac_unrun_note:
         description: 'What the release note says about macOS beyond the generated sentence. Empty means only the generated sentence.'
         required: false
@@ -31,7 +26,7 @@ on:
       publish:
         # Default false, unlike EON's caller: a dispatch that forgets this leaves the tag a draft rather
         # than making a release public by accident.
-        description: 'Make the release public when every platform (or the one platform allow_missing names) has published its assets.'
+        description: 'Make the release public when every platform has published its assets. A macOS leg that never got a runner is the one exception, and the release note says so in its own sentence.'
         required: false
         default: 'false'
         type: string
@@ -173,7 +168,6 @@ jobs:
       background: '#F4EEDF'
       publish: ${{ inputs.publish }}
       platforms: ${{ inputs.platforms }}
-      allow_missing: ${{ inputs.allow_missing }}
       mac_unrun_note: ${{ inputs.mac_unrun_note }}
       mac_runner: ${{ inputs.mac_runner }}
       # Nur desktop ships Windows and Linux. Nur's Android app is a different product on a different

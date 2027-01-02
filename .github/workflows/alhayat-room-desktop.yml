@@ -34,13 +34,6 @@ on:
         default: ''
         type: string
 
-      allow_missing:
-        # Same reason as the classroom app's caller: a release that carries Windows and Linux and says so is
-        # better than a Windows build nobody can download while a macOS runner queues. Only mac may be named.
-        description: 'The one platform that may be absent from the release (only mac), or empty for none.'
-        required: false
-        default: ''
-        type: string
       others_phrase:
         description: 'What the release does carry, as the missing-macOS sentence reads it, e.g. "Windows and Linux".'
         required: false
@@ -191,7 +184,6 @@ jobs:
       publish: ${{ inputs.publish }}
       platforms: ${{ inputs.platforms }}
       source_ref: ${{ inputs.source_ref }}
-      allow_missing: ${{ inputs.allow_missing }}
       mac_runner: ${{ inputs.mac_runner }}
       mac_retry: ${{ inputs.mac_retry }}
       # The room's Android app is its own product with its own tag family: alhayat-room-android-v1.5.12

@@ -31,11 +31,6 @@ on:
           - linux
           - mac
           - none
-      allow_missing:
-        description: 'The one platform that may be absent, or empty. Only mac.'
-        required: false
-        default: ''
-        type: string
       ref:
         description: 'Branch FERRY is built from. FERRY lives on the ferry branch, not on main.'
         required: false
@@ -189,7 +184,6 @@ jobs:
       engine_entry: node/ferry-server.js
       publish: ${{ inputs.publish }}
       platforms: ${{ inputs.platforms }}
-      allow_missing: ${{ inputs.allow_missing }}
       mac_unrun_note: ${{ inputs.mac_unrun_note }}
       # Not a list: the platforms this release carries are read off its own assets by
       # gate-common/release-notes.sh, because a constant here was true until a release added a
