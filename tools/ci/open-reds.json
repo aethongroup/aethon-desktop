@@ -1,28 +1,28 @@
 {
-  "generated": "2027-01-02T08:19:44Z",
-  "open": 106,
-  "failed": 30,
+  "generated": "2027-01-02T09:28:59Z",
+  "open": 98,
+  "failed": 17,
   "cancelled": {
-    "superseded": 29,
-    "replaced_while_running": 46,
+    "superseded": 34,
+    "replaced_while_running": 47,
     "killed_no_successor": 0,
-    "never_started_no_successor": 1,
-    "total": 76,
+    "never_started_no_successor": 0,
+    "total": 81,
     "note": "superseded = never started, a newer run of the same workflow on the same branch replaced it: the system working. replaced_while_running = a job was already on a runner when the next push cancelled it: cancel-in-progress doing its job. killed_no_successor = a job was running and nothing replaced the run: this is the bucket a person should look at. never_started_no_successor = dropped before any runner took it, with nothing behind it: a concurrency group sharing a name across products, or a person clearing a queue. The API does not say who cancelled a run, so these are named as buckets rather than attributed."
   },
   "window": 400,
   "window_hours": 3,
   "truncated": true,
-  "since": "2027-01-02T05:18:54Z",
+  "since": "2027-01-02T06:28:03Z",
   "newest": {
-    "run": 53270998923,
-    "workflow": "The self-test record is written by the runner that can run every suite",
-    "created_at": "2027-01-02T08:15:46Z",
+    "run": 53278017170,
+    "workflow": "nur-web deploy",
+    "created_at": "2027-01-02T09:23:56Z",
     "jobs": [
-      "The record names every script, and every word a person wrote in it is still there"
+      "Deploy nur-web at the commit named in the dispatch"
     ],
     "steps": [
-      "Commit the record, naming what moved"
+      "deploy.sh - its gates, then the upload"
     ],
     "sentence": ""
   }
