@@ -70,6 +70,33 @@ for m in BENCH2 RoomLink cm-editor "Show my work"; do
 done
 [ -z "$MISSING" ] || { echo "FAIL: the classroom page does not carry:$MISSING - it is not the classroom app, whatever its size"; exit 1; }
 grep -q "alhayat-server-v2" "$CLASSROOM" && { echo "FAIL: the classroom page carries alhayat-server-v2, the code the room refuses because it is published inside the app"; exit 1; }
+# AND THE PAGE MUST BE ABLE TO CLEAR THE STATUS BAR. The check is tools/page-insets.py, written 2026-12-22 and run by
+# nothing: a committed snapshot of the composed page shipped without the CSS half and a student's top row sat under
+# the bar, while the gate that says so was red and nobody executed it. A gate that exists and is red and that no build
+# runs is the same as no gate. Measured 2027-01-02: this file carried __setInsets and wrote --inset-* over env(), so a
+# shell that reported 0 took the cutout padding away; it now writes --native-sa-* and the page takes the max.
+python3 "$HERE/tools/page-insets.py" --page "$CLASSROOM" || { echo "FAIL: the classroom page cannot clear the status bar on a WebView that reports no inset (the refusal is above), so this package would ship a page whose top row sits under the bar"; exit 1; }
+# THE PIN'S BYTE COUNT AND HASH ARE A FACT, NOT A CLAIM. classroom.pin.json records the page it was written beside,
+# and its own text says those two fields are observations that do not pass or fail - so nothing here refuses on them.
+# What it does do is re-derive them from the bytes this build is about to pack, so the record cannot describe a page
+# that no longer exists. Nothing else wrote this file: it was hand-edited, and a hand-edited hash beside a page is the
+# claim-not-fact the vendor tool was written to stop. The markers and page-insets.py are what gate the build.
+python3 - "$CLASSROOM" "$CLASSROOM_PIN" "$GOT_B" "$GOT_S" <<'PYPIN'
+import json, sys
+page, pin, nbytes, sha = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+try:
+    d = json.load(open(pin))
+except Exception as e:
+    sys.exit('FAIL: the pin at %s could not be read (%s), so the page this package carries is not vouched for' % (pin, e))
+obs = d.setdefault('observations', {})
+before = (str(obs.get('bytes', '')), str(obs.get('sha256', '')))
+if before != (nbytes, sha):
+    obs['bytes'] = int(nbytes); obs['sha256'] = sha
+    open(pin, 'w').write(json.dumps(d, indent=2) + '\n')
+    print('pin: observations moved from %s/%s to %s/%s - the page changed and the record now describes it' % (before[0], before[1][:12], nbytes, sha[:12]))
+else:
+    print('pin: the observations already describe this page (%s bytes, %s)' % (nbytes, sha[:12]))
+PYPIN
 echo "classroom page: carries BENCH2, RoomLink, cm-editor and its own button label; observed $GOT_B bytes, sha256 $GOT_S"
 
 
