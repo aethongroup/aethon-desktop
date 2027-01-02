@@ -95,7 +95,19 @@ export async function measure(send, { url, width = 390, height = 844, selector, 
     if (mount) {
       await js(`(()=>{const host=document.querySelector(${JSON.stringify(mount.host)})||document.body;const e=document.createElement('button');e.id='lift-probe';e.className=${JSON.stringify(mount.className)};e.textContent='lift';e.style.cssText='position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;visibility:visible;opacity:1';host.appendChild(e);return 1})()`);
     }
-    const probe = `(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)return {missing:true};const r=e.getBoundingClientRect(),c=getComputedStyle(e);return {x:r.x,y:r.y,w:r.width,h:r.height,shadow:c.boxShadow,bg:c.backgroundImage,color:c.color,transform:c.transform,filter:c.filter}})()`;
+    /* THE CONTROL IS BROUGHT INTO THE VIEWPORT BEFORE IT IS MEASURED, AND THE POINT COMES FROM THE RECT AFTER
+     * THE SCROLL. Measured 2027-01-02 (ident-button-depth.test.mjs, red since 77e7af90): the harness read the
+     * rect, pressed its centre, and a control below the fold at 390x844 made document.elementFromPoint answer
+     * null - which this file then reported as "the press point is covered by null". Nothing was covering it;
+     * the point was outside the viewport, and a page cannot be measured at a coordinate it does not have.
+     * scrollIntoView is instant by default, so the rect read below is the settled one. */
+    /* TWO READS, ONE SCROLL. The first brings the control into the viewport, because a point outside it is a
+     * point document.elementFromPoint answers null for. The second does NOT scroll: re-centring between the rest
+     * and pressed reads moves the rect back by however far the first scroll went, and on a horizontally
+     * scrollable strip (the tabs) that reads as travel=0 - a press that did move the control, measured as one
+     * that did not. */
+    const probeOf = (scroll) => `(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)return {missing:true};${scroll ? "e.scrollIntoView({block:'center',inline:'center'});" : ''}const r=e.getBoundingClientRect(),c=getComputedStyle(e);return {x:r.x,y:r.y,w:r.width,h:r.height,shadow:c.boxShadow,bg:c.backgroundImage,color:c.color,transform:c.transform,filter:c.filter}})()`;
+    const probe = probeOf(true), probeSettled = probeOf(false);
     const rest = await js(probe);
     if (!rest || rest.missing || rest.w < 4) throw new Error('the control ' + selector + ' is not on the page, so nothing was measured');
     const x = rest.x + rest.w / 2, y = rest.y + rest.h / 2;
@@ -107,12 +119,17 @@ export async function measure(send, { url, width = 390, height = 844, selector, 
       await new Promise((r) => setTimeout(r, 200));
       hit = await hitAt();
     }
-    if (!hit || !hit.isTarget) throw new Error('the press point is covered by ' + (hit && hit.got) + ', so a press there would not reach the control');
+    /* TWO DIFFERENT FACTS, SAID AS TWO. "covered by null" was this file reporting an empty viewport as an
+     * overlay, which sends a reader looking for a dialog that is not there. */
+    if (!hit || !hit.isTarget) {
+      if (hit && hit.got) throw new Error('the press point is covered by ' + hit.got + ', so a press there would not reach the control');
+      throw new Error('nothing is at the press point (' + Math.round(x) + ',' + Math.round(y) + ') inside the ' + width + 'x' + height + ' viewport even after ' + selector + ' was scrolled to the middle of it, so a press there would land on the page and not on the control');
+    }
     await s('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
     await new Promise((r) => setTimeout(r, 120));
     await s('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
     await new Promise((r) => setTimeout(r, 170));
-    const pressed = await js(probe);
+    const pressed = await js(probeSettled);
     const contrast = await js(`(()=>{const c=document.createElement('canvas').getContext('2d');c.canvas.width=c.canvas.height=1;
       const e=document.querySelector(${JSON.stringify(selector)}),o=getComputedStyle(e);
       const stops=(o.backgroundImage.match(/rgb\\([^()]+\\)/g)||[]).map(v=>v);
