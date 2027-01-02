@@ -1870,7 +1870,7 @@ window.ahRefFilter = function (q) {
      subject. The bar no longer carries a progress destination at all. */
   const pctDone = st.total ? Math.round((st.done / st.total) * 100) : 0;
   return `<button class="back" data-go="subjects">${backArrow()}${t("back")}</button>
-  <div class="hd"><div><h1>${tt(s.name)}</h1></div>
+  <div class="hd prog-head"><div><h1>${tt(s.name)}</h1></div>
     <button class="hd-act prog-act" data-go="progress/${s.id}" aria-label="${escA(t("progress"))}">${I.chart}<span>${pctDone}%</span></button></div>
   ${hero}
   <div class="second one">

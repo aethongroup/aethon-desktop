@@ -3881,7 +3881,13 @@ html[data-theme][data-btns="5"] [class].picbtns [class].btn-sm:active{transform:
    the avatar, and the progress control is 40px tall plus the header's padding - so the row came out 44 while its content
    needed 52, and the control and the title both stood out of the strip with the hairline across them. Measured in the
    phone render at 390: header 84..128, control 92..132, title 98..126. The row now fits its tallest control. */
-.hd:has(.prog-act){height:auto;min-height:56px;align-items:center;padding-bottom:20px}
+/* :has() IS NOT IN THE PHONE'S WEBVIEW, AND EVERY :has() RULE IN THIS FILE IS THEREFORE INERT ON THE DEVICE.
+   Measured on the installed 1.5.359 (run 53235496079, the page's own boxes printed by --check-head): the subject
+   header was 44px with its name at 92..137, so the hairline crossed the word, while the progress header - the same
+   page, the same build, taking a class instead of :has() - was 56px with its name at 92..125 and was clean. A rule
+   that reads as applied in a browser and never applies on the phone is worse than no rule: it was "fixed" twice on
+   this header and never once on the device. The header takes a class. */
+.hd.prog-head{height:auto;min-height:56px;align-items:center;padding-bottom:20px}
 /* THE 8px WAS MEASURED ON A RENDER AND THE FONT WAS NOT THE DEVICE'S. On the installed 1.5.358 the subject page
    still had the hairline through بوربوينت while the progress screen, which carries no chip, was clean: Cairo's glyphs
    sit lower in the line box than the box the row centres, so a header whose bottom edge is 8px under the text is
@@ -3894,4 +3900,4 @@ html[data-theme][data-btns="5"] [class].picbtns [class].btn-sm:active{transform:
    now take the same box and the same line-height, and the rule is written for both rather than for one. */
 .hd.prog-head{height:auto;min-height:56px;align-items:center;padding-bottom:8px}
 .hd.prog-head h1{line-height:1.15}
-.hd:has(.prog-act) h1{line-height:1.15}
+.hd.prog-head h1{line-height:1.15}

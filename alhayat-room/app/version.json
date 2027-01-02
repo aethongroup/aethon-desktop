@@ -1,9 +1,9 @@
 {
-  "version": "1.5.359",
-  "webVersion": "1.5.359",
+  "version": "1.5.360",
+  "webVersion": "1.5.360",
   "date": "2027-01-02",
   "notes": {
-    "ar": "اسم المادة مبقاش فيه خط بيقطعه.",
+    "ar": "اسم المادة في راس الصفحة مبقاش فيه خط بيقطعه.",
     "en": "The line that ends a subject's header no longer cuts through the subject's name."
   },
   "id_def": 4
