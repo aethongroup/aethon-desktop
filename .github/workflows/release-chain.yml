@@ -27,13 +27,13 @@ on:
         description: 'Start at this leg. windows is the usual start when the payload and the site are already there.'
         required: true
         type: choice
-        options: [payload, site, windows, linux, mac, publish]
+        options: [payload, windows, linux, mac, publish]
         default: windows
       through:
         description: 'Stop after this leg. publish is the only thing that undrafts.'
         required: true
         type: choice
-        options: [payload, site, windows, linux, mac, publish]
+        options: [payload, windows, linux, mac, publish]
         default: publish
       payload_tag:
         description: 'The cortex-payload-v<version>-<build> release the linux and mac legs take their web tree from. Empty finds it by the product tag format.'
@@ -92,13 +92,10 @@ jobs:
           bash tools/release/chain-run.sh --product "$PRODUCT" --version "$VERSION" \
             --from "$FROM" --through "$THROUGH" --publish "$PUBLISH" \
             --payload-tag "$PAYLOAD_TAG" --print-legs > plan.txt
-          # THE SITE DEPLOY IS NOT CALLABLE, so this chain cannot run it and will not pretend to. It is a
-          # push-triggered deploy as well as a dispatchable one; start the chain at windows once it has served
-          # the build these legs package, rather than having a leg that silently does nothing.
-          if printf '%s' "$(cat plan.txt)" | grep -q '\bsite\b'; then
-            echo "FAIL: this chain was asked for the site leg, and cortex-web-deploy.yml does not accept workflow_call, so the caller cannot run it. Serve the site with its own dispatch or by pushing the tree, then start this chain at windows. Nothing was dispatched."
-            exit 1
-          fi
+          # THE SITE DEPLOY IS NOT A LEG HERE. cortex-web-deploy.yml does not accept workflow_call, so this caller
+          # cannot run it, and while it was in the chain's list every press from the payload leg carried it and this
+          # step refused - which is what killed run #3's preflight in ten seconds. It is out of the chain now: the
+          # chain's own precondition requires the site to serve this tree, which is the part a desk cut needs.
           cat plan.txt
           legs=$(sed -n 's/^LEGS_JSON=//p' plan.txt)
           tag=$(sed -n 's/^PAYLOAD_TAG=//p' plan.txt)

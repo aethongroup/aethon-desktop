@@ -64,7 +64,14 @@ cannot() { echo "COULD-NOT-RUN: $*"; exit 3; }
 test "$PUBLISH" = "true" || test "$PUBLISH" = "false" || die "--publish takes true or false, not '$PUBLISH'"
 
 TAG="cortex-desktop-v$VERSION"
-CHAIN="payload site windows linux mac publish"
+# THE SITE DEPLOY IS NOT A LEG OF THIS CHAIN. It is triggered by a push to the paths it watches and it is
+# dispatchable on its own, but cortex-web-deploy.yml does not accept workflow_call, so a caller cannot run it -
+# and while it sat in this list, every press that started before it (from=payload, which is the normal start for
+# a version whose payload does not exist yet) included it and the caller refused with "this chain was asked for
+# the site leg". Measured 2027-01-02: that is what killed the preflight of run #3 in ten seconds with all six
+# later jobs skipped. The chain's own precondition already requires the site to serve this tree, so the site
+# being in step is checked; it is not a leg.
+CHAIN="payload windows linux mac publish"
 
 leg_file() {
   case "$1" in
@@ -276,12 +283,12 @@ if [ "$PRINT_LEGS" = 1 ]; then
       # names the prefix and says the tag is not known yet. The chain reads the created tag back after the leg and
       # refuses when it does not match - see outcome_leg payload.
       [ -n "${PAYLOAD_PREFIX:-}" ] || PAYLOAD_PREFIX=$(bash "$(dirname "$0")/payload-tag.sh" "$PRODUCT" "$VERSION" --repo "$REPO" --prefix 2>&1) \
-        || { echo "FAIL: $PAYLOAD_PREFIX"; exit 1; }
+        || { printf '%s\n' "$PAYLOAD_PREFIX"; exit 1; }
       echo "PAYLOAD_PREFIX=$PAYLOAD_PREFIX"
       echo "PAYLOAD_TAG="
     else
       out=$(bash "$(dirname "$0")/payload-tag.sh" "$PRODUCT" "$VERSION" --repo "$REPO" 2>&1) \
-        || { echo "FAIL: $out"; exit 1; }
+        || { printf '%s\n' "$out"; exit 1; }
       echo "PAYLOAD_TAG=$out"
     fi
   else

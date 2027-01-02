@@ -51,7 +51,9 @@ case "$args" in
     if [ "$scen" = stilldraft ]; then echo "true"; else echo "false"; fi
     exit 0 ;;
   "release list "*)
-    echo "cortex-payload-v5.162.45-v4f1961160402"; echo "cortex-desktop-v5.162.45"; exit 0 ;;
+    # SCEN=nopayload is a version whose payload leg has not run: nothing to find by the tag format.
+    [ "$scen" = nopayload ] || echo "cortex-payload-v5.162.45-v4f1961160402"
+    echo "cortex-desktop-v5.162.45"; exit 0 ;;
   *"/contents/cortex/desk-src/package.json"*)
     echo "eyJ2ZXJzaW9uIjoiNS4xNjIuNDUifQ=="; exit 0 ;;   # {"version":"5.162.45"}
   "release view cortex-payload-v5.162.45-v4f1961160402 "*)
@@ -99,6 +101,10 @@ run "a leg that refuses names its step and sentence" 1 "LEG windows REFUSED" leg
 run "a green leg with no asset on the release" 1 "carries no asset matching" noasset --from windows
 run "a gate that leaves the release a draft" 1 "is still a draft" stilldraft --from publish
 run "a site that does not serve this tree" 1 "does not serve this repository's tree" drifty --from windows
+# A PLAN DISPATCHES NOTHING, SO IT CANNOT READ AN OUTCOME. This is the case that cost three presses of the chain
+# on 2027-01-02: --dry-run skipped the legs on purpose and then asked whether the leg it had just not dispatched
+# had done its work, so the plan for a version with no payload yet refused naming the release that leg creates.
+run "a plan reads no outcomes" 0 "nothing dispatched, so there is no run to read back" nopayload --from payload --dry-run
 
 # THE FIXTURE MUST BE ABLE TO SAY NO. Two faults, planted in the chain, each of which the suite has to catch.
 good="$work/good.sh"; cp "$sut" "$good"
