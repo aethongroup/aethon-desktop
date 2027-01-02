@@ -265,6 +265,32 @@ jobs:
               echo "uploaded $n"
             fi
           done
+      # ONE SPELLING OF THE PRODUCT ON EVERY ASSET, AND IT RUNS ON THIS LANE'S CUTS TOO.
+      # This product does not call desktop-release.yml, so until now the fleet's spelling rule never ran here:
+      # a rule that only governs the products that opted into the shared workflow is a preference, not a rule
+      # (measured 2027-01-02 - LUCID 1.10.189 carried four assets that break it and nothing said so).
+      # The product is declared, not parsed: the release knows it is LUCID, and every asset must begin with that
+      # string. What is not product-named is declared here and nowhere else - electron-updater's latest.yml,
+      # electron-builder's own deb package name, and this lane's identity documents, which it uploads as
+      # build-identity-<container>.json by design and reads back under exactly those names.
+      - name: Every asset begins with the product's own spelling
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -uo pipefail
+          names=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name') \
+            || { echo "::error::COULD-NOT-RUN: the assets of $TAG could not be read, so whether they agree on the product's spelling was not measured"; exit 3; }
+          printf '%s\n' "$names" > /tmp/spellings-assets.txt
+          sprc=0
+          node tools/release/asset-spellings.mjs --assets /tmp/spellings-assets.txt --tag "$TAG" --product LUCID \
+            --allow 'latest.yml,lucid-desktop_*,build-identity-*.json' || sprc=$?
+          case "$sprc" in
+            0) ;;
+            1) echo "::error::FAIL: $TAG carries assets that do not begin with the product's own spelling LUCID, so a check that asks for one cannot find the other"; exit 1 ;;
+            3) echo "::error::COULD-NOT-RUN: the assets on $TAG could not be compared for spelling, so whether they agree was not measured (exit 3)"; exit 3 ;;
+            *) echo "::error::COULD-NOT-RUN: the spelling check exited $sprc, which is neither a verdict nor a measurement"; exit 3 ;;
+          esac
       - name: No other door into this release
         run: bash tools/release/only-the-gate-publishes.sh
       - name: The body names the run and the tree that published these bytes
