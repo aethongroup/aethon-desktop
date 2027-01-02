@@ -26,6 +26,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -90,6 +91,36 @@ def get(url, timeout=30):
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read(), r.headers.get('content-type', ''), r.geturl()
 
+# A HOST ANSWER IS NOT A BUILD VERDICT. Measured 2027-01-01: https://alhayat-789.pages.dev/ answered
+# application/octet-stream once, this fetcher refused on the first answer, and the leg died - which took
+# the whole desktop cut with it, windows and linux included, because the legs share one release. The
+# page was fine minutes later and is fine now. A single wrong content-type is the host's answer, so it
+# is retried like a network error; what is NOT retried is a page that answers HTML and does not match
+# the pin, because that is the guard doing its job.
+PAGE_ATTEMPTS = 3
+PAGE_RETRY_SECONDS = 5
+
+
+def get_page(site, timeout=30):
+    """Fetch the site's index, retrying a transient answer. Returns (page, ctype, url, answers)."""
+    answers = []
+    for attempt in range(1, PAGE_ATTEMPTS + 1):
+        try:
+            page, ctype, url = get(site + '/', timeout=timeout)
+        except Exception as e:  # a refused connection is as transient as a wrong content-type
+            answers.append('attempt %d: %s' % (attempt, e))
+        else:
+            if 'text/html' in ctype:
+                return page, ctype, url, answers
+            answers.append('attempt %d: %r' % (attempt, ctype))
+        if attempt < PAGE_ATTEMPTS:
+            time.sleep(PAGE_RETRY_SECONDS)
+    fail('%s/ did not answer HTML on %d attempts (%s). That is the host\'s answer, not this build\'s: '
+         'the site served a page of another type or refused the request, so nothing here says the app is '
+         'broken. Tried %d times over %d seconds; if it keeps answering this, the host is what needs '
+         'looking at.'
+         % (site, PAGE_ATTEMPTS, '; '.join(answers), PAGE_ATTEMPTS, PAGE_RETRY_SECONDS * (PAGE_ATTEMPTS - 1)))
+
 
 def main():
     if len(sys.argv) != 3:
@@ -98,12 +129,9 @@ def main():
     dest = sys.argv[2]
     os.makedirs(dest, exist_ok=True)
 
-    try:
-        page, ctype, fetched_from = get(site + '/')
-    except Exception as e:
-        fail('request failed for %s/ : %s' % (site, e))
-    if 'text/html' not in ctype:
-        fail('%s/ answered %r, not HTML - this is not the app' % (site, ctype))
+    page, ctype, fetched_from, retried = get_page(site)
+    if retried:
+        print('NOTE: the page took %d attempt(s): %s' % (len(retried) + 1, '; '.join(retried)))
 
     sha = hashlib.sha256(page).hexdigest()
     if sha != PINNED_SHA256 or len(page) != PINNED_BYTES:

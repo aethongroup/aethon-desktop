@@ -1,0 +1,153 @@
+{
+  "total_count": 1,
+  "jobs": [
+    {
+      "id": 164501321693,
+      "run_id": 53122686344,
+      "workflow_name": "The gate self-tests run, rather than being advice in a comment",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686344",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQr33Q",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501321693",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686344/job/164501321693",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2027-01-01T10:00:20Z",
+      "started_at": "2027-01-01T10:00:23Z",
+      "completed_at": "2027-01-01T10:00:49Z",
+      "name": "selftests",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T10:00:23Z",
+          "completed_at": "2027-01-01T10:00:24Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T10:00:24Z",
+          "completed_at": "2027-01-01T10:00:31Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T10:00:31Z",
+          "completed_at": "2027-01-01T10:00:35Z"
+        },
+        {
+          "name": "The concurrency declaration is backed by the run",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2027-01-01T10:00:35Z",
+          "completed_at": "2027-01-01T10:00:35Z"
+        },
+        {
+          "name": "The predecessor resolver's own eleven cases",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2027-01-01T10:00:35Z",
+          "completed_at": "2027-01-01T10:00:37Z"
+        },
+        {
+          "name": "The mirror comparison tells drift from a quota answer from could-not-measure",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2027-01-01T10:00:37Z",
+          "completed_at": "2027-01-01T10:00:37Z"
+        },
+        {
+          "name": "The FORGE host verdict's ten cases, including the two could-not-measure ones",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2027-01-01T10:00:37Z",
+          "completed_at": "2027-01-01T10:00:38Z"
+        },
+        {
+          "name": "The not-found verdict tells a moving site from a broken one, and says when it measured neither",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2027-01-01T10:00:38Z",
+          "completed_at": "2027-01-01T10:00:46Z"
+        },
+        {
+          "name": "A cut refuses a number nobody has written notes for, and refuses a TODO",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2027-01-01T10:00:46Z",
+          "completed_at": "2027-01-01T10:00:46Z"
+        },
+        {
+          "name": "A status read that comes from a pipeline is found, and a substitution used as an argument is not",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2027-01-01T10:00:46Z",
+          "completed_at": "2027-01-01T10:00:46Z"
+        },
+        {
+          "name": "Every artifact has a retention, so none sits on the platform default",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 11,
+          "started_at": "2027-01-01T10:00:46Z",
+          "completed_at": "2027-01-01T10:00:46Z"
+        },
+        {
+          "name": "A verdict step that cannot say which step it reports is refused",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 12,
+          "started_at": "2027-01-01T10:00:46Z",
+          "completed_at": "2027-01-01T10:00:46Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 23,
+          "started_at": "2027-01-01T10:00:46Z",
+          "completed_at": "2027-01-01T10:00:46Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 24,
+          "started_at": "2027-01-01T10:00:46Z",
+          "completed_at": "2027-01-01T10:00:47Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 25,
+          "started_at": "2027-01-01T10:00:47Z",
+          "completed_at": "2027-01-01T10:00:47Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501321693",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000246113,
+      "runner_name": "GitHub Actions 1000246113",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    }
+  ]
+}

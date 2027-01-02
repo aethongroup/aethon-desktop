@@ -1,0 +1,321 @@
+{
+  "total_count": 1,
+  "jobs": [
+    {
+      "id": 164676097659,
+      "run_id": 53178343543,
+      "workflow_name": "Al-Hayat Room Android - build, sign and publish",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53178343543",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmV3XWew",
+      "head_sha": "cb50274825a3478d1115132aafccef7a5c7413a4",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164676097659",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53178343543/job/164676097659",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2027-01-01T18:10:02Z",
+      "started_at": "2027-01-01T18:10:04Z",
+      "completed_at": "2027-01-01T18:15:47Z",
+      "name": "publish",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T18:10:05Z",
+          "completed_at": "2027-01-01T18:10:06Z"
+        },
+        {
+          "name": "This repository, at the commit this run names",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T18:10:06Z",
+          "completed_at": "2027-01-01T18:10:13Z"
+        },
+        {
+          "name": "The token this job needs, read before it is used",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T18:10:13Z",
+          "completed_at": "2027-01-01T18:10:13Z"
+        },
+        {
+          "name": "The site already serves the version this cut builds",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2027-01-01T18:10:13Z",
+          "completed_at": "2027-01-01T18:10:13Z"
+        },
+        {
+          "name": "The page this package carries, composed from the shell this tree builds",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2027-01-01T18:10:13Z",
+          "completed_at": "2027-01-01T18:10:14Z"
+        },
+        {
+          "name": "The classroom page in this package is the pinned one",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2027-01-01T18:10:14Z",
+          "completed_at": "2027-01-01T18:10:14Z"
+        },
+        {
+          "name": "The page inside the package is the version this run was asked for",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2027-01-01T18:10:14Z",
+          "completed_at": "2027-01-01T18:10:14Z"
+        },
+        {
+          "name": "Run actions/setup-java@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2027-01-01T18:10:14Z",
+          "completed_at": "2027-01-01T18:10:14Z"
+        },
+        {
+          "name": "The Android SDK this app compiles against",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2027-01-01T18:10:14Z",
+          "completed_at": "2027-01-01T18:10:22Z"
+        },
+        {
+          "name": "Decode the keystore this package is signed with",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2027-01-01T18:10:22Z",
+          "completed_at": "2027-01-01T18:10:22Z"
+        },
+        {
+          "name": "The lessons and the strings, from the page's own files",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2027-01-01T18:10:22Z",
+          "completed_at": "2027-01-01T18:10:22Z"
+        },
+        {
+          "name": "The page keeps the sign-in, and the shell has the two methods it calls",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2027-01-01T18:10:22Z",
+          "completed_at": "2027-01-01T18:10:39Z"
+        },
+        {
+          "name": "The room web build this package bundles, in the id space the site publishes",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2027-01-01T18:10:39Z",
+          "completed_at": "2027-01-01T18:10:39Z"
+        },
+        {
+          "name": "This tree can build a pointer, and the pointer can only move forward",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2027-01-01T18:10:39Z",
+          "completed_at": "2027-01-01T18:10:40Z"
+        },
+        {
+          "name": "Record this public build as in progress",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2027-01-01T18:10:40Z",
+          "completed_at": "2027-01-01T18:10:40Z"
+        },
+        {
+          "name": "Build the release APK",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16,
+          "started_at": "2027-01-01T18:10:40Z",
+          "completed_at": "2027-01-01T18:11:30Z"
+        },
+        {
+          "name": "The classroom page the app opens is inside the built APK (a missing page fails this job, and so does one that is not the pin)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2027-01-01T18:11:30Z",
+          "completed_at": "2027-01-01T18:11:30Z"
+        },
+        {
+          "name": "The page inside the built APK, held to the guards",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2027-01-01T18:11:30Z",
+          "completed_at": "2027-01-01T18:11:31Z"
+        },
+        {
+          "name": "The launcher icon inside the built APK is the product's mark (a difference fails this job, and so does a cut that could not measure)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19,
+          "started_at": "2027-01-01T18:11:31Z",
+          "completed_at": "2027-01-01T18:11:32Z"
+        },
+        {
+          "name": "The number this build carries is above the one already on a phone",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 20,
+          "started_at": "2027-01-01T18:11:32Z",
+          "completed_at": "2027-01-01T18:11:47Z"
+        },
+        {
+          "name": "The bytes are signed by the key this package is published under",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 21,
+          "started_at": "2027-01-01T18:11:47Z",
+          "completed_at": "2027-01-01T18:11:48Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 22,
+          "started_at": "2027-01-01T18:11:48Z",
+          "completed_at": "2027-01-01T18:11:54Z"
+        },
+        {
+          "name": "The APK this run built is this run's artifact, so a device pass can name it by id",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 23,
+          "started_at": "2027-01-01T18:11:54Z",
+          "completed_at": "2027-01-01T18:11:56Z"
+        },
+        {
+          "name": "A device takes the APK this run would publish",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 24,
+          "started_at": "2027-01-01T18:11:56Z",
+          "completed_at": "2027-01-01T18:14:08Z"
+        },
+        {
+          "name": "The shipped bytes carry no devtools socket",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 25,
+          "started_at": "2027-01-01T18:14:08Z",
+          "completed_at": "2027-01-01T18:14:08Z"
+        },
+        {
+          "name": "Publish the APK on its own tag",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 26,
+          "started_at": "2027-01-01T18:14:08Z",
+          "completed_at": "2027-01-01T18:15:21Z"
+        },
+        {
+          "name": "Say what the release was built from",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 27,
+          "started_at": "2027-01-01T18:15:21Z",
+          "completed_at": "2027-01-01T18:15:44Z"
+        },
+        {
+          "name": "The pointer names this build, and this run did not write it",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 28,
+          "started_at": "2027-01-01T18:15:44Z",
+          "completed_at": "2027-01-01T18:15:44Z"
+        },
+        {
+          "name": "The feed carries what this run published",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 29,
+          "started_at": "2027-01-01T18:15:44Z",
+          "completed_at": "2027-01-01T18:15:44Z"
+        },
+        {
+          "name": "Ask the room's site to carry what this cut just published",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 30,
+          "started_at": "2027-01-01T18:15:44Z",
+          "completed_at": "2027-01-01T18:15:44Z"
+        },
+        {
+          "name": "Every secret this run needed was read through the guard",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 31,
+          "started_at": "2027-01-01T18:15:44Z",
+          "completed_at": "2027-01-01T18:15:44Z"
+        },
+        {
+          "name": "Stop this job's build status lease",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 32,
+          "started_at": "2027-01-01T18:15:44Z",
+          "completed_at": "2027-01-01T18:15:45Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 62,
+          "started_at": "2027-01-01T18:15:45Z",
+          "completed_at": "2027-01-01T18:15:45Z"
+        },
+        {
+          "name": "Post Run actions/setup-java@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 63,
+          "started_at": "2027-01-01T18:15:45Z",
+          "completed_at": "2027-01-01T18:15:45Z"
+        },
+        {
+          "name": "Post This repository, at the commit this run names",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 64,
+          "started_at": "2027-01-01T18:15:45Z",
+          "completed_at": "2027-01-01T18:15:46Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 65,
+          "started_at": "2027-01-01T18:15:46Z",
+          "completed_at": "2027-01-01T18:15:46Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164676097659",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000250076,
+      "runner_name": "GitHub Actions 1000250076",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    }
+  ]
+}

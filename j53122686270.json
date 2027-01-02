@@ -1,0 +1,1516 @@
+{
+  "total_count": 20,
+  "jobs": [
+    {
+      "id": 164501322049,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQr5QQ",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501322049",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501322049",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2027-01-01T10:00:20Z",
+      "started_at": "2027-01-01T10:00:42Z",
+      "completed_at": "2027-01-01T10:04:08Z",
+      "name": "Every rule's own fixture passes, and each one refuses when its rule is broken",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T10:00:43Z",
+          "completed_at": "2027-01-01T10:00:44Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T10:00:44Z",
+          "completed_at": "2027-01-01T10:00:48Z"
+        },
+        {
+          "name": "Every rule's own fixture passes, and each one refuses when its rule is broken",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T10:00:48Z",
+          "completed_at": "2027-01-01T10:04:05Z"
+        },
+        {
+          "name": "A comparison reads the host, not a copy of it",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2027-01-01T10:04:05Z",
+          "completed_at": "2027-01-01T10:04:06Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2027-01-01T10:04:06Z",
+          "completed_at": "2027-01-01T10:04:06Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2027-01-01T10:04:06Z",
+          "completed_at": "2027-01-01T10:04:06Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501322049",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000246129,
+      "runner_name": "GitHub Actions 1000246129",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 164501322335,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQr6Xw",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501322335",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501322335",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2027-01-01T10:00:20Z",
+      "started_at": "2027-01-01T10:00:40Z",
+      "completed_at": "2027-01-01T10:01:26Z",
+      "name": "The files this push changed, through the lints that read them",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T10:00:40Z",
+          "completed_at": "2027-01-01T10:00:41Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T10:00:41Z",
+          "completed_at": "2027-01-01T10:00:56Z"
+        },
+        {
+          "name": "Every red reporter waits for every job in its own file",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T10:00:56Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "Which files this push touched",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "A commit that carries only stamps says so in its message",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "The continuation lint still catches a planted case",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "No continuation in a changed file carries a comment inside the command",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "The shell-declaration lint still catches a planted case",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 8,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "Every bash body on a Windows-capable job declares its shell",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 9,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "The workflow-shape lint still catches a planted case",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 10,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "Every workflow in the tree parses, and carries no key the schema rejects",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 11,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "The tree-guard annotation lint still catches a plain echo, and a real mismatch still annotates",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 12,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "The self-tests nothing else runs are run here",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 13,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "A guard's failure message is an annotation, so the runner's echo of the script cannot read as the finding",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "The Worker host is written once, in a variable, and nowhere else",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 15,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "A calling job grants what the reusable workflow it calls asks for",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:01:00Z"
+        },
+        {
+          "name": "Every file in a served tree is tracked, or ignored, and nothing is left undeclared",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 17,
+          "started_at": "2027-01-01T10:01:00Z",
+          "completed_at": "2027-01-01T10:01:00Z"
+        },
+        {
+          "name": "A committed build id is debt in a list that can only shrink",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 18,
+          "started_at": "2027-01-01T10:01:00Z",
+          "completed_at": "2027-01-01T10:01:00Z"
+        },
+        {
+          "name": "A logcat declaration still tells the truth",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19,
+          "started_at": "2027-01-01T10:01:00Z",
+          "completed_at": "2027-01-01T10:01:02Z"
+        },
+        {
+          "name": "The parse check still catches a workflow GitHub would refuse to load",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 20,
+          "started_at": "2027-01-01T10:01:02Z",
+          "completed_at": "2027-01-01T10:01:02Z"
+        },
+        {
+          "name": "Every workflow file parses - this push's share of it",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 21,
+          "started_at": "2027-01-01T10:01:02Z",
+          "completed_at": "2027-01-01T10:01:23Z"
+        },
+        {
+          "name": "Every workflow file parses, and uses only the contexts its position allows",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 22,
+          "started_at": "2027-01-01T10:01:23Z",
+          "completed_at": "2027-01-01T10:01:23Z"
+        },
+        {
+          "name": "The fixture-coverage check still catches a rule added without a fixture",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 23,
+          "started_at": "2027-01-01T10:01:23Z",
+          "completed_at": "2027-01-01T10:01:23Z"
+        },
+        {
+          "name": "No gate gained a rule without a fixture that must fail it",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 24,
+          "started_at": "2027-01-01T10:01:23Z",
+          "completed_at": "2027-01-01T10:01:23Z"
+        },
+        {
+          "name": "The job-timeout rule still names a job with no timeout",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 25,
+          "started_at": "2027-01-01T10:01:23Z",
+          "completed_at": "2027-01-01T10:01:23Z"
+        },
+        {
+          "name": "Every job declares a timeout, or is a recorded pre-existing gap",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 26,
+          "started_at": "2027-01-01T10:01:23Z",
+          "completed_at": "2027-01-01T10:01:23Z"
+        },
+        {
+          "name": "A web tree whose bytes changed carries a stamp that is that tree",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 27,
+          "started_at": "2027-01-01T10:01:23Z",
+          "completed_at": "2027-01-01T10:01:23Z"
+        },
+        {
+          "name": "The keystore-environment check still catches a job that reads a keystore without declaring it",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 28,
+          "started_at": "2027-01-01T10:01:23Z",
+          "completed_at": "2027-01-01T10:01:23Z"
+        },
+        {
+          "name": "Every job that reads a signing keystore declares the signing environment",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 29,
+          "started_at": "2027-01-01T10:01:23Z",
+          "completed_at": "2027-01-01T10:01:23Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 58,
+          "started_at": "2027-01-01T10:01:23Z",
+          "completed_at": "2027-01-01T10:01:24Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 59,
+          "started_at": "2027-01-01T10:01:24Z",
+          "completed_at": "2027-01-01T10:01:24Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501322335",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000246123,
+      "runner_name": "GitHub Actions 1000246123",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 164501322340,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQr6ZA",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501322340",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501322340",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2027-01-01T10:00:20Z",
+      "started_at": "2027-01-01T10:00:49Z",
+      "completed_at": "2027-01-01T10:01:02Z",
+      "name": "Every surface this repository deploys is heard by the record listener",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T10:00:50Z",
+          "completed_at": "2027-01-01T10:00:50Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T10:00:50Z",
+          "completed_at": "2027-01-01T10:00:59Z"
+        },
+        {
+          "name": "The check refuses when it should",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T10:00:59Z",
+          "completed_at": "2027-01-01T10:00:59Z"
+        },
+        {
+          "name": "Every surface this repository deploys is heard, or records itself",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2027-01-01T10:00:59Z",
+          "completed_at": "2027-01-01T10:00:59Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2027-01-01T10:00:59Z",
+          "completed_at": "2027-01-01T10:00:59Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2027-01-01T10:00:59Z",
+          "completed_at": "2027-01-01T10:00:59Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501322340",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000246131,
+      "runner_name": "GitHub Actions 1000246131",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 164501322353,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQr6cQ",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501322353",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501322353",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2027-01-01T10:00:20Z",
+      "started_at": "2027-01-01T10:00:28Z",
+      "completed_at": "2027-01-01T10:00:55Z",
+      "name": "fast-lints",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T10:00:29Z",
+          "completed_at": "2027-01-01T10:00:29Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T10:00:29Z",
+          "completed_at": "2027-01-01T10:00:35Z"
+        },
+        {
+          "name": "The duplicate-key lint still refuses a duplicate, before it judges the tree",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T10:00:35Z",
+          "completed_at": "2027-01-01T10:00:35Z"
+        },
+        {
+          "name": "No workflow file carries the same key twice",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2027-01-01T10:00:35Z",
+          "completed_at": "2027-01-01T10:00:39Z"
+        },
+        {
+          "name": "The dispatch-input guard still refuses a workflow that carries a 26th input",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2027-01-01T10:00:39Z",
+          "completed_at": "2027-01-01T10:00:40Z"
+        },
+        {
+          "name": "No workflow_dispatch carries more inputs than GitHub accepts",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2027-01-01T10:00:40Z",
+          "completed_at": "2027-01-01T10:00:40Z"
+        },
+        {
+          "name": "The push-paths lint still refuses a paths trigger that names no branches",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2027-01-01T10:00:40Z",
+          "completed_at": "2027-01-01T10:00:40Z"
+        },
+        {
+          "name": "Every push trigger that names paths also names the branches it watches",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2027-01-01T10:00:40Z",
+          "completed_at": "2027-01-01T10:00:44Z"
+        },
+        {
+          "name": "The gate-exit list lint still refuses both directions, before it judges the tree",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2027-01-01T10:00:44Z",
+          "completed_at": "2027-01-01T10:00:45Z"
+        },
+        {
+          "name": "Every step that bypasses gate-exit.sh is on the record, and every recorded one still bypasses",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2027-01-01T10:00:45Z",
+          "completed_at": "2027-01-01T10:00:49Z"
+        },
+        {
+          "name": "The product-list lint still catches a planted copy, and a recorded one that grows",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2027-01-01T10:00:49Z",
+          "completed_at": "2027-01-01T10:00:50Z"
+        },
+        {
+          "name": "No script carries its own list of product names",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2027-01-01T10:00:50Z",
+          "completed_at": "2027-01-01T10:00:52Z"
+        },
+        {
+          "name": "The release-family lint still catches a workflow asking for a family nothing declares",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2027-01-01T10:00:52Z",
+          "completed_at": "2027-01-01T10:00:52Z"
+        },
+        {
+          "name": "Every family a release workflow asks the gate about is declared",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2027-01-01T10:00:52Z",
+          "completed_at": "2027-01-01T10:00:52Z"
+        },
+        {
+          "name": "The host-construction lint still catches a hand-built host, and still reds on a stale entry",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2027-01-01T10:00:52Z",
+          "completed_at": "2027-01-01T10:00:52Z"
+        },
+        {
+          "name": "No file builds a product's host out of its name",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16,
+          "started_at": "2027-01-01T10:00:52Z",
+          "completed_at": "2027-01-01T10:00:53Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 32,
+          "started_at": "2027-01-01T10:00:53Z",
+          "completed_at": "2027-01-01T10:00:53Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 33,
+          "started_at": "2027-01-01T10:00:53Z",
+          "completed_at": "2027-01-01T10:00:53Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501322353",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000246121,
+      "runner_name": "GitHub Actions 1000246121",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 164501322358,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQr6dg",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501322358",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501322358",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2027-01-01T10:00:20Z",
+      "started_at": "2027-01-01T10:00:40Z",
+      "completed_at": "2027-01-01T10:00:53Z",
+      "name": "The bypass rule runs on a push, because the shard that carries it does not",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T10:00:41Z",
+          "completed_at": "2027-01-01T10:00:41Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T10:00:41Z",
+          "completed_at": "2027-01-01T10:00:46Z"
+        },
+        {
+          "name": "Nothing turns the adapter's three codes back into a green",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T10:00:46Z",
+          "completed_at": "2027-01-01T10:00:51Z"
+        },
+        {
+          "name": "The bypass rule itself has been seen to fail on each thing it forbids",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2027-01-01T10:00:51Z",
+          "completed_at": "2027-01-01T10:00:51Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2027-01-01T10:00:51Z",
+          "completed_at": "2027-01-01T10:00:52Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2027-01-01T10:00:52Z",
+          "completed_at": "2027-01-01T10:00:52Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501322358",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000246126,
+      "runner_name": "GitHub Actions 1000246126",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 164501322564,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQr7RA",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501322564",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501322564",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2027-01-01T10:00:20Z",
+      "started_at": "2027-01-01T10:00:39Z",
+      "completed_at": "2027-01-01T10:00:46Z",
+      "name": "No proof-shaped workflow offers a version as a dispatch default",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T10:00:39Z",
+          "completed_at": "2027-01-01T10:00:40Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T10:00:40Z",
+          "completed_at": "2027-01-01T10:00:43Z"
+        },
+        {
+          "name": "No dispatch input defaults to a version on a workflow that reads a feed",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T10:00:43Z",
+          "completed_at": "2027-01-01T10:00:44Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2027-01-01T10:00:44Z",
+          "completed_at": "2027-01-01T10:00:44Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2027-01-01T10:00:44Z",
+          "completed_at": "2027-01-01T10:00:44Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501322564",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000246125,
+      "runner_name": "GitHub Actions 1000246125",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 164501322586,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQr7Wg",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501322586",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501322586",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2027-01-01T10:00:20Z",
+      "started_at": "2027-01-01T10:00:43Z",
+      "completed_at": "2027-01-01T10:01:23Z",
+      "name": "A sha256 pin and its -text guard land in the same commit",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T10:00:44Z",
+          "completed_at": "2027-01-01T10:00:45Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T10:00:45Z",
+          "completed_at": "2027-01-01T10:01:18Z"
+        },
+        {
+          "name": "The check refuses when it should",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T10:01:18Z",
+          "completed_at": "2027-01-01T10:01:18Z"
+        },
+        {
+          "name": "No commit pins a file's sha256 without marking it -text",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2027-01-01T10:01:18Z",
+          "completed_at": "2027-01-01T10:01:18Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2027-01-01T10:01:18Z",
+          "completed_at": "2027-01-01T10:01:18Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2027-01-01T10:01:18Z",
+          "completed_at": "2027-01-01T10:01:18Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501322586",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000246130,
+      "runner_name": "GitHub Actions 1000246130",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 164501322618,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQr7eg",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501322618",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501322618",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2027-01-01T10:00:20Z",
+      "started_at": "2027-01-01T10:00:53Z",
+      "completed_at": "2027-01-01T10:01:17Z",
+      "name": "The icon scan runs on a push, because the shard that carries it does not",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T10:00:54Z",
+          "completed_at": "2027-01-01T10:00:54Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T10:00:54Z",
+          "completed_at": "2027-01-01T10:00:59Z"
+        },
+        {
+          "name": "ImageMagick and an SVG rasteriser, so the icon fixtures can generate",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T10:00:59Z",
+          "completed_at": "2027-01-01T10:01:09Z"
+        },
+        {
+          "name": "Every launcher-icon step still fails a difference, and a cut that could not measure fails it too and says so",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 4,
+          "started_at": "2027-01-01T10:01:09Z",
+          "completed_at": "2027-01-01T10:01:15Z"
+        },
+        {
+          "name": "The icon-tree refusal still fails a rewritten icon, and still passes a clean tree",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 5,
+          "started_at": "2027-01-01T10:01:15Z",
+          "completed_at": "2027-01-01T10:01:15Z"
+        },
+        {
+          "name": "The icon generator produces the same bytes twice, and the timestamp check still refuses one",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 6,
+          "started_at": "2027-01-01T10:01:15Z",
+          "completed_at": "2027-01-01T10:01:15Z"
+        },
+        {
+          "name": "No product's committed icons carry the moment they were generated",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 7,
+          "started_at": "2027-01-01T10:01:15Z",
+          "completed_at": "2027-01-01T10:01:15Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2027-01-01T10:01:15Z",
+          "completed_at": "2027-01-01T10:01:15Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2027-01-01T10:01:15Z",
+          "completed_at": "2027-01-01T10:01:15Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501322618",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000246134,
+      "runner_name": "GitHub Actions 1000246134",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 164501322635,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQr7iw",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501322635",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501322635",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2027-01-01T10:00:20Z",
+      "started_at": "2027-01-01T10:00:51Z",
+      "completed_at": "2027-01-01T10:00:59Z",
+      "name": "Every hash-guarded file is checked out byte for byte",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T10:00:52Z",
+          "completed_at": "2027-01-01T10:00:53Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T10:00:53Z",
+          "completed_at": "2027-01-01T10:00:56Z"
+        },
+        {
+          "name": "The check refuses when it should",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T10:00:56Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "Every hash-guarded file is checked out byte for byte",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501322635",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000246132,
+      "runner_name": "GitHub Actions 1000246132",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 164501322657,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQr7oQ",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501322657",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501322657",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2027-01-01T10:00:20Z",
+      "started_at": "2027-01-01T10:00:51Z",
+      "completed_at": "2027-01-01T10:01:02Z",
+      "name": "No run is in progress past the ceiling its own workflow declares",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T10:00:52Z",
+          "completed_at": "2027-01-01T10:00:52Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T10:00:52Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "The watchdog's own files are on disk, or this says it could not run",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:57Z"
+        },
+        {
+          "name": "No in-progress run has said nothing for fifteen minutes",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:00:59Z"
+        },
+        {
+          "name": "The silence rule fires on a run that stopped talking, and not on one that has not",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2027-01-01T10:00:59Z",
+          "completed_at": "2027-01-01T10:01:00Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2027-01-01T10:01:00Z",
+          "completed_at": "2027-01-01T10:01:00Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2027-01-01T10:01:00Z",
+          "completed_at": "2027-01-01T10:01:00Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501322657",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000246133,
+      "runner_name": "GitHub Actions 1000246133",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 164501322815,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQr8Pw",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501322815",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501322815",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2027-01-01T10:00:20Z",
+      "started_at": "2027-01-01T10:00:55Z",
+      "completed_at": "2027-01-01T10:01:04Z",
+      "name": "No workflow expression value is over GitHub's 21,000-character cap",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T10:00:56Z",
+          "completed_at": "2027-01-01T10:00:56Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T10:00:57Z",
+          "completed_at": "2027-01-01T10:01:01Z"
+        },
+        {
+          "name": "The cap is 21,000 characters, and the checker names the largest value it saw",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T10:01:01Z",
+          "completed_at": "2027-01-01T10:01:01Z"
+        },
+        {
+          "name": "A workflow that decides has something that records the gate, and the recorder keeps the gate's code",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 4,
+          "started_at": "2027-01-01T10:01:01Z",
+          "completed_at": "2027-01-01T10:01:02Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2027-01-01T10:01:02Z",
+          "completed_at": "2027-01-01T10:01:03Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2027-01-01T10:01:03Z",
+          "completed_at": "2027-01-01T10:01:03Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501322815",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000246135,
+      "runner_name": "GitHub Actions 1000246135",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 164501322874,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQr8eg",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501322874",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501322874",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2027-01-01T10:00:20Z",
+      "started_at": "2027-01-01T10:00:57Z",
+      "completed_at": "2027-01-01T10:01:06Z",
+      "name": "No shipped page calls a native dialog, and the checkout it counted is complete",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T10:00:58Z",
+          "completed_at": "2027-01-01T10:00:58Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T10:00:58Z",
+          "completed_at": "2027-01-01T10:01:02Z"
+        },
+        {
+          "name": "The checkout carries every product tree this repository declares",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T10:01:02Z",
+          "completed_at": "2027-01-01T10:01:02Z"
+        },
+        {
+          "name": "No shipped page calls prompt, confirm or alert",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2027-01-01T10:01:02Z",
+          "completed_at": "2027-01-01T10:01:04Z"
+        },
+        {
+          "name": "Both gates' own fixtures refuse when their rule is broken",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2027-01-01T10:01:04Z",
+          "completed_at": "2027-01-01T10:01:04Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2027-01-01T10:01:04Z",
+          "completed_at": "2027-01-01T10:01:04Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2027-01-01T10:01:04Z",
+          "completed_at": "2027-01-01T10:01:04Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501322874",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000246136,
+      "runner_name": "GitHub Actions 1000246136",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 164501323884,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQsAbA",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501323884",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501323884",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2027-01-01T10:00:21Z",
+      "started_at": "2027-01-01T10:00:21Z",
+      "completed_at": "2027-01-01T10:00:20Z",
+      "name": "A cancelled run says which run covered its commit",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501323884",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    },
+    {
+      "id": 164501323907,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQsAgw",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501323907",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501323907",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2027-01-01T10:00:21Z",
+      "started_at": "2027-01-01T10:00:21Z",
+      "completed_at": "2027-01-01T10:00:20Z",
+      "name": "The desktop shell's copy of the site is the site build",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501323907",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    },
+    {
+      "id": 164501323932,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQsAnA",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501323932",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501323932",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2027-01-01T10:00:21Z",
+      "started_at": "2027-01-01T10:00:21Z",
+      "completed_at": "2027-01-01T10:00:20Z",
+      "name": "The gate rules live in one file, and a lane that keeps its own copy says so (2 of 4)",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501323932",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    },
+    {
+      "id": 164501323971,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQsAww",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501323971",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501323971",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2027-01-01T10:00:21Z",
+      "started_at": "2027-01-01T10:00:21Z",
+      "completed_at": "2027-01-01T10:00:20Z",
+      "name": "The gate rules live in one file, and a lane that keeps its own copy says so (4 of 4)",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501323971",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    },
+    {
+      "id": 164501323977,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQsAyQ",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501323977",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501323977",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2027-01-01T10:00:21Z",
+      "started_at": "2027-01-01T10:00:21Z",
+      "completed_at": "2027-01-01T10:00:20Z",
+      "name": "The gate rules live in one file, and a lane that keeps its own copy says so (1 of 4)",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501323977",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    },
+    {
+      "id": 164501324012,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTQsA7A",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164501324012",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164501324012",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2027-01-01T10:00:21Z",
+      "started_at": "2027-01-01T10:00:21Z",
+      "completed_at": "2027-01-01T10:00:20Z",
+      "name": "The gate rules live in one file, and a lane that keeps its own copy says so (3 of 4)",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164501324012",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    },
+    {
+      "id": 164502597848,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTR5w2A",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164502597848",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164502597848",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2027-01-01T10:04:08Z",
+      "started_at": "2027-01-01T10:04:11Z",
+      "completed_at": "2027-01-01T10:04:24Z",
+      "name": "Publish a red receipt (files an issue) / report",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2027-01-01T10:04:11Z",
+          "completed_at": "2027-01-01T10:04:12Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2027-01-01T10:04:12Z",
+          "completed_at": "2027-01-01T10:04:16Z"
+        },
+        {
+          "name": "Report a red, or close the issue on a green",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2027-01-01T10:04:16Z",
+          "completed_at": "2027-01-01T10:04:22Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2027-01-01T10:04:22Z",
+          "completed_at": "2027-01-01T10:04:23Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2027-01-01T10:04:23Z",
+          "completed_at": "2027-01-01T10:04:23Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164502597848",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000246143,
+      "runner_name": "GitHub Actions 1000246143",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 164502599096,
+      "run_id": 53122686270,
+      "workflow_name": "Hygiene checks",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/runs/53122686270",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOV_jHDM8AAAAmTR51uA",
+      "head_sha": "8cec8b1282b74c7a5d558898d8c1b3af90f94bb5",
+      "url": "https://api.github.com/repos/aethongroup/aethon-desktop/actions/jobs/164502599096",
+      "html_url": "https://github.com/aethongroup/aethon-desktop/actions/runs/53122686270/job/164502599096",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2027-01-01T10:04:08Z",
+      "started_at": "2027-01-01T10:04:08Z",
+      "completed_at": "2027-01-01T10:04:08Z",
+      "name": "Publish a cancelled receipt (files an issue)",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/aethongroup/aethon-desktop/check-runs/164502599096",
+      "labels": [
+
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    }
+  ]
+}
