@@ -6687,3 +6687,16 @@ Three things measured while proving it, which the next person will hit:
     `upload-artifact` step. If longer retention is ever needed it is an admin change on the repository or
     the organization - there is no workflow knob to go looking for, and the summary is the durable copy
     until somebody makes that change.
+
+## A bite has to revert the behaviour and keep the test (2027-01-02)
+
+Proving that a new case can go red is not the same as running it without the fix, because the usual way to
+remove a fix - `git stash` - removes the test that came in the same patch. The suite then passes, the exit code
+is 0, and the proof reads as a green when nothing was ever asked. Measured on the feed's rebuild comparison:
+stashing the whole patch left the self-test green, and reverting only `payload-ahead-of-site.mjs` while keeping
+`derive-downloads.mjs` (which carries the case) made it exit 1 with "THE PLANTED CASE: a row level with the site
+but built from another build did not say so".
+
+  a test cannot fail while it is stashed beside the code it tests. To see it bite, revert the behaviour and
+  keep the test - `git stash push <the file that decides>` - and if the two live in one file, the case belongs
+  in a file the fix does not touch, or it cannot be shown red at all.
