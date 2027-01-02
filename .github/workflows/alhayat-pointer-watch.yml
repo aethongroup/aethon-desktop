@@ -131,6 +131,19 @@ jobs:
           bash tools/release/gate-exit.sh "the update pointer against the lane's build" "$rc" /tmp/pointer.txt || exit $?
           exit 0
 
+      # THE SEAM NOTHING WATCHED. On 2027-01-02 the host served alhayat-web-2.7.15 while the repository's main
+      # carried 2.7.14 and no commit, branch, tag or stash contained 2.7.15. The gate in the site repository
+      # (gate-site.sh -> check-pointer-page.mjs) compares the tree's page with the tree's pointer, so it can only
+      # catch a deploy whose page and pointer disagree - a deploy from a tree that is not in the repository has no
+      # page to disagree with. This compares the HOST with the repository, which is the only thing that would have
+      # refused that deploy.
+      - name: The page the host serves is the page the repository carries
+        if: steps.tree.outputs.readable == 'true'
+        shell: bash
+        run: |
+          python3 tools/release/check-served-page-matches-tree.py \
+            --site https://alhayat-789.pages.dev --tree site-tree/site
+
       # The job stays red when the tree could not be read, because a watch that cannot see is not a
       # watch that says the site is fine. What changes is that the red now names the credential and
       # arrives after the pointer has been measured and printed above, so the next sweep reads it as
