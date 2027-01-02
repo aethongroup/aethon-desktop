@@ -1,0 +1,2976 @@
+{
+ "entries": [
+  {
+   "product": "ident",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "51510914953",
+   "at": "2026-12-24T04:41:44.458Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 product_cap_reached); 14 locale(s) were not asked: haw ku ky la mi mt ny rw sm sn te tg tk ug"
+  },
+  {
+   "product": "ident",
+   "code": "preflight:repeat",
+   "ok": false,
+   "run": "51514730026",
+   "at": "2026-12-24T05:06:55.030Z",
+   "line": "REFUSED-BEFORE-SPEND repeat: ident failed 0.4h ago in run 51510914953 with \"fill:door-refusal\" and nothing has succeeded since, so this dispatch would repeat it at the same price; fix the cause, or dispatch again with override_reason saying what changed (nothing was sent; nothing was spent)"
+  },
+  {
+   "product": "sentrix",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "51726140220",
+   "at": "2026-12-25T04:45:26.562Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 rate_limited); 89 locale(s) were not asked: ca ceb cs cy da de el eo es et eu fa fi fr fy ga gl gu ha haw he hi hr ht hu hy id ig is it ja ka kk km kn ko ku ky la lb lo lt lv mg mk ml mn mr ms mt my ne nl no ny pa pl ps pt ro ru rw sd si sk sl sm sn"
+  },
+  {
+   "product": "sentrix",
+   "code": "preflight:repeat",
+   "ok": false,
+   "run": "51729655566",
+   "at": "2026-12-25T05:09:55.453Z",
+   "line": "REFUSED-BEFORE-SPEND repeat: sentrix failed 0.4h ago in run 51726140220 with \"fill:door-refusal\" and nothing has succeeded since, so this dispatch would repeat it at the same price; fix the cause, or dispatch again with override_reason saying what changed (nothing was sent; nothing was spent)"
+  },
+  {
+   "product": "sentrix",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "51739526945",
+   "at": "2026-12-25T06:32:08.344Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 rate_limited); 89 locale(s) were not asked: ca ceb cs cy da de el eo es et eu fa fi fr fy ga gl gu ha haw he hi hr ht hu hy id ig is it ja ka kk km kn ko ku ky la lb lo lt lv mg mk ml mn mr ms mt my ne nl no ny pa pl ps pt ro ru rw sd si sk sl sm sn"
+  },
+  {
+   "product": "prism",
+   "code": "fill:unnamed",
+   "ok": false,
+   "run": "51897152505",
+   "at": "2026-12-26T04:35:23.845Z",
+   "line": "REFUSED RECORD: prism/desk-src/app/i18n-fill-record.json names commit 1619b4f, which this tree does not have. Not used: this run has no memory and will pay for those cells again, and the record it writes will carry a digest of its own packs."
+  },
+  {
+   "product": "prism",
+   "code": "preflight:scope",
+   "ok": false,
+   "run": "51899173646",
+   "at": "2026-12-26T04:52:00.830Z",
+   "line": "REFUSED-BEFORE-SPEND scope: the queue holds 3377 cell(s) across 97 locale(s) but this run was asked for 397 cell(s) across 12 (ky, la, mi, mt, ny, rw, sm, sn, te, tg, tk, ug); the 88 other locale(s) hold 2980 cell(s) the request did not name; the list narrowed to this run's scope is /home/runner/wor"
+  },
+  {
+   "product": "prism",
+   "code": "preflight:repeat",
+   "ok": false,
+   "run": "51899832580",
+   "at": "2026-12-26T04:58:30.963Z",
+   "line": "REFUSED-BEFORE-SPEND repeat: prism failed 0.1h ago in run 51899173646 with \"preflight:scope\" and nothing has succeeded since, so this dispatch would repeat it at the same price; fix the cause, or dispatch again with override_reason saying what changed (nothing was sent; nothing was spent)"
+  },
+  {
+   "product": "prism",
+   "code": "preflight:scope",
+   "ok": false,
+   "run": "51938079610",
+   "at": "2026-12-26T11:00:30.874Z",
+   "line": "REFUSED-BEFORE-SPEND scope: the queue holds 3377 cell(s) across 97 locale(s) but this run was asked for 397 cell(s) across 12 (ky, la, mi, mt, ny, rw, sm, sn, te, tg, tk, ug); the 88 other locale(s) hold 2980 cell(s) the request did not name; the list narrowed to this run's scope is /home/runner/wor"
+  },
+  {
+   "product": "eon",
+   "code": "",
+   "ok": true,
+   "run": "52057705224",
+   "at": "2026-12-27T04:38:55.178Z",
+   "line": ""
+  },
+  {
+   "product": "eon",
+   "code": "",
+   "ok": true,
+   "run": "52060110495",
+   "at": "2026-12-27T05:03:11.495Z",
+   "line": ""
+  },
+  {
+   "product": "cortex",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "52227412841",
+   "at": "2026-12-28T05:02:18.569Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 product_cap_reached); 9 locale(s) were not asked: mt ny rw sm sn te tg tk ug"
+  },
+  {
+   "product": "cortex",
+   "code": "preflight:repeat",
+   "ok": false,
+   "run": "52231117189",
+   "at": "2026-12-28T05:23:41.997Z",
+   "line": "REFUSED-BEFORE-SPEND repeat: cortex failed 0.4h ago in run 52227412841 with \"fill:door-refusal\" and nothing has succeeded since, so this dispatch would repeat it at the same price; fix the cause, or dispatch again with override_reason saying what changed (nothing was sent; nothing was spent)"
+  },
+  {
+   "product": "ident",
+   "code": "preflight:gate",
+   "ok": false,
+   "run": "52460689457",
+   "at": "2026-12-29T05:59:56.804Z",
+   "line": "REFUSED-BEFORE-SPEND gate: NOT APPLICABLE and therefore not fillable: this product's packs live in this repository and it ships none of tools/i18n-chrome.mjs, tools/check-tree.mjs, tools/check-packs.mjs, so the product's own gate cannot be run on the packs a fill would write - nothing would measure "
+  },
+  {
+   "product": "ident",
+   "code": "preflight:repeat",
+   "ok": false,
+   "run": "52462728112",
+   "at": "2026-12-29T06:15:07.231Z",
+   "line": "REFUSED-BEFORE-SPEND repeat: ident failed 0.3h ago in run 52460689457 with \"preflight:gate\" and nothing has succeeded since, so this dispatch would repeat it at the same price; fix the cause, or dispatch again with override_reason saying what changed (nothing was sent; nothing was spent)"
+  },
+  {
+   "product": "ident",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "52463099884",
+   "at": "2026-12-29T06:24:15.932Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 product_cap_reached); 12 locale(s) were not asked: ky la mi mt ny rw sm sn te tg tk ug"
+  },
+  {
+   "product": "ident",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "52466504856",
+   "at": "2026-12-29T06:43:48.970Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 product_cap_reached); 14 locale(s) were not asked: haw ku ky la mi mt ny rw sm sn te tg tk ug"
+  },
+  {
+   "product": "ident",
+   "code": "preflight:tree-id",
+   "ok": false,
+   "run": "52467542349",
+   "at": "2026-12-29T06:50:03.884Z",
+   "line": "REFUSED-BEFORE-SPEND tree-id: ident-web/i18n describes bytes it no longer has (ident: FAIL - ident-web/sw.js carries v0382ae90a8fe, but the tree's own bytes derive v81994ff3b57e.), so the guard would refuse this fill after it was paid for; restamp it first: node tools/release/i18n_write_guard.mjs --"
+  },
+  {
+   "product": "ident",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "52468055462",
+   "at": "2026-12-29T06:59:29.902Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 product_cap_reached); 12 locale(s) were not asked: ky la mi mt ny rw sm sn te tg tk ug"
+  },
+  {
+   "product": "ident",
+   "code": "preflight:read-nothing",
+   "ok": false,
+   "run": "52643414976",
+   "at": "2026-12-30T00:11:35.657Z",
+   "line": "REFUSED-BEFORE-SPEND read-nothing: sentrix-desk-src/src/ui holds 3 file(s) and none of them is a pack this fill can read (kind json), so there is nothing to fill"
+  },
+  {
+   "product": "ident",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "52647858622",
+   "at": "2026-12-30T00:42:04.129Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 account_quota); 15 locale(s) were not asked: eu haw ku ky la mi mt ny rw sm sn te tg tk ug"
+  },
+  {
+   "product": "sentrix",
+   "code": "fill:could-not-run",
+   "ok": false,
+   "run": "52744859082",
+   "at": "2026-12-30T11:56:37.965Z",
+   "line": "COULD-NOT-RUN: this run failed and no step named a cause, which is itself the defect - the log is in the artifact"
+  },
+  {
+   "product": "sentrix",
+   "code": "preflight:repeat",
+   "ok": false,
+   "run": "52750888433",
+   "at": "2026-12-30T12:35:14.880Z",
+   "line": "REFUSED-BEFORE-SPEND repeat: sentrix failed 0.6h ago in run 52744859082 with \"fill:could-not-run\" and nothing has succeeded since, so this dispatch would repeat it at the same price; fix the cause, or dispatch again with override_reason saying what changed (nothing was sent; nothing was spent)"
+  },
+  {
+   "product": "sentrix",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "52757821579",
+   "at": "2026-12-30T13:29:52.798Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 account_quota); 95 locale(s) were not asked: am az be bg bn bs ca ceb cs cy da de el eo es et eu fa fi fr fy ga gl gu ha haw he hi hr ht hu hy id ig is it ja ka kk km kn ko ku ky la lb lo lt lv mg mk ml mn mr ms mt my ne nl no ny pa pl ps pt ro ru r"
+  },
+  {
+   "product": "ident",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "52866788847",
+   "at": "2026-12-31T00:08:39.147Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 product_cap_reached); 55 locale(s) were not asked: kn ko ku ky la lb lo lt lv mg mk ml mn mr ms mt my ne nl no ny pa pl ps pt ro ru rw sd si sk sl sm sn so sq sr sv sw ta te tg th tl tr uk ur uz vi xh yi yo zh-CN zh-TW zu"
+  },
+  {
+   "product": "ident",
+   "code": "preflight:record",
+   "ok": false,
+   "run": "52942352698",
+   "at": "2026-12-31T09:47:32.018Z",
+   "line": "REFUSED-BEFORE-SPEND record: 1 cell group(s) were refused with a code that does not clear today - km on 2026-12-31 with product_cap_reached, and 1 of them today (nothing was sent; nothing was spent)"
+  },
+  {
+   "product": "prism",
+   "code": "fill:unnamed",
+   "ok": false,
+   "run": "52964072673",
+   "at": "2026-12-31T12:27:07.653Z",
+   "line": "REFUSED RECORD: prism/desk-src/app/i18n-fill-record.json names commit 1619b4f, which this tree does not have. Not used: this run has no memory and will pay for those cells again, and the record it writes will carry a digest of its own packs."
+  },
+  {
+   "product": "ident",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "53014921336",
+   "at": "2026-12-31T18:18:35.089Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 product_cap_reached); 36 locale(s) were not asked: no ny pa pl ps pt ro ru rw sd si sk sl sm sn so sq sr sv sw ta te tg th tl tr uk ur uz vi xh yi yo zh-CN zh-TW zu"
+  },
+  {
+   "product": "eon",
+   "code": "",
+   "ok": true,
+   "run": "53087953480",
+   "at": "2027-01-01T04:32:32.622Z",
+   "line": "PARTIAL: filled 9 cell(s) across 97 locale(s) reached, 79 batch(es) asked; still owed: si. Re-ask them - the strings were never refused, only the door was busy."
+  },
+  {
+   "product": "eon",
+   "code": "fill:door-refusal",
+   "ok": false,
+   "run": "53141163488",
+   "at": "2027-01-01T12:58:41.134Z",
+   "line": "FAIL: the fill stopped after one refusal (http 429 product_cap_reached); 31 locale(s) were not asked: ro ru rw sd si sk sl sn so sq sr su sv sw ta te tg th tk tr ug uk ur uz vi xh yi yo zh zh-TW zu"
+  },
+  {
+   "product": "forge",
+   "code": "fill:unnamed",
+   "ok": false,
+   "run": "53286544285",
+   "at": "2027-01-02T10:54:04.329Z",
+   "line": "FAIL: the fill exited 1; a skipped locale must not fail the run that filled the others"
+  },
+  {
+   "product": "forge",
+   "code": "fill:unnamed",
+   "ok": false,
+   "run": "53286553205",
+   "at": "2027-01-02T11:00:44.207Z",
+   "line": "FAIL: the fill exited 1; a skipped locale must not fail the run that filled the others"
+  },
+  {
+   "product": "forge",
+   "code": "",
+   "ok": true,
+   "run": "53289242710",
+   "at": "2027-01-02T11:53:26.794Z",
+   "line": "PARTIAL: filled 4 cell(s) across 97 locale(s) reached, 30 batch(es) asked; still owed: da de eo es et fr fy ga gl gu ha haw."
+  },
+  {
+   "product": "cortex",
+   "code": "fill:could-not-run",
+   "ok": false,
+   "run": "53291446646",
+   "at": "2027-01-02T11:54:17.103Z",
+   "line": "COULD-NOT-RUN: this run failed and no step named a cause, which is itself the defect - the log is in the artifact"
+  },
+  {
+   "product": "forge",
+   "code": "",
+   "ok": true,
+   "run": "53293938401",
+   "at": "2027-01-02T12:04:15.563Z",
+   "line": "filled, and the fill printed no PARTIAL line - the per-locale counts are in the cells block and the artifact"
+  },
+  {
+   "product": "redline",
+   "code": "preflight:gate",
+   "ok": false,
+   "run": "53298606938",
+   "at": "2027-01-02T12:40:26.067Z",
+   "line": "REFUSED-BEFORE-SPEND gate: tools/i18n/gate.py measures 3 surfaces (android, desktop, web) and this fill writes one - name it with --surface so the comparison is against the cells this fill can actually write; nothing was compared and nothing was spent (nothing was sent; nothing was spent)"
+  }
+ ],
+ "cells": {
+  "ident": {
+   "eo": {
+    "asked": 14,
+    "filled": 1,
+    "refused": 15,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "sense_mismatch",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "af": {
+    "asked": 17,
+    "filled": 0,
+    "refused": 17,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "am": {
+    "asked": 7,
+    "filled": 0,
+    "refused": 7,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "az": {
+    "asked": 17,
+    "filled": 0,
+    "refused": 17,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "be": {
+    "asked": 8,
+    "filled": 0,
+    "refused": 8,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "bg": {
+    "asked": 12,
+    "filled": 1,
+    "refused": 11,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "bn": {
+    "asked": 10,
+    "filled": 1,
+    "refused": 10,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "bs": {
+    "asked": 41,
+    "filled": 0,
+    "refused": 41,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "ca": {
+    "asked": 15,
+    "filled": 1,
+    "refused": 14,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "ceb": {
+    "asked": 44,
+    "filled": 0,
+    "refused": 45,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "cs": {
+    "asked": 22,
+    "filled": 0,
+    "refused": 22,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "cy": {
+    "asked": 14,
+    "filled": 0,
+    "refused": 14,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "da": {
+    "asked": 31,
+    "filled": 0,
+    "refused": 31,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree",
+     "model_error",
+     "identical"
+    ],
+    "at": "2026-12-31"
+   },
+   "de": {
+    "asked": 15,
+    "filled": 0,
+    "refused": 15,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "el": {
+    "asked": 15,
+    "filled": 0,
+    "refused": 15,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "es": {
+    "asked": 7,
+    "filled": 1,
+    "refused": 6,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "et": {
+    "asked": 13,
+    "filled": 0,
+    "refused": 13,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "eu": {
+    "asked": 11,
+    "filled": 2,
+    "refused": 11,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "sense_mismatch",
+     "identical"
+    ],
+    "at": "2026-12-31"
+   },
+   "fa": {
+    "asked": 10,
+    "filled": 0,
+    "refused": 11,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "fi": {
+    "asked": 19,
+    "filled": 0,
+    "refused": 19,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "fr": {
+    "asked": 13,
+    "filled": 0,
+    "refused": 13,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "fy": {
+    "asked": 56,
+    "filled": 0,
+    "refused": 56,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "ga": {
+    "asked": 13,
+    "filled": 0,
+    "refused": 13,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "too_long",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "gl": {
+    "asked": 15,
+    "filled": 1,
+    "refused": 15,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree",
+     "model_error"
+    ],
+    "at": "2026-12-31"
+   },
+   "gu": {
+    "asked": 8,
+    "filled": 0,
+    "refused": 9,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "ha": {
+    "asked": 19,
+    "filled": 0,
+    "refused": 21,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree",
+     "untranslated_fragment",
+     "identical"
+    ],
+    "at": "2026-12-31"
+   },
+   "haw": {
+    "asked": 20,
+    "filled": 1,
+    "refused": 21,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "sense_mismatch",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "he": {
+    "asked": 13,
+    "filled": 0,
+    "refused": 16,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "hi": {
+    "asked": 6,
+    "filled": 0,
+    "refused": 7,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "hr": {
+    "asked": 13,
+    "filled": 0,
+    "refused": 13,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "ht": {
+    "asked": 21,
+    "filled": 0,
+    "refused": 22,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "hu": {
+    "asked": 24,
+    "filled": 0,
+    "refused": 24,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "hy": {
+    "asked": 14,
+    "filled": 0,
+    "refused": 14,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "id": {
+    "asked": 9,
+    "filled": 0,
+    "refused": 9,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "ig": {
+    "asked": 17,
+    "filled": 0,
+    "refused": 19,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "is": {
+    "asked": 16,
+    "filled": 0,
+    "refused": 16,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical",
+     "readers-disagree",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "it": {
+    "asked": 14,
+    "filled": 1,
+    "refused": 13,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "ja": {
+    "asked": 6,
+    "filled": 0,
+    "refused": 6,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree",
+     "empty"
+    ],
+    "at": "2026-12-31"
+   },
+   "ka": {
+    "asked": 12,
+    "filled": 0,
+    "refused": 12,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "kk": {
+    "asked": 9,
+    "filled": 0,
+    "refused": 9,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "km": {
+    "asked": 8,
+    "filled": 0,
+    "refused": 6,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "product_cap_reached"
+    ],
+    "at": "2026-12-31"
+   },
+   "kn": {
+    "asked": 8,
+    "filled": 0,
+    "refused": 9,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "ko": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 6,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "ku": {
+    "asked": 82,
+    "filled": 4,
+    "refused": 79,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "sense_mismatch",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "ky": {
+    "asked": 30,
+    "filled": 1,
+    "refused": 30,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "back_translation_drift",
+     "sense_mismatch"
+    ],
+    "at": "2026-12-31"
+   },
+   "la": {
+    "asked": 79,
+    "filled": 10,
+    "refused": 72,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "sense_mismatch",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "lb": {
+    "asked": 36,
+    "filled": 0,
+    "refused": 37,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "lo": {
+    "asked": 14,
+    "filled": 0,
+    "refused": 17,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "lt": {
+    "asked": 13,
+    "filled": 0,
+    "refused": 13,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "lv": {
+    "asked": 13,
+    "filled": 0,
+    "refused": 13,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "mg": {
+    "asked": 59,
+    "filled": 0,
+    "refused": 63,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "mk": {
+    "asked": 10,
+    "filled": 1,
+    "refused": 9,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "ml": {
+    "asked": 7,
+    "filled": 0,
+    "refused": 9,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "mn": {
+    "asked": 13,
+    "filled": 0,
+    "refused": 13,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "mr": {
+    "asked": 12,
+    "filled": 0,
+    "refused": 13,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "ms": {
+    "asked": 25,
+    "filled": 0,
+    "refused": 25,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical",
+     "readers-disagree",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "mt": {
+    "asked": 33,
+    "filled": 3,
+    "refused": 32,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "sense_mismatch",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "my": {
+    "asked": 19,
+    "filled": 1,
+    "refused": 19,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment"
+    ],
+    "at": "2026-12-31"
+   },
+   "ne": {
+    "asked": 10,
+    "filled": 0,
+    "refused": 13,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2026-12-31"
+   },
+   "nl": {
+    "asked": 15,
+    "filled": 0,
+    "refused": 14,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "product_cap_reached"
+    ],
+    "at": "2026-12-31"
+   }
+  },
+  "sentrix": {
+   "af": {
+    "asked": 32,
+    "filled": 0,
+    "refused": 32,
+    "code": "account_quota",
+    "codes": [
+     "account_quota",
+     "subrequest_budget"
+    ],
+    "at": "2026-12-30"
+   }
+  },
+  "prism": {
+   "af": {
+    "asked": 45,
+    "filled": 6,
+    "refused": 73,
+    "code": "untranslated_fragment",
+    "codes": [
+     "untranslated_fragment",
+     "no-english-source",
+     "identical",
+     "synonym_list",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "am": {
+    "asked": 18,
+    "filled": 0,
+    "refused": 23,
+    "code": "untranslated_fragment",
+    "codes": [
+     "untranslated_fragment",
+     "no-english-source",
+     "synonym_list",
+     "readers-disagree"
+    ],
+    "at": "2026-12-31"
+   },
+   "ar": {
+    "asked": 6,
+    "filled": 1,
+    "refused": 8,
+    "code": "readers-disagree",
+    "codes": [
+     "readers-disagree",
+     "untranslated_fragment",
+     "no-english-source"
+    ],
+    "at": "2026-12-31"
+   },
+   "az": {
+    "asked": 34,
+    "filled": 3,
+    "refused": 24,
+    "code": "untranslated_fragment",
+    "codes": [
+     "untranslated_fragment",
+     "no-english-source",
+     "identical",
+     "readers-disagree",
+     "product_cap_reached"
+    ],
+    "at": "2026-12-31"
+   }
+  },
+  "eon": {
+   "af": {
+    "asked": 7,
+    "filled": 0,
+    "refused": 8,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "am": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "as": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "az": {
+    "asked": 3,
+    "filled": 0,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "be": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "bg": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "bn": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "bs": {
+    "asked": 8,
+    "filled": 0,
+    "refused": 8,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "ca": {
+    "asked": 8,
+    "filled": 0,
+    "refused": 8,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "cs": {
+    "asked": 9,
+    "filled": 0,
+    "refused": 9,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "cy": {
+    "asked": 6,
+    "filled": 0,
+    "refused": 7,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "da": {
+    "asked": 14,
+    "filled": 0,
+    "refused": 14,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2027-01-01"
+   },
+   "de": {
+    "asked": 14,
+    "filled": 0,
+    "refused": 14,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2027-01-01"
+   },
+   "dv": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "el": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "eo": {
+    "asked": 4,
+    "filled": 1,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "es": {
+    "asked": 8,
+    "filled": 0,
+    "refused": 8,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "et": {
+    "asked": 3,
+    "filled": 0,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "eu": {
+    "asked": 4,
+    "filled": 1,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "fa": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "fi": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "fil": {
+    "asked": 9,
+    "filled": 0,
+    "refused": 11,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "fr": {
+    "asked": 17,
+    "filled": 0,
+    "refused": 17,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "ga": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "gl": {
+    "asked": 7,
+    "filled": 0,
+    "refused": 7,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "gu": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "ha": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 6,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "he": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "hi": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "hr": {
+    "asked": 6,
+    "filled": 0,
+    "refused": 6,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "hu": {
+    "asked": 4,
+    "filled": 0,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2027-01-01"
+   },
+   "hy": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "id": {
+    "asked": 6,
+    "filled": 0,
+    "refused": 6,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "ig": {
+    "asked": 3,
+    "filled": 0,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "is": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "it": {
+    "asked": 12,
+    "filled": 0,
+    "refused": 12,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2027-01-01"
+   },
+   "ja": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "jv": {
+    "asked": 9,
+    "filled": 0,
+    "refused": 10,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "ka": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "kk": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "km": {
+    "asked": 2,
+    "filled": 1,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "kn": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "ko": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "ku": {
+    "asked": 6,
+    "filled": 1,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "ky": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "la": {
+    "asked": 12,
+    "filled": 1,
+    "refused": 11,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "lb": {
+    "asked": 12,
+    "filled": 0,
+    "refused": 13,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "lo": {
+    "asked": 3,
+    "filled": 0,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "lt": {
+    "asked": 4,
+    "filled": 0,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "lv": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "mg": {
+    "asked": 6,
+    "filled": 0,
+    "refused": 7,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "mk": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "ml": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "mn": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "mr": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "ms": {
+    "asked": 7,
+    "filled": 0,
+    "refused": 7,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "mt": {
+    "asked": 4,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "my": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "ne": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "nl": {
+    "asked": 14,
+    "filled": 0,
+    "refused": 14,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2027-01-01"
+   },
+   "no": {
+    "asked": 11,
+    "filled": 0,
+    "refused": 11,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "pa": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "pl": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "ps": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "pt": {
+    "asked": 8,
+    "filled": 0,
+    "refused": 7,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "product_cap_reached"
+    ],
+    "at": "2027-01-01"
+   },
+   "ro": {
+    "asked": 7,
+    "filled": 0,
+    "refused": 7,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "ru": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "rw": {
+    "asked": 5,
+    "filled": 1,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "sd": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "si": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "rate_limited"
+    ],
+    "at": "2027-01-01"
+   },
+   "sk": {
+    "asked": 7,
+    "filled": 0,
+    "refused": 7,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "sl": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "sn": {
+    "asked": 10,
+    "filled": 2,
+    "refused": 8,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "so": {
+    "asked": 3,
+    "filled": 0,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "sq": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-01"
+   },
+   "sr": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "su": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 6,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-01"
+   },
+   "ar": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "sv": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "sw": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "ta": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "te": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "tg": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "th": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "tk": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "tr": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "ug": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "uk": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "ur": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "uz": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "vi": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "xh": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "yi": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "yo": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "zh": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "zh-TW": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   },
+   "zu": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-01"
+   }
+  },
+  "forge": {
+   "af": {
+    "asked": 7,
+    "filled": 0,
+    "refused": 7,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2027-01-02"
+   },
+   "am": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ar": {
+    "asked": 9,
+    "filled": 3,
+    "refused": 7,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical",
+     "untranslated_fragment"
+    ],
+    "at": "2027-01-02"
+   },
+   "az": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "be": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "bg": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "bn": {
+    "asked": 5,
+    "filled": 1,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "untranslated_fragment",
+     "identical"
+    ],
+    "at": "2027-01-02"
+   },
+   "bs": {
+    "asked": 7,
+    "filled": 0,
+    "refused": 7,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2027-01-02"
+   },
+   "ca": {
+    "asked": 13,
+    "filled": 0,
+    "refused": 13,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ceb": {
+    "asked": 11,
+    "filled": 0,
+    "refused": 13,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "cs": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "cy": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "da": {
+    "asked": 11,
+    "filled": 0,
+    "refused": 11,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-02"
+   },
+   "de": {
+    "asked": 11,
+    "filled": 0,
+    "refused": 11,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "el": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "eo": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "es": {
+    "asked": 3,
+    "filled": 0,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "et": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "eu": {
+    "asked": 4,
+    "filled": 0,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "fa": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "fi": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "fr": {
+    "asked": 11,
+    "filled": 0,
+    "refused": 11,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "fy": {
+    "asked": 59,
+    "filled": 5,
+    "refused": 55,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "synonym_list",
+     "readers-disagree"
+    ],
+    "at": "2027-01-02"
+   },
+   "ga": {
+    "asked": 3,
+    "filled": 0,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "gl": {
+    "asked": 8,
+    "filled": 0,
+    "refused": 8,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "gu": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ha": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "haw": {
+    "asked": 4,
+    "filled": 0,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "he": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "hi": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "hr": {
+    "asked": 4,
+    "filled": 0,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2027-01-02"
+   },
+   "ht": {
+    "asked": 7,
+    "filled": 0,
+    "refused": 7,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "hu": {
+    "asked": 4,
+    "filled": 0,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "hy": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "id": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ig": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "is": {
+    "asked": 3,
+    "filled": 0,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "it": {
+    "asked": 4,
+    "filled": 0,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ja": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ka": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "kk": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "km": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "kn": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ko": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ku": {
+    "asked": 56,
+    "filled": 10,
+    "refused": 50,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "synonym_list",
+     "sense_mismatch",
+     "back_translation_drift"
+    ],
+    "at": "2027-01-02"
+   },
+   "ky": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "la": {
+    "asked": 5,
+    "filled": 1,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "lb": {
+    "asked": 13,
+    "filled": 0,
+    "refused": 14,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "lo": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "lt": {
+    "asked": 4,
+    "filled": 0,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "lv": {
+    "asked": 3,
+    "filled": 0,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "mg": {
+    "asked": 9,
+    "filled": 0,
+    "refused": 9,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2027-01-02"
+   },
+   "mk": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ml": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "mn": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "mr": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ms": {
+    "asked": 6,
+    "filled": 0,
+    "refused": 6,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "mt": {
+    "asked": 10,
+    "filled": 0,
+    "refused": 10,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "sense_mismatch"
+    ],
+    "at": "2027-01-02"
+   },
+   "my": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ne": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "nl": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "no": {
+    "asked": 9,
+    "filled": 0,
+    "refused": 9,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "identical"
+    ],
+    "at": "2027-01-02"
+   },
+   "ny": {
+    "asked": 6,
+    "filled": 0,
+    "refused": 6,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "pa": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-02"
+   },
+   "pl": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ps": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "pt": {
+    "asked": 6,
+    "filled": 0,
+    "refused": 6,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ro": {
+    "asked": 12,
+    "filled": 0,
+    "refused": 12,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ru": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "rw": {
+    "asked": 4,
+    "filled": 1,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "sd": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "si": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "sk": {
+    "asked": 4,
+    "filled": 0,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "sl": {
+    "asked": 4,
+    "filled": 0,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "sm": {
+    "asked": 5,
+    "filled": 2,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "sn": {
+    "asked": 3,
+    "filled": 0,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "so": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source",
+     "readers-disagree"
+    ],
+    "at": "2027-01-02"
+   },
+   "sq": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "sr": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-02"
+   },
+   "sv": {
+    "asked": 6,
+    "filled": 0,
+    "refused": 6,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "sw": {
+    "asked": 3,
+    "filled": 0,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ta": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "te": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "tg": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "th": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-02"
+   },
+   "tl": {
+    "asked": 14,
+    "filled": 1,
+    "refused": 13,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "tr": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "uk": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "ur": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-02"
+   },
+   "uz": {
+    "asked": 5,
+    "filled": 0,
+    "refused": 5,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "vi": {
+    "asked": 2,
+    "filled": 0,
+    "refused": 2,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "xh": {
+    "asked": 3,
+    "filled": 0,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "yi": {
+    "asked": 0,
+    "filled": 0,
+    "refused": 0,
+    "codes": [],
+    "at": "2027-01-02"
+   },
+   "yo": {
+    "asked": 4,
+    "filled": 0,
+    "refused": 4,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "zh-CN": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "zh-TW": {
+    "asked": 1,
+    "filled": 0,
+    "refused": 1,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   },
+   "zu": {
+    "asked": 3,
+    "filled": 0,
+    "refused": 3,
+    "code": "no-english-source",
+    "codes": [
+     "no-english-source"
+    ],
+    "at": "2027-01-02"
+   }
+  },
+  "cortex": {},
+  "redline": {}
+ }
+}
