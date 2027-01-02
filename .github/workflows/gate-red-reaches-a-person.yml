@@ -438,3 +438,27 @@ jobs:
               exit 1
               ;;
           esac
+
+      # WHO ACTS ON THIS RED, AND THE RECEIPT FAILS WHEN NOBODY DOES.
+      # Three times on 2027-01-02 a gate was loud, correct and unread: the publish-gate suite printed three FAILs on
+      # every push for six days, the expression-cap lint named the file and the character count and its red sat in a
+      # hygiene run nobody opened, and a deploy printed its own skip and looked finished. Volume was never the problem;
+      # nothing in the loop required a person to have seen the number. So the failure moves here, to the reporter,
+      # where it cannot be ignored by ignoring the red it reports.
+      - name: Every red this receipt names has an owner
+        if: always() && (inputs.conclusion == 'failure' || inputs.conclusion == 'cancelled')
+        run: |
+          set -u
+          # AN INABILITY TO MEASURE IS NOT AN UNOWNED RED. A runner without python3, or a run whose jobs cannot be
+          # read, says so and exits 3 - it never reports "every red has an owner" on the strength of having looked
+          # at nothing.
+          command -v python3 >/dev/null 2>&1 || { echo "COULD-NOT-RUN: no python3 on this runner, so no owner was resolved and this step proves nothing"; exit 3; }
+          NAMES=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --paginate \
+            --jq '.jobs[] | select(.conclusion == "failure") | .name' 2>/dev/null) \
+            || { echo "COULD-NOT-RUN: the jobs of run $RUN could not be read, so who acts on this red was not measured"; exit 3; }
+          if [ -z "$NAMES" ]; then
+            echo "COULD-NOT-RUN: run $RUN reports no failed job, so there is no red to own here. That is a fact about the receipt, not a pass."
+            exit 3
+          fi
+          mapfile -t JOBS <<< "$NAMES"
+          python3 tools/ci/red-owners.py "${JOBS[@]}"
