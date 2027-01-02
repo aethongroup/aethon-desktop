@@ -1,0 +1,75 @@
+name: Every test in tools/release runs, and the runner can be seen to fail
+# A SUITE NOBODY RUNS IS A COMMENT. Measured twice in one night: chain-callable.test.sh (written to prove the four
+# desk legs were still callable) was referenced by no workflow and reported OK on four files GitHub refused to run,
+# and route-freshness.py's 65 self-test cases - which would have caught a generator clock reading a run's overall
+# conclusion instead of the document's stamp - were a hand run only. Both were correct and neither was asked.
+#
+# So this does not name suites. It finds every *.test.sh under tools/release and runs it, and a test added tomorrow
+# is wired the moment it lands. The list is the directory, which cannot go stale.
+#
+# THREE THINGS IT REFUSES, because each is a way coverage disappears while the run stays green:
+#   - finding no tests at all, so a renamed directory or a changed suffix cannot silently switch everything off;
+#   - a test that does not finish inside its ceiling, because a hung suite and a passing one look the same;
+#   - and, before any of that is trusted, a PLANTED failing test: the runner is pointed at a copy with a test that
+#     always fails, and the run goes red only if that is reported as a failure and named. A runner that has never
+#     been seen to fail is a runner nobody can trust - the same reason the device gate and the explainer now plant
+#     their own failures.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/release/**'
+      - '.github/workflows/tools-release-tests.yml'
+  pull_request:
+    paths:
+      - 'tools/release/**'
+      - '.github/workflows/tools-release-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    name: Discovered, run, and the runner seen failing
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The runner refuses an empty directory and a planted failure, before it judges the tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          T=$(mktemp -d)
+          # (a) nothing to discover is a failure, not a pass
+          mkdir -p "$T/empty"
+          if bash tools/release/run-all-tests.sh "$T/empty" > "$T/empty.txt" 2>&1; then
+            echo "FAIL: the runner passed a directory with no tests in it, so a renamed directory would switch every suite off and report success"
+            cat "$T/empty.txt"; exit 1
+          fi
+          grep -q "no \*.test.sh" "$T/empty.txt" || { echo "FAIL: it refused the empty directory but did not say why"; cat "$T/empty.txt"; exit 1; }
+          echo "ok: an empty directory is refused, by name"
+          # (b) a planted failing test must be reported as a failure and named
+          cp -a tools/release "$T/release"
+          printf '#!/usr/bin/env bash\necho "planted: this test always fails"\nexit 1\n' > "$T/release/zz-planted.test.sh"
+          chmod +x "$T/release/zz-planted.test.sh"
+          if bash tools/release/run-all-tests.sh "$T/release" > "$T/planted.txt" 2>&1; then
+            echo "FAIL: the runner passed a suite containing a test that always fails, so a red suite would read as green"
+            tail -30 "$T/planted.txt"; exit 1
+          fi
+          grep -q "FAIL zz-planted.test.sh" "$T/planted.txt" || { echo "FAIL: it went red but did not name the planted test"; tail -30 "$T/planted.txt"; exit 1; }
+          grep -q "planted: this test always fails" "$T/planted.txt" || { echo "FAIL: it named the planted test but dropped its output, so a real failure would arrive with no sentence"; tail -30 "$T/planted.txt"; exit 1; }
+          echo "ok: a planted failing test is reported as a failure, named, with its own words"
+
+      - name: Every test under tools/release, discovered and run
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/release/run-all-tests.sh tools/release | tee /tmp/ran.txt
+          # THE SUMMARY IS CHECKED, NOT JUST THE EXIT CODE. A runner whose summary line went missing would still
+          # exit 0 with every test green, and the run would say nothing about what it ran.
+          grep -q "^SUMMARY: " /tmp/ran.txt || { echo "FAIL: the runner printed no summary line, so what it ran is not known"; exit 1; }
+          grep -q "^RAN: " /tmp/ran.txt || { echo "FAIL: the runner did not name the tests it ran, so a green run cannot say which"; exit 1; }
+          echo "the summary and the names are both in the output above"
