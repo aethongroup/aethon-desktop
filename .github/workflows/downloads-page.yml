@@ -4844,8 +4844,16 @@ jobs:
               # deploy.sh banner. Measured 2026-12-30, run 52818643140: the annotation spent its three
               # lines on "== deploy.sh started ... ==" and never reached the sentence that named the
               # condition, which the run 52815267777 block had carried correctly because it was short.
-              nearest3=$(printf '%s\n' "$named" | tail -3 | tr '\n' ' ')
-              echo "::error::site gate, the lines above its verdict: ${nearest3}"
+              # TWELVE, NOT THREE, BECAUSE A GATE'S EVIDENCE IS NOT ALWAYS ITS LAST THREE LINES.
+              # Measured 2027-01-01, run 53162546551: the look-digest guard prints its table of
+              # differing paths, then a two-line explanation, then its verdict - so the three lines
+              # nearest the verdict were the explanation and one fragment of a table row, and the
+              # paths, which are the whole finding, sat above them. Three was right for the prism
+              # refusal the day before, where the build-vs-HEAD line was immediately above the
+              # verdict. Twelve reaches the table in both shapes and is still a sentence, not a wall;
+              # the forty-line window stays in the step summary for anything longer.
+              nearest12=$(printf '%s\n' "$named" | tail -12 | tr '\n' '|' | sed 's/|/ | /g; s/ | $//')
+              echo "::error::site gate, the lines above its verdict: ${nearest12}"
             else
               { echo; echo "### What the site gate saw"; echo; echo "COULD-NOT-NAME: the deploy log carries a verdict line and no non-blank lines above it, so what the gate compared is not in the log this step holds. The log is kept as this job's artifact."; } >> "$GITHUB_STEP_SUMMARY"
               echo "::warning::site gate: the deploy log carries a verdict and no lines above it, so the run does not name what it compared - the artifact holds the log."
