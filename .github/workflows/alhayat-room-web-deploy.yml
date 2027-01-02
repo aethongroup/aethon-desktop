@@ -19,8 +19,27 @@ on:
   # and its cause was that the page was not in the package at all.
   push:
     branches: [main]
+    # ARRIVAL, NOT CANCELLATION. Measured 2027-01-02: thirteen runs of this workflow queued at once on a queue 108
+    # deep, every one of them waiting for a runner to ask a question the tree had already answered. The trigger had
+    # no paths filter at all, so every push to main started a run whatever it touched.
+    #
+    # Both narrowings this file has already tried are still wrong, and this list is neither of them:
+    #   - `alhayat-room/**` alone meant a change to a check, or to this file, started nothing - measured 2026-12-29,
+    #     the commit that added the notes-store check never ran it.
+    #   - `tools/**` meant 250 runs in 14.6 hours, every one making a throwaway account on the live Worker.
+    # So the list names what this workflow OPENS: the payload trees, this file, and the three tool directories whose
+    # checks it runs. tools/release/gate-trigger-coverage.mjs is the guard against drift - it fails when a workflow
+    # with a paths filter opens a directory the filter does not cover - so a future edit that reaches into a new
+    # directory is caught by a check rather than by a queue nobody is watching.
+    paths:
+      - 'alhayat-room/**'
+      - 'alhayat-room-android-src/**'
+      - '.github/workflows/alhayat-room-web-deploy.yml'
+      - 'tools/ci/**'
+      - 'tools/release/**'
+      - 'tools/tests/**'
 
-    # THE TRIGGER IS BROAD AND A JOB DECIDES. It used to be paths: alhayat-room/** and nothing else, which
+    # THE TRIGGER WAS BROAD AND A JOB DECIDED, AND THE JOB STILL DECIDES. It used to be paths: alhayat-room/** and nothing else, which
     # meant a change to a check - or to this file - started nothing, so the check could not be made to say
     # anything different. Measured 2026-12-29: the commit that added the notes-store check never ran it.
     # Widening it back to tools/** is the other measured failure - this workflow ran 250 times in 14.6 hours
