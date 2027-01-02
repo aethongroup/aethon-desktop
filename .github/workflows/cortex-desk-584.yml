@@ -1020,6 +1020,12 @@ jobs:
 
 
       - name: The unblock a person runs, beside the installer it is about
+        # A PROVING RUN HAS NO TAG TO PUT THEM ON. This step attaches files to cortex-desktop-v<version>, and on a
+        # publish=false run that tag does not exist: measured 2027-01-02, the windows proving press 53288438678
+        # finished its build and evidence jobs green and then failed here with exit 1, which reads as a broken leg.
+        # The attach step beside it is already guarded; this one was not. A proving run must be able to be green, or
+        # nobody can tell a proving run that worked from one that did not.
+        if: inputs.publish == 'true'
         # UNSIGNED IS THE REASON THIS EXISTS, AND IT IS A STOPGAP. Every installer this fleet publishes is
         # unsigned, so the first thing a person meets is the operating system refusing the file they just
         # downloaded. The files are what get them past it; a paragraph on a page is not an unblock, because the
