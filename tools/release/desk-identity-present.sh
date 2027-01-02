@@ -8,7 +8,11 @@
 # build-identity-<container>.json, and names every family that publishes desktop releases with no row in the tsv
 # as UNWATCHED.
 #
-#   bash tools/release/desk-identity-present.sh [--repo owner/name] [--tags-file FILE] [--releases-file FILE] [--selftest]
+#   bash tools/release/desk-identity-present.sh [--repo owner/name] [--tags-file FILE] [--releases-file FILE] [--selftest|--self-test]
+#
+#   The self-test flag is spelled BOTH ways on purpose. 373 scripts under tools/release take --self-test and a smaller
+#   set, this one included, took --selftest; on 2027-01-02 the wrong guess answered "COULD-NOT-RUN: unknown argument
+#   --self-test", which reads as a missing test rather than a wrong flag. One matcher, two spellings, same usage line.
 #
 #   0  every watched family's newest release carries the document, and every publishing family is watched
 #   1  a release carries no document, or a publishing family is unwatched
@@ -28,7 +32,7 @@ while [ "$#" -gt 0 ]; do
     --repo) REPO=${2:-}; shift 2 ;;
     --tags-file) TAGS_FILE=${2:-}; shift 2 ;;
     --releases-file) RELEASES_FILE=${2:-}; shift 2 ;;
-    --selftest) SELFTEST=yes; shift ;;
+    --selftest|--self-test) SELFTEST=yes; shift ;;
     *) echo "COULD-NOT-RUN: unknown argument $1"; exit 3 ;;
   esac
 done
