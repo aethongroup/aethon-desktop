@@ -25,13 +25,24 @@ const argv = process.argv.slice(2);
 const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
 const has = (n) => argv.includes('--' + n);
 
-const FIELDS = ['build', 'buildDigest', 'stamp', 'id', 'pageStamp', 'version'];
+/* pageStamp IS NOT A SERVED BUILD ID. Measured 2027-01-02 on alhayat-789.pages.dev: that host answers
+ * /version.json with its ANDROID updater's document - versionCode, versionName, apk, sha256, size, pageStamp -
+ * and its web stamp lives in the page's own <meta name="build">. pageStamp there records the page the APK was
+ * wrapped from, so reading it as "what build is the deployment serving" answers 2.7.14 for a page that says
+ * alhayat-web-2.7.15, and this tool then fails a comparison the deployment never failed. The repository already
+ * documents the trap in gate-common/release-notes.sh: "Asking that file for a desktop build stamp is asking the
+ * wrong surface."
+ * So the page answers first for a host like that, and pageStamp is kept only as a last resort, after the page has
+ * been read and had nothing to say - with its provenance named, so a caller can see it came from the updater
+ * document rather than from the page. */
+const FIELDS = ['build', 'buildDigest', 'stamp', 'id', 'version'];
+const LAST_RESORT_FIELDS = ['pageStamp'];
 
-export function idFromVersionJson(text) {
+export function idFromVersionJson(text, { lastResort = false } = {}) {
   let d;
   try { d = JSON.parse(text); } catch { return null; }
   if (!d || typeof d !== 'object') return null;
-  for (const f of FIELDS) {
+  for (const f of (lastResort ? LAST_RESORT_FIELDS : FIELDS)) {
     const v = d[f];
     if (typeof v === 'string' && v.trim()) return { id: v.trim(), from: 'version.json:' + f };
   }
@@ -59,8 +70,11 @@ export async function servedId(url, { read = fetchText, bust = false } = {}) {
   const base = url.replace(/\/+$/, '');
   const vj = await read(base + '/version.json', { bust });
   if (vj) { const got = idFromVersionJson(vj); if (got) return got; }
+  /* THE PAGE ANSWERS BEFORE THE UPDATER DOCUMENT'S pageStamp DOES: the page is the web surface, and pageStamp is
+     the page an APK was wrapped from. */
   const page = await read(base + '/', { bust });
   if (page) { const got = idFromHtml(page); if (got) return got; }
+  if (vj) { const got = idFromVersionJson(vj, { lastResort: true }); if (got) return got; }
   return null;
 }
 
@@ -116,6 +130,15 @@ async function selftest() {
     want(idFromHtml(readFileSync(join(dir, 'p.html'), 'utf8')).id === 'v82ad551', 'meta build is read when there is no version.json');
     writeFileSync(join(dir, 'p2.html'), '<meta content="v1f057f8" name="build">');
     want(idFromHtml(readFileSync(join(dir, 'p2.html'), 'utf8')).id === 'v1f057f8', 'meta build is read when content comes first');
+    /* THE ALHAYAT-789 SHAPE, measured 2027-01-02: an updater document whose only id field is pageStamp, and a page
+       that states its own build. The page must answer, and pageStamp must not be mistaken for it. */
+    const updater = JSON.stringify({ versionCode: 20714, versionName: '2.7.14', pageStamp: '2.7.14' });
+    want(idFromVersionJson(updater) === null, 'an updater document whose only id field is pageStamp yields no served build id');
+    want(idFromVersionJson(updater, { lastResort: true }).id === '2.7.14', 'and pageStamp is still readable as a last resort, named as such');
+    const alhayatPage = '<meta name="build" content="alhayat-web-2.7.15">';
+    const servedFrom = await servedId('https://alhayat.example', { read: async (u) => (u.includes('version.json') ? updater : alhayatPage) });
+    want(servedFrom && servedFrom.id === 'alhayat-web-2.7.15' && servedFrom.from === 'meta build', 'the page answers for a host whose version.json is another surface\'s document, not the updater\'s pageStamp');
+
     writeFileSync(join(dir, 'bare.html'), '<meta name="build">');
     want(idFromHtml(readFileSync(join(dir, 'bare.html'), 'utf8')) === null, 'a meta tag with no content is not an id');
     want(idFromVersionJson('not json') === null, 'a body that is not JSON is not an id');
