@@ -87,6 +87,20 @@ on:
   # keeping a second copy of these steps that would drift.
   workflow_call:
 
+# THE PUSH HALF SUPERSEDES ITSELF; THE SWEEP DOES NOT. Measured 2027-01-02: 35 runs of this workflow queued at once,
+# each waiting for a runner while the tree it would check had already moved on, and this workflow was the largest
+# single contributor to a queue 108 deep. A push run checks a tree that a later push has replaced, so the newer one
+# supersedes it - the same reasoning this file already applies inside its own jobs.
+#
+# The group is keyed on the EVENT as well as the ref, because the other two triggers are a different animal. A
+# scheduled run and the hourly workflow_call sweep carry every whole-tree gate and MUST finish; sharing a group with
+# push runs would put them behind one, and a group with cancel-in-progress on would kill them. They keep their own
+# group and never cancel, which is what the paragraph above the jobs says and what the per-job groups below already
+# assume.
+concurrency:
+  group: hygiene-checks-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 permissions:
   contents: read
 
