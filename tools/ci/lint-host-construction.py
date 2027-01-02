@@ -36,8 +36,6 @@ SKIP_DIRS = {"node_modules", "__pycache__", ".git"}
 # A file may build a host by hand when it says why. The list is printed on every run, and every entry is
 # checked on every run: an entry whose file no longer builds a host is a FAIL, so the list can only shrink.
 ALLOWED = {
-    ".github/workflows/almahdy-gate-store.yml":
-        "checked 2027-01-01: the two POST probes build https://$PROJECT.pages.dev/api/fresh and /api/login, and PROJECT is the literal almahdy-store-gate set on the deploy line of that same step (line 278), not a dispatch input; the two later reads in the file name https://almahdy-store-gate.pages.dev in full. The address is the project this step deploys, so the construction is the subject of the read; it retires when those probes take the host from tools/release/product-hosts.json like deploy-prism.sh does.",
     ".github/workflows/console-versions.yml":
         "the console lane: a preview worker host is <id>-<script>.<sub>.workers.dev, which a static table cannot "
         "carry because the first two parts are the deployment",

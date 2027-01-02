@@ -38,6 +38,15 @@ jobs:
     timeout-minutes: 30
     env:
       PROJECT: almahdy-store-gate
+      # THE ADDRESS IS WRITTEN DOWN, NOT BUILT FROM THE PROJECT'S NAME. The two POST probes below called
+      # https://$PROJECT.pages.dev/api/fresh and /api/login, a host that exists in no file here; the two reads
+      # further down already named https://almahdy-store-gate.pages.dev in full, so the same file held the same
+      # address twice in two different shapes. The host-construction lint carried this file as an exception with a
+      # reason instead of a fix; that entry is gone and the address is this one line. It is written here rather
+      # than read from tools/release/product-hosts.json because product-hosts.json's own note records a
+      # workflow's env as a committed place for a host (datum-hub's two live there), and this lane reads nothing
+      # else from this repository at that point in the step.
+      STORE_URL: https://almahdy-store-gate.pages.dev
       # THE GATE STORE LIVES IN THE ACCOUNT WE CAN ACTUALLY WRITE TO. It was 958e5017 - his personal-Gmail
       # Cloudflare account, which no saved session reaches and no token of ours can write KV in - so the
       # snapshot-cache check's third arm (the poison write) answered HTTP 401 and arms 3, 4 and 5 were
@@ -315,7 +324,7 @@ jobs:
           # /api/fresh refuses unless the store is wiped, which is exactly the state a new project is in
           # and exactly why this store is safe to seed: there is nothing in it to lose.
           body=$(python3 -c 'import json,os; print(json.dumps({"name":os.environ["NAME"],"pin":os.environ["PIN"]}))')
-          code=$(curl -sS -o /tmp/f.json -w '%{http_code}' -X POST "https://$PROJECT.pages.dev/api/fresh" -H 'Content-Type: application/json' -d "$body")
+          code=$(curl -sS -o /tmp/f.json -w '%{http_code}' -X POST "$STORE_URL/api/fresh" -H 'Content-Type: application/json' -d "$body")
           case "$code" in
             200) echo "the gate store now has its owner '$NAME'; the PIN was not printed and is not in this log" ;;
             409)
@@ -324,7 +333,7 @@ jobs:
               # is not "is it wiped" but "can the account the gate signs in as sign in". One attempt, and
               # it is the same call the mode proof makes.
               login=$(python3 -c 'import json,os; print(json.dumps({"name":os.environ["NAME"],"pin":os.environ["PIN"]}))')
-              lcode=$(curl -sS -o /tmp/l.json -w '%{http_code}' -X POST "https://$PROJECT.pages.dev/api/login" \
+              lcode=$(curl -sS -o /tmp/l.json -w '%{http_code}' -X POST "$STORE_URL/api/login" \
                 -H 'Content-Type: application/json' -d "$login")
               tok=$(python3 -c 'import json;print(json.load(open("/tmp/l.json")).get("token",""))' 2>/dev/null || true)
               if [ "$lcode" = "200" ] && [ -n "$tok" ]; then
