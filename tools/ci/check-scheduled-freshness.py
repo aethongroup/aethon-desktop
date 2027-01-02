@@ -212,10 +212,34 @@ def verdict(workflow, cron, runs, now, owner='', created=None):
         return 3, (f"COULD-NOT-RUN: the newest verdict on {workflow} carries createdAt "
                    f"{newest.get('createdAt')!r}, which is not a time, so its age was not measured")
     age = (now - at).total_seconds() / 3600.0
+    # TWO THRESHOLDS, BECAUSE LATENESS AND SILENCE ARE DIFFERENT QUESTIONS. Measured 2027-01-02: every scheduled
+    # workflow in this repository lands hours late - two daily crons about 7.5 hours late every day, and a
+    # five-minute cron that fired 15 times in five days. A check that reds on lateness is red permanently, and a
+    # permanently red alarm is one nobody reads. So:
+    #   1440 minutes PAST THE FIRE THAT WAS DUE - the cadence plus 24 hours - is a scheduler that has STOPPED, and
+    #     it is the finding. The 1440 is measured from when the fire was due rather than from the run that landed,
+    #     because a daily cron in this repository lands about 7.5 hours late: a flat 24h would call that stopped
+    #     half an hour before it fired, which is the false alarm this whole change exists to remove;
+    #   a run of missed fires below that is printed as a WARN and carried as a pass, because it is a fact about
+    #     GitHub's scheduler rather than about this tree - the run that arrives late still ran.
+    try:
+        expected = [f for f in fires(cron, at) if f <= now]
+        missed = max(0, len(expected) - 1)
+    except (ValueError, TypeError):
+        missed = 0
+    if age >= interval + 24.0:
+        return 1, (f"FAIL: {workflow}{who} is scheduled every {interval:g}h ({cron}) and its newest verdict is "
+                   f"{age:.1f}h old ({newest.get('createdAt')}), past the {interval + 24.0:g}h this check calls stopped - "
+                   f"{missed} fire(s) should have happened and did not. This is a scheduler that has stopped "
+                   f"rather than one that is late.{note}")
     if age > allowed:
         return 1, (f"FAIL: {workflow}{who} is scheduled every {interval:g}h ({cron}) and its newest verdict is "
                    f"{age:.1f}h old ({newest.get('createdAt')}), past the {allowed:g}h this allows. A scheduled "
                    f"workflow that stops running is silent unless something asks - that is this check.{note}")
+    if missed >= 3:
+        return 0, (f"WARN: {workflow}{who} is {age:.1f}h into its {interval:g}h cadence with {missed} fire(s) "
+                   f"missing - late, not dead: the scheduled trigger in this repository lands hours late, and a "
+                   f"run that arrives late still ran. Nothing is claimed about it beyond that.{note}")
     if newest.get('conclusion') != 'success':
         return 1, (f"FAIL: the newest verdict on {workflow}{who} is {newest.get('conclusion')!r} {age:.1f}h ago "
                    f"({newest.get('url') or newest.get('databaseId') or 'no url'}), and the schedule gives it "
@@ -316,6 +340,17 @@ def self_test():
         ('a cron that cannot be read', 'not a cron', [run(1)], 3, 'COULD-NOT-RUN'),
         ('a run whose createdAt is not a time', '17 4 * * *', [{'createdAt': 'yesterday', 'conclusion': 'success'}], 3, 'COULD-NOT-RUN'),
         ('an alarm exactly at the edge of its allowance', '17 4 * * *', [run(35)], 0, 'PASS'),
+        # THE PAIR THAT DECIDES WHETHER THIS CHECK MEASURES LATENESS OR SILENCE. Same input shape - a cron and
+        # an age - and opposite answers: a five-minute cron three hours stale has missed dozens of fires and is
+        # late, which is normal here; a daily cron 25 hours stale has stopped, which is the finding.
+        ('a five-minute alarm three hours stale is late, not stopped', '*/5 * * * *', [run(3)], 0, 'WARN'),
+        ('a daily alarm two days stale has stopped', '17 11 * * *', [run(50)], 1, 'stopped rather than one that is late'),
+        ('a daily alarm 7.5 hours late - the measured lag - is not stopped', '17 11 * * *', [run(7.5)], 0, 'PASS'),
+        # THE CASE THE MEASURED LAG ACTUALLY PRODUCES: ai-day-total fires at 11:17Z and lands around 18:40Z, so at
+        # 18:00 the newest verdict is 24.5 hours old and the fire is due in forty minutes. A flat 24h would call
+        # that stopped; the cadence plus a day does not, and that is the difference between measuring silence and
+        # measuring a scheduler that is known to be late.
+        ('a daily alarm 24.5 hours stale, forty minutes before its late fire', '17 11 * * *', [run(24.5)], 0, 'PASS'),
         ('a finding names the lane that owns the workflow', '17 4 * * *', [run(96)], 1, '(owner: the datum lane)'),
     ]
     bad = 0
