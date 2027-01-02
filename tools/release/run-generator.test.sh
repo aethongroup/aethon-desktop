@@ -33,7 +33,30 @@ ok "$code" 1 "exit 1"; case "$out" in *"FAIL: the generator"*) ok yes yes "names
 echo "a generator that succeeds and writes nothing is COULD-NOT-RUN with the reason"
 rm -f "$tmp/web/public/version.json"; plant "true"
 out=$(bash "$SCRIPT" --product x --root "$tmp" --tree web 2>&1); code=$?
-ok "$code" 3 "exit 3"; case "$out" in *"still absent"*) ok yes yes "says the generator wrote nothing" ;; *) ok no yes "says the generator wrote nothing" ;; esac
+ok "$code" 3 "exit 3"; case "$out" in *"neither"*"exists"*) ok yes yes "says the generator wrote nothing, naming both places it looked" ;; *) ok no yes "says the generator wrote nothing, naming both places it looked" ;; esac
+
+echo "THE CALL THE WORKFLOW ACTUALLY MAKES: --tree is the SERVED directory, because that is what the pack reads"
+# release-payload.yml passes --tree "$WEBDIR", and WEBDIR is products.json's web.dir - cortex/site-src/public.
+# This script used to append the served subtree name to that again and look for public/public/version.json, so
+# every CORTEX payload refused after a build that had written the file. The fixture missed it because it only
+# ever called the script with the site directory.
+mkdir -p "$tmp/served"; rm -f "$tmp/web/public/version.json"
+plant "printf '{\"build\":\"vabc\"}' > served/version.json"
+out=$(bash "$SCRIPT" --product x --root "$tmp" --tree served 2>&1); code=$?
+ok "$code" 0 "exit 0 when the carrier sits directly in the tree the caller named"
+case "$out" in *"served/version.json is present"*) ok yes yes "names the file it found" ;; *) ok no yes "names the file it found" ;; esac
+echo "-- planted fault: the served-directory candidate removed, so only the site-directory shape is looked for"
+cp "$SCRIPT" "$tmp/good.sh"
+python3 - "$SCRIPT" <<'PLANT'
+import sys
+p = sys.argv[1]; s = open(p).read()
+old = '  for cand in "$ROOT/$TREE/version.json" "$ROOT/$TREE/$SUBTREE/version.json"; do'
+assert old in s, "the candidate loop this fault plants on has moved"
+open(p, 'w').write(s.replace(old, '  for cand in "$ROOT/$TREE/$SUBTREE/version.json"; do'))
+PLANT
+out=$(bash "$SCRIPT" --product x --root "$tmp" --tree served 2>&1); code=$?
+ok "$code" 3 "the served-directory call goes red without that candidate"
+cp "$tmp/good.sh" "$SCRIPT"; chmod +x "$SCRIPT"
 
 echo; echo "run-generator: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

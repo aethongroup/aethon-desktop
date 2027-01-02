@@ -50,9 +50,36 @@ fi
 
 # THE CARRIER THE GENERATOR EXISTS FOR. A generator that succeeds and writes nothing leaves the next step to
 # refuse with "no file to read", which is the sentence this whole change is here to stop.
-if [ -n "$TREE" ] && [ ! -f "$ROOT/$TREE/public/version.json" ]; then
-  echo "COULD-NOT-RUN: '$GEN' exited 0 and $ROOT/$TREE/public/version.json is still absent, so the check that follows would refuse for a reason the generator created. A generator that writes nothing is a broken generator, not a missing file."
-  exit 3
+# WHICH DIRECTORY THE CARRIER IS IN DEPENDS ON THE CALLER, so this looks in both rather than assuming one.
+# Measured 2027-01-02: release-payload.yml passes --tree "$WEBDIR", and WEBDIR is products.json's web.dir -
+# cortex/site-src/public, the SERVED directory, because that is what the pack reads. This script appended the
+# served subtree name to it again and looked for cortex/site-src/public/public/version.json, so every CORTEX
+# payload refused with COULD-NOT-RUN after a build that had succeeded and written the file. The fixture passed
+# because it called the script with --tree web and planted the carrier at web/public/version.json - it tested the
+# convention the script had, not the call the workflow makes. Both are accepted here, the served directory first.
+if [ -n "$TREE" ]; then
+  SUBTREE=$(python3 - "$ROOT" "$PRODUCT" <<'PYSUB'
+import json, sys
+root, product = sys.argv[1], sys.argv[2]
+try:
+    d = json.load(open(root + '/tools/release/products.json'))
+except Exception:
+    print('public'); raise SystemExit(0)
+prods = d.get('products', d)
+p = prods.get(product) or {}
+print(((p.get('web') or {}).get('build', {}).get('derive') or {}).get('tree') or 'public')
+PYSUB
+)
+  CARRIER=""
+  for cand in "$ROOT/$TREE/version.json" "$ROOT/$TREE/$SUBTREE/version.json"; do
+    if [ -f "$cand" ]; then CARRIER="$cand"; break; fi
+  done
+  if [ -z "$CARRIER" ]; then
+    echo "COULD-NOT-RUN: '$GEN' exited 0 and neither $ROOT/$TREE/version.json nor $ROOT/$TREE/$SUBTREE/version.json exists, so the check that follows would refuse for a reason the generator created. A generator that writes nothing is a broken generator, not a missing file."
+    exit 3
+  fi
+  echo "generator: done; $CARRIER is present"
+else
+  echo "generator: done; no tree was named, so no carrier was looked for"
 fi
-echo "generator: done; $ROOT/${TREE:-.}/public/version.json is present"
 exit 0
