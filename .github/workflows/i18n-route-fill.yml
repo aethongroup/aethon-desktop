@@ -308,7 +308,12 @@ jobs:
           fi
           node tools/release/i18n-fill-preflight.mjs "${args[@]}" 2>&1 | tee /tmp/preflight.log
           rc=${PIPESTATUS[0]}
-          grep -hE '^REFUSED-BEFORE-SPEND' /tmp/preflight.log | head -1 > /tmp/preflight-refusal.txt || true
+          # NAMED BY THE RUN, so a stale refusal cannot exist. These files used to be /tmp/preflight-refusal.txt and
+          # /tmp/fill-refusal.txt, and the cause step took the first one it found: a runner that had run a fill
+          # before reported the previous run's refusal as this one's. Measured 2027-01-02 in a local harness, where
+          # a three-week-old file won over the real cause. A name that carries the run id cannot collide, so no
+          # ordering decision is needed and the hazard does not come back when a third refusal source is added.
+          grep -hE '^REFUSED-BEFORE-SPEND' /tmp/preflight.log | head -1 > "/tmp/preflight-refusal-${GITHUB_RUN_ID:-0}.txt" || true
           echo "PREFLIGHT_SOURCES=${RUNNER_TEMP:-/tmp}/missing-slots.json" >> "$GITHUB_ENV"
           echo "PREFLIGHT_STALE=${RUNNER_TEMP:-/tmp}/stale-slots.json" >> "$GITHUB_ENV"
           exit "$rc"
@@ -405,7 +410,7 @@ jobs:
           rc=${PIPESTATUS[0]}
           echo "fill exit: $rc"
           if [ "$rc" != "0" ]; then
-            grep -hE '^(REFUSED-BEFORE-SPEND|FAIL|COULD-NOT-RUN|REFUSED RECORD)' /tmp/fill.log | head -1 > /tmp/fill-refusal.txt || true
+            grep -hE '^(REFUSED-BEFORE-SPEND|FAIL|COULD-NOT-RUN|REFUSED RECORD)' /tmp/fill.log | head -1 > "/tmp/fill-refusal-${GITHUB_RUN_ID:-0}.txt" || true
             exit "$rc"
           fi
 
@@ -673,7 +678,7 @@ jobs:
             # A RUN REFUSED BEFORE ITS FIRST CALL SPENT NOTHING, and the old line read that as a lost receipt:
             # every preflight refusal would have gone red twice, once with the cause and once with an accusation
             # that has no basis. The two are different facts and the run says which one it has.
-            if [ -s /tmp/preflight-refusal.txt ]; then
+            if [ -s "/tmp/preflight-refusal-${GITHUB_RUN_ID:-0}.txt" ]; then
               echo "nothing was booked because nothing was spent: the preflight refused this run before its first model call, and its line is the one to read"
             else
               echo "FAIL: this run booked no row at all. Either it spent nothing, or it spent and the ledger did not record it - and the second one is the reason this workflow exists."
@@ -756,7 +761,7 @@ jobs:
           LINE=""
           CODE=""
           if [ "${JOB_STATUS}" != "success" ]; then
-            for f in /tmp/preflight-refusal.txt /tmp/fill-refusal.txt; do
+            for f in "/tmp/preflight-refusal-${GITHUB_RUN_ID:-0}.txt" "/tmp/fill-refusal-${GITHUB_RUN_ID:-0}.txt"; do
               [ -s "$f" ] || continue
               LINE=$(head -1 "$f")
               [ -n "$LINE" ] && break
