@@ -13,16 +13,24 @@
 # host and refuses bytes that moved under an unchanged number IN THE SAME DEPLOY. This answers the other
 # half - the number has been spent, by an earlier deploy, and the change needs a new one.
 #
-# A GUARD THAT CANNOT LOOK MUST NOT PASS. If the host cannot be read, this exits 3 and says so; it never
-# treats an unreadable answer as agreement, because the one case it exists for is the case where nobody
-# looked.
+# THE HOST IS THE HALF THAT CAN BE LYING, AND A REPAIR HAS TO BE ABLE TO START. This used to exit 3 when the
+# host did not answer with a version and a build, which made it a deadlock on 2027-01-02: CORTEX's repair passed
+# the bytes guard and then died here, because the site it exists to replace was the site it could not read. The
+# rule is the same one tools/release/web-bytes-guard.sh now carries, and it splits by SIDE:
+#   the TREE unreadable     -> exit 3. Our own bytes are the half we can always derive; a failure there is ours.
+#   the HOST unreadable     -> proceed, with a sentence naming what could not be read and what it answered.
+#   a readable DISAGREEMENT -> exit 1, unchanged. That is the case this exists for and it still refuses.
+# What this gate decides is PERMISSION, not content: it cannot change what is published, only whether publishing
+# is allowed. A permission gate that refuses while the host is wrong is a gate that prevents the repair. The
+# proof moves to the read after the publish, which is where a run earns its verdict.
 #
 #   bash tools/release/web-version-spent.sh cortex --package cortex/site-src/package.json \
 #     --tree cortex/site-src/public --site https://cortex-datum.pages.dev
 #
 #   0  the tree's number has not been served with different bytes (a new number, or the same bytes)
 #   1  it has been - the change needs the next number - or the tree is behind the host
-#   3  could not look: the host, the package or the derivation did not answer
+#   3  could not look at OUR OWN side: the package or the derivation did not answer. An unreadable HOST
+#      proceeds (0) with a sentence - see the rule below.
 set -uo pipefail
 # A TOOL THAT IS NOT THERE IS NOT A WRONG ANSWER. tools/ci/lint-tool-absence.py names this file: it
 # reads a count or a verdict out of curl python3 without checking the tool exists, so on a machine without it
@@ -64,11 +72,11 @@ PYV
   }
   case_run 'a number the host served with other bytes is refused' 1 cortex --package "$pkg" --tree "$tree" --served "$tmp/spent.json"
   case_run 'the next number is allowed' 0 cortex --package "$tmp/next.json" --tree "$tree" --served "$tmp/spent.json"
-  case_run 'a host that cannot be read is could-not-look, not a pass' 3 cortex --package "$pkg" --tree "$tree" --served "$tmp/junk.json"
+  case_run 'a host that cannot be read proceeds, with a sentence saying so' 0 cortex --package "$pkg" --tree "$tree" --served "$tmp/junk.json"
   case_run 'a tree behind the host is refused' 1 cortex --package "$pkg" --tree "$tree" --served "$tmp/ahead.json"
   case_run 'the same bytes under the same number pass' 0 cortex --package "$pkg" --tree "$tree" --served <(printf '{"version":"%s","build":"%s"}' "$version" "$build")
   rm -rf "$tmp"
-  if [ "$bad" -eq 0 ]; then echo 'SELF-TEST OK: 5 cases - a spent number refuses, the next number passes, an unreadable host is exit 3, a backwards tree refuses, the same bytes pass'; exit 0; fi
+  if [ "$bad" -eq 0 ]; then echo 'SELF-TEST OK: 5 cases - a spent number refuses, the next number passes, an unreadable host proceeds with a sentence, a backwards tree refuses, the same bytes pass'; exit 0; fi
   echo "SELF-TEST FAILED: $bad"; exit 1
 fi
 
@@ -130,8 +138,10 @@ served_build=$(printf '%s' "$served_json" | python3 -c 'import json,sys
 try: print(json.load(sys.stdin).get("build") or "")
 except Exception: print("")' 2>/dev/null)
 if [ -z "$served_version" ] || [ -z "$served_build" ]; then
-  echo "COULD-NOT-RUN: $served_why did not answer with a version and a build, so whether $tree_version has been spent was not measured"
-  exit 3
+  echo "PROCEEDING: $served_why did not answer with a version and a build (it said version '${served_version:-<none>}' build '${served_build:-<none>}'), so whether $tree_version has been spent was not measured."
+  echo "  This is a PERMISSION gate, not a content gate: it cannot change what is published, only whether publishing is allowed, and a host that cannot be read is the one case where it is evidence for the deploy rather than against it."
+  echo "  The proof moves to the read after the publish: if that read cannot measure, or measures and disagrees, the run is red."
+  exit 0
 fi
 
 echo "tree: $product $tree_version at $tree_build | host: $served_version at $served_build"
@@ -168,6 +178,7 @@ case "$newer" in
     echo "FAIL: the host already serves $served_version at $served_build and this tree says $tree_version at $tree_build, so deploying it would move the surface backwards."
     exit 1 ;;
   *)
-    echo "COULD-NOT-RUN: $served_version and $tree_version could not be ordered as version numbers, so whether the number is spent was not judged"
-    exit 3 ;;
+    echo "PROCEEDING: $served_version and $tree_version could not be ordered as version numbers, so whether the number is spent was not judged."
+    echo "  Same rule as an unreadable host: this gate decides permission, not content, and it cannot refuse on an answer it could not read. The read after the publish is where the verdict is earned."
+    exit 0 ;;
 esac

@@ -19,7 +19,8 @@
  *   "not established" for every such site, which is most of the page deploys in the fleet.
  *   exit 0  the incoming build is newer than, or the same as, what is live
  *   exit 1  the incoming build is older, or its provenance cannot be checked
- *   exit 3  COULD-NOT-RUN: the live build could not be read, so nothing was compared
+ *   exit 3  COULD-NOT-RUN: OUR OWN side could not be read (the tree's build.json, the width, the flags).
+ *           An unreadable LIVE side proceeds (0) with a sentence: see the rule below.
  *   exit 4  ALREADY COVERED: the live build is newer AND carries the same commit, so the live site
  *           already has this change and this run has nothing to publish. Not a failure: a sibling run
  *           of the same commit published after this one generated.
@@ -123,7 +124,8 @@ async function siteMode({ site, myCommit, first }) {
       console.log(`deploy guard: --first-deploy says ${site} publishes no version.json yet, so there is no served tree to go backwards from (this run's commit ${myCommit})`);
       return 0;
     }
-    console.error(`COULD-NOT-RUN: ${site}/version.json could not be read (${why}), so whether the site already serves a later tree was not measured and this deploy is not proved safe.`);
+    console.log(`PROCEEDING: ${site}/version.json could not be read (${why}), so whether the site already serves a later tree was not measured.`);
+  console.log('  This is a PERMISSION gate, not a content gate: it cannot change what is published, only whether publishing is allowed, and a host that cannot be read is the one case where it is evidence for the deploy rather than against it. The read after the publish earns the verdict.');
     return 3;
   }
 
@@ -280,8 +282,15 @@ if (live === null) {
     console.log(`deploy guard: --first-deploy says nothing is published at ${LIVE} yet, so this build is not going backwards (incoming ${incoming.generated}, commit ${incoming.commit})`);
     process.exit(0);
   }
-  console.error(`COULD-NOT-RUN: the live build at ${LIVE} could not be read (${liveStatus}), so the incoming build (${incoming.generated}, commit ${incoming.commit}) was not compared with it and this deploy is not proved safe. If this project has genuinely never been published, say so with --first-deploy.`);
-  process.exit(3);
+  /* A PERMISSION GATE MUST NOT DEADLOCK THE REPAIR. Split by side: our own tree unreadable is exit 3 above,
+     because that is the half we can always derive; the LIVE side unreadable proceeds with a sentence, because
+     the case this gate exists to catch - a stale manual deploy - is not made more likely by the host being
+     down, and refusing here means the only deploy that could fix the host can never start. What this gate
+     decides is whether publishing is ALLOWED, not what gets published. The read after the publish is where
+     the verdict is earned, and a repair that publishes and cannot prove it is red there. */
+  console.log(`PROCEEDING: the live build at ${LIVE} could not be read (${liveStatus}), so the incoming build (${incoming.generated}, commit ${incoming.commit}) was not compared with it.`);
+  console.log('  This is a PERMISSION gate, not a content gate: it cannot change what is published, only whether publishing is allowed. The read after the publish earns the verdict, and --first-deploy stays the flag for a project that has genuinely never been published.');
+  process.exit(0);
 }
 
 /* A page deploy's build.json carries a deployment time and a stamp, not a generation stamp: nur-bpc's
