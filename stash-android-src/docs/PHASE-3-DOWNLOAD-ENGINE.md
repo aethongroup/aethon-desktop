@@ -111,7 +111,7 @@ many sources the app claims, and it is his to make if the measurement is not ava
   52591063842, `HVF error: HV_UNSUPPORTED`). That is a fact about the machine, not about this phase, but any
   phase whose features are native-code-adjacent inherits it.
 
-## The gate row scheduled downloads needs
+## The gate rows scheduled downloads now have (unrun as of this document)
 
 The gate already installs, launches and photographs. What it does not do is leave the app alone and come back,
 which is the only thing that can prove a scheduled download:
@@ -123,5 +123,14 @@ which is the only thing that can prove a scheduled download:
    and the row states the window rather than promising the minute).
 5. Assert the file exists and the queue row moved to running or done without the app being opened.
 
-A second pass with `adb reboot` between steps 3 and 4 covers the boot receiver. Until those rows exist, this
-capability is code with unit tests, and the document says so rather than counting it as done.
+A second pass with `adb reboot` between steps 3 and 4 covers the boot receiver.
+
+Both passes are `stash-android-gate/scheduled.sh`, run inside the emulator action after the gate's own rows
+because the second pass reboots the guest. The task is created through `DebugScheduleReceiver`, which is
+exported so the shell user can reach it and inert unless the app is debuggable - it makes a task WAITING, and
+the row asserts what happens after that. The rows read the app's own stored queue out of `shared_prefs/stash.xml`
+(state 5 is WAITING) and never assert that an alarm was set: a build where the receiver was never registered
+would pass that.
+
+The rows have NOT RUN. They are written, the build that carries them compiles and signs, and the next dispatch
+of the emulator gate is what turns them from a claim into a measurement.

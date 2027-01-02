@@ -52,6 +52,14 @@
     <!-- A scheduled download: the alarm fires here while the app is closed, and the boot receiver puts the
          alarms back after a restart, because an alarm does not survive one. -->
     <receiver android:name=".ScheduleReceiver" android:exported="false"/>
+    <!-- Exported so the gate can reach it from the shell user, and inert in a release build: the receiver
+         refuses everything unless the running app is debuggable. It creates a task that is WAITING; what
+         happens after that is the row it serves. -->
+    <receiver android:name=".DebugScheduleReceiver" android:exported="true">
+      <intent-filter>
+        <action android:name="com.aethon.stash.DEBUG_SCHEDULE"/>
+      </intent-filter>
+    </receiver>
     <receiver android:name=".BootReceiver" android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.BOOT_COMPLETED"/>
