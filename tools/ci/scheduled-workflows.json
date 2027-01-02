@@ -85,6 +85,10 @@
       "owner": "the PRISM lane, wired by the workflow-hygiene lane",
       "why": "The live app's console, every two hours: no uncaught exception, no console error, and an empty __I18NFAIL. A deploy that ships a broken surface leaves every other gate green, and nobody sees it until a person opens the app and the console by hand."
     },
+    "published-document-check.yml": {
+      "owner": "Feed and downloads lane (downloads-page.yml is the writer; this workflow only measures it)",
+      "why": "The published versions.json, read from the host every thirty minutes and after any generation: staleAfter must equal generated plus max_age_seconds, the document must be inside its own bound, and every row that names a release must name one that exists and is not a draft. It exists because those assertions inside the generator cannot report while a cancel-in-progress generation supersedes its runs - measured 2027-01-02, 48.1 minutes of a stale document inside a 74.5-minute window where the in-workflow check could not speak."
+    },
     "route-version-check.yml": {
       "owner": "the downloads/router lane",
       "why": "Download routes serve the newest tag, daily. A route pinned to an older tag hands out a build that is not the one published."

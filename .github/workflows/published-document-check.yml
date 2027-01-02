@@ -1,0 +1,103 @@
+name: Published document check
+# THE DOCUMENT CONSUMERS GET, MEASURED FROM OUTSIDE THE GENERATOR.
+#
+# Why this is its own workflow and not a step in the one that generates: downloads-page.yml carries
+# `cancel-in-progress: true`, and it must - a newer generation should win and a queue of stale ones should not
+# exist. But a check that lives inside a generator that supersedes itself cannot report on a busy morning.
+# Measured 2027-01-02: the document sat at one generation from 09:34:31.897Z to 10:22:38.616Z, 48.1 minutes in
+# which every app reading it was told a stale row was current, and the check that should have said so was a step
+# in a workflow whose runs were being cancelled and superseded. A check that cannot report is a check nobody
+# reads, and this is the same family as a permanently-red gate: coverage that is believed rather than measured.
+#
+# So this workflow shares no concurrency group with any generator, writes nothing, and holds contents: read. It
+# reads the document from the HOST - never the tree of the run that is checking - so it cannot pass on a
+# generation that succeeded and published something wrong, which is the one case a check inside the generator
+# could never catch. It costs one fetch and one release-list read.
+#
+# What it asserts is in tools/release/check-published-document.mjs: staleAfter equals generated plus
+# max_age_seconds, now is inside staleAfter, every product row that names a release names one that exists and is
+# not a draft, and the document carries rows at all. A tag the release list page did not carry is asked for by
+# name before it is called missing, so a release cut in the last minute does not read as a dead link.
+on:
+  schedule:
+    # THIRTY MINUTES, AND IT IS THE DOCUMENT'S OWN BOUND THAT DECIDES IT. The document claims 60 minutes
+    # (max_age_seconds 3600) and the poller asks the writer every 30, so a stale document is reported within half
+    # its own tolerance rather than after it - and a check this cheap (one fetch, one release-list read) can
+    # afford to be the thing that notices. A shorter cadence would watch a document that changes on releases and
+    # nothing else, which is rule 4 of tools/ci/concurrency-rule.md pointing the other way.
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+  # AFTER ANY GENERATION IT CAN SEE. A publish should be answered in a minute, not by the next half hour, and
+  # this is the only trigger here that reads a run: the check does not need to know whether that run generated
+  # or merely marked, because it measures the published document either way.
+  workflow_run:
+    workflows:
+      - "Download page and update feeds"
+    types: [completed]
+permissions:
+  # Read-only by construction: this workflow measures a document and must never be able to move one.
+  contents: read
+concurrency:
+  # Its OWN group, never the generator's: a newer check supersedes its predecessor (tools/ci/concurrency-rule.md,
+  # rule 2) and no generation can cancel it, which is the whole reason it exists.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  document:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          # The checker, and the one helper that turns "could not look" into an annotation a run page shows.
+          # Directories rather than a single file: sparse-checkout runs in cone mode, where a file path is not a
+          # pattern it can honour, and a checkout that fails is a check that cannot read its own input.
+          sparse-checkout: |
+            tools/release
+            tools/ci
+          fetch-depth: 1
+      # THE FIXTURE RUNS BEFORE THE LIVE READ, and it is the same file: if this step is red the assertions below
+      # are not trusted for this run, because a checker that has stopped biting is a green about nothing.
+      - name: The checker still bites, on its own planted cases
+        run: node tools/release/check-published-document.mjs --self-test
+      - name: The published document, read from the host
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SITE: https://datum-dl.pages.dev
+        run: |
+          set -uo pipefail
+          set +e
+          node tools/release/check-published-document.mjs \
+            --document "$SITE/versions.json" \
+            --repo "$GITHUB_REPOSITORY" > /tmp/doc-check.txt 2>&1
+          rc=$?
+          set -e
+          cat /tmp/doc-check.txt
+          if [ "$rc" -eq 0 ]; then
+            {
+              echo ""
+              echo "### the published document is inside its own bound"
+              echo ""
+              sed 's/^/    /' /tmp/doc-check.txt
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # A FINDING AND A COULD-NOT-RUN ARE DIFFERENT ENDINGS AND THE RUN PAGE SAYS WHICH. 1 is "looked, and the
+          # document is wrong"; 3 is "could not look", and it is red here rather than a warning because nothing
+          # downstream depends on this workflow - unlike the poller, where a red stops the writer and an
+          # unreadable input must not. An alarm that stays green while it cannot read is the defect this file
+          # exists to remove, so it does not repeat it.
+          {
+            echo ""
+            if [ "$rc" -eq 3 ]; then echo "### the document check could not look"; else echo "### the published document has a finding"; fi
+            echo ""
+            echo '```'
+            cat /tmp/doc-check.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" -eq 3 ]; then
+            sentence=$(grep -m1 '^COULD-NOT-RUN:' /tmp/doc-check.txt || true)
+            bash tools/ci/cannot-run.sh "${sentence:-COULD-NOT-RUN: the published document check could not measure the document, and it printed no sentence saying what}"
+          fi
+          exit "$rc"
