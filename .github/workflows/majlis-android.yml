@@ -316,14 +316,16 @@ jobs:
           gate-timeout-minutes: 20
           silence-timeout-seconds: 600
           logcat-declared: none
-          env:
-            # The one value the workflow supplied to the inline script, now an argument to the file.
-            APK: ${{ steps.build.outputs.apk }}
           # THE GATE LIVES IN tools/android/majlis-device-gate.sh. It was an inline script until 2027-01-02, when it
           # measured 20,664 characters against GitHub's 21,000-character cap - 336 to spare - and a step that crosses
           # makes this whole workflow inert rather than failing a step.
+          #
+          # THE ONE VALUE IT NEEDS IS AN ARGUMENT, NOT AN `env:` MAP UNDER `with:`. The first version of this step
+          # passed it as `env: {APK: ...}` inside `with:`, which is valid YAML and not a string, and GitHub refused
+          # the whole workflow file: every push since produced a run named after the file's path with no job in it,
+          # at 0s. tools/ci/check-workflows.py passed that file, because it checks YAML and not this schema.
           script: |
-            bash tools/android/majlis-device-gate.sh
+            bash tools/android/majlis-device-gate.sh '${{ steps.build.outputs.apk }}'
       - name: Keep the first screen
         if: always()
         uses: actions/upload-artifact@v4

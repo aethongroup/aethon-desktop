@@ -29,7 +29,11 @@ done
 # reporting en-US. The app follows the device on purpose - its rule is
 # navigator.language.startsWith("en") ? "en" : stored-or-"ar" - so the guest is rebooted here and
 # the boot is waited for, rather than the app being changed to ignore the device.
-LOCALE=""$LOCALE""
+# THE LOCALE ARRIVES AS AN ARGUMENT. It was an `env:` mapping under the action's `with:` until 2027-01-02, and a
+# mapping there is not a string: GitHub refuses the workflow file and the run appears named after the path with no
+# job in it. That refusal was read as the 21,000-character cap for a day, because a cap and a schema error look the
+# same from outside - nothing runs.
+LOCALE="${1:-}"
 GOT=$(adb shell getprop persist.sys.locale 2>/dev/null | tr -d '\r')
 echo "locale asked for: $LOCALE"
 echo "locale on the guest: ${GOT:-unknown}"

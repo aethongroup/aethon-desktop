@@ -93,14 +93,16 @@ jobs:
           # "locale: ar-EG", and the app still opened in English - the WebView had already resolved its
           # language. The emulator's own launch line takes the property at boot, which is the point where the
           # framework and the WebView read it.
-          env:
-            # The one value the workflow supplied to the inline script, now an argument to the file.
-            LOCALE: ${{ inputs.locale }}
           # THE WALK LIVES IN tools/android/alhayat-room-published-frames.sh. It was an inline script until 2027-01-02,
           # when it measured 21,845 characters against GitHub's 21,000-character cap on one expression value and this
           # workflow could not be dispatched at all. A cap that makes a whole workflow inert is not a step failing.
+          #
+          # THE LOCALE IS AN ARGUMENT, NOT AN `env:` MAP UNDER `with:`. The first version of this step passed it as
+          # `env: {LOCALE: ...}` inside `with:`; a mapping there is not a string and GitHub refuses the whole file,
+          # which is a run named after the path with no job in it. Both were true at once for a few hours and only
+          # one of them looked like "nothing runs", so both are fixed here.
           script: |
-            bash tools/android/alhayat-room-published-frames.sh
+            bash tools/android/alhayat-room-published-frames.sh '${{ inputs.locale }}'
       - name: Keep the frames
         if: always()
         uses: actions/upload-artifact@v4

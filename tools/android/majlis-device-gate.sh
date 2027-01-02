@@ -6,9 +6,13 @@
 # un-dispatchable is worse than a red: nothing runs, so nothing says anything. The body is unchanged; the one value the
 # workflow supplied (steps.build.outputs.apk) is now $APK.
 set -u
+# THE ONE VALUE THE WORKFLOW SUPPLIES ARRIVES AS AN ARGUMENT, NOT AS AN ENVIRONMENT MAP UNDER `with:`.
+# A mapping under a step's `with:` is not a string, and GitHub refuses the whole workflow file for it: the
+# push that added one produced a run named after the file's path with no job in it, at 0s, while the repo's
+# own parse checker passed the file because the YAML is valid. So the value travels the way the shell takes
+# arguments, and an empty one is refused here rather than installed from.
+APK="${1:-}"
 : "${APK:?APK is not set: this gate would install nothing and then judge a screen that belongs to whatever was already on the device}"
-set -u
-APK=""$APK""
 if [ ! -f "$APK" ]; then
   echo "COULD-NOT-RUN: the APK this run built is not at $APK, so no device was asked to install anything - that is the build step, not the app"
   exit 3
