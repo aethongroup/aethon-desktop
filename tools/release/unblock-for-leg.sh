@@ -35,12 +35,22 @@ if ! names=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q
   exit 3
 fi
 
+# THE FILE THE LINUX UNBLOCK IS ABOUT IS THE APPIMAGE, NOT THE DEB. Both are linux installers and only one of them
+# needs the script: a .deb installs by double-clicking it, while an AppImage arrives without the execute bit and does
+# nothing at all until something sets it. This picked whichever name the listing returned first, and on NUR 1.0.24
+# that was the .deb - so the script a person runs to make their AppImage work defaulted to a file that never needed
+# it and printed "Not found" for the one that did. The AppImage is preferred, and the .deb is the fallback for a
+# release that carries only that.
 case "$PLATFORM" in
-  win)   PATTERN='\.exe$';                 FLAG=--asset-win ;;
-  mac)   PATTERN='\.dmg$';                 FLAG=--asset-mac ;;
-  linux) PATTERN='\.(AppImage|deb)$';      FLAG=--asset-linux ;;
+  win)   PATTERN='\.exe$';                 FALLBACK='';        FLAG=--asset-win ;;
+  mac)   PATTERN='\.dmg$';                 FALLBACK='';        FLAG=--asset-mac ;;
+  linux) PATTERN='\.AppImage$';            FALLBACK='\.deb$'; FLAG=--asset-linux ;;
 esac
 ASSET=$(printf '%s\n' "$names" | grep -E "$PATTERN" | head -1 || true)
+if [ -z "$ASSET" ] && [ -n "$FALLBACK" ]; then
+  ASSET=$(printf '%s\n' "$names" | grep -E "$FALLBACK" | head -1 || true)
+  [ -n "$ASSET" ] && echo "no AppImage on this release, so the linux unblock is written for $ASSET"
+fi
 if [ -z "$ASSET" ]; then
   echo "FAIL: $TAG carries no $PLATFORM installer, so there is nothing to write an unblock beside. The gate refuses this release anyway; saying it here names the reason."
   exit 1
