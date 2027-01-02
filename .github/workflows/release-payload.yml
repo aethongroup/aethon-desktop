@@ -545,6 +545,18 @@ jobs:
               exit 1; }
             echo "installed the generator's dependencies in $GEN_CWD (npm ci, and pillow for the open-mark check the build runs)"
           fi
+          # THE INSTALL AND THE BUILD ARE THE SAME DIRECTORY, NAMED AND COMPARED BEFORE ANYTHING RUNS.
+          # Measured 2027-01-02: a second generator step ran `cd cortex/site-src && node build.mjs` from the
+          # CHECKOUT while the dependencies had been installed in /tmp/served-tree/cortex/site-src, and node died
+          # with ERR_MODULE_NOT_FOUND on esbuild. The two directories were never compared, so the failure read as
+          # a broken build rather than a split. This prints both and refuses when they differ, before the build.
+          INSTALL_DIR=$(cd "$ROOT/$GEN_CWD" 2>/dev/null && pwd) || INSTALL_DIR=""
+          BUILD_DIR=$(cd "$ROOT" 2>/dev/null && cd "$GEN_CWD" 2>/dev/null && pwd) || BUILD_DIR=""
+          if [ -z "$INSTALL_DIR" ] || [ -z "$BUILD_DIR" ] || [ "$INSTALL_DIR" != "$BUILD_DIR" ]; then
+            echo "FAIL: the generator's dependencies were installed in '${INSTALL_DIR:-nowhere}' and the build would run in '${BUILD_DIR:-nowhere}'. Two directories is how run 53275288605 died with ERR_MODULE_NOT_FOUND after a build that had already succeeded elsewhere. Nothing was packed into a release."
+            exit 1
+          fi
+          echo "the generator's dependencies are in $INSTALL_DIR and the build runs in $BUILD_DIR - the same directory"
           echo "building the packed tree the way the deploy does: $GEN (in $ROOT)"
           ( cd "$ROOT" && eval "$GEN" ) || {
             echo "FAIL: the declared generator \"$GEN\" failed on the packed tree $ROOT, so the bytes this payload would ship were never produced and its version cannot be read from them."
@@ -556,17 +568,14 @@ jobs:
             echo "the generator ran and the packed tree still carries no $WEBDIR/version.json; the version check will fall back to the source number and will say that it did"
           fi
 
-      - name: The generator the product declares runs before anything reads what it writes
-        # CORTEX could not be packed from a clean checkout: public/version.json is generated and untracked, this
-        # workflow never ran build.mjs, and the check below then refused with "neither the stamped copy nor the
-        # packed tree's version file exists" - correct, and for a reason the pack created. products.json declares
-        # the command; this runs it, and a generator that fails fails the job instead of leaving a missing file
-        # for the next step to describe. A product that declares none is not a failure: its carriers are committed.
-        shell: bash
-        run: |
-          set -euo pipefail
-          bash tools/release/run-generator.sh --product "$PRODUCT" --root . --tree "$WEBDIR"
-
+      # THE GENERATOR RUNS ONCE, IN THE PACKED TREE. This step used to exist a second time here, calling
+      # tools/release/run-generator.sh --root . - and "." is the CHECKOUT, not the packed tree. Measured
+      # 2027-01-02, run 53275288605 step 13: the step above installed the generator's dependencies in
+      # /tmp/served-tree/cortex/site-src and built there successfully, then this one ran `cd cortex/site-src &&
+      # node build.mjs` against /home/runner/work/aethon-desktop/aethon-desktop/cortex/site-src, where nothing had
+      # installed esbuild, and died with ERR_MODULE_NOT_FOUND. Two steps, two directories, one of them with no
+      # dependencies: the install and the build have to happen in the same directory, and the step above is that
+      # directory. Nothing is lost by removing this one - it produced no bytes the pack used.
       - name: The packed tree is the version this payload will claim
         shell: bash
         # THE COMPARISON HAS TO HAPPEN BEFORE THE RELEASE EXISTS, AND IT READS THE NUMBER THE PACK WROTE.
