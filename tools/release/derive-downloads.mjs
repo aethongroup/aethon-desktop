@@ -90,6 +90,7 @@ import { readReleaseList } from './release-lists.mjs';
 import { loadEvents as loadReplacedEvents, classify as classifyReplaced, describeEvent as describeReplacedEvent } from './replaced-exemptions.mjs';
 import { ISO_PARTS, partUrl } from './iso-parts.mjs';
 import { collectTreeAhead } from './tree-ahead-field.mjs';
+import { decide as decideTreeVsSite } from './payload-ahead-of-site.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -632,10 +633,38 @@ function annotateAgainstSite(platforms, site, measuredAt = null) {
      the same build and is not compared by version; when it does not, the version comparison below runs as
      before. */
   const siteBuild = site.build ? String(site.build) : null;
+  /* THE ROW'S OWN BUILD, READ OUT OF THE NAMES IT ALREADY CARRIES. A web row has no `build` field: its build is
+     inside the tag, the file and the url (prism-web-va74e51cd643a, prism-v...-web.zip). The shape is the site's
+     own - a v and six or more hex characters - so the two sides are read the same way rather than one side being
+     trusted to a field the other does not have. */
+  const buildIn = (names) => {
+    for (const n of names) {
+      const m = /(v[0-9a-f]{6,})/i.exec(String(n || ''));
+      if (m) return m[1];
+    }
+    return null;
+  };
   for (const os of Object.keys(platforms)) {
     const row = platforms[os];
     if (!row || !row.version) continue;
     const cmp = compareVersions(row.version, site.declared);
+    /* THE SAME LABEL IS NOT THE SAME BUILD, AND THIS IS WHERE PRISM WAS LOST. Measured 2027-01-02: the site
+       served v43f833b97d80, rebuilt at 18:53Z from 2a2242b3, while the newest prism-web release was
+       va74e51cd643a from 14:44Z. Both sides said 1.0.160, so the version comparison below found them level and
+       the row carried nothing at all - a rebuild under an unchanged number read as in step, which is what a
+       fix-and-redeploy produces and therefore most of what we do. The pair now goes to decide(), the same
+       function the tree-vs-site field uses, so there is one rule about what "in step" means and not two. */
+    if (cmp === 0 && siteBuild) {
+      const rowBuild = buildIn([row.tag, row.file, row.url]);
+      if (rowBuild) {
+        const d = decideTreeVsSite({ version: row.version, id: rowBuild }, { version: site.declared, id: siteBuild });
+        if (d.verdict === 'same-version-different-bytes') {
+          row.sameVersionDifferentBuild = { row: row.version, site: site.declared, rowBuild, siteBuild, readFrom,
+            why: d.why,
+            ...(site.deployedAt ? { deployedAt: site.deployedAt } : {}), ...(measuredAt ? { measuredAt } : {}) };
+        }
+      }
+    }
     /* Only a row that WOULD have been called behind needs the build answer. A row level with the site
        carries nothing, which is the rule the feed already keeps for every other comparison - measured
        2026-12-29 on the first generation after this landed: eon/web was level at 1.12.38 and picked up a
@@ -1114,6 +1143,25 @@ if (process.argv.includes('--self-test')) {
       failures.push('a row handing out an older build than the site did not say behind with both numbers: ' + JSON.stringify(rows.windows));
     }
     if (rows.web.behind || rows.web.aheadOfSite) failures.push('a row level with the site carried a comparison it does not need: ' + JSON.stringify(rows.web));
+    /* THE PLANTED CASE, in the shape that was live: one version label, two builds. The row is level with the
+       site by number, so before this it carried nothing; a rebuild under an unchanged number must now be its
+       own field, naming both builds. */
+    {
+      const prism = { web: { state: 'build', version: '1.0.160', tag: 'prism-web-va74e51cd643a',
+        file: 'prism-va74e51cd643a-web.zip', url: 'https://example.test/prism-web-va74e51cd643a/prism-va74e51cd643a-web.zip' } };
+      annotateAgainstSite(prism, { declared: '1.0.160', build: 'v43f833b97d80', versionSource: 'https://prism-axd.pages.dev/version.json' });
+      const f = prism.web.sameVersionDifferentBuild;
+      if (!f || f.rowBuild !== 'va74e51cd643a' || f.siteBuild !== 'v43f833b97d80') {
+        failures.push('THE PLANTED CASE: a row level with the site but built from another build did not say so: ' + JSON.stringify(prism.web));
+      }
+      if (prism.web.behind || prism.web.aheadOfSite) failures.push('the planted case also set a version comparison it should not: ' + JSON.stringify(prism.web));
+    }
+    {
+      /* and the same build on both sides carries nothing, which is the rule every other comparison keeps */
+      const same = { web: { state: 'build', version: '1.0.160', tag: 'prism-web-v43f833b97d80', file: 'prism-v43f833b97d80-web.zip' } };
+      annotateAgainstSite(same, { declared: '1.0.160', build: 'v43f833b97d80', versionSource: 'https://prism-axd.pages.dev/version.json' });
+      if (same.web.sameVersionDifferentBuild) failures.push('a row built from the site\'s own build carried a difference it does not have: ' + JSON.stringify(same.web));
+    }
     if (rows.windows.state !== 'build') failures.push('the comparison changed the row state; it is a field, not a state');
     /* The site's own deploy date, when the document states one. DATUM-TV does (builtAt), ALHAYAT ROOM does
        (date), and the other four say nothing - so the field has to appear when it is there and stay out of

@@ -68,6 +68,22 @@ export function decide(tree, site) {
         site_sha256: sh,
       };
     }
+    /* A BUILD ID IS THE SAME KIND OF ANSWER AS A DIGEST, AND IT IS THE ONE A WEB RELEASE HAS. Measured 2027-01-02:
+       PRISM's site served v43f833b97d80, rebuilt at 18:53Z from 2a2242b3, while the newest prism-web release was
+       va74e51cd643a from 14:44Z - and the feed's web row read 1.0.160 / va74e51cd643a with behind=none, because
+       both sides said 1.0.160. The feed compared two LABELS and called a rebuild in step. A caller that has a
+       build id on each side hands them here as `id`, and the verdict is the one this file already had for the
+       same shape - a second opinion about what "in step" means is how two rules come to disagree. */
+    const ti = String((tree && tree.id) || '');
+    const si = String((site && site.id) || '');
+    if (ti && si && ti !== si) {
+      return {
+        verdict: 'same-version-different-bytes',
+        why: 'both sides say ' + tv + ' and their build differs: tree ' + ti + ', site ' + si,
+        tree_id: ti,
+        site_id: si,
+      };
+    }
     return { verdict: 'in-step', why: 'the site serves ' + sv + ', which is what the tree carries' + (th && sh ? ' (sha256 ' + th.slice(0, 12) + ' on both sides)' : '') };
   }
   if (c > 0) return { verdict: 'ahead', why: 'the tree carries ' + tv + ' and the site serves ' + sv };
@@ -83,6 +99,10 @@ const CASES = [
   ['the real pointer field name is read', { versionName: '1.5.341' }, { versionName: '1.5.340' }, 'ahead'],
   ['the same version with the same digest is in step', { versionName: '1.5.341', sha256: 'aa' }, { versionName: '1.5.341', sha256: 'aa' }, 'in-step'],
   ['the same version with a different digest is its own state', { versionName: '1.5.341', sha256: 'aa' }, { versionName: '1.5.341', sha256: 'bb' }, 'same-version-different-bytes'],
+  /* THE CASE THAT WAS LIVE ON 2027-01-02: one version label, two builds. Red against any reader that compares
+     the label alone, which is what the feed's web rows did. */
+  ['THE PLANTED CASE: the same version with a different build id is its own state', { version: '1.0.160', id: 'va74e51cd643a' }, { version: '1.0.160', id: 'v43f833b97d80' }, 'same-version-different-bytes'],
+  ['and the same build id on both sides is in step', { version: '1.0.160', id: 'va74e51cd643a' }, { version: '1.0.160', id: 'va74e51cd643a' }, 'in-step'],
   ['the tree is unreadable', null, { version: '1.5.340' }, 'unmeasured', 'tree'],
   ['the site is unreadable', { version: '1.5.341' }, null, 'unmeasured', 'site'],
 ];
