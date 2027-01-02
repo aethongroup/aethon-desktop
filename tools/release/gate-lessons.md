@@ -6661,3 +6661,29 @@ and it is exactly the kind of step a lane forgets under time pressure.
 
   a patch that adds a file is two things to get right - the bytes and the index - and the index is the half that
   fails silently. Read the commit's file list back, and make the land path compare it with the patch's.
+
+## A run's reason now outlives its log, and where the proof of that lives (2027-01-02)
+
+Logs expire and the reason goes with them: run 52503758134's own page says its logs have expired and its
+artifact list is empty, and a 1 January artifact expires on 4 January. `tools/ci/failure-summary.sh` runs a
+gate and writes its own sentence into the run summary, which never expires - the label, the exit code, the
+first line that reads like a refusal, and the last 40 lines. It keeps the gate's exit code, and it says so
+when a gate printed nothing or when there is no summary file to write, because both of those are the cases
+that would otherwise pass silently.
+
+Three things measured while proving it, which the next person will hit:
+
+  - the summary is not in the API. A job's check-run `output.summary` is empty and the run page fetched
+    without a session carries none of it; it has to be read in a browser. Run 53280047358 (branch
+    `proof-failure-summary`) is the proof: the step failed with exit 3 and its rendered summary reads
+    "the proof gate failed (exit 3)" and "First refusal: FAIL: this is the sentence that must survive the
+    log expiring".
+  - a design that would carry the sentence is not a proof that it did. The first attempt at that proof
+    never queued a job at all: `run: echo "FAIL: ..."` is a YAML mapping error, and check-workflows.py
+    refused the file first - a gate answering a question about the file, which in that case was the right
+    question.
+  - retention is not a per-workflow setting. Checks, runs, logs and artifacts are retained per repository
+    (or per organization) under Settings, and the only per-workflow knob is `retention-days` on an
+    `upload-artifact` step. If longer retention is ever needed it is an admin change on the repository or
+    the organization - there is no workflow knob to go looking for, and the summary is the durable copy
+    until somebody makes that change.
