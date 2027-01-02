@@ -41,8 +41,6 @@ ALLOWED = {
     ".github/workflows/console-versions.yml":
         "the console lane: a preview worker host is <id>-<script>.<sub>.workers.dev, which a static table cannot "
         "carry because the first two parts are the deployment",
-    ".github/workflows/datum-tr-deploy-from-source.yml":
-        "checked 2027-01-01: the translate and health reads build https://$WORKER.aethongroup.workers.dev, where WORKER is the env value datum-tr set at line 29 of this file; product-hosts.json already carries exactly that host under translate-worker, so this entry retires when the two reads take it from tools/release/host-from-config.sh translate-worker instead.",
     ".github/workflows/dl-pages-tail-probe.yml":
         "the download-feed lane: the probe's address is either the alias passed in or <deployment>.<project>.pages.dev",
     ".github/workflows/dl-worker-push-deploy.yml":

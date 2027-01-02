@@ -26,7 +26,15 @@ concurrency:
   cancel-in-progress: false
 env:
   ACCOUNT: 958e5017e0e74e6858938ea978382ae9
+  # THE ADDRESS IS WRITTEN DOWN, NOT BUILT FROM THE WORKER'S NAME. It was https://$WORKER.aethongroup.workers.dev,
+  # which is a host that exists in no file: a reader of this repository could not tell what the two probes would
+  # call, and the host-construction lint carried this file as an exception with a reason instead of a fix. The
+  # address is now the one line below, the same value tools/release/product-hosts.json holds under translate-worker.
+  # It is written here rather than read from that file because this lane checks out aethongroup/majlis and not this
+  # repository - a checkout of 562 MB to read one string is a cost the deploy path should not pay - and the note in
+  # product-hosts.json already records a workflow's own env as a committed place for a host (datum-hub's two).
   WORKER: datum-tr
+  TR_URL: https://datum-tr.aethongroup.workers.dev
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -84,7 +92,7 @@ jobs:
           PLACE=(table desk shelf)
           PROBE="The notebook is on the ${PLACE[$RANDOM % 3]}"
           BODY=$(python3 -c 'import json,sys; print(json.dumps({"source":"en","target":"fr","strings":[sys.argv[1]],"product":"deploy-probe","purpose":"background"}))' "$PROBE")
-          CODE=$(curl -sS -o /tmp/tr.json -w '%{http_code}' -X POST "https://$WORKER.aethongroup.workers.dev/translate" \
+          CODE=$(curl -sS -o /tmp/tr.json -w '%{http_code}' -X POST "$TR_URL/translate" \
             -H 'content-type: application/json' -H 'x-aethon-product: deploy-probe' --data "$BODY" || echo 000)
           echo "translate: http $CODE $(head -c 400 /tmp/tr.json)"
           [ "$CODE" = "200" ] || { echo "FAIL: the deployed door answered $CODE to a real translation"; exit 1; }
@@ -99,6 +107,6 @@ jobs:
           assert out != probe, 'the door returned the input unchanged: %r' % (out,)
           print('the door answered with a translation:', repr(out))
           PY
-          H=$(curl -sS -o /dev/null -w '%{http_code}' "https://$WORKER.aethongroup.workers.dev/health")
+          H=$(curl -sS -o /dev/null -w '%{http_code}' "$TR_URL/health")
           [ "$H" = "200" ] || { echo "FAIL: /health answered $H after a good translation"; exit 1; }
           echo "health: $H, translation: ok - the deployed door is serving"
