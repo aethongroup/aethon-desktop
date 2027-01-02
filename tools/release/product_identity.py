@@ -13,7 +13,11 @@ THE TWO KINDS, and the fields that carry them:
               webVersion, then stamp; version is the app's number and is the last resort, because a product whose
               page build really does carry its version (maktab-library) is named by it
 """
-FIELDS = ('webVersion', 'stamp', 'version')
+# pageStamp is ALHAYAT's field: its version.json is an APK pointer (versionCode, versionName, apk, sha256, size)
+# whose only statement about the page is pageStamp, and a guard that did not know the field read the document as
+# naming nothing at all - measured 2027-01-02, "names no version" about a document that names its page in
+# pageStamp. A field a product uses is part of the identity record, not a thing each comparison discovers.
+FIELDS = ('webVersion', 'stamp', 'pageStamp', 'version')
 
 
 def page_name(record):

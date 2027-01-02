@@ -133,7 +133,11 @@ def main():
         # (version) now" three times and the page was exactly the one the site served. A permanent red is the same
         # defect as a permanent green, because nobody reads either. Products whose page build really is their
         # version (maktab-library names dd2d8591bdaf in both) pass the comparison above and never reach this.
-        if not same and not (document.get('webVersion') or document.get('stamp')):
+        # THE MODULE SAID WHICH FIELD NAMED THE PAGE. If the only name the document carries is the app's version,
+        # the comparison cannot be trusted to mean "this page is not the served one" - a display-stamp product
+        # whose document declares no page name is a document that must name its page. Asking the module rather
+        # than repeating a list of fields here is what stops this check and the module drifting apart.
+        if not same and label == 'version':
             print(f'COULD-NOT-RUN: this product is identified by its page stamp and {args.site}/version.json '
                   f'declares none (no webVersion, no stamp); the only name it carries is the app version {named}, '
                   f'which does not appear in the page build {build}, so whether this page is the one the site serves '
