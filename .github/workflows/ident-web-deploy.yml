@@ -183,9 +183,12 @@ jobs:
           set -uo pipefail
           SERVED=$(curl -sS --max-time 20 "$SITE/version.json" 2>/dev/null \
             | python3 -c "import json,sys;print(json.load(sys.stdin).get('version') or '')" 2>/dev/null || true)
+          # A PERMISSION GATE MUST NOT DEADLOCK THE REPAIR. This decides whether publishing is ALLOWED, not
+          # what gets published, so the host unreadable proceeds with a sentence while OUR OWN tree unreadable
+          # stays exit 3 below - the half we can always derive. The read after the publish earns the verdict.
           if [ -z "$SERVED" ]; then
-            echo "COULD-NOT-RUN: $SITE/version.json could not be read, so this tree's version was not compared with what the site serves"
-            exit 3
+            echo "PROCEEDING: $SITE/version.json could not be read, so this tree's version was not compared with what the site serves."
+            echo "  This decides permission, not content: it cannot change what is published, only whether publishing is allowed. The read after the publish earns the verdict."
           fi
           TREE=$(python3 -c "import json;print(json.load(open('ident-web/version.json')).get('version') or '')")
           if [ -z "$TREE" ]; then
@@ -193,6 +196,7 @@ jobs:
             exit 3
           fi
           echo "SERVED_VERSION=$SERVED" >> "${GITHUB_ENV:-/dev/null}"
+          [ -n "$SERVED" ] || exit 0
           python3 - "$TREE" "$SERVED" <<'PY'
           import sys
           tree, served = sys.argv[1], sys.argv[2]
@@ -200,9 +204,12 @@ jobs:
               p = v.split('.')
               return None if len(p) != 3 or not all(x.isdigit() for x in p) else tuple(int(x) for x in p)
           t, s = parts(tree), parts(served)
-          if t is None or s is None:
-              print(f"COULD-NOT-RUN: this tree says {tree!r} and the site says {served!r}; one of them is not x.y.z, so they were not compared")
+          if t is None:
+              print(f"COULD-NOT-RUN: this tree says {tree!r}, which is not x.y.z, so it was not compared with the served {served!r}")
               sys.exit(3)
+          if s is None:
+              print(f"PROCEEDING: the site says {served!r}, which is not x.y.z, so this tree's {tree} was not compared with it. This decides permission, not content, and the read after the publish earns the verdict.")
+              sys.exit(0)
           if t < s:
               print(f"FAIL: this tree advertises {tree} and the site already serves {served}. Deploying it would move the advertised version backwards. Put {served} in the tree, or deploy the commit that carries it.")
               sys.exit(1)

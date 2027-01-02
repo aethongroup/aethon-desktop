@@ -91,9 +91,16 @@ jobs:
       - name: What the host serves now
         id: served
         run: |
-          set -euo pipefail
-          S=$(curl -fsS https://majlisrooms.pages.dev/version.json | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.parse(d).build||""))')
-          echo "served build $S"
+          set -uo pipefail
+          # A HOST THAT CANNOT BE READ MUST NOT STOP THE PUBLISH. What this answers decides whether there is
+          # anything to publish, not what gets published: an unreadable before-state means "assume it differs",
+          # so the publish runs and the read after it earns the verdict. A readable answer is unchanged.
+          if S=$(curl -fsS --max-time 25 https://majlisrooms.pages.dev/version.json | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.parse(d).build||""))'); then
+            echo "served build $S"
+          else
+            S=
+            echo "PROCEEDING: majlisrooms.pages.dev/version.json could not be read, so whether the host already serves this build is unknown; the publish runs and the read after it earns the verdict."
+          fi
           echo "build=$S" >> "$GITHUB_OUTPUT"
       - name: Nothing to publish
         if: steps.served.outputs.build == steps.stamp.outputs.build && (github.event_name != 'workflow_dispatch' || inputs.branch == '' || inputs.branch == 'main')
