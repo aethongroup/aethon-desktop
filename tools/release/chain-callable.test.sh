@@ -70,7 +70,7 @@ LEGS = {
   # containers carry the same web" on purpose and did not carry this number with it, so this lane went red on a
   # number and stayed red - which is how the true finding it printed at 12:09Z on 497956d00 went unread. A step
   # added on purpose updates this line in the same commit; the sentence above is what happens when it does not.
-  'cortex-desk-584':      {'web': 5, 'build': 27, 'evidence': 4, 'publish': 9},
+  'cortex-desk-584':      {'web': 5, 'build': 27, 'evidence': 4, 'publish': 10},
   'cortex-desk-linux':    {'linux': 13},
   'cortex-desk-mac':      {'mac': 17},
   'cortex-desk-publish':  {'gate': 9},

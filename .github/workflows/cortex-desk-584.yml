@@ -873,12 +873,33 @@ jobs:
       # Measured 2026-12-13, run 49088151040. Same defect as prism-build-desktop.yml the same morning;
       # the rule is in tools/release/gate-lessons.md: in a job that stages artifacts, the checkout goes
       # first and the downloads go after it.
+      # UNCONDITIONAL, BECAUSE A JOB THAT SOMETIMES HAS A TREE IS A JOB WHOSE STEPS FAIL FOR A REASON THAT IS NOT
+      # THEIRS. This step carried `if: inputs.publish == 'true'`, so a proving run reached the steps below with an
+      # empty workspace: `node -p require('./cortex/desk-src/package.json').version` and every `tools/release/...`
+      # call then died on a missing file, and the sentence on the run page was about that file rather than about
+      # what the run measured. The cost of always having the tree is measured, not assumed: 562 MB of repository
+      # checked out in 8.0s (web), 11.0s (build) and 7.0s (evidence) on run 53288438678, on this same repo. Ten
+      # seconds is cheaper than one run whose failure has to be diagnosed twice.
       - uses: actions/checkout@v4
-        if: inputs.publish == 'true'
         with:
           # same-repo checkout in a job that stages artifacts: the run's own commit is the only
           # tree this run can be evidence about
           ref: ${{ github.sha }}
+      # AND THE TREE IS ASSERTED, AT ZERO COST, BEFORE ANYTHING ELSE READS IT. A checkout that silently did not
+      # happen and a checkout that happened are the same to every step below until one of them fails on a missing
+      # path with a message about that path. These four files are the ones the publish steps read; the commit
+      # assertion is what makes the tree evidence about THIS run rather than about whatever was in the workspace.
+      - name: The tree this job reads is here, and it is this run's commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in cortex/desk-src/package.json cortex/desk-src/app/PAYLOAD-STAMP.json \
+                   tools/release/publish-release-asset.sh tools/release/unblock-for-leg.sh; do
+            [ -f "$f" ] || { echo "FAIL: the publish job's tree is missing $f, so the steps below would fail on a path rather than on what they measured"; exit 1; }
+          done
+          here=$(git rev-parse HEAD)
+          [ "$here" = "$GITHUB_SHA" ] || { echo "FAIL: the publish job's tree is at $here, not this run's $GITHUB_SHA, so nothing it reads is evidence about this run"; exit 1; }
+          echo "the tree is present at $here, which is this run's commit"
       - uses: actions/download-artifact@v4
         with:
           name: setup-CORTEX
