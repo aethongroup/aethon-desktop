@@ -39,7 +39,11 @@ fi
 #    success and a remote that does not have the commit are different facts, and only the second one matters.
 HEAD_SHA=$(git rev-parse HEAD)
 git fetch -q origin "$REF"
-if [ "$(git rev-parse "origin/$REF")" != "$HEAD_SHA" ]; then
+# AN UNREADABLE REMOTE IS NOT "THE REMOTE DOES NOT HAVE THE COMMIT". The two used to leave by the same door, and
+# the second one's sentence names a short sha it never read.
+_remote_sha=$(git rev-parse "origin/$REF" 2>/dev/null)
+[ -n "$_remote_sha" ] || { echo "COULD-NOT-RUN: origin/$REF could not be read, so whether the remote carries $HEAD_SHA was not measured and nothing was dispatched."; exit 3; }
+if [ "$_remote_sha" != "$HEAD_SHA" ]; then
   echo "NOT DISPATCHED: origin/$REF is $(git rev-parse --short "origin/$REF") and HEAD is $(git rev-parse --short HEAD), so the remote does not carry what this dispatch would claim to test."
   exit 1
 fi

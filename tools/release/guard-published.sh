@@ -212,7 +212,11 @@ case "$(http_verdict "$code")" in
           got=yes; break
         fi
       fi
-      if [ "$(wait_worthwhile "$code")" = no ]; then break; fi
+      # A FUNCTION THAT ANSWERED NOTHING IS NOT "DO NOT WAIT". The empty answer fell through to another attempt,
+      # so a broken decision read as patience and the loop ran to its bound.
+      _ww=$(wait_worthwhile "$code")
+      [ -n "$_ww" ] || { echo "COULD-NOT-RUN: whether another attempt is worthwhile after $code could not be decided, so the wait was not run to a guess"; exit 3; }
+      if [ "$_ww" = no ]; then break; fi
       if [ "$attempt" -lt "$ATTEMPTS" ]; then
         echo "  attempt $attempt of $ATTEMPTS: $URL answered HTTP $code and the API read returned nothing yet; waiting ${DELAY}s"
         sleep "$DELAY"

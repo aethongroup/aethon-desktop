@@ -306,6 +306,7 @@ G
   chmod +x "$d/stub3-then-0.sh"; : > "$d/count"
   out=$(PROVENANCE_RETRY_SLEEP=0 GH_TOKEN=stub PROVENANCE_VERIFY="$d/stub3-then-0.sh" "$0" t-v1 --repo x/y 2>&1); rc=$?
   [ $rc -eq 0 ] || { echo "self-test FAILED: a retry that succeeded on the second attempt did not pass (rc=$rc)"; fails=$((fails+1)); }
+  # empty-read-ok: a self-test fixture whose expected count is the literal on the right, so an unreadable count fails the case and the case quotes what it read
   [ "$(cat "$d/count")" = 2 ] || { echo "self-test FAILED: the check was called $(cat "$d/count") time(s), so the retry did not happen"; fails=$((fails+1)); }
   # THE FOURTH ENDING IS NOT A MEASUREMENT THAT FAILED. A desktop release carries no APK, so there is nothing
   # for this check to read; before this ending existed the wrapper recorded that as unmeasured, and a body

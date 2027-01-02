@@ -243,7 +243,12 @@ for scale in 1.0 1.3; do
       f="$OUT/screen-$scale-$loc.png"
       [ -s "$f" ] || continue
       seen=$((seen + 1))
-      [ "$(md5sum "$f" | cut -d' ' -f1)" = "$plain" ] && same=$((same + 1))
+      # A HASH THAT COULD NOT BE READ IS NOT "A DIFFERENT SCREENSHOT". Comparing the empty answer with $plain
+      # simply did not count the file, so a broken read lowered the count of identical screens and nothing said
+      # so. It is named here instead.
+      _h=$(md5sum "$f" | cut -d' ' -f1)
+      [ -n "$_h" ] || { echo "COULD-NOT-RUN: $f could not be hashed, so whether it is the same screen as the plain one was not measured"; exit 3; }
+      [ "$_h" = "$plain" ] && same=$((same + 1))
     done
     if [ "$seen" -gt 0 ] && [ "$same" = "$seen" ]; then
       nm "every per-locale screen at scale $scale is the same image as the plain one ($same of $seen), so the app did not follow the per-app locale and those rows were not photographed"

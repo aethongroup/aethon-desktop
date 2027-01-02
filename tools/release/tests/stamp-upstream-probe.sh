@@ -36,6 +36,7 @@ git -C "$WORK/seed" push -q origin HEAD:main || exit 1
 git init -q "$WORK/runner" || exit 1
 git -C "$WORK/runner" fetch -q --no-tags --depth=1 "$WORK/remote.git" "$SHA" || exit 1
 git -C "$WORK/runner" checkout -q FETCH_HEAD || exit 1
+# empty-read-ok: a fixture assertion whose expected commit is $SHA, so an unreadable HEAD fails it and the sentence names the commit it wanted
 [ "$(git -C "$WORK/runner" rev-parse HEAD)" = "$SHA" ] || { say FAIL "the fixture clone is not at the commit it fetched"; exit 1; }
 
 out=$(git -C "$WORK/runner" branch -r --contains "$SHA" 2>&1)

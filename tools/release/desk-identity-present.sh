@@ -190,9 +190,12 @@ check_all() {
       wd=$(writer_date "$fam"); wf=$(writer_file "$fam"); nw=$(no_writer_reason "$fam")
       when=$(published_at "$tag")
       if [ -n "$wd" ]; then
+        # The later of the two dates, read once: both are known non-empty by the guards above, so the value
+        # cannot be an empty read deciding a comparison.
+        _later=$(printf '%s\n%s\n' "$when" "$wd" | sort | tail -1)
         if [ -z "$when" ]; then
           echo "COULD-NOT-RUN: $fam's $tag carries no document and its published date could not be read, so whether the cut predates this family's writer ($wf, $wd) was not measured"; unmeasured=1
-        elif [ "$(printf '%s\n%s\n' "$when" "$wd" | sort | tail -1)" = "$wd" ] || [ "$when" = "$wd" ]; then
+        elif [ "$_later" = "$wd" ] || [ "$when" = "$wd" ]; then
           echo "PREDATES: $fam's newest published release $tag was cut $when, before this family's writer landed in $wf ($wd) - history, not a defect$note"
         else
           echo "MISSING: $fam's newest published release $tag carries no build-identity-*.json, and it was cut $when, after this family's writer landed in $wf ($wd), so this cut could have carried one$note"; bad=1
