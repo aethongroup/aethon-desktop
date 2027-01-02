@@ -321,14 +321,37 @@ sleep 1
 tap_any "the door's submit" "ادخل" || true
 sleep 4
 ensure_app
-tap_any "subjects" "المواد" || true
+# THE SUBJECTS LIST IS REACHED, NOT HOPED FOR. The app restores the last route, so a relaunch after a resize
+# can open on the lesson the walk was already on - and `tap_any "subjects" "المواد" || true` then left the run
+# on that lesson while the next tap found a lesson title. Measured on run 53263284805: 9-subject-computer.png
+# was the LESSON page, named as the subject page, and only the frame's own pixels said so. So: press المواد
+# until it is on the glass, allowing one press of the back control between attempts, and do not continue if it
+# never appears.
+REACHED=""
+for attempt in 1 2 3 4; do
+  if python3 tools/android/page-map.py --tap "المواد" --timeout 8; then REACHED=1; break; fi
+  echo "attempt $attempt: المواد is not on the glass - pressing the back control and looking again"
+  tap_any "the back control" "رجوع" || true
+  sleep 2
+  ensure_app
+done
+[ -n "$REACHED" ] || { echo "::error::FAIL: the subjects list could not be reached after four attempts, so the computer-width frame would not be the subject page"; MISSING="$MISSING; subjects list (unreachable)"; }
 sleep 2
-ensure_app
-tap_any "a subject" "بوربوينت" "الانجليزي" "Word" "ورد" || true
+# THE SUBJECT'S OWN NAME, NOT A LESSON TITLE. The subjects are الانجليزي, وورد, إكسل, بوربوينت, أكسس and أوتولوك
+# (content.js); the old list mixed "Word" and "ورد" in with them, and "ورد" is not any of the six - the
+# subject is "وورد". A miss here is recorded rather than swallowed.
+tap_any "a subject" "بوربوينت" "وورد" "الانجليزي" "إكسل" "أكسس" "أوتولوك"
 sleep 3
 ensure_app
 say_screen "the subject at computer width"
 python3 tools/android/page-map.py --list || true
+SCREEN=$(labels)
+# WHAT ONLY THE SUBJECT PAGE HAS: the progress chip in its header, a percentage. The lesson page's header holds
+# the back control and nothing else, which is exactly how a lesson frame passed as a subject frame before.
+case "$SCREEN" in
+  *%*) echo "the subject page's progress chip is on this frame, so it is the subject page" ;;
+  *) echo "::error::FAIL: the screen at computer width carries no percentage chip, so it is not the subject page - the lesson page's header holds only the back control"; MISSING="$MISSING; subject page at computer width (no progress chip)" ;;
+esac
 adb exec-out screencap -p > frames/9-subject-computer.png || true
 adb shell wm size reset || true
 adb shell wm density reset || true
