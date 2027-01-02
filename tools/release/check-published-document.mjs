@@ -146,7 +146,13 @@ export function checkDocument(doc, releases, nowMs) {
     const repo = repoOfRow(row);
     const seen = productsSeen.get(product) || { rows: 0, placed: 0 };
     seen.rows += 1; if (repo) seen.placed += 1; productsSeen.set(product, seen);
-    const index = indexFor(repo);
+    /* NO FALLBACK FOR A ROW THAT NAMES NO REPOSITORY. Measured 2027-01-02 on the first run of this fix: the CLI
+       hands the default repository's list to the empty key so a single-repository document still resolves, and a
+       row whose url named nothing therefore compared against AETHON-DESKTOP's releases - alhayat's tags happened
+       to be there, so the row passed while the summary line at the bottom correctly said every alhayat row was
+       unmeasured. Two halves of the same run disagreeing is worse than either: the row was not measured, and it
+       must say so. */
+    const index = repo ? indexFor(repo) : null;
     if (!index) {
       /* The document did not say which repository this tag lives in, so whether it exists was not measured. */
       unmeasuredRepos.add(repo || '<unnamed>');
@@ -309,6 +315,12 @@ function selfTest() {
   const unplaced = checkDocument(doc({ products: { majlis: { platforms: { windows: { tag: 'v1.1.1', url: 'https://example.invalid/v1.1.1/x.zip' } } } } }), releases, now);
   ok(unplaced.findings.some((f) => f.kind === 'repo-unresolvable'), "a product whose every row names no repository is a finding about the document, not a shrug");
   ok(unplaced.facts.some((f) => /rows not measured: 1 /.test(f)), "and the unmeasured rows are counted and named rather than silently skipped");
+  /* AND IT IS NOT RESCUED BY THE DEFAULT REPOSITORY'S LIST. The tag below IS in the list this run read for
+     aethon-desktop; a row that names no repository must still be unmeasured rather than quietly compared against
+     whichever list happens to be the default. */
+  const rescued = checkDocument(doc({ products: { alhayat: { platforms: { windows: { tag: 'cortex-desktop-v5.162.47', url: 'https://datum-dl.pages.dev/dl/alhayat/windows' } } } } }), releases, now);
+  ok(rescued.findings.every((f) => f.kind !== 'tag-missing'), "a row naming no repository is not compared against the default repository's releases");
+  ok(rescued.unmeasured.some((u) => /alhayat\/windows/.test(u)), 'and it is named as unmeasured, row and all');
 
   console.log(`check-published-document: ${failures.length === 0 ? 'all cases as expected' : `${failures.length} case(s) did not behave`}`);
   if (failures.length) process.exit(1);
