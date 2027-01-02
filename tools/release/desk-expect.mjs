@@ -34,6 +34,14 @@ function build(data, family, assets) {
   if (!fam) return { code: 1, why: `[no-family-declared] products.json declares no release_platforms.${family}, so which platforms must ship together is not data and this file would invent it` };
   const platforms = fam.platforms || [];
   const containers = fam.identity_container || {};
+  /* WHAT KIND OF PAYLOAD EACH CONTAINER HOLDS, SAID RATHER THAN LEFT TO BE INFERRED. publish-gate.sh refuses a
+     row with no payload field, because an empty answer used to skip its web checks in silence - and measured
+     2027-01-02 on cortex 5.162.47 that refusal fired on row 1 of this file's own output: the generator never
+     wrote the field, so the gate could not answer "is this a web payload" and said so. A desktop family ships
+     native containers, so that is the default here and the declaration in products.json can name any platform
+     that is not. */
+  const payloads = fam.payload || {};
+  const KNOWN_PAYLOADS = ['web', 'native'];
   const out = [];
   for (const p of platforms) {
     const c = containers[p];
@@ -47,7 +55,9 @@ function build(data, family, assets) {
        completeness of a platform's files is publish-platforms.sh's job, from the same declaration. So the
        representative is the first by name, chosen the same way every run, and the count is printed so nobody
        reads one file as the whole platform. */
-    out.push({ container: p, identity_container: c, asset: hits[0], identity: `build-identity-${c}.json`, files: hits.length });
+    const kind = payloads[p] || 'native';
+    if (!KNOWN_PAYLOADS.includes(kind)) return { code: 1, why: `[unknown-payload-kind] platform "${p}" declares payload "${kind}", and publish-gate.sh knows ${KNOWN_PAYLOADS.join(' and ')} - a row it cannot classify is a row whose web checks are skipped in silence` };
+    out.push({ container: p, identity_container: c, asset: hits[0], identity: `build-identity-${c}.json`, files: hits.length, payload: kind });
   }
   return { code: 0, expect: out };
 }
