@@ -24,6 +24,9 @@ The fix depends on the runner, and both shapes are accepted:
     [ -n "$(cat ev/pkgcount.txt 2>/dev/null)" ] || { echo "FAIL: nothing was compared: ..."; exit 1; }
     [ "$(cat ev/pkgcount.txt 2>/dev/null)" = "1" ] || { echo "FAIL: ev/pkgcount.txt reads ..."; exit 1; }
 
+A self-test fixture whose other side is the literal it expects carries `# empty-read-ok: <reason>` and is
+left alone: an empty answer fails the case loudly, and the case's own sentence says which one.
+
 So rule 1 flags a comparison - `[ ]`, `[[ ]]` or `test` - whose operand is a command substitution,
 unless the same block already asserted that exact read non-empty with `[ -n "$(...)" ]`. It leaves
 assignments, `case`, arithmetic, and the captured-value idiom alone, and leaves comparisons of
@@ -358,6 +361,24 @@ def _runs_alone(line):
     return True, ''
 
 
+# ---------------------------------------------------------------- the exemption
+
+# A SELF-TEST FIXTURE IS NOT A GATE. A case that compares a helper's answer with the literal it was
+# written to expect cannot be decided by an empty read: an empty answer fails the case, and the case's own
+# sentence says so accurately ("the proof cannot see a 301 to the target"). Writing a guard there would add
+# a second way to fail the same case and teach the reader that this rule is noise. The marker demands the
+# reason, exactly as count-ok: does - a bare marker is not an exemption, because an exemption with nothing
+# written down is how a rule stops being read.
+EMPTY_OK = 'empty-read-ok:'
+EMPTY_OK_REASON = 20
+
+
+def empty_read_ok(line):
+    if EMPTY_OK not in line:
+        return False
+    return len(line.split(EMPTY_OK, 1)[1].strip()) >= EMPTY_OK_REASON
+
+
 # ---------------------------------------------------------------- the two rules
 
 def findings(paths):
@@ -376,7 +397,7 @@ def findings(paths):
                     continue
                 if '$(' not in line:
                     continue
-                if _numeric_op(line):
+                if _numeric_op(line) or empty_read_ok(line):
                     continue
                 got = operands(line)
                 if not got:

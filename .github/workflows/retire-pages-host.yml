@@ -102,10 +102,10 @@ jobs:
               *) echo no ;;
             esac
           }
-          [ "$(verdict_for "301 https://datumhq.pages.dev/" "https://datumhq.pages.dev")" = "ok" ] || { echo "FAIL: the proof cannot see a 301 to the target"; exit 1; }
-          [ "$(verdict_for "301 https://elsewhere.example/" "https://datumhq.pages.dev")" = "no" ] || { echo "FAIL: the proof accepts a 301 to the wrong target"; exit 1; }
-          [ "$(verdict_for "200 " "https://datumhq.pages.dev")" = "no" ] || { echo "FAIL: the proof accepts a 200"; exit 1; }
-          [ "$(verdict_for "HTTP/2 103  HTTP/2 301  location: https://datumhq.pages.dev/" "https://datumhq.pages.dev")" = "no" ] || { echo "FAIL: the proof reads a header block as an answer, which is the shape that failed twelve correct redirects"; exit 1; }
+          [ "$(verdict_for "301 https://datumhq.pages.dev/" "https://datumhq.pages.dev")" = "ok" ] || { echo "FAIL: the proof cannot see a 301 to the target"; exit 1; }  # empty-read-ok: a self-test fixture whose expected answer is the literal on the right, so an empty verdict fails the case with its own sentence
+          [ "$(verdict_for "301 https://elsewhere.example/" "https://datumhq.pages.dev")" = "no" ] || { echo "FAIL: the proof accepts a 301 to the wrong target"; exit 1; }  # empty-read-ok: a self-test fixture whose expected answer is the literal on the right, so an empty verdict fails the case with its own sentence
+          [ "$(verdict_for "200 " "https://datumhq.pages.dev")" = "no" ] || { echo "FAIL: the proof accepts a 200"; exit 1; }  # empty-read-ok: a self-test fixture whose expected answer is the literal on the right, so an empty verdict fails the case with its own sentence
+          [ "$(verdict_for "HTTP/2 103  HTTP/2 301  location: https://datumhq.pages.dev/" "https://datumhq.pages.dev")" = "no" ] || { echo "FAIL: the proof reads a header block as an answer, which is the shape that failed twelve correct redirects"; exit 1; }  # empty-read-ok: a self-test fixture whose expected answer is the literal on the right, so an empty verdict fails the case with its own sentence
           echo "proof self-test: a 301 to the target passes, a 301 elsewhere and a 200 fail, and a header block is not read as an answer"
           for p in ${PROJECTS//,/ }; do
             # The status and the redirect_url curl itself reports, not the header block: a Pages host

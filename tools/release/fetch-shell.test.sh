@@ -48,20 +48,20 @@ case "$OUT_TXT" in *"attempt 1 of"*) bad "a first-ask success printed a retry li
 
 : > "$TMP/count"; run lag,lag,ok 8
 [ "$RC" -eq 0 ] && ok "a page one deploy behind is waited for, then accepted" || bad "wait-then-accept exited $RC"
-[ "$(cat "$TMP/count")" = 3 ] && ok "it asked three times: twice refused, once accepted" || bad "it asked $(cat "$TMP/count") times, expected 3"
+[ "$(cat "$TMP/count")" = 3 ] && ok "it asked three times: twice refused, once accepted" || bad "it asked $(cat "$TMP/count") times, expected 3"  # empty-read-ok: a fixture whose expected count is the literal on the right; an empty read fails the case and says what it read
 
 : > "$TMP/count"; run other 8
 [ "$RC" -eq 1 ] && ok "a refusal that is not the ordering fails" || bad "a non-ordering refusal exited $RC"
-[ "$(cat "$TMP/count")" = 1 ] && ok "a refusal that is not the ordering is not retried" || bad "it retried a non-ordering refusal $(cat "$TMP/count") times"
+[ "$(cat "$TMP/count")" = 1 ] && ok "a refusal that is not the ordering is not retried" || bad "it retried a non-ordering refusal $(cat "$TMP/count") times"  # empty-read-ok: a fixture whose expected count is the literal on the right; an empty read fails the case and says what it read
 case "$OUT_TXT" in *"the page asks for 3 files the host does not serve"*) ok "the fetcher's own sentence is the verdict" ;; *) bad "the fetcher's sentence was not quoted" ;; esac
 
 : > "$TMP/count"; run pin 8
 [ "$RC" -eq 1 ] && ok "a pin mismatch fails" || bad "a pin mismatch exited $RC"
-[ "$(cat "$TMP/count")" = 1 ] && ok "a pin mismatch is not waited for: it is not the ordering" || bad "a pin mismatch was retried $(cat "$TMP/count") times"
+[ "$(cat "$TMP/count")" = 1 ] && ok "a pin mismatch is not waited for: it is not the ordering" || bad "a pin mismatch was retried $(cat "$TMP/count") times"  # empty-read-ok: a fixture whose expected count is the literal on the right; an empty read fails the case and says what it read
 
 : > "$TMP/count"; run lag 3
 [ "$RC" -eq 1 ] && ok "a page that never arrives fails" || bad "an exhausted wait exited $RC"
-[ "$(cat "$TMP/count")" = 3 ] && ok "the wait is bounded at the number of asks it was given" || bad "it asked $(cat "$TMP/count") times, expected 3"
+[ "$(cat "$TMP/count")" = 3 ] && ok "the wait is bounded at the number of asks it was given" || bad "it asked $(cat "$TMP/count") times, expected 3"  # empty-read-ok: a fixture whose expected count is the literal on the right; an empty read fails the case and says what it read
 case "$OUT_TXT" in *"asked 3 times"*) ok "the exhausted wait says how many times it asked" ;; *) bad "the exhausted wait did not say how many times it asked" ;; esac
 case "$OUT_TXT" in *"the served page says it is"*) ok "the exhausted wait keeps the fetcher's own sentence" ;; *) bad "the exhausted wait lost the fetcher's sentence" ;; esac
 
