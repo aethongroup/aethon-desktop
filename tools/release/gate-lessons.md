@@ -6764,3 +6764,37 @@ workflow's env as a committed place for a host, which is where datum-hub's two l
 
 Read the lint's verdict line, not its silence: `0 files build a host by hand, 9 of 9 sites allowlisted, 0 entries
 stale` is a clean read. A count that stays the same while the reasons grow is a list of intentions.
+
+## Deleting a declaration is only half a change; the other half is the consequence
+
+`f51087b8` deleted `allow_missing` on 2027-01-02, so no dispatch could name macOS absent before anything was
+tried. That is the declaration gone. What makes the deletion safe is the consequence, and it is worth writing down
+where it lives because it is four steps in one step's script and none of them is visible from the input's absence:
+
+- `desktop-release.yml`'s mac job is `if: (inputs.platforms == 'all' || inputs.platforms == 'mac')`, so on a
+  release it is always attempted. `platforms` is a choice of `all|linux|windows|mac|none`, never a list, so no
+  caller can spell "everything except mac".
+- finalize reads `needs.mac.result` and decides with no input: `success|skipped` means nothing is missing,
+  `cancelled|timed_out|abandoned` means no runner ran our code and the release names macOS as the one platform it
+  does not carry, and any other value (a leg that ran and failed) publishes nothing.
+- a `cancelled` or `abandoned` leg is then asked whether a runner was ever assigned; if none was, `MAC_RESULT`
+  becomes `queued and never got a runner`, and the retry guard fires: the FIRST refusal is a red that says
+  dispatch again with `mac_retry=true`, and only the SECOND earns the waiver, with the note saying it was tried
+  twice.
+- `publish-gate.sh` refuses a mac that was never dispatched at all, because a platform that was never built
+  cannot be declared absent as if a runner had been refused.
+
+The lesson is not "the consequence is written". It is that **an input's absence reads as safety while the
+consequence is four branches away in another file**, and only reading the branches tells you which of the two you
+have. The one branch worth watching: `timed_out` is waived on its first occurrence, because it is grouped with
+`cancelled` as "the machine, not the app" - but a leg that held a runner for sixty minutes is not obviously the
+machine, and nothing distinguishes a hung runner from a hung build there.
+
+## A product with its own workflow is not covered by a fix to the shared one
+
+IDENT's mac feed row said "no hosted macOS runner was assigned" while every other product's mac was explained by
+the declaration. The answer is that IDENT does not go through the shared release: it has
+`.github/workflows/ident-mac-release.yml` and `ident-desktop-release.yml` of its own. So nothing done to
+`desktop-release.yml` - the deletion, the retry guard, the missing-platform sentence - reaches it, and its cause is
+its own to find. A fleet-wide rule holds for the lanes that read the shared file, and "every product" is a claim
+about which files a product runs, not about which products exist.
