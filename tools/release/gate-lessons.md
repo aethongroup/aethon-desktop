@@ -6559,3 +6559,49 @@ consultancy. Our surfaces are `*.pages.dev`. Thirty-six user-agent strings in `t
 (`orion-android.yml:1316`, `nur-web/deploy.sh:642`). None of them is a link a visitor follows - checked the live
 pages, the install page and every release body in six repositories, and none carries the domain - but a contact
 URL that lands on someone else's business is a fact worth fixing on purpose rather than by accident.
+
+## A dispatch's exit code answers a request, not a run (2027-01-02)
+
+Measured in the release chain's preflight, run 53272753402. It printed `LEG windows: cortex-desk-584.yml -f
+publish=true -f expected_app_md5=` and 236 ms later refused with `LEG windows: it concluded success, and
+cortex-desktop-v5.162.46 could not be read back, so the asset it claims to have attached was not seen`. Nothing
+had been dispatched: the job was a dry run, and `cortex-desk-584.yml`'s three most recent runs were all from the
+day before. The sentence named a missing release, and the missing thing was the run, so a reader went looking in
+the wrong place - which is what a false red costs even when nobody acts on it.
+
+The chain's real path was already right: `dispatch_leg` takes the run id the dispatch creates, refuses when no run
+appears within 60s, and reads that run's own conclusion. The dry run skipped the dispatch and then called the
+read-back anyway, which is the whole defect - it graded a release against a run that did not exist.
+
+  a dispatch's exit code says the request was accepted and nothing about whether anything ran. A check whose
+  answer is about the request has to go and read the thing: take the id, read that id's own verdict, and make a
+  dispatch that produced no run a could-not-run naming the workflow and the reason. The same rule decides what a
+  plan may assume: a plan may name what a leg will create, and only a read-back after that leg may treat it as
+  existing.
+
+The record half of the same lesson, kept because it gets re-learned otherwise: `tools/ci/surface-deployments.jsonl`
+is written by the deploy itself through `tools/ci/commit-record.sh`, which pushes its line to
+`refs/records/<surface>` and not to main - `tools/ci/fold-records.sh` is the only writer of the file on main.
+That is why a release could never fetch the record commit: it lives on a ref, not a branch, so a deploy that read
+`HEAD` after the record commit named a sha the release's checkout answered 422 for. The commit a release is cut
+from is taken once, from the environment the workflow sets for the commit it checked out
+(`tools/release/dispatch-sha.sh`), and never re-read after anything has committed into the same tree.
+
+## Ancestry is a fact about the repository; fetchability is not (2027-01-02)
+
+The contrast case to the rule above, written down because the rule is easy to over-apply. `deploy-prism.sh` asks
+two commit questions and only one of them was wrong:
+
+  - "is the published commit an ancestor of this tree" (line 875) is answered from local history with
+    `git merge-base --is-ancestor`, and that is right. A commit that is in the clone came from origin, so its
+    ancestry is a fact about the repository. The API is asked only when one of the two commits is not local, and a
+    shallow clone reports `unknown` rather than `older`, because a missing connecting path is not a verdict.
+  - "can the release fetch this sha" was answered with `git cat-file -e` in the clone, and that was wrong: a
+    commit made minutes earlier by `commit-record.sh` always passes it, while the release's own checkout cannot
+    use a commit that sits on `refs/records/<surface>`. It is answered by asking the repository through the API,
+    the same question the release asks, before anything is dispatched.
+
+  a local answer is the right one when the question is about history the clone shares with the repository, and
+  the wrong one when the question is about what the repository can hand to somebody else. Before applying the
+  "ask the repository" rule to a guard, ask which of the two it is - applying it to an ancestry check replaces a
+  fact with a network call and a guess.
