@@ -1975,6 +1975,42 @@ def self_test_verdict_rules():
     return bad
 
 
+def retired_row_changes(now_rows, prev_rows):
+    """A retired row's date moved: did the family ship again, or did the row re-stamp itself?
+
+    A retired row owns no file, so its published date is the only record of when that version shipped. This
+    check used to print one sentence for any move - "a row that re-stamps itself every generation" - which is
+    a diagnosis printed as if it were the observation. Measured 2027-01-02: that sentence was printed for five
+    alhayat rows carrying a real release, alhayat-desktop-v2.6.27 published 2027-01-02T11:56:02Z, and the
+    version had moved with the date on all five. A true fact came out in the words of a fault, and the only
+    way to tell was a GitHub read of the release.
+
+    So the version is recorded beside the date and it decides the reading:
+      - date and version both moved -> the family shipped again: a notice, and the baseline follows the release.
+      - date moved, version did not -> the re-stamp this check exists for: a red.
+      - date moved, previous version unknown (a baseline written before versions were recorded) -> a notice
+        saying exactly that. Unknown is not "did not move", and a red there would assert a cause the record
+        cannot show.
+    Returns (notices, moved), each a list of (key, was_published, now_published, was_version, now_version).
+    """
+    notices, moved = [], []
+    for key in sorted(now_rows or {}):
+        now = (now_rows or {}).get(key) or {}
+        prev = (prev_rows or {}).get(key) or {}
+        was_pub, now_pub = str(prev.get("published") or ""), str(now.get("published") or "")
+        if not was_pub or not now_pub or was_pub == now_pub:
+            continue
+        was_v, now_v = str(prev.get("version") or ""), str(now.get("version") or "")
+        item = (key, was_pub, now_pub, was_v, now_v)
+        if not was_v:
+            notices.append(item)
+        elif was_v != now_v:
+            notices.append(item)
+        else:
+            moved.append(item)
+    return notices, moved
+
+
 def main():
     if PRINT_REPOS:
         # The repos this check reads, printed for a caller that must read the same ones. No network: the list is
@@ -2006,10 +2042,11 @@ def main():
         n = self_test_verdict_rules()
         o = self_test_source_clock()
         p = self_test_dupfeed_carry()
+        q = self_test_retired_rule()
         if c:
             return c
         return 0 if (a == 0 and b == 0 and d == 0 and e == 0 and f == 0 and g == 0 and h == 0 and i == 0
-                      and j == 0 and k == 0 and m == 0 and n == 0 and o == 0 and p == 0) else 2
+                      and j == 0 and k == 0 and m == 0 and n == 0 and o == 0 and p == 0 and q == 0) else 2
     try:
         # A fixed URL is served from the edge cache for a while, and a cached feed reads as a route behind
         # a release that is already live: on 2026-12-10 the plain URL still answered the 07:45:30 object
@@ -2211,35 +2248,60 @@ def main():
     # The file is the source now: on 2026-12-10 the live file read 145 names and a same-day list read
     # read the same 145 names with none on one side only, which is the comparison that was owed before
     # the switch. RF_LIST_READ=1 cross-checks the lists again; without it the run costs no GitHub quota.
-    # A RETIRED ROW'S PUBLISHED STAMP MUST NOT MOVE. A retired row owns no file, so its date is the only
-    # record of when that version shipped - and on 2026-12-25 every alhayat row was carrying the successor's
-    # build date (2026-12-25T06:00:27Z for five rows, 10:06:55Z for android), which is a claim that a retired
-    # 2.7.14 was published today and would be made again after the next room build. The stamp is recorded
-    # here and a change is a red: nothing else in the feed can be trusted about "when" if this one drifts.
-    retired_stamps = {}
+    # A RETIRED ROW'S PUBLISHED DATE IS THE ONLY RECORD OF WHEN THAT VERSION SHIPPED, because a retired row
+    # owns no file. On 2026-12-25 every alhayat row was carrying the successor's build date
+    # (2026-12-25T06:00:27Z for five rows, 10:06:55Z for android), which is a claim that a retired 2.7.14 was
+    # published today. The date is recorded here with the version beside it, and retired_row_changes() decides
+    # which of the two readings a move is: the family shipping again (a notice) or the row re-stamping itself
+    # (a red). The version is what makes that decidable; without it the only honest sentence is the observation.
+    retired_rows = {}
     for _p, _b in sorted((feed.get("products") or {}).items()):
         for _os, _row in sorted((((_b or {}).get("platforms")) or {}).items()):
             if isinstance(_row, dict) and str(_row.get("state") or "") == "retired":
-                retired_stamps["%s/%s" % (_p, _os)] = str(_row.get("published") or "")
-    prev_stamps = {}
+                retired_rows["%s/%s" % (_p, _os)] = {"published": str(_row.get("published") or ""),
+                                                     "version": str(_row.get("version") or "")}
+    prev_rows = {}
     try:
         with open(FULL_TABLE.replace(".md", ".json")) as _fh:
-            prev_stamps = (json.load(_fh) or {}).get("retired_published") or {}
+            _state = json.load(_fh) or {}
+        prev_rows = _state.get("retired_rows") or {}
+        if not prev_rows:
+            # A baseline written before the version was recorded. Its dates are kept and its versions are
+            # unknown, which is a fact the notice below states rather than a red it asserts.
+            prev_rows = {k: {"published": v, "version": ""}
+                         for k, v in (_state.get("retired_published") or {}).items()}
     except Exception:
-        prev_stamps = {}
-    retired_moved = []
-    for _k in sorted(retired_stamps):
-        _was, _now = prev_stamps.get(_k), retired_stamps[_k]
-        if _was and _now and _was != _now:
-            retired_moved.append((_k, _was, _now))
-    for _k, _was, _now in retired_moved:
-        print("RED: %s is retired and its published stamp moved from %s to %s - a retired row's date is when "
-              "that version shipped, so a row that re-stamps itself every generation tells every reader it "
-              "shipped today" % (_k, _was, _now))
-    if retired_stamps:
+        prev_rows = {}
+    retired_notices, retired_moved = retired_row_changes(retired_rows, prev_rows)
+    for _k, _was, _now, _wv, _nv in retired_notices:
+        if _wv and _nv:
+            print("NOTICE: %s is retired and shipped again - version %s -> %s, published %s -> %s. A retired "
+                  "family that publishes a new version is a release, not a drift, and the baseline follows it."
+                  % (_k, _wv, _nv, _was, _now))
+        else:
+            print("NOTICE: %s is retired and its published date moved %s -> %s; the recorded baseline carries "
+                  "no version for it, so whether the version moved cannot be read from the record. The row now "
+                  "reads %s, and the version is recorded from here, so the next move can be read."
+                  % (_k, _was, _now, _nv or "no version"))
+    for _k, _was, _now, _wv, _nv in retired_moved:
+        print("RED: %s is retired and its published date moved from %s to %s while its version stayed %s - a "
+              "retired row owns no file, so that date is the only record of when the version shipped, and it "
+              "now names a day this version did not ship" % (_k, _was, _now, _nv or "unknown"))
+    if retired_rows:
+        # The summary counts what was OBSERVED, split by what the record can tell: a move with the version
+        # moving with it is a release, a move with the version standing still is the re-stamp, and a move
+        # against a baseline that never recorded a version is neither until the next move.
+        _known = sum(1 for _n in retired_notices if _n[3])
+        _unknown = len(retired_notices) - _known
+        _parts = []
+        if retired_moved:
+            _parts.append("%d re-stamped" % len(retired_moved))
+        if _known:
+            _parts.append("%d shipped again" % _known)
+        if _unknown:
+            _parts.append("%d moved with no version recorded" % _unknown)
         print("RETIRED STAMPS: %d retired row(s) recorded%s"
-              % (len(retired_stamps),
-                 "" if not retired_moved else ", %d moved" % len(retired_moved)))
+              % (len(retired_rows), "".join(", " + _p for _p in _parts)))
     fpay, foth = dupfeed_entries(dupfeed)
     file_only = dupfeed is not None
     agree = None
@@ -2710,7 +2772,8 @@ def main():
             keep = []
         payload = {"generated": feed.get("generated"), "classes": classes,
                    "class_names": {"payload": classes["payload_names"], "other": classes["other_names"]},
-                   "retired_published": retired_stamps, "names": keep}
+                   "retired_published": {k: v["published"] for k, v in retired_rows.items()},
+                   "retired_rows": retired_rows, "names": keep}
         # THE PREVIOUS TABLE IS KEPT HERE TOO, not only on a full read. A file-only run rewrites the .json,
         # so without this copy the growth print said "no previous table was kept" every hour between two
         # full reads, and a growth that arrived in that window could not be named until 03:37 - which is
@@ -2730,7 +2793,8 @@ def main():
         table = write_full_table(dupes, served, FULL_TABLE)
         payload = {"generated": feed.get("generated"), "classes": classes,
                    "class_names": {"payload": classes["payload_names"], "other": classes["other_names"]},
-                   "retired_published": retired_stamps,
+                   "retired_published": {k: v["published"] for k, v in retired_rows.items()},
+                   "retired_rows": retired_rows,
                    "names": [{"name": n,
                               "copies": [{"tag": g["tag"], "published": g["published"], "bytes": g.get("size"),
                                           "sha256": (g.get("digest") or "").split("sha256:")[-1],
@@ -2806,6 +2870,38 @@ def main():
     if code == 0 and sidecar_all_unreadable:
         return 3
     return code
+
+
+def self_test_retired_rule():
+    """The version decides whether a moved retired date is a release or a re-stamp.
+
+    Measured 2027-01-02: five alhayat retired rows carried a date that had moved, the gate printed "a row that
+    re-stamps itself every generation", and the truth was alhayat-desktop-v2.6.27 published at that stamp with
+    the version moved on all five. Both branches are here, plus the two that must stay silent and the one the
+    record cannot answer.
+    """
+    def row(pub, ver):
+        return {"published": pub, "version": ver}
+
+    cases = [
+        ("date and version both moved", {"a/linux": row("2027-01-02T11:56:02Z", "2.6.27")},
+         {"a/linux": row("2026-12-22T20:38:20Z", "2.6.25")}, 1, 0),
+        ("only the date moved", {"a/linux": row("2027-01-02T11:56:02Z", "2.6.25")},
+         {"a/linux": row("2026-12-22T20:38:20Z", "2.6.25")}, 0, 1),
+        ("the date did not move", {"a/linux": row("2026-12-22T20:38:20Z", "2.6.25")},
+         {"a/linux": row("2026-12-22T20:38:20Z", "2.6.25")}, 0, 0),
+        ("the baseline carries no version", {"a/linux": row("2027-01-02T11:56:02Z", "2.6.27")},
+         {"a/linux": row("2026-12-22T20:38:20Z", "")}, 1, 0),
+        ("no baseline row at all", {"a/linux": row("2027-01-02T11:56:02Z", "2.6.27")}, {}, 0, 0),
+    ]
+    bad = 0
+    for label, now_rows, prev_rows, want_notices, want_moved in cases:
+        notices, moved = retired_row_changes(now_rows, prev_rows)
+        ok = len(notices) == want_notices and len(moved) == want_moved
+        bad += 0 if ok else 1
+        print("SELF-TEST retired rule: %-32s -> %d notice(s), %d red(s) (want %d, %d) %s"
+              % (label, len(notices), len(moved), want_notices, want_moved, "PASS" if ok else "FAIL"))
+    return 2 if bad else 0
 
 
 def self_test_growth_rule():
