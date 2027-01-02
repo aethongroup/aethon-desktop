@@ -620,7 +620,10 @@ function siteCompareState(siteLine) {
   return siteLine.ok && siteLine.declared ? 'annotated' : 'read-failed';
 }
 
-function annotateAgainstSite(platforms, site, measuredAt = null) {
+/* THE PRODUCT IS AN ARGUMENT BECAUSE THE DEFINITION IS THE PRODUCT'S. Two build ids are only comparable if the
+   same definition produced them, and which definition that is lives in tools/release/product-identity.json, keyed
+   by product. A caller that does not name one gets the refusal rather than a comparison. */
+function annotateAgainstSite(platforms, site, measuredAt = null, product = null) {
   if (!site || !site.declared) return;
   const readFrom = site.versionSource || site.app || 'the product site';
   /* THE SAME BUILD IS NOT BEHIND, WHATEVER THE LABEL SAYS. A web release is named by its build - the tag is
@@ -657,8 +660,15 @@ function annotateAgainstSite(platforms, site, measuredAt = null) {
     if (cmp === 0 && siteBuild) {
       const rowBuild = buildIn([row.tag, row.file, row.url]);
       if (rowBuild) {
-        const d = decideTreeVsSite({ version: row.version, id: rowBuild }, { version: site.declared, id: siteBuild });
-        if (d.verdict === 'same-version-different-bytes') {
+        const d = decideTreeVsSite({ version: row.version, id: rowBuild }, { version: site.declared, id: siteBuild }, product);
+        /* A PAIR THE RECORD CANNOT HOLD AGAINST ITSELF IS A FINDING, NOT A DIFFERENCE. It is its own field so a
+           reader can tell "these two builds differ" from "nobody can say whether they are the same kind of id",
+           which are opposite instructions: one sends you to the deploy, the other to the record. */
+        if (d.verdict === 'not-comparable') {
+          row.idsNotComparable = { row: row.version, site: site.declared, rowBuild, siteBuild, readFrom, product: product || null,
+            why: d.why,
+            ...(site.deployedAt ? { deployedAt: site.deployedAt } : {}), ...(measuredAt ? { measuredAt } : {}) };
+        } else if (d.verdict === 'same-version-different-bytes') {
           row.sameVersionDifferentBuild = { row: row.version, site: site.declared, rowBuild, siteBuild, readFrom,
             why: d.why,
             ...(site.deployedAt ? { deployedAt: site.deployedAt } : {}), ...(measuredAt ? { measuredAt } : {}) };
@@ -1149,7 +1159,7 @@ if (process.argv.includes('--self-test')) {
     {
       const prism = { web: { state: 'build', version: '1.0.160', tag: 'prism-web-va74e51cd643a',
         file: 'prism-va74e51cd643a-web.zip', url: 'https://example.test/prism-web-va74e51cd643a/prism-va74e51cd643a-web.zip' } };
-      annotateAgainstSite(prism, { declared: '1.0.160', build: 'v43f833b97d80', versionSource: 'https://prism-axd.pages.dev/version.json' });
+      annotateAgainstSite(prism, { declared: '1.0.160', build: 'v43f833b97d80', versionSource: 'https://prism-axd.pages.dev/version.json' }, null, 'prism');
       const f = prism.web.sameVersionDifferentBuild;
       if (!f || f.rowBuild !== 'va74e51cd643a' || f.siteBuild !== 'v43f833b97d80') {
         failures.push('THE PLANTED CASE: a row level with the site but built from another build did not say so: ' + JSON.stringify(prism.web));
@@ -1159,8 +1169,20 @@ if (process.argv.includes('--self-test')) {
     {
       /* and the same build on both sides carries nothing, which is the rule every other comparison keeps */
       const same = { web: { state: 'build', version: '1.0.160', tag: 'prism-web-v43f833b97d80', file: 'prism-v43f833b97d80-web.zip' } };
-      annotateAgainstSite(same, { declared: '1.0.160', build: 'v43f833b97d80', versionSource: 'https://prism-axd.pages.dev/version.json' });
-      if (same.web.sameVersionDifferentBuild) failures.push('a row built from the site\'s own build carried a difference it does not have: ' + JSON.stringify(same.web));
+      annotateAgainstSite(same, { declared: '1.0.160', build: 'v43f833b97d80', versionSource: 'https://prism-axd.pages.dev/version.json' }, null, 'prism');
+      if (same.web.sameVersionDifferentBuild || same.web.idsNotComparable) failures.push('a row built from the site\'s own build carried a difference it does not have: ' + JSON.stringify(same.web));
+    }
+    {
+      /* THE PLANTED CASE THE OTHER WAY: the same row, for a product whose id definition the record cannot name.
+         The pair must be refused and named, not called a difference - a reader sent to the deploy for a fault that
+         is in the record would look in the wrong place, and this is the case that proves the field exists. */
+      const majlis = { android: { state: 'build', version: '1.0.160', tag: 'majlis-android-va74e51cd643a', file: 'majlis-va74e51cd643a.apk' } };
+      annotateAgainstSite(majlis, { declared: '1.0.160', build: 'v43f833b97d80', versionSource: 'https://majlis.test/version.json' }, null, 'majlis');
+      const n = majlis.android.idsNotComparable;
+      if (!n || n.rowBuild !== 'va74e51cd643a' || n.siteBuild !== 'v43f833b97d80' || !/majlis/.test(n.why || '')) {
+        failures.push('THE PLANTED CASE: a pair whose definition the record does not carry was not refused and named: ' + JSON.stringify(majlis.android));
+      }
+      if (majlis.android.sameVersionDifferentBuild) failures.push('the refused pair was also called a build difference: ' + JSON.stringify(majlis.android));
     }
     if (rows.windows.state !== 'build') failures.push('the comparison changed the row state; it is a field, not a state');
     /* The site's own deploy date, when the document states one. DATUM-TV does (builtAt), ALHAYAT ROOM does
@@ -6005,7 +6027,7 @@ for (const product of Object.keys(PRODUCTS)) {
   // names the platform: /version/<product>/<os>. Nothing downstream should have to guess which
   // platform a bare version belongs to, and nothing here will tell it wrongly.
   /* The row beside the site's own number, where the two can be compared. A field, not a state. */
-  annotateAgainstSite(platforms, webLines[product], generated);
+  annotateAgainstSite(platforms, webLines[product], generated, product);
   /* WHETHER THE COMPARISON WAS MADE, WHICH IS NOT THE SAME AS WHETHER IT FOUND ANYTHING.
    *
    * Measured 2026-12-27: a product in the site map whose document did not answer got a webLines entry with

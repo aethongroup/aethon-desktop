@@ -33,6 +33,12 @@ import { pathToFileURL } from 'node:url';
    the commit that carried the payload decides whether this is a gap or a race, and the caller may move the line. */
 export const DEFAULT_MAX_AGE_MINUTES = 20;
 
+/* TWO IDS ARE ONLY COMPARABLE IF THE SAME DEFINITION PRODUCED THEM, and that decision belongs to one module rather
+   than to this file. tools/release/id-scheme.mjs answers same / different / not-comparable, and this file asks it
+   before it says two builds differ - because "these differ" reads as a defect in one of them, and a pair produced
+   under different definitions is not evidence about either. */
+import { compareIdsFor } from './id-scheme.mjs';
+
 const vnum = (s) => String(s || '').split('.').map((n) => Number(String(n).replace(/[^0-9]/g, '')) || 0);
 export function cmpVersion(a, b) {
   const A = vnum(a), B = vnum(b);
@@ -44,7 +50,7 @@ export function cmpVersion(a, b) {
 }
 
 /* THE DECISION, ON ITS OWN, so a fixture can put every shape through it with no site, no tree and no git. */
-export function decide(tree, site) {
+export function decide(tree, site, product = null) {
   /* THE POINTER NAMES ITS VERSION versionName - apk.json's own field - and a caller may hand a document that says
      version. Reading only .version made every real pointer unreadable and the first run of this file said so about a
      file it had just parsed. */
@@ -77,6 +83,13 @@ export function decide(tree, site) {
     const ti = String((tree && tree.id) || '');
     const si = String((site && site.id) || '');
     if (ti && si && ti !== si) {
+      /* ASKED, NOT ASSUMED. A pair produced under different definitions is not a pair, and the sentence has to say
+         that rather than call one of them wrong - the module names which side is silent or which two numbers are
+         being held against each other. */
+      const pair = compareIdsFor(product, { id: ti, def: tree && tree.def, side: 'tree' }, { id: si, def: site && site.def, side: 'site' });
+      if (pair.verdict === 'not-comparable') {
+        return { verdict: 'not-comparable', why: pair.why, product: product || null, tree_id: ti, site_id: si };
+      }
       return {
         verdict: 'same-version-different-bytes',
         why: 'both sides say ' + tv + ' and their build differs: tree ' + ti + ', site ' + si,
@@ -101,16 +114,25 @@ const CASES = [
   ['the same version with a different digest is its own state', { versionName: '1.5.341', sha256: 'aa' }, { versionName: '1.5.341', sha256: 'bb' }, 'same-version-different-bytes'],
   /* THE CASE THAT WAS LIVE ON 2027-01-02: one version label, two builds. Red against any reader that compares
      the label alone, which is what the feed's web rows did. */
-  ['THE PLANTED CASE: the same version with a different build id is its own state', { version: '1.0.160', id: 'va74e51cd643a' }, { version: '1.0.160', id: 'v43f833b97d80' }, 'same-version-different-bytes'],
+  /* This case names its product because a caller always does: without one there is no definition to compare under,
+     and the pair below is refused rather than blamed (see the majlis case further down). */
+  ['THE PLANTED CASE: the same version with a different build id is its own state', { version: '1.0.160', id: 'va74e51cd643a' }, { version: '1.0.160', id: 'v43f833b97d80' }, 'same-version-different-bytes', null, 'forge'],
   ['and the same build id on both sides is in step', { version: '1.0.160', id: 'va74e51cd643a' }, { version: '1.0.160', id: 'va74e51cd643a' }, 'in-step'],
+  /* THE SAME PLANTED PAIR, WITH THE DEFINITION IN THE ROOM. Two ids that differ are only a difference if the same
+     definition produced them: forge is recorded at definition 4, so its pair is compared and the builds are called
+     different; majlis has no entry and no document declares one, so the same pair is refused rather than blamed on
+     one of the ids. Red against a reader that compares the strings alone. */
+  ['THE PLANTED CASE: the same version and different builds under a recorded definition are different', { version: '1.0.160', id: 'va74e51cd643a' }, { version: '1.0.160', id: 'v43f833b97d80' }, 'same-version-different-bytes', null, 'forge'],
+  ['the same pair for a product with no recorded definition is not comparable', { version: '1.0.160', id: 'va74e51cd643a' }, { version: '1.0.160', id: 'v43f833b97d80' }, 'not-comparable', null, 'majlis'],
+  ['a document that declares a different definition from the record is not comparable', { version: '1.0.160', id: 'va74e51cd643a', def: 5 }, { version: '1.0.160', id: 'v43f833b97d80' }, 'not-comparable', null, 'forge'],
   ['the tree is unreadable', null, { version: '1.5.340' }, 'unmeasured', 'tree'],
   ['the site is unreadable', { version: '1.5.341' }, null, 'unmeasured', 'site'],
 ];
 
 function selftest() {
   let bad = 0;
-  for (const [name, tree, site, want, wantSide] of CASES) {
-    const d = decide(tree, site);
+  for (const [name, tree, site, want, wantSide, product] of CASES) {
+    const d = decide(tree, site, product || null);
     const got = d.verdict;
     const sideOk = !wantSide || d.side === wantSide;
     if (got !== want || !sideOk) { console.log('FAIL: ' + name + ' - decided ' + got + (wantSide ? ' (' + d.side + ')' : '') + ', expected ' + want + (wantSide ? ' (' + wantSide + ')' : '')); bad++; }
