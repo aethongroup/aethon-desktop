@@ -44,6 +44,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      # THE BUILD NEEDS PILLOW, AND THIS IS THE DEPLOY'S OWN ANSWER TO IT. Measured 2027-01-02 in this job's first
+      # run: node build.mjs stopped at "tools/make-open-mark.py --check failed - exit 2 - make-open-mark:
+      # COULD-NOT-RUN - this needs Pillow (PIL) and the environment has none", so the suite never ran and the job
+      # was red for the environment rather than for the gate. cortex-web-deploy.yml installs it before npm ci for
+      # the same reason, and that is the only reason this step exists here.
+      - name: Pillow, because the build's opening-screen mark check reads the marks with it
+        run: python3 -m pip install --quiet --disable-pip-version-check pillow
       - name: Build the site tree, then run the stamp gate suite against it
         shell: bash
         run: |
