@@ -49,6 +49,14 @@ PUBLISH = {
 # deploy. Keyed by repository, with the reason each one is a publish, so the entry says why rather than
 # just excusing a name.
 PUBLISH_BY_REPO = {
+    'aethon-desktop': {
+        # NOT A PUBLISHER, AND HERE FOR THE REASON THE SET EXISTS. A cancelled deploy leaves a tree ahead of a site;
+        # a cancelled read-only check leaves nothing behind but the report it never wrote. This one is the published
+        # document's verdict, so a newer run of itself superseding it loses the answer rather than saving work -
+        # measured 2027-01-02, two runs cancelled by their own successors. The property the rule protects for a
+        # publisher applies here for the same reason: what is lost cannot be re-derived from a later run.
+        'published-document-check.yml': 'read-only, but its verdict is the output: a superseded run reports nothing, so it does not cancel in progress',
+    },
     'eon': {
         'desktop-release.yml': 'uploads the desktop release assets to aethongroup/aethon-desktop',
         'desktop-release-on-bump.yml': 'waits for the site deploy, then cuts the release - cancelled, the bump drops its release',

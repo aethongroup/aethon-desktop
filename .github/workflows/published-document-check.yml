@@ -38,10 +38,16 @@ permissions:
   # Read-only by construction: this workflow measures a document and must never be able to move one.
   contents: read
 concurrency:
-  # Its OWN group, never the generator's: a newer check supersedes its predecessor (tools/ci/concurrency-rule.md,
-  # rule 2) and no generation can cancel it, which is the whole reason it exists.
+  # Its OWN group, never the generator's, and it does NOT cancel in progress. Rule 2 of
+  # tools/ci/concurrency-rule.md says a check supersedes its predecessor, and that is right for a check that
+  # produces state - two runs on trees ten minutes apart are one run. This one produces nothing but its verdict,
+  # so a run superseded by another run of itself does not save work, it loses the report: measured 2027-01-02,
+  # runs 53286993714 and 53287138639 were both cancelled by a newer trigger (a feed completion, then the cron,
+  # then another completion) and the check reported on quiet minutes only. That is the starvation it was moved out
+  # of the generator to escape, arriving from inside itself. One fetch and a handful of assertions is not a cost
+  # worth cancelling for, so both triggers fire and neither cancels the other's run.
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   document:
     runs-on: ubuntu-latest
