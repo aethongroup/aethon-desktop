@@ -175,7 +175,7 @@ public class HomeScreen {
             warn.addView(UI.spacer(a, 8));
             TextView b = UI.button(a, L10n.t("st.allow"), true);
             b.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { SettingsScreen.requestAllFiles(a); }
+                public void onClick(View v) { AccessGate.ask(a); }
             });
             warn.addView(b);
             c.addView(warn);

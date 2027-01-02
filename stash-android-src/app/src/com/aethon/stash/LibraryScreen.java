@@ -91,6 +91,16 @@ public class LibraryScreen {
         c.addView(UI.text(a, L10n.t("lib.title"), 24, Theme.text(), true));
         c.addView(UI.spacer(a, 8));
 
+        // THE REASON THE LIBRARY CAN BE EMPTY. A folder this app may not read produces the same screen as a
+        // folder with nothing in it, so the difference is said here, with the one control that can change it.
+        int access = Access.GRANTED;
+        try { access = AccessGate.state(a); }
+        catch (Throwable t) { Diag.w("the folder access state could not be read for the library screen", t); }
+        if (access != Access.GRANTED) {
+            View card = AccessGate.card(a, access);
+            if (card != null) { c.addView(card); c.addView(UI.spacer(a, 12)); }
+        }
+
         // What the library holds, and what it weighs by kind. Both are the index's own numbers, so an empty
         // line here means an empty library rather than a screen that has not looked yet.
         countLine = UI.text(a, "", 12, Theme.dim(), false);
@@ -99,14 +109,20 @@ public class LibraryScreen {
         c.addView(storageLine);
         largestLine = UI.text(a, "", 11, Theme.dim(), false);
         c.addView(largestLine);
+        if (Access.showsOwnFolderNote(access)) {
+            // Which folder this actually is, so an empty list is not read as "my downloads are gone".
+            TextView own = UI.text(a, L10n.t("lib.access_own_folder"), 11, Theme.dim(), false);
+            own.setMaxLines(2);
+            c.addView(own);
+        }
         if (items.size() > 0) {
-            TextView where = UI.text(a, Library.displayPath(a), 12, Theme.accent(), false);
-            where.setSingleLine(true);
-            where.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-            where.setOnClickListener(new View.OnClickListener() {
+            TextView path = UI.text(a, Library.displayPath(a), 12, Theme.accent(), false);
+            path.setSingleLine(true);
+            path.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            path.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { openFolder(Library.root(a)); }
             });
-            c.addView(where);
+            c.addView(path);
         }
         c.addView(UI.spacer(a, 12));
 

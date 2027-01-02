@@ -29,6 +29,8 @@ public class MainActivity extends Activity {
     private String pendingUrl = "";
     private static MainActivity cur;
     private int shown = 0;
+    /** The access state the library was last built with, so a return from Settings redraws it. */
+    private int accessSeen = -1;
 
     public static MainActivity ctx() { return cur; }
 
@@ -137,6 +139,16 @@ public class MainActivity extends Activity {
         try {
             if (Store.activeCount() > 0) DownloadService.start(this, "");
         } catch (Throwable t) { Diag.w("the download service would not start for the tasks already in the queue", t); }
+    }
+
+    /** The runtime dialog's answer, below Android 11, which is the only version that shows one. */
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code != AccessGate.REQ) return;
+        try {
+            accessSeen = AccessGate.state(this);
+            if (shown == 2) show(2);
+        } catch (Throwable t) { Diag.w("the folder access state could not be read after the question", t); }
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -383,6 +395,16 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         Updater.autoCheck(this);
+        // Coming back from the all-files page is how that permission is granted, and nothing else would tell
+        // the library screen that the answer changed. Only a change redraws, so a resume does not reset a
+        // search the person was typing.
+        try {
+            int access = AccessGate.state(this);
+            if (access != accessSeen) {
+                accessSeen = access;
+                if (shown == 2) show(2);
+            }
+        } catch (Throwable t) { Diag.w("the folder access state could not be read on resume", t); }
         // After a replacement the app is the new version, and this is where the person finds out - in the app,
         // on the next open, with nothing in the shade and nothing running in the background.
         UpdateAnnouncer.announce(this);

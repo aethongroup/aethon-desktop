@@ -424,12 +424,59 @@ public class Tests {
            "a pair with no hasher was dropped or confirmed");
     }
 
+    /* THE FOLDER PERMISSION, which the app declared and never asked for: on Android 13 the library outside the
+       app's own folder listed nothing and no screen said why. These pin the state machine - including the one
+       mistake that produced the empty screen, a media grant read as folder access - and pin that the granted
+       state cannot draw a card over a library that works. */
+    static void accessTests() throws Exception {
+        // Before Android 6 the permission is install-time: nothing to ask, nothing to explain.
+        eq("access-install-time", String.valueOf(Access.state(21, false, false, false, false)), String.valueOf(Access.GRANTED));
+
+        // 23 to 29: a runtime dialog, askable again until the system stops offering it.
+        eq("access-first-ask", String.valueOf(Access.state(23, false, false, false, true)), String.valueOf(Access.ASK));
+        eq("access-refused-can-ask-again", String.valueOf(Access.state(29, false, false, true, true)), String.valueOf(Access.REFUSED));
+        eq("access-refused-forever", String.valueOf(Access.state(29, false, false, true, false)), String.valueOf(Access.SETTINGS));
+        eq("access-granted-23", String.valueOf(Access.state(23, false, true, true, false)), String.valueOf(Access.GRANTED));
+
+        // 30 and later the ask is a Settings page, so coming back without the grant is an answer, never REFUSED.
+        eq("access-all-files-first-ask", String.valueOf(Access.state(30, false, false, false, true)), String.valueOf(Access.ASK));
+        eq("access-all-files-came-back-without", String.valueOf(Access.state(30, false, false, true, true)), String.valueOf(Access.SETTINGS));
+        eq("access-all-files-granted", String.valueOf(Access.state(33, true, false, true, false)), String.valueOf(Access.GRANTED));
+
+        // THE MISTAKE IN ONE ASSERTION: on 33 a READ_MEDIA_* grant is not access to a folder.
+        ok("access-media-grant-is-not-folder-access", Access.state(33, false, true, true, true) != Access.GRANTED,
+           "a media grant was read as access to the folder, which is the screen that listed nothing");
+
+        // The permissions each version asks for, and which versions ask in a dialog rather than Settings.
+        eq("access-perms-22", String.valueOf(Access.runtimePermissions(22).length), "0");
+        eq("access-perms-29", Access.runtimePermissions(29)[0], "android.permission.READ_EXTERNAL_STORAGE");
+        eq("access-perms-33", String.valueOf(Access.runtimePermissions(33).length), "3");
+        ok("access-dialog-below-30", Access.dialogIsTheAsk(29) && !Access.dialogIsTheAsk(30),
+           "the ask was a dialog on a version that grants it in Settings");
+
+        // Every state that is not GRANTED has a sentence; only the states that can ask have a control.
+        int[] states = {Access.ASK, Access.REFUSED, Access.SETTINGS, Access.UNAVAILABLE};
+        for (int i = 0; i < states.length; i++) {
+            ok("access-sentence-" + states[i],
+               Access.titleKey(states[i]).length() > 0 && Access.bodyKey(states[i]).length() > 0,
+               "a refused state had no sentence");
+        }
+        ok("access-granted-says-nothing",
+           Access.titleKey(Access.GRANTED).length() == 0 && Access.bodyKey(Access.GRANTED).length() == 0,
+           "the granted state would draw a card over a library that works");
+        ok("access-unavailable-has-no-button", Access.buttonKey(Access.UNAVAILABLE).length() == 0,
+           "a build without the permission offered a button that cannot grant it");
+        ok("access-settings-points-at-settings", "lib.access_open_settings".equals(Access.buttonKey(Access.SETTINGS)),
+           "the refused-forever state did not offer Settings");
+    }
+
     public static void main(String[] a) throws Exception {
         pluralTests();
         refusalTests();
         updaterTests();
         scheduleTests();
         digestTests();
+        accessTests();
         libraryTests();
         libraryViewTests();
         // 1. file names
