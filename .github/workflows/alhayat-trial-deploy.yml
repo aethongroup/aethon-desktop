@@ -2,14 +2,18 @@ name: Al-Hayat trial site deploy
 
 # A SEPARATE TRIAL SITE, AND SEPARATE IS THE POINT. He asked for a full site for Al-Hayat - designs and
 # animation across the whole thing - "منفصل عن البرنامج الاصلي للتجربة فقط". So this publishes to its own
-# Pages project on its own host, from its own directory, and touches nothing that belongs to the room:
-# not alhayat-room's site, not its worker, not its releases, not its feed row. The data it shows is
-# copied into alhayat-trial/data at build time from the app's own content files - copied, not reached
-# into, so a change here can never move the live product.
+# Worker on its own host, from its own directory, and touches nothing that belongs to the room: not
+# alhayat-room's site, not its worker, not its releases, not its feed row. The content it shows is copied
+# into alhayat-trial/public/data at deploy time from the app's own content files - copied, not reached
+# into, so nothing here can move the live product.
 #
-# The build id is stamped into the page before upload, and the page is read back afterwards: a deploy
-# that did not land is not a deploy, whatever wrangler printed. That is the same rule the room's page
-# follows, and the reason is the same - a person has to be able to tell this deploy from the last one.
+# WHY A WORKER AND NOT A PAGES PROJECT, measured 2027-01-02: `pages project create alhayat-trial` answered
+# "You have reached the limit of projects you can have on your account" [code 8000027], so a new Pages
+# project cannot exist. A Worker has its own limit and the account already runs several, and a Worker with
+# an assets binding is the same static site on its own host.
+#
+# The build id is stamped into the page before upload, and the live page is read back afterwards: a deploy
+# that did not land is not a deploy, whatever wrangler printed.
 on:
   push:
     branches: [main]
@@ -22,19 +26,17 @@ permissions:
   contents: read
 
 concurrency:
-  # One trial site, one deploy. A newer push queues rather than cancelling a running upload.
   group: alhayat-trial-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   CLOUDFLARE_ACCOUNT_ID: '958e5017e0e74e6858938ea978382ae9'
-  PROJECT: alhayat-trial
-  SITE: https://alhayat-trial.pages.dev
+  SITE: https://alhayat-trial.aethongroup.workers.dev
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
 
@@ -45,16 +47,17 @@ jobs:
       - name: The data on this site is the app's own content, copied in
         # THE TRIAL MUST NOT CARRY ITS OWN COPY OF THE LESSONS IN A FILE SOMEBODY EDITS BY HAND. It shows
         # the product's real content or it shows nothing, so the content files are copied from the app at
-        # deploy time and the copy is checked: a missing or tiny file fails here rather than shipping a
+        # deploy time and the copy is checked: a missing or thin file fails here rather than shipping a
         # site whose subjects screen is empty.
         run: |
           set -euo pipefail
           for f in content.js content-lessons.js; do
             test -s "alhayat-room/app/$f" || { echo "FAIL: alhayat-room/app/$f is missing, so the trial site would have no content to show"; exit 1; }
-            cp "alhayat-room/app/$f" "alhayat-trial/data/$f"
+            cp "alhayat-room/app/$f" "alhayat-trial/public/data/$f"
           done
           node -e '
-            const fs=require("fs"); const src=fs.readFileSync("alhayat-trial/data/content.js","utf8");
+            const fs=require("fs");
+            const src=fs.readFileSync("alhayat-trial/public/data/content.js","utf8");
             if(!/window\.CONTENT\s*=/.test(src)) { console.log("FAIL: the copied content file does not define window.CONTENT"); process.exit(1); }
             const n=(src.match(/"id"\s*:/g)||[]).length;
             if(n<50) { console.log("FAIL: the copied content carries only "+n+" ids, which is not the product'"'"'s content"); process.exit(1); }
@@ -67,42 +70,23 @@ jobs:
           set -euo pipefail
           ID="v$(git rev-parse --short=11 HEAD)"
           node -e '
-            const fs=require("fs"); const p="alhayat-trial/index.html";
+            const fs=require("fs"); const p="alhayat-trial/public/index.html";
             const s=fs.readFileSync(p,"utf8");
             const out=s.replace(/<meta name="build" content="[^"]*">/, `<meta name="build" content="${process.argv[1]}">`);
             if(out===s && !s.includes(`content="${process.argv[1]}"`)) { console.log("FAIL: the page carries no build meta tag to stamp"); process.exit(1); }
             fs.writeFileSync(p,out);
           ' "$ID"
-          grep -q "content=\"$ID\"" alhayat-trial/index.html || { echo "FAIL: the stamp did not land in the page"; exit 1; }
+          grep -q "content=\"$ID\"" alhayat-trial/public/index.html || { echo "FAIL: the stamp did not land in the page"; exit 1; }
           echo "id=$ID" >> "$GITHUB_OUTPUT"
           echo "build id $ID"
 
-      - name: The Pages project exists, or it is made once
-        # WRANGLER DOES NOT CREATE A PAGES PROJECT ON DEPLOY. Measured 2027-01-02, run 53298095962:
-        # `pages deploy --project-name alhayat-trial` answered "The Pages project \"alhayat-trial\" does not
-        # exist." and the run failed at the deploy step. The project is made here, once, and a project that
-        # already exists is not an error - wrangler's own "already exists" answer is read as fine and
-        # anything else is a real refusal.
+      - name: Deploy the Worker that serves it
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
           set -euo pipefail
-          out=$(bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages project create "$PROJECT" --production-branch main 2>&1) && rc=0 || rc=$?
-          printf '%s\n' "$out"
-          if [ "$rc" != "0" ] && ! printf '%s' "$out" | grep -qiE 'already exists'; then
-            echo "FAIL: the Pages project $PROJECT could not be created and does not exist, so there is nothing to deploy to"
-            exit 1
-          fi
-          echo "project $PROJECT is there"
-
-      - name: Deploy it, naming the commit that carries it
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          ( cd alhayat-trial && bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" pages deploy . \
-              --project-name "$PROJECT" --branch main --commit-hash "$GITHUB_SHA" 2>&1 | tee /tmp/wrangler.log )
-          grep -qE 'Deployment complete|Uploaded|Success' /tmp/wrangler.log || { echo "FAIL: wrangler printed no completion line"; exit 1; }
+          ( cd alhayat-trial && bash "$GITHUB_WORKSPACE/tools/release/wrangler.sh" deploy --tag "$GITHUB_SHA" 2>&1 | tee /tmp/wrangler.log )
+          grep -qiE 'Deployed|Uploaded|Published' /tmp/wrangler.log || { echo "FAIL: wrangler printed no deploy line"; exit 1; }
 
       - name: Read the live page back - the stamp, and that it is this build
         run: |

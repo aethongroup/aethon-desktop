@@ -1,0 +1,9 @@
+{
+  // Al-Hayat trial site: static files and nothing else. Its own Worker, its own host, so the trial can be
+  // opened beside the product and never confused with it. It reads nothing from the room: the content it
+  // shows is copied into public/data at deploy time by .github/workflows/alhayat-trial-deploy.yml.
+  "name": "alhayat-trial",
+  "main": "worker.js",
+  "compatibility_date": "2025-09-01",
+  "assets": { "directory": "./public", "binding": "ASSETS" }
+}
