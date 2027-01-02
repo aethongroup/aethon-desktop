@@ -108,6 +108,36 @@ const tree = (mutate) => {
   rmSync(root, { recursive: true, force: true });
 }
 
+// 4b. THE FOURTH CARRIER, COMPARED. A tree whose page, cache name and manifest agree with each other and whose
+// version.json names a different build is the exact shape commit mode cannot see: three carriers agree, the
+// repository does not hold the fourth, and a deploy that called commit mode shipped it. Measured 2027-01-02:
+// tools/release/deploy-cortex.sh called commit mode in a deploy whose previous step had just run node build.mjs,
+// so version.json was sitting there with a build id nothing compared.
+{
+  const { root, dir } = tree((d) => {
+    const v = JSON.parse(readFileSync(join(d, 'public', 'version.json'), 'utf8'));
+    /* Same width as a real id: a different width is refused earlier, by the id derivation, and would be testing
+       a different refusal than the one this case is for. */
+    v.build = 'v0badc0de1234';
+    writeFileSync(join(d, 'public', 'version.json'), JSON.stringify(v, null, 2) + '\n');
+  });
+  /* THE PROPERTY IS "COMMIT MODE DOES NOT COMPARE version.json", and the way to prove it without depending on what
+     the fixture's own id happens to derive to: run the SAME tree twice, once with version.json naming the id its
+     carriers carry and once with a different id of the same width. Commit mode must give the same answer both
+     times, because it never reads the file; the built check must not. */
+  const agreed = tree();
+  const committedAgreed = run(agreed.dir);
+  const committed = run(dir);
+  check(committedAgreed.status === committed.status,
+    'commit mode answers the same whether version.json agrees or disagrees - which is why a deploy must not use it',
+    'agreed exit ' + committedAgreed.status + ', disagreed exit ' + committed.status);
+  rmSync(agreed.root, { recursive: true, force: true });
+  const built = runBuilt(dir);
+  check(built.status === 1, 'the built check refuses a version.json that names another build', 'exit ' + built.status);
+  check(/disagree|version\.json/.test(built.stdout + built.stderr), 'and the refusal says what is wrong', (built.stdout + built.stderr).trim().split('\n').pop());
+  rmSync(root, { recursive: true, force: true });
+}
+
 // 5. a build that dies does not leave the placeholder behind.
 // The real failure path: a tree that is not its commit. build.mjs writes the placeholders, then
 // deriveStamp refuses the dirty tree - the exact state that was committed on 2026-12-11.
@@ -152,6 +182,19 @@ const tree = (mutate) => {
   const match = spawnSync('bash', [GENERIC, '--dir', root, '--id-file', 'public/version.json', '--built', '--derive', 'echo vdeadbeef'], { encoding: 'utf8' });
   check(match.status === 0, 'a tree whose id derives from its bytes passes', 'exit ' + match.status);
   rmSync(root, { recursive: true, force: true });
+}
+
+// 6b. THE DEPLOY CALLS THE BUILT CHECK. The case above proves the gate can see the fourth carrier; this proves the
+// deploy asks it to. Measured 2027-01-02: tools/release/deploy-cortex.sh called commit mode in a deploy whose
+// previous step had just run node build.mjs, so version.json sat there with a build id nothing compared. A deploy
+// that drops the flag again is a red here rather than a quiet gap there.
+{
+  const deploy = readFileSync(join(REPO, 'tools', 'release', 'deploy-cortex.sh'), 'utf8');
+  /* Only the invocations, not the prose: this file discusses the gate in comments, and a case that counted a
+     comment would fail on its own explanation. */
+  const calls = deploy.split('\n').filter((l) => !/^\s*#/.test(l)).map((l) => (l.match(/assert-cortex-stamp\.sh"?\s+[^\n]*/) || [])[0]).filter(Boolean);
+  check(calls.length > 0, 'the CORTEX deploy calls the stamp gate at all', calls.length + ' call(s)');
+  check(calls.every((c) => /--built/.test(c)), 'and every call asks for the built check, so version.json is compared', calls.join(' | ').slice(0, 200));
 }
 
 // 7. THE CONTRACT ITSELF, BY NAME. The suite above calls the gate the way the gate works TODAY; this case is what

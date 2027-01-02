@@ -223,7 +223,13 @@ grep -q 'wall-blur\.png' "$OUT/app.css" || fail "app.css does not reference wall
 # the tree settles, a build died in between, and the commit carried that state. The check below used to
 # compare version.json to sw.js, find two identical placeholders, and go green - every later step then
 # compared the host to the same placeholder. A check that reads a placeholder reports a pass.
-bash "$(dirname "$0")/assert-cortex-stamp.sh" "$SITE" || fail "the tree cannot name its own build; nothing was deployed"
+# --built, BECAUSE THIS DEPLOY ALWAYS RUNS AFTER A BUILD. Commit mode compares the three carriers the
+# repository holds and explicitly leaves version.json alone - it is a build output and the tree does not carry
+# it - so a call without this flag reads three carriers and the fourth goes uncompared. Measured 2027-01-02:
+# this line called commit mode in a deploy whose previous step had run node build.mjs, so version.json was
+# sitting there with a build id nothing compared. The flag is not decoration: it is the difference between
+# "the page, the cache name and the manifest agree" and "everything this deploy ships agrees".
+bash "$(dirname "$0")/assert-cortex-stamp.sh" "$SITE" --built || fail "the tree cannot name its own build; nothing was deployed"
 V=$(jq -r .build "$OUT/version.json")
 # The tree must also say WHAT it is. On 2026-12-14 this host was published from a clone of the old
 # standalone aethongroup/cortex repo, whose root public/ is not this deploy's tree: its version.json was
@@ -238,11 +244,16 @@ if [ "$SHAPE_RC" = "3" ]; then
 elif [ "$SHAPE_RC" != "0" ]; then
   fail "the tree cannot say what it is (the refusal is above); nothing was deployed"
 fi
-# There is no sw.js check here on purpose. assert-cortex-stamp.sh above reads all four carriers - the page,
-# the cache name, version.json and the manifest - and refuses when they disagree, so a check here could
-# never fire: it would only tell a reader that sw.js disagreement is caught in this file. The self-test's
-# "sw.js carries another build id" case asserts the sentence a person actually sees, "cannot name its own
-# build", which is the guard's.
+# There is no sw.js check here on purpose. assert-cortex-stamp.sh above, called with --built, reads all four
+# carriers - the page, the cache name, version.json and the manifest - and refuses when they disagree, so a
+# check here could never fire: it would only tell a reader that sw.js disagreement is caught in this file. The
+# self-test's "sw.js carries another build id" case asserts the sentence a person actually sees, "cannot name
+# its own build", which is the guard's.
+#
+# THE FOURTH CARRIER IS THE ONE THIS COMMENT USED TO OVERSTATE. Until 2027-01-02 this line above called the
+# guard in commit mode, which compares three carriers and says in its own output that version.json is not one
+# of them - while this comment claimed all four were read. A reader who trusted it would not have looked at
+# version.json either.
 cmp -s "$OUT/auth.html" tools/release/datum-auth-page.html || fail "/auth is not the shared template"
 [ -s "$SITE/functions/api/health.js" ] || fail "there is no Functions tree beside the site, and a deploy without it is a site with no API"
 echo "   build $V, wallpaper mask present, /auth is the template, Functions present"
