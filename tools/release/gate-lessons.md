@@ -6626,3 +6626,38 @@ Two facts in that table are worth more than the rest. The first is the 403 on di
   a refusal that is about permission names the verb and the credential it asked with - "403 on workflow dispatch with the land-lane token", not "could not press". A map of which credential holds which verb belongs in this file, updated by probing it, because the alternative is what happened today: five separate lanes each discovering the same wall as a separate accident.
 
 What this file cannot answer, stated so nobody assumes it did: which credential holds the deploy key. Nothing in aethon-desktop's workflows reads a deploy key - the key-shaped secrets there are Android keystores (FORGE_*, MAJLIS_*, AH_*, SENTRIX_*) - and the fleet publisher is `secrets.RELEASE_TOKEN`, referenced 502 times, whose value no lane can read and whose grant no lane can list (GET /actions/secrets is 403). That question is for the owner, and this paragraph is the reason to ask it once rather than five times.
+
+## A reusable workflow's input can exist on one entry path and not the other (2027-01-02)
+
+The page-stamp patch declared `page_stamp_from` under `on.workflow_dispatch.inputs`, and the caller that needed
+it - alhayat-desktop.yml - calls the shared workflow with `uses:`. A caller's `with:` is checked against
+`on.workflow_call.inputs`, so that call was a `startup_failure` before any job existed, with the sentence this
+file already records for `credit` ("credit is not defined in the referenced workflow", run 48682674732). The
+input was also pasted inside the neighbouring input's declaration, which is a different fault and the one
+`workflows-can-run` caught by name: "found a duplicate key 'required' ... GitHub refuses the workflow".
+
+Both faults are in the same 7 lines and only one of them has a check. `tools/ci/check-workflows.py` parses a
+workflow file; it does not resolve the callers that call it. So the class is open across every `uses:` in the
+repository: an input declared on the dispatch path only, or a `with:` key that names nothing on the call path,
+is a startup_failure that no current check reads. The check to build is one pass over every `uses: ./.github/
+workflows/<file>` caller, comparing each `with:` key against the called file's `on.workflow_call.inputs`. On the
+list, not built.
+
+  a workflow with two entry paths has two input lists, and the file that parses is not the file that is called.
+  When a patch adds an input, the question is not "does the file parse" but "which block does the caller read".
+
+## A commit can reference a file it does not contain (2027-01-02)
+
+`git apply` writes a new file as untracked and `git diff` does not show an untracked file, so a patch whose diff
+includes new files lands half of itself: the workflow that calls the script, and not the script. That is what
+happened to `tools/release/pack-desktop-version.sh` - 04ac08a19 landed the payload step that runs it, and the
+file did not exist on main until 2327f02dd a minute later. The workflow was parseable, the step looked complete,
+and the next press would have failed on "No such file or directory" in the step that exists to unblock a press.
+
+The read-back caught it (the commit's own file list is the check), but a read-back is a person remembering to
+look. The landing procedure should refuse instead: after `git apply`, every path the resulting commit adds or
+modifies must be tracked and present, or nothing is committed. `git add -N` before `git diff` is the workaround,
+and it is exactly the kind of step a lane forgets under time pressure.
+
+  a patch that adds a file is two things to get right - the bytes and the index - and the index is the half that
+  fails silently. Read the commit's file list back, and make the land path compare it with the patch's.
