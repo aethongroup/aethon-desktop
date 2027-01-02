@@ -48,6 +48,43 @@ export function disagreements(feed) {
     let top = build[0];
     for (const row of build) if (newer(row[1].version, top[1].version)) top = row;
     const behind = build.filter(([, r]) => r.version !== top[1].version && !newer(r.version, top[1].version));
+    /* THE SAME VERSION IS NOT THE SAME BUILD, AND THAT IS THIS CHECK'S OWN SUBJECT RATHER THAN A NEIGHBOUR'S.
+       A fix-and-redeploy keeps the number and moves the build, so every row can say 1.0.160 while two of them
+       are different bytes - and a person installing from the row that did not move gets an older build than the
+       one published, which is exactly the harm the version comparison above exists to catch. The build is read
+       out of the names a row already carries (tag, file, url), the same shape derive-downloads uses, so the two
+       readers cannot disagree about where a build is written down. */
+    const buildIn = (r) => {
+      for (const n of [r && r.tag, r && r.file, r && r.url]) {
+        const m = /(v[0-9a-f]{6,})/i.exec(String(n || ''));
+        if (m) return m[1];
+      }
+      return null;
+    };
+    const byBuild = new Map();
+    for (const [os, r] of build) {
+      const b = buildIn(r);
+      if (!b) continue;
+      if (!byBuild.has(b)) byBuild.set(b, []);
+      byBuild.get(b).push({ os, version: r.version, tag: r.tag || '' });
+    }
+    if (byBuild.size > 1) {
+      /* The build that the most rows name is the one to hold the others against; a tie is decided by the order
+         the rows were read, so the sentence is stable between runs rather than arbitrary. */
+      let topBuild = null;
+      for (const [b, rowsHere] of byBuild) if (!topBuild || rowsHere.length > byBuild.get(topBuild).length) topBuild = b;
+      for (const [b, rowsHere] of byBuild) {
+        if (b === topBuild) continue;
+        for (const row of rowsHere) {
+          out.push({
+            product, os: row.os, version: row.version, tag: row.tag, kind: 'same-version-different-build',
+            top_os: byBuild.get(topBuild)[0].os, top_version: row.version, top_tag: byBuild.get(topBuild)[0].tag,
+            build: b, top_build: topBuild,
+            sentence: `${product}: ${product}/${row.os} serves ${row.version} built as ${b}, while ${product}/${byBuild.get(topBuild)[0].os} serves the same version ${row.version} built as ${topBuild} - one number, two builds, and the row that did not move hands a person an older build than the one published`,
+          });
+        }
+      }
+    }
     if (!behind.length) continue;
     for (const [os, r] of behind) {
       out.push({
@@ -91,10 +128,23 @@ async function selfTest() {
     console.error(`SELF-TEST FAIL: the finding must name the row that did not move and the row that did: ${d1[0].sentence}`); bad++;
   }
   if (disagreements(passing).length !== 0) { console.error('SELF-TEST FAIL: rows that agree must pass'); bad++; }
+  /* THE PLANTED CASE: one version label, two builds. A fix-and-redeploy keeps the number and moves the build, so a
+     product whose rows all say 1.0.160 can still be two different builds - and this check, which exists to stop a
+     person being handed an older build than the one published, said nothing about it. Red before the build is
+     compared: it must find exactly one row and name both builds. */
+  const rebuilt = mk({ prism: { web: ['1.0.160', 'prism-web-va74e51cd643a'], windows: ['1.0.160', 'prism-web-v43f833b97d80'] } });
+  const dRebuilt = disagreements(rebuilt);
+  if (dRebuilt.length !== 1) {
+    console.error(`SELF-TEST FAIL: a product whose rows carry one version and two builds must be one finding, got ${dRebuilt.length}`);
+    bad++;
+  } else if (!/va74e51cd643a/.test(dRebuilt[0].sentence) || !/v43f833b97d80/.test(dRebuilt[0].sentence)) {
+    console.error(`SELF-TEST FAIL: the finding must name both builds: ${dRebuilt[0].sentence}`);
+    bad++;
+  }
   if (disagreements(withheld).length !== 0) { console.error('SELF-TEST FAIL: withheld rows must not be compared'); bad++; }
   if (disagreements(retired).length !== 0) { console.error('SELF-TEST FAIL: a retired product must not be compared'); bad++; }
   if (bad) process.exit(1);
-  console.log('SELF-TEST OK: rows that disagree fail naming both rows and both versions; rows that agree, withheld rows and retired products pass');
+  console.log('SELF-TEST OK: rows that disagree fail naming both rows and both versions; a product whose rows carry one version and two builds fails naming both builds; rows that agree, withheld rows and retired products pass');
 }
 
 /* The CLI runs only when this file IS the program: importing it to use `disagreements` must not read a feed,
