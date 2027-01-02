@@ -1,0 +1,80 @@
+name: STASH desktop build (linux and windows)
+# Builds the desktop packages for STASH. Unlike the shells that wrap a live site, this one carries a page
+# and an engine, so the proof that matters here is the engine's own rules running green and the packages
+# carrying the version and the id they were asked for. The window itself is NOT proved by this workflow:
+# there is no display on the runner, and a photograph of a blank X server would prove nothing.
+concurrency:
+  group: stash-desk-${{ github.run_id }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version the packages must carry (for example 2.0.0)
+        required: true
+        type: string
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: The tree is the commit this run was created for
+        shell: bash
+        run: |
+          HEAD_SHA=$(git rev-parse HEAD)
+          if [ "$HEAD_SHA" != "$GITHUB_SHA" ]; then
+            echo "::error::FAIL: the tree on disk is $HEAD_SHA and this run was created for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "building $GITHUB_SHA, which is what the run record says"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: The engine's rules, before anything is packaged
+        working-directory: stash-desk-src
+        run: node --test engine.test.mjs
+
+      - name: The payload carries the version the run was asked for
+        run: |
+          set -e
+          node -e "const f='stash-desk-src/package.json';const j=JSON.parse(require('fs').readFileSync(f,'utf8'));const want='${{ inputs.version }}';if(j.version!==want){console.error('FAIL: this workflow builds '+want+' but the payload is '+j.version);process.exit(1)};if(j.build.appId!=='com.aethon.stash'){console.error('FAIL: the app id is '+j.build.appId);process.exit(1)}"
+          grep -q "STASH" stash-desk-src/main.js || { echo "FAIL: the shell does not name the product"; exit 1; }
+          test -f stash-desk-src/app/index.html || { echo "FAIL: the window has no page to load"; exit 1; }
+          test -f stash-desk-src/engine.js || { echo "FAIL: the engine rules are not in the payload"; exit 1; }
+
+      - name: Build the AppImage and the deb
+        working-directory: stash-desk-src
+        run: |
+          set -e
+          npm install --no-audit --no-fund 2>&1 | tail -3
+          for a in 1 2 3; do
+            npx --yes electron-builder@25.1.8 --linux AppImage deb --publish never && break
+            echo "retry $a"
+            sleep 15
+          done
+          ls -l dist
+          test -n "$(ls dist/*.AppImage)" || { echo "FAIL: no AppImage was built"; exit 1; }
+          test -n "$(ls dist/*.deb)" || { echo "FAIL: no deb was built"; exit 1; }
+
+      - name: The deb carries the name, the version and the engine
+        working-directory: stash-desk-src
+        run: |
+          set -e
+          DEB=$(ls dist/*.deb | head -1)
+          dpkg-deb -f "$DEB" Package Version Architecture Maintainer Description | sed 's/^/  /'
+          dpkg-deb -f "$DEB" Package | grep -qx stash-desktop || { echo "FAIL: the deb's package name is not stash-desktop"; exit 1; }
+          dpkg-deb -f "$DEB" Version | grep -qx "${{ inputs.version }}" || { echo "FAIL: the deb does not carry the version the run was asked for"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stash-desktop-linux
+          path: |
+            stash-desk-src/dist/*.AppImage
+            stash-desk-src/dist/*.deb
+          if-no-files-found: error

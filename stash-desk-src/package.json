@@ -1,0 +1,45 @@
+{
+  "name": "stash-desktop",
+  "productName": "STASH",
+  "version": "2.0.0",
+  "description": "STASH - the downloads you keep, on a laptop.",
+  "author": { "name": "DATUM", "email": "hello@aethongroup.pages.dev" },
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test engine.test.mjs",
+    "pack:linux": "electron-builder --linux AppImage deb --x64",
+    "pack:win": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "37.10.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.aethon.stash",
+    "productName": "STASH",
+    "electronVersion": "37.10.3",
+    "asar": true,
+    "directories": { "output": "dist" },
+    "files": ["main.js", "updatelog.cjs", "engine.js", "app/**", "icon.png", "package.json"],
+    "extraResources": [{ "from": "engine", "to": "engine" }],
+    "win": {
+      "target": ["nsis"],
+      "icon": "icon.ico",
+      "artifactName": "STASH-Windows-${version}-${arch}.${ext}"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "icon": "icon.png",
+      "category": "Utility;",
+      "maintainer": "DATUM <hello@aethongroup.pages.dev>",
+      "synopsis": "STASH downloads",
+      "description": "STASH on the desktop: the same queue, the same folder, the same library.",
+      "executableName": "stash",
+      "artifactName": "STASH-Linux-${version}-${arch}.${ext}"
+    }
+  },
+  "homepage": "https://stash.pages.dev"
+}
